@@ -94,3 +94,15 @@ describe('game state', () => {
       .toEqual(['Unhurt', 'Hurt', 'Bloodied', 'Barely standing', 'Down']);
   });
 });
+
+describe('what the TV shows', () => {
+  it('a new act, a spotlight or an ending clears old read-aloud text', () => {
+    let s = applyDm(freshState('x', 'R'), { t: 'narrate', title: '', text: 'Once upon a time' });
+    expect(applyDm(s, { t: 'act', act: 2 }).narration).toBeNull();
+    expect(applyDm(s, { t: 'act', act: 1 })).toBe(s); // same act: nothing changes
+    expect(applyDm(s, { t: 'spotlight', s: { kind: 'face', id: 'pip' } }).narration).toBeNull();
+    s = applyDm(s, { t: 'ending', id: 'helped' });
+    expect(s.narration).toBeNull();
+    expect(s.act).toBe(5);
+  });
+});

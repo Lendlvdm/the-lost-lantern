@@ -167,7 +167,7 @@ function bump(s: GameState): GameState { return { ...s, rev: s.rev + 1 }; }
 /** Apply something the DM did on their own device. */
 export function applyDm(s: GameState, a: DmAction, now = Date.now()): GameState {
   switch (a.t) {
-    case 'act': return bump({ ...s, act: int(a.act, 1, 1, 5) });
+    case 'act': { const act = int(a.act, 1, 1, 5); return act === s.act ? s : bump({ ...s, act, narration: null, spotlight: null }); }
     case 'reveal': {
       const reveals = { ...s.reveals };
       if (a.on === null) delete reveals[a.key]; else reveals[a.key] = a.on;
@@ -175,7 +175,7 @@ export function applyDm(s: GameState, a: DmAction, now = Date.now()): GameState 
     }
     case 'narrate': return bump({ ...s, narration: { id: newId(), title: s40(a.title, 80), text: String(a.text).slice(0, 2000), at: now } });
     case 'narrate-clear': return bump({ ...s, narration: null });
-    case 'spotlight': return bump({ ...s, spotlight: a.s });
+    case 'spotlight': return bump({ ...s, spotlight: a.s, narration: a.s ? null : s.narration });
     case 'member-hp': {
       const m = s.members[a.id]; if (!m) return s;
       let hp = a.hp ?? m.hp, temp = m.temp;
@@ -230,7 +230,7 @@ export function applyDm(s: GameState, a: DmAction, now = Date.now()): GameState 
     }
     case 'enc-hide': return bump({ ...s, encounter: { ...s.encounter, list: s.encounter.list.map(x => x.id === a.id ? { ...x, hidden: a.hidden } : x) } });
     case 'chal': return bump({ ...s, challenge: { ...s.challenge, ...Object.fromEntries(Object.entries(a).filter(([k, v]) => k !== 't' && v !== undefined)) } });
-    case 'ending': return bump({ ...s, ending: a.id, act: a.id ? 5 : s.act });
+    case 'ending': return bump({ ...s, ending: a.id, act: a.id ? 5 : s.act, narration: a.id ? null : s.narration, spotlight: a.id ? null : s.spotlight });
     case 'show-join': return bump({ ...s, showJoin: a.on });
   }
   return s;

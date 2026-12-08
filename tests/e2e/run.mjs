@@ -119,10 +119,10 @@ try {
   await tv.waitForSelector('.tvenc:not([hidden]) li');
   const tvEnc = await tv.textContent('.tvenc');
   if (/\b11\b\/11/.test(tvEnc)) throw new Error('monster HP leaked to TV');
-  const wolves = await dm.$$eval('ol.enc li.monster', l => l.length);
+  const wolves = await dm.$$eval('ol.enc li.k-monster', l => l.length);
   if (wolves !== 2) throw new Error('expected 2 wolves for 2 players, got ' + wolves);
   ok('fight with 2 wolves (sized for 2 players) shows on TV without monster HP');
-  await dm.click('ol.enc li.monster [data-d="-1"]');
+  await dm.click('ol.enc li.k-monster [data-d="-1"]');
   await tv.waitForFunction(() => /Hurt|Bloodied|Down/.test(document.querySelector('.tvenc')?.textContent || ''));
   ok('wounding a wolf shows as a health word on the TV');
   await shot(tv, 'tv-fight');

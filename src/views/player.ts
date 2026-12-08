@@ -49,7 +49,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
     onSheet(cls) { if (mine()?.cls === cls) sendMe(); },
     onRoll(r, label, reqId) {
       client?.send({ t: 'roll', roll: { label, how: r.how, total: r.total, die: r.die, flair: r.flair, hero: '', reqId } });
-      if (reqId) { answered.add(reqId); store.set('answered:' + room, [...answered].slice(-20)); drawRequest(); }
+      if (reqId) { answered.add(reqId); store.set('answered:' + room, [...answered].slice(-20)); drawRequest(); drawNarration(); }
     },
     onPartyEdit(field, value) {
       const m = mine(); if (!m) return;
@@ -93,6 +93,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
     const id = end ? 'end:' + end.id : n?.id || '';
     if (!showNar() || !id || id === closedNar) { narEl.hidden = true; return; }
     narEl.hidden = false;
+    narEl.classList.toggle('mini', !reqEl.hidden);
     narEl.innerHTML = `<button class="nx" aria-label="Close">&times;</button><div class="k">${end ? 'The end' : 'The DM reads'}</div>${end ? `<h3>${esc(end.name)}</h3>` : n!.title ? `<h3>${esc(n!.title)}</h3>` : ''}<p>${end ? esc(end.text) + `<br><br><b>Rewards:</b> ${esc(c.rewards)}` : esc(n!.text)}</p>`;
     $('.nx', narEl).onclick = () => { closedNar = id; store.set('closedNar:' + room, id); narEl.hidden = true; };
   };

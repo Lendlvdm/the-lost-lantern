@@ -115,7 +115,7 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
     // encounter
     const enc = $('.tvenc', root);
     enc.hidden = !s.encounter.on || !s.encounter.list.length;
-    if (!enc.hidden) enc.innerHTML = `<div class="k">Fight! Round ${s.encounter.round}</div><ol>${s.encounter.list.map((x, i) => `<li class="${i === s.encounter.turn ? 'now' : ''} ${x.kind}${x.status === 'Down' ? ' out' : ''}"><b>${x.init}</b><span>${esc(x.name)}</span><em>${x.kind === 'hero' && x.max ? `${x.hp}/${x.max}` : esc(x.status)}</em></li>`).join('')}</ol>`;
+    if (!enc.hidden) enc.innerHTML = `<div class="k">Fight! Round ${s.encounter.round}</div><ol>${s.encounter.list.map((x, i) => `<li class="${i === s.encounter.turn ? 'now' : ''} k-${x.kind}${x.status === 'Down' ? ' out' : ''}"><b>${x.init}</b><span>${esc(x.name)}</span><em>${x.kind === 'hero' && x.max ? `${x.hp}/${x.max}` : esc(x.status)}</em></li>`).join('')}</ol>`;
     // skill challenge
     const ch = $('.tvchal', root);
     ch.hidden = !s.challenge.on;
