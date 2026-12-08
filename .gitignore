@@ -1,0 +1,8 @@
+node_modules
+dist
+.vercel
+.wrangler
+test-results
+tests/e2e/shots
+*.log
+.DS_Store

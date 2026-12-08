@@ -1,0 +1,171 @@
+/**
+ * How devices find each other. The DM's device is the host; players and the TV connect to it.
+ *
+ * - PeerJS (WebRTC): direct device-to-device links. A free public "broker" only introduces the
+ *   devices; game data then flows directly between them. No server of our own is needed.
+ * - BroadcastChannel: for a second window in the same browser (e.g. the TV window on the DM's
+ *   laptop, cast to a TV). Works offline.
+ *
+ * Both give the same tiny interface (`Link`), so a WebSocket relay could be added later the same way.
+ */
+import Peer, { type DataConnection, type PeerOptions } from 'peerjs';
+import { store, uid } from '../lib/store';
+
+export interface Link {
+  id: string;
+  send(msg: unknown): void;
+  close(): void;
+  onMessage: (msg: any) => void;
+  onClose: () => void;
+}
+export type Status = 'starting' | 'online' | 'offline' | 'error';
+
+export const PEER_PREFIX = 'thornwick-ll-';
+
+/** Broker settings: build-time env vars, overridable per device (`?peer=host:port/path` once). */
+export function peerOptions(): PeerOptions {
+  const q = new URLSearchParams(location.search).get('peer');
+  if (q !== null) store.set('peer', q);
+  const o = store.get<string>('peer', '') || (import.meta.env.VITE_PEER_SERVER as string | undefined) || '';
+  const opts: PeerOptions = { debug: 0 };
+  if (o) {
+    const m = o.match(/^(?:(https?):\/\/)?([^:/]+)(?::(\d+))?(\/.*)?$/);
+    if (m) {
+      opts.host = m[2];
+      opts.port = m[3] ? +m[3] : (m[1] === 'http' ? 80 : 443);
+      opts.path = m[4] || '/';
+      opts.secure = m[1] ? m[1] === 'https' : !/^(localhost|127\.|192\.168\.|10\.)/.test(m[2]);
+    }
+  }
+  const ice = import.meta.env.VITE_ICE_SERVERS as string | undefined;
+  if (ice) { try { opts.config = { iceServers: JSON.parse(ice) }; } catch { /* ignore bad JSON */ } }
+  return opts;
+}
+
+const wrapPeer = (c: DataConnection): Link => {
+  const l: Link = { id: c.peer, send: m => { if (c.open) c.send(m); }, close: () => c.close(), onMessage: () => {}, onClose: () => {} };
+  c.on('data', d => l.onMessage(d));
+  c.on('close', () => l.onClose());
+  c.on('error', () => l.onClose());
+  return l;
+};
+
+/* ---------------- host side ---------------- */
+
+export class HostNet {
+  private peer: Peer | null = null;
+  private bc: BroadcastChannel | null = null;
+  private bcLinks = new Map<string, Link>();
+  private retry = 0 as unknown as ReturnType<typeof setTimeout>;
+  private stopped = false;
+  status: Status = 'starting';
+  detail = '';
+  constructor(private room: string, private onLink: (l: Link) => void, private onStatus: (s: Status, detail: string) => void) {}
+
+  start() {
+    this.stopped = false;
+    this.startBc();
+    this.startPeer();
+  }
+  stop() {
+    this.stopped = true; clearTimeout(this.retry);
+    this.peer?.destroy(); this.peer = null;
+    this.bcLinks.forEach(l => l.onClose()); this.bcLinks.clear();
+    this.bc?.close(); this.bc = null;
+  }
+  private set(s: Status, d = '') { this.status = s; this.detail = d; this.onStatus(s, d); }
+
+  private startBc() {
+    if (!('BroadcastChannel' in window)) return;
+    const bc = this.bc = new BroadcastChannel('ll-' + this.room);
+    bc.onmessage = e => {
+      const { from, to, kind, msg } = e.data || {};
+      if (to !== 'host' || !from) return;
+      if (kind === 'open') {
+        this.bcLinks.get(from)?.onClose();
+        const l: Link = { id: from, send: m => bc.postMessage({ from: 'host', to: from, kind: 'msg', msg: m }), close: () => { bc.postMessage({ from: 'host', to: from, kind: 'close' }); this.bcLinks.delete(from); }, onMessage: () => {}, onClose: () => {} };
+        this.bcLinks.set(from, l);
+        bc.postMessage({ from: 'host', to: from, kind: 'ack' });
+        this.onLink(l);
+      } else if (kind === 'msg') this.bcLinks.get(from)?.onMessage(msg);
+      else if (kind === 'close') { const l = this.bcLinks.get(from); this.bcLinks.delete(from); l?.onClose(); }
+    };
+  }
+
+  private startPeer() {
+    if (this.stopped) return;
+    this.set('starting', 'Opening the table…');
+    let peer: Peer;
+    try { peer = new Peer(PEER_PREFIX + this.room, peerOptions()); } catch (e) { this.set('error', String(e)); return; }
+    this.peer = peer;
+    peer.on('open', () => this.set('online', 'Players can join'));
+    peer.on('connection', c => {
+      c.on('open', () => this.onLink(wrapPeer(c)));
+    });
+    peer.on('disconnected', () => {
+      if (this.stopped || peer.destroyed) return;
+      this.set('offline', 'Lost the broker, reconnecting…');
+      setTimeout(() => { if (!peer.destroyed) peer.reconnect(); }, 1500);
+    });
+    peer.on('error', (err: any) => {
+      const type = err?.type || '';
+      if (type === 'unavailable-id') {
+        // Usually our own previous tab still holds the code for a few seconds after a reload.
+        this.set('offline', 'Waiting for the room code to free up…');
+        peer.destroy(); this.retry = setTimeout(() => this.startPeer(), 4000);
+      } else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(type)) {
+        this.set('offline', 'Can\'t reach the internet broker. Same-device windows still work.');
+        peer.destroy(); this.retry = setTimeout(() => this.startPeer(), 6000);
+      } else if (type === 'browser-incompatible') {
+        this.set('error', 'This browser can\'t host a table.');
+      }
+    });
+  }
+}
+
+/* ---------------- client side ---------------- */
+
+/** Connect to the DM's device. Tries the same browser first, then WebRTC. Resolves with a Link or rejects. */
+export async function connectToHost(room: string): Promise<{ link: Link; via: 'local' | 'peer'; peer?: Peer }> {
+  const local = await tryBc(room);
+  if (local) return { link: local, via: 'local' };
+  return new Promise((resolve, reject) => {
+    const peer = new Peer(PEER_PREFIX + room + '-' + uid(8), peerOptions());
+    let done = false;
+    const fail = (why: string) => { if (done) return; done = true; peer.destroy(); reject(new Error(why)); };
+    const timer = setTimeout(() => fail('timeout'), 15000);
+    peer.on('error', (err: any) => fail(err?.type === 'peer-unavailable' ? 'no-host' : (err?.type || 'error')));
+    peer.on('open', () => {
+      const c = peer.connect(PEER_PREFIX + room, { reliable: true, serialization: 'json' });
+      c.on('open', () => {
+        if (done) return; done = true; clearTimeout(timer);
+        const l = wrapPeer(c);
+        const close = l.close; l.close = () => { close(); peer.destroy(); };
+        resolve({ link: l, via: 'peer', peer });
+      });
+      c.on('error', () => fail('error'));
+    });
+  });
+}
+
+function tryBc(room: string): Promise<Link | null> {
+  if (!('BroadcastChannel' in window)) return Promise.resolve(null);
+  return new Promise(resolve => {
+    const me = uid(10);
+    const bc = new BroadcastChannel('ll-' + room);
+    let link: Link | null = null;
+    const t = setTimeout(() => { if (!link) { bc.close(); resolve(null); } }, 400);
+    bc.onmessage = e => {
+      const { from, to, kind, msg } = e.data || {};
+      if (from !== 'host' || to !== me) return;
+      if (kind === 'ack' && !link) {
+        clearTimeout(t);
+        link = { id: 'host', send: m => bc.postMessage({ from: me, to: 'host', kind: 'msg', msg: m }), close: () => { try { bc.postMessage({ from: me, to: 'host', kind: 'close' }); } catch { /* closed */ } bc.close(); }, onMessage: () => {}, onClose: () => {} };
+        resolve(link);
+      } else if (kind === 'msg') link?.onMessage(msg);
+      else if (kind === 'close') { link?.onClose(); bc.close(); }
+    };
+    bc.postMessage({ from: me, to: 'host', kind: 'open' });
+    addEventListener('pagehide', () => { if (link) link.close(); }, { once: true });
+  });
+}

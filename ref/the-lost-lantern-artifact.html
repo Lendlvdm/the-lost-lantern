@@ -1,0 +1,1482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Lost Lantern</title>
+<meta name="claude:search" content="A player handbook for a fantasy tabletop role-playing one-shot called The Lost Lantern. Players pick from twelve ready-made heroes, follow an illustrated map whose fog clears act by act, meet the characters of the story, read their quest items and roll dice in a built-in dice roller, with a menu of sections down the left side, editable character sheets, a live shared table where the DM and players see the same map, party hit points and dice rolls, a notepad and a hidden step-by-step guide for the Dungeon Master, plus a class handbook with character sheets, spells, weapons and level 1 to 20 tables. It looks like a lantern-lit storybook map at night, in deep forest green and gold.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Alegreya+Sans:wght@400;500;700&display=swap">
+<style>
+/* VOICE occasion: a fairy-tale night adventure for new players, warm and a little spooky
+   IDEA a storybook map unrolled by lantern light, fog lifting as the party walks on
+   PICTURE a night scene of Thornwick under its lantern; then a big map where the mist clears act by act
+   COLOUR deep fen green ground, mist grey-green, lantern gold accent, ember orange for danger
+   TYPE IM Fell English for titles, Alegreya Sans for text
+   LAYOUT full-bleed scene with title in the sky; map full width with a legend panel; cards and tools below; one column on phones */
+:root{color-scheme:dark;--bg:#0e1d1a;--panel:#15291f;--line:#2c4a3f;--ink:#eef2ea;--dim:#b3c2ba;--mist:#cfd8d4;--gold:#ffc94a;--ember:#ff8a3d}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"IM Fell English",Georgia,serif;font-weight:400;line-height:1.05;letter-spacing:-.01em;text-wrap:balance;margin:0}
+h2{font-size:clamp(32px,4.5vw,46px);color:var(--gold)}
+h3{font-size:24px}
+p{margin:0 0 12px}
+.band{padding:clamp(32px,5vw,64px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.lede{color:var(--dim);max-width:62ch;margin-top:10px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.nav{position:fixed;left:0;top:0;bottom:0;width:224px;background:#0a1613;border-right:1px solid var(--line);display:flex;flex-direction:column;padding:22px 14px;z-index:10}
+.brand{display:flex;align-items:center;gap:10px;padding:0 8px 20px;border-bottom:1px solid var(--line);margin-bottom:14px;text-decoration:none;color:var(--gold);font:24px/1.05 "IM Fell English",Georgia,serif}
+.brand svg{flex:none;width:34px;height:42px}
+.nav ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.nav a.lnk{display:flex;align-items:center;gap:12px;min-height:46px;padding:0 12px;border-radius:10px;color:var(--dim);text-decoration:none;font-weight:500;white-space:nowrap}
+.nav a.lnk svg{flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nav a.lnk:hover{background:#13261f;color:var(--ink)}
+.nav a.lnk.on{background:#1b3329;color:var(--gold)}
+.nav a:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
+.where{margin-top:auto;background:#13261f;border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:14px;color:var(--dim)}
+.where b{display:block;color:var(--gold);font:20px/1.15 "IM Fell English",Georgia,serif;margin-top:2px}
+.main{margin-left:224px}
+@media(max-width:900px){
+.nav{position:sticky;bottom:auto;width:auto;flex-direction:row;align-items:center;padding:6px 10px;border-right:0;border-bottom:1px solid var(--line);gap:6px}
+.brand{display:none}
+.nav ul{display:flex;overflow-x:auto;gap:2px;scrollbar-width:none}
+.nav a.lnk{min-height:44px;padding:0 10px;gap:8px;font-size:15px}
+.nav a.lnk svg{width:18px;height:18px}
+.where{margin:0 0 0 auto;flex:none;padding:6px 10px;font-size:12px}
+.where b{font-size:16px}
+.main{margin-left:0}
+html{scroll-padding-top:68px}
+}
+@media(max-width:560px){.where{display:none}}
+</style>
+<nav class="nav" aria-label="Sections">
+  <a class="brand" href="#top"><svg viewBox="0 0 34 42" aria-hidden="true"><circle cx="17" cy="24" r="17" fill="url(#glowM)"/><path d="M11 6 q6 -8 12 0" fill="none" stroke="#c9973a" stroke-width="2.5"/><rect x="7" y="10" width="20" height="26" rx="3" fill="#c9973a"/><rect x="11" y="14" width="12" height="18" rx="2" fill="#ffe08a"/><path d="M17 18 q4 5 0 11 q-4 -6 0 -11z" fill="#fff6c8"/></svg>The Lost Lantern</a>
+  <ul>
+    <li><a class="lnk" href="#top"><svg viewBox="0 0 24 24"><path d="M12 3c3 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-5 3-7 1 2 2 3 3 3 0-3-1-5 0-7z"/></svg>The story</a></li>
+    <li><a class="lnk" href="#table"><svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M2 20c.5-4 3-6 6-6s5.5 2 6 6M12 15c1-1 2.5-1 4-1 3 0 5.5 2 6 6"/></svg>The table</a></li>
+    <li><a class="lnk" href="#heroes"><svg viewBox="0 0 24 24"><path d="M12 2l2.6 6.2 6.4.5-4.9 4.2 1.5 6.4L12 16l-5.6 3.3 1.5-6.4L3 8.7l6.4-.5z"/></svg>Choose your hero</a></li>
+    <li><a class="lnk" href="#classes"><svg viewBox="0 0 24 24"><path d="M4 4h7a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4z"/><path d="M20 4h-5a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h5z"/></svg>Class handbook</a></li>
+    <li><a class="lnk" href="#map"><svg viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>The map</a></li>
+    <li><a class="lnk" href="#gear"><svg viewBox="0 0 24 24"><path d="M12 2l6 8-3 12-7-2-3-10z"/><path d="M12 2l1 10-8-2M13 12l2 10"/></svg>What you carry</a></li>
+    <li><a class="lnk" href="#faces"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="5"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/></svg>Faces in the mist</a></li>
+    <li><a class="lnk" href="#towerSec"><svg viewBox="0 0 24 24"><path d="M7 21l1-14h8l1 14z"/><path d="M6 7l6-5 6 5"/><path d="M11 21v-4h2v4M11 11h2"/></svg>The tower</a></li>
+    <li><a class="lnk" href="#dice"><svg viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 2l4 8H8zM3 7l5 3M21 7l-5 3M8 10l4 7 4-7M12 17v5"/></svg>Roll the dice</a></li>
+    <li><a class="lnk" href="#dm"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>DM guide</a></li>
+  </ul>
+  <div class="where">The party is at<b id="navAct">Act I</b></div>
+</nav>
+<style>
+.ntab{position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:30;min-height:120px;width:44px;border:1px solid var(--gold);border-right:0;border-radius:12px 0 0 12px;background:#0a1613;color:var(--gold);font-weight:700;writing-mode:vertical-rl;letter-spacing:.02em;display:flex;align-items:center;justify-content:center;gap:8px}
+.ntab svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;transform:rotate(90deg)}
+.npad{position:fixed;right:0;top:0;bottom:0;width:min(360px,92vw);z-index:40;background:#efe2bd;color:#2a2112;box-shadow:-8px 0 30px rgba(0,0,0,.45);display:flex;flex-direction:column;transform:translateX(105%);transition:transform .3s ease}
+.npad.open{transform:none}
+.nhead{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 16px 10px;border-bottom:2px solid #c9b179}
+.nhead h2{color:#5a3d0e;font-size:30px}
+.nx{min-width:44px;min-height:44px;border:0;background:transparent;font-size:28px;color:#5a3d0e;line-height:1}
+.npad textarea{flex:1;margin:12px 16px;border:0;resize:none;background:repeating-linear-gradient(#efe2bd 0 31px,#d6c493 31px 32px);font:18px/32px "Alegreya Sans",sans-serif;color:#2a2112;padding:0 4px}
+.npad textarea:focus-visible{outline:2px solid #a3713a}
+.nfoot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px 16px;border-top:2px solid #c9b179}
+.nfoot button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid #a3713a;background:#f7eed2;color:#5a3d0e;font-weight:700}
+.nfoot span{font-size:13px;color:#6b5a38;margin-left:auto}
+@media(min-width:1300px){body.notes-open .main{margin-right:360px}}
+</style>
+<button class="ntab" id="ntab" aria-expanded="false" aria-controls="npad"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>Notes</button>
+<aside class="npad" id="npad" aria-label="Notepad" aria-hidden="true">
+  <div class="nhead"><h2>Notepad</h2><button class="nx" id="nclose" aria-label="Close notepad">&times;</button></div>
+  <label for="notes" style="position:absolute;left:-9999px">Your notes</label>
+  <textarea id="notes" placeholder="Names, clues, loot, who owes who gold..."></textarea>
+  <div class="nfoot"><button id="ncopy">Copy</button><button id="nclear">Clear</button><span id="nstat">Saved in this browser</span></div>
+</aside>
+<div class="main">
+
+<style>
+.hero{position:relative;height:clamp(420px,68vh,600px);overflow:hidden;background:#0b1714}
+.hero svg{position:absolute;inset:0;width:100%;height:100%}
+.hero .t{position:absolute;left:max(5vw,16px);top:clamp(24px,6vw,64px);max-width:min(520px,90vw)}
+.hero h1{font-size:clamp(48px,8vw,88px);color:var(--gold);text-shadow:0 2px 24px rgba(0,0,0,.6)}
+.hero p{font-size:clamp(17px,2vw,20px);margin-top:14px;color:var(--ink);text-shadow:0 1px 10px #000}
+.drift{animation:drift 26s ease-in-out infinite alternate}
+@keyframes drift{from{transform:translateX(0)}to{transform:translateX(-180px)}}
+</style>
+<header class="hero" id="top">
+  <svg viewBox="0 0 1200 560" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#08130f"/><stop offset="1" stop-color="#1e3b33"/></linearGradient>
+      <radialGradient id="glow"><stop offset="0" stop-color="#ffd76a" stop-opacity=".75"/><stop offset=".35" stop-color="#ffb43a" stop-opacity=".25"/><stop offset="1" stop-color="#ffb43a" stop-opacity="0"/></radialGradient>
+      <radialGradient id="mistH"><stop offset="0" stop-color="#cfd8d4" stop-opacity=".42"/><stop offset="1" stop-color="#cfd8d4" stop-opacity="0"/></radialGradient>
+      <radialGradient id="moonH"><stop offset="0" stop-color="#f6efcf" stop-opacity=".35"/><stop offset="1" stop-color="#f6efcf" stop-opacity="0"/></radialGradient>
+    </defs>
+    <rect width="1200" height="560" fill="url(#sky)"/>
+    <g id="stars" fill="#f6efcf"></g>
+    <circle cx="1010" cy="110" r="120" fill="url(#moonH)"/>
+    <circle cx="1010" cy="110" r="38" fill="#f3ecd0"/>
+    <circle cx="996" cy="100" r="8" fill="#ddd3ae"/><circle cx="1022" cy="124" r="5" fill="#ddd3ae"/>
+    <path d="M0 330 Q200 270 420 310 T840 290 T1200 300 V560 H0Z" fill="#14302a"/>
+    <g id="farTrees" fill="#1c3d34"></g>
+    <path d="M0 420 Q300 390 600 410 T1200 405 V560 H0Z" fill="#102520"/>
+    <circle cx="600" cy="330" r="260" fill="url(#glow)"/>
+    <g id="cots"></g>
+    <rect x="583" y="372" width="34" height="140" fill="#3b4a44"/><rect x="583" y="372" width="10" height="140" fill="#53635c"/>
+    <rect x="570" y="362" width="60" height="14" fill="#53635c"/>
+    <path d="M572 300 h56 l-8 -20 h-40z" fill="#8a6424"/>
+    <rect x="574" y="300" width="52" height="62" rx="4" fill="#c9973a"/>
+    <rect x="582" y="306" width="36" height="50" rx="3" fill="#ffe08a"/>
+    <path d="M600 318 q10 14 0 30 q-10 -16 0 -30z" fill="#fff6c8"/>
+    <rect x="574" y="300" width="8" height="62" fill="#e7b75a"/>
+    <path d="M590 280 q10 -18 20 0" fill="none" stroke="#8a6424" stroke-width="5"/>
+    <path d="M0 500 Q600 470 1200 500 V560 H0Z" fill="#0b1a16"/>
+    <g class="drift">
+      <ellipse cx="140" cy="440" rx="260" ry="50" fill="url(#mistH)"/>
+      <ellipse cx="520" cy="470" rx="300" ry="44" fill="url(#mistH)"/>
+      <ellipse cx="960" cy="440" rx="300" ry="56" fill="url(#mistH)"/>
+      <ellipse cx="1320" cy="470" rx="260" ry="46" fill="url(#mistH)"/>
+      <ellipse cx="300" cy="360" rx="220" ry="34" fill="url(#mistH)"/>
+      <ellipse cx="1080" cy="350" rx="240" ry="36" fill="url(#mistH)"/>
+    </g>
+  </svg>
+  <div class="t">
+    <h1>The Lost Lantern</h1>
+    <p>For three hundred years, the Hearthlantern has kept the Grey Mist out of Thornwick. Tonight it was stolen. You are going to bring it home.</p>
+  </div>
+</header>
+
+<style>
+.mapgrid{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr);gap:24px;margin-top:24px;align-items:start}
+.map{position:relative;aspect-ratio:10/7;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#132a22}
+.map svg{position:absolute;inset:0;width:100%;height:100%}
+.lbl{position:absolute;transform:translate(-50%,-50%);font:500 14px/1.2 "Alegreya Sans",sans-serif;color:var(--ink);background:rgba(10,22,18,.78);padding:4px 9px;border-radius:20px;border:1px solid var(--line);white-space:nowrap;transition:opacity .8s}
+.lbl.off{opacity:0}
+.mz{transition:opacity 1.4s}
+.legend{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
+.acts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:14px 0 18px}
+.acts button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:#0f211b;font-weight:700}
+.acts button[aria-pressed=true]{background:var(--gold);color:#1b1607;border-color:var(--gold)}
+.legend .k{color:var(--gold);font-weight:700;font-size:15px}
+.legend h3{color:var(--ink);margin:4px 0 10px}
+.legend .note{font-size:14px;color:var(--dim);margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+@media(max-width:820px){.mapgrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.lbl{font-size:13px;padding:3px 7px}}
+</style>
+<style>
+.filt{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.filt button{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:#0f211b;font-weight:700}
+.filt button[aria-pressed=true]{background:var(--gold);color:#1b1607;border-color:var(--gold)}
+.heroes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(270px,100%),1fr));gap:16px;margin-top:20px}
+.hc{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.hc.taken{opacity:.55}
+.hc .top{display:grid;grid-template-columns:64px minmax(0,1fr);gap:14px;align-items:center;padding:16px;background:var(--c)}
+.hc .top svg{width:64px;height:64px;fill:none;stroke:#fff8e6;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;background:rgba(0,0,0,.22);border-radius:50%;padding:12px}
+.hc h3{font-size:24px;color:#fff8e6}
+.hc .cls{color:#fff8e6;opacity:.9;font-size:15px}
+.hc .body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:10px;flex:1}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;text-align:center}
+.stats div{background:#0f211b;border-radius:8px;padding:6px 4px;font-size:13px;color:var(--dim)}
+.stats b{display:block;font-size:18px;color:var(--ink);white-space:nowrap}
+.pill{display:inline-block;font-size:13px;font-weight:700;padding:2px 10px;border-radius:12px;background:#0f211b;color:var(--gold);margin-right:6px}
+.hc ul{margin:0;padding-left:18px;font-size:15px}
+.hc li{margin-bottom:4px}
+.hc .hook{font-size:15px;color:var(--dim);font-style:italic;margin:0}
+.claim{margin-top:auto;min-height:44px;border-radius:10px;border:1px solid var(--gold);background:transparent;color:var(--gold);font-weight:700}
+.hc.taken .claim{background:var(--gold);color:#1b1607}
+.hnote{font-size:14px;color:var(--dim);margin-top:16px}
+</style>
+<style>
+.tgrid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px;margin-top:20px;align-items:start}
+.tstat{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:14px;font-size:15px}
+.tstat span{background:#0f211b;border:1px solid var(--line);border-radius:20px;padding:6px 14px}
+#tRole{color:var(--dim);margin-top:10px}
+.tparty{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px}
+.pm{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:10px}
+.pm.me{border-color:var(--gold)}
+.pmh{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:10px;align-items:center}
+.pmh b{display:block;font:22px/1.1 "IM Fell English",serif}
+.pmh span{font-size:14px;color:var(--dim)}
+.pac{background:#0f211b;border-radius:8px;padding:4px 10px;font-weight:700;color:var(--ink)!important;white-space:nowrap}
+.dotl{width:12px;height:12px;border-radius:50%;background:#4a5a52;display:block}
+.dotl.on{background:#7fd36b;box-shadow:0 0 0 3px rgba(127,211,107,.25)}
+.pmed{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:15px}
+.pmed label{display:flex;align-items:center;gap:6px;font-weight:700}
+.pm input{font:16px "Alegreya Sans",sans-serif;color:var(--ink);background:#0b1a16;border:1px solid var(--line);border-radius:8px;padding:8px;min-height:44px}
+.pmed input{width:72px;text-align:center}
+.pmed button{min-width:44px;min-height:44px;border-radius:8px;border:1px solid var(--line);background:#13261f;font-weight:700}
+.pmc{display:grid;gap:4px;font-size:13px;color:var(--dim)}
+.pmro{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:15px;color:var(--dim)}
+.pmro b{color:var(--ink);font-size:18px}
+.tempty{color:var(--dim);font-size:15px;margin:0}
+.rolls{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.rolls li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:15px}
+.rolls li.tempty{display:block}
+.rt{font:30px/1 "IM Fell English",serif;color:var(--gold);text-align:center}
+.rolls span{font-weight:700}
+.rolls em{color:var(--ember);font-style:normal;font-weight:700}
+.thow{margin-top:20px;border:1px solid var(--line);border-radius:12px;padding:14px 16px;font-size:15px;color:var(--dim)}
+.thow b{color:var(--ink)}
+.acts button:disabled{opacity:.55;cursor:default}
+@media(max-width:820px){.tgrid{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="table">
+  <div class="wrap">
+    <h2>The table</h2>
+    <p class="lede">Play together: everyone who opens this page joins the same game. The DM's map moves for everybody, each player's hero and hit points show here live, and dice rolls appear for the whole table.</p>
+    <div class="tstat"><span id="tStatus">Playing on this device only</span><span id="tHere">Just you</span></div>
+    <p id="tRole">Open this page from Claude to join the shared table.</p>
+    <div class="tgrid">
+      <div><h3 style="margin-bottom:12px">The party</h3><div class="tparty" id="tParty"></div></div>
+      <div><h3 style="margin-bottom:12px">Table rolls</h3><ul class="rolls" id="tRolls" aria-live="polite"></ul></div>
+    </div>
+    <div class="thow"><b>How to invite your players:</b> share this page from its Share menu in Claude and give each player <b>Contributor</b> access, so they can claim a hero and update their hit points. Viewers can watch but not play. Everyone at the table can see each hero, their hit points and their rolls. Personal notes and the rest of each sheet stay on that player's device.</div>
+  </div>
+</section>
+
+<section class="band" id="heroes" style="background:#12251f">
+  <div class="wrap">
+    <h2>Choose your hero</h2>
+    <p class="lede">Twelve ready-to-play level 3 heroes, one for every class. Each already lives in or near Thornwick. Pick one, claim it, and copy the numbers onto your character sheet.</p>
+    <div class="filt" role="group" aria-label="Filter by difficulty">
+      <button data-f="all" aria-pressed="true">All 12</button><button data-f="Easy" aria-pressed="false">Easy to play</button><button data-f="Medium" aria-pressed="false">Medium</button><button data-f="Tricky" aria-pressed="false">Tricky</button>
+    </div>
+    <div class="heroes" id="heroGrid"></div>
+    <p class="hnote">Numbers use D&amp;D 5th Edition rules at level 3 with standard ability scores. Your DM can help fill in skills and equipment from the free Basic Rules. Tap Claim so nobody picks the same hero twice; tap again to release it.</p>
+  </div>
+</section>
+
+<style>
+.ctabs{display:flex;gap:6px;margin-top:22px;overflow-x:auto;border-bottom:1px solid var(--line);scrollbar-width:thin}
+.ctabs button{flex:none;min-height:46px;padding:0 16px;border:1px solid var(--line);border-bottom:0;border-radius:10px 10px 0 0;background:#0f211b;font-weight:700;color:var(--dim)}
+.ctabs button[aria-selected=true]{background:var(--panel);color:var(--gold)}
+.cpanel{background:var(--panel);border:1px solid var(--line);border-top:0;border-radius:0 0 14px 14px;padding:clamp(16px,3vw,28px)}
+.ch{display:grid;grid-template-columns:64px minmax(0,1fr);gap:16px;align-items:center;background:var(--c);border-radius:12px;padding:16px;margin-bottom:16px}
+.ch svg{width:64px;height:64px;fill:none;stroke:#fff8e6;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;background:rgba(0,0,0,.22);border-radius:50%;padding:12px}
+.ch h3{font-size:clamp(28px,3.6vw,36px);color:#fff8e6}
+.ch h3 span{font-size:.6em;opacity:.85}
+.ch p{margin:4px 0 0;color:#fff8e6;opacity:.9}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:10px;margin-bottom:20px}
+.facts div{background:#0f211b;border-radius:10px;padding:10px 12px;font-size:15px}
+.facts b{display:block;color:var(--gold);font-size:13px}
+.cols2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+.cpanel h4{font:700 15px "Alegreya Sans",sans-serif;color:var(--gold);margin:0 0 10px}
+.cpanel ul{margin:0 0 14px;padding-left:18px;font-size:15px}
+.cpanel li{margin-bottom:5px}
+.sheet p{font-size:15px}
+.abil{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-bottom:10px}
+.abil div{background:#e9e1c8;color:#2a2112;border-radius:10px;text-align:center;padding:6px 2px}
+.abil span{display:block;font-size:13px;font-weight:700}
+.abil b{display:block;font:26px/1.1 "IM Fell English",serif}
+.abil small{font-size:13px}
+.strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:14px;text-align:center}
+.strip div{background:#0f211b;border-radius:10px;padding:6px 2px;font-size:12px;color:var(--dim)}
+.strip b{display:block;font-size:19px;color:var(--ink);white-space:nowrap}
+.sl{font-size:15px}
+.lvh{margin-top:24px!important}
+.lv tr.now td{background:#2a3a1c}
+.spl{margin-top:16px;border:1px solid var(--line);border-radius:12px;padding:0 16px}
+.spl summary{min-height:48px;display:flex;align-items:center;cursor:pointer;font-weight:700;color:var(--gold)}
+.spl div{border-top:1px solid #22392f;padding:10px 0}
+.spl div b{color:var(--gold);font-size:14px}
+.spl div p{margin:2px 0 0;font-size:15px}
+@media(max-width:820px){.cols2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){.abil{grid-template-columns:repeat(3,minmax(0,1fr))}.strip{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.who{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px;margin-bottom:20px}
+.who p{font-size:16px;margin:0}
+.pers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pers div{background:#e9e1c8;color:#2a2112;border-radius:10px;padding:10px 12px;font-size:15px;line-height:1.35}
+.pers b{display:block;color:#7a2e1c;font-size:13px}
+.def{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.def div{background:#0f211b;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.4}
+.def b{display:block;color:var(--gold);font-size:13px}
+@media(max-width:820px){.who{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){.pers,.def{grid-template-columns:minmax(0,1fr)}}
+.trk{background:#0f211b;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px;display:grid;gap:12px}
+.hpbox{display:grid;gap:8px}
+.hpt{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
+.hpt label{font-weight:700;color:var(--gold)}
+.hpnum{display:flex;align-items:center;gap:6px;font:24px "IM Fell English",serif}
+.trk input{font:16px "Alegreya Sans",sans-serif;color:var(--ink);background:#0b1a16;border:1px solid var(--line);border-radius:8px;padding:8px;width:76px;min-height:44px}
+.hpnum input{font-size:22px;width:80px;text-align:center}
+.hpbar{height:12px;border-radius:6px;background:#3a1c14;overflow:hidden}
+.hpbar i{display:block;height:100%;background:linear-gradient(90deg,#7fa04a,#a9cf5e);transition:width .3s}
+.hpctl{display:flex;flex-wrap:wrap;gap:8px}
+.hpctl button,.rest button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:#13261f;font-weight:700}
+.hpctl .dmg{border-color:var(--ember);color:var(--ember)}
+.hpctl .heal{border-color:#7fa04a;color:#a9cf5e}
+.tmp{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15px}
+.mini{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.mini label{display:grid;gap:4px;font-size:13px;color:var(--dim)}
+.mini input{width:100%;text-align:center;font-size:18px}
+.abil input{width:100%;min-height:36px;padding:2px;text-align:center;font-size:16px;background:#fff8e6;color:#2a2112;border:1px solid #c9b179;border-radius:6px}
+.trow{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;font-size:15px}
+.trow small{color:var(--dim)}
+.pips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.pips em{font-style:normal;font-size:13px;color:var(--dim);margin-left:6px}
+.pip{width:30px;height:30px;border-radius:50%;border:2px solid var(--gold);background:var(--gold);padding:0}
+.pip.used{background:transparent;opacity:.6}
+.ds .pip{border-color:var(--mist);background:transparent}
+.ds .pip.used{background:var(--mist);opacity:1}
+.cond{display:grid;gap:4px;font-size:13px;color:var(--dim)}
+.cond input{width:100%}
+.rest{display:flex;flex-wrap:wrap;gap:8px}
+.rest .rs{margin-left:auto;color:var(--dim)}
+.saved{font-size:13px;color:var(--dim);margin:0}
+@media(max-width:480px){.mini{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.subs{background:#0f211b;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
+.subh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.subh h4{margin:0!important}
+.subh label{font-size:13px;color:var(--dim);display:flex;align-items:center;gap:8px}
+.subh input{width:64px;text-align:center}
+.subg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.sgrp{background:#0b1a16;border-radius:10px;padding:8px}
+.sab{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--line);padding:0 4px 6px;margin-bottom:4px}
+.sab b{color:var(--gold);font-size:15px}
+.sab span{font:20px "IM Fell English",serif}
+.srow{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;min-height:36px;padding:2px 4px;border:0;border-radius:6px;background:transparent;text-align:left;font-size:15px}
+.srow:hover{background:#13261f}
+.srow b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.dot{width:16px;height:16px;border-radius:50%;border:2px solid var(--dim);display:block}
+.dot.p1{background:var(--gold);border-color:var(--gold)}
+.dot.p2{background:var(--gold);border-color:var(--gold);box-shadow:0 0 0 3px #0b1a16,0 0 0 5px var(--gold)}
+.spass{display:grid;grid-template-columns:auto auto auto auto;justify-content:start;gap:6px 12px;align-items:baseline;margin-top:12px;font-size:14px;color:var(--dim)}
+.spass b{font-size:20px;color:var(--ink);margin-right:12px}
+@media(max-width:480px){.subg{grid-template-columns:minmax(0,1fr)}.spass{grid-template-columns:auto auto}}
+</style>
+<section class="band" id="classes">
+  <div class="wrap">
+    <h2>Class handbook</h2>
+    <p class="lede">Backstories, personalities, full character sheets, attacks, spells and everything each class unlocks from level 1 to 20 for eight classes, plus a list of every weapon. Based on the 2014 5th Edition rules (the free SRD 5.1); the 2024 rules change some details.</p>
+    <div class="ctabs" id="ctabs" role="tablist" aria-label="Classes"></div>
+    <div class="cpanel" id="cpanel" role="tabpanel"></div>
+  </div>
+</section>
+
+<section class="band" id="map">
+  <div class="wrap">
+    <h2>The road north</h2>
+    <p class="lede">The mist hides what you haven't reached yet. Your Dungeon Master will lift it as your party travels.</p>
+    <div class="mapgrid">
+      <div class="map" id="mapbox">
+        <svg viewBox="0 0 1000 700" aria-label="Map from Thornwick through the Mistwood to the Hollow Fen">
+          <defs>
+            <radialGradient id="mistM"><stop offset="0" stop-color="#cfd8d4" stop-opacity=".97"/><stop offset=".65" stop-color="#b9c4bf" stop-opacity=".85"/><stop offset="1" stop-color="#b9c4bf" stop-opacity="0"/></radialGradient>
+            <radialGradient id="glowM"><stop offset="0" stop-color="#ffd76a" stop-opacity=".8"/><stop offset="1" stop-color="#ffb43a" stop-opacity="0"/></radialGradient>
+            <linearGradient id="land" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c3a35"/><stop offset="1" stop-color="#21402f"/></linearGradient>
+          </defs>
+          <rect width="1000" height="700" fill="url(#land)"/>
+          <g id="fen"></g>
+          <path d="M1000 60 C860 160 900 300 780 380 S700 560 820 700" fill="none" stroke="#3f6f78" stroke-width="16" stroke-linecap="round"/>
+          <path d="M1000 60 C860 160 900 300 780 380 S700 560 820 700" fill="none" stroke="#6aa0a6" stroke-width="4" stroke-linecap="round" opacity=".6"/>
+          <g id="trees"></g>
+          <path id="road" d="M500 590 C420 545 370 470 430 425 S610 350 565 290 S420 210 478 138" fill="none" stroke="#5a4a2e" stroke-width="10" stroke-linecap="round"/>
+          <path id="trail" d="M500 590 C420 545 370 470 430 425 S610 350 565 290 S420 210 478 138" fill="none" stroke="#ffc94a" stroke-width="4" stroke-dasharray="1 0" stroke-linecap="round"/>
+          <g id="town"></g>
+          <g id="tower">
+            <ellipse cx="480" cy="128" rx="38" ry="10" fill="#0c1a16" opacity=".6"/>
+            <path d="M462 128 L468 60 L492 58 L500 128Z" fill="#4b5752"/><path d="M462 128 L468 60 L476 59 L472 128Z" fill="#66756f"/>
+            <path d="M460 62 L480 30 L500 60Z" fill="#2c2438"/>
+            <rect x="476" y="68" width="8" height="11" rx="2" fill="#ffc94a"/>
+          </g>
+          <g id="cloud"></g>
+          <circle id="tokGlow" r="46" fill="url(#glowM)"/>
+          <g id="tok"><circle r="13" fill="#ffc94a" stroke="#1b1607" stroke-width="3"/><path d="M0 -6 q5 6 0 12 q-5 -6 0 -12z" fill="#1b1607"/></g>
+          <g transform="translate(905 615)" fill="none" stroke="#ffc94a" stroke-width="2" opacity=".8">
+            <circle r="34"/><path d="M0 -44 L7 0 L0 44 L-7 0Z" fill="#ffc94a" fill-opacity=".25"/><path d="M-44 0 L0 7 L44 0 L0 -7Z"/>
+          </g>
+          <text x="905" y="560" text-anchor="middle" fill="#ffc94a" font-family="IM Fell English, serif" font-size="24">N</text>
+        </svg>
+        <div id="lbls"></div>
+      </div>
+      <aside class="legend" aria-live="polite">
+        <div class="k">Where the party is</div>
+        <div class="acts" role="group" aria-label="Choose the act">
+          <button data-a="1" aria-pressed="false">I</button><button data-a="2" aria-pressed="false">II</button><button data-a="3" aria-pressed="false">III</button><button data-a="4" aria-pressed="false">IV</button><button data-a="5" aria-pressed="false" aria-label="Dawn">&#9728;</button>
+        </div>
+        <h3 id="actName">Act I: The light goes out</h3>
+        <p id="actText"></p>
+        <p class="note">DM: tap an act to move the party and clear the mist. The page remembers where you stopped.</p>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<style>
+.gear{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:24px;margin-top:24px}
+.item{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px;display:grid;grid-template-columns:120px minmax(0,1fr);gap:18px;align-items:center}
+.item svg{width:120px;height:120px}
+.item .k{color:var(--gold);font-weight:700;font-size:15px}
+.scroll{background:linear-gradient(#efe2bd,#e2d09f);color:#2a2112;border-radius:6px;padding:26px 30px;position:relative;box-shadow:0 0 0 6px #c9b179 inset}
+.scroll h3{color:#5a3d0e;margin-bottom:12px}
+.scroll blockquote{margin:0;font:italic 22px/1.45 "IM Fell English",Georgia,serif}
+.scroll .k{font-size:14px;color:#5b4a2a;margin-top:14px}
+@media(max-width:820px){.gear{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){.item{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" style="background:#12251f" id="gear">
+  <div class="wrap">
+    <h2>What you carry</h2>
+    <p class="lede">Old Bram gives you these before you leave Thornwick.</p>
+    <div class="gear">
+      <div class="item">
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+          <circle cx="60" cy="60" r="56" fill="url(#glowM)"/>
+          <path d="M60 14 L86 52 L70 104 L40 96 L32 48Z" fill="#ffb43a"/>
+          <path d="M60 14 L86 52 L62 60Z" fill="#ffe08a"/><path d="M60 14 L62 60 L32 48Z" fill="#ffd05a"/>
+          <path d="M62 60 L70 104 L40 96Z" fill="#e08a2a"/>
+        </svg>
+        <div><div class="k">Wondrous item</div><h3>Ember Shard</h3><p>A chip of the Hearthlantern's glass. It glows like a torch, and the Grey Mist can't hurt or confuse anyone within 10 feet of it. Don't drop it.</p></div>
+      </div>
+      <div class="scroll">
+        <h3>The Keeper's Hymn</h3>
+        <blockquote>Little flame, remember the hands that tended you.<br>Burn, and we will keep you.<br>Burn, and you will keep us.</blockquote>
+        <p class="k">Bram says: "Sing it beside the lantern if ever its flame grows weak."</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+.faces{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:16px;margin-top:24px}
+.face{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.face svg{display:block;width:100%;height:auto;background:#1a3229}
+.face div{padding:14px 16px 18px}
+.face h3{font-size:22px;margin-bottom:6px}
+.face p{font-size:15px;color:var(--dim);margin:0}
+.face.locked svg>*:not(.sil){opacity:0}
+.face.locked h3::after{content:" (not met yet)";font:14px "Alegreya Sans",sans-serif;color:var(--dim)}
+.face.locked p{visibility:hidden}
+.sil{display:none}
+.face.locked .sil{display:inline}
+</style>
+<section class="band" id="faces">
+  <div class="wrap">
+    <h2>Faces in the mist</h2>
+    <p class="lede">People and creatures you'll meet. More appear as your journey goes on.</p>
+    <div class="faces">
+      <article class="face" data-at="1">
+        <svg viewBox="0 0 200 150" aria-hidden="true"><circle class="sil" cx="100" cy="80" r="40" fill="#2c4a3f"/><circle cx="100" cy="70" r="34" fill="#e2b58f"/><path d="M68 78 q32 70 64 0 q-8 18 -32 20 q-24 -2 -32 -20z" fill="#eceae2"/><circle cx="88" cy="66" r="4" fill="#2a2112"/><circle cx="112" cy="66" r="4" fill="#2a2112"/><path d="M72 48 q28 -26 56 0" fill="#b9b6ac"/><circle cx="160" cy="108" r="24" fill="url(#glowM)"/><rect x="150" y="96" width="20" height="24" rx="3" fill="#c9973a"/></svg>
+        <div><h3>Old Bram</h3><p>Thornwick's lantern-keeper for forty years. Gentle, slow to speak, and hiding something that makes him sad.</p></div>
+      </article>
+      <article class="face" data-at="1">
+        <svg viewBox="0 0 200 150" aria-hidden="true"><circle class="sil" cx="100" cy="80" r="40" fill="#2c4a3f"/><path d="M60 62 L22 40 L66 82Z M140 62 L178 40 L134 82Z" fill="#7fa04a"/><circle cx="100" cy="80" r="40" fill="#8fb456"/><circle cx="86" cy="74" r="8" fill="#fff6c8"/><circle cx="114" cy="74" r="8" fill="#fff6c8"/><circle cx="87" cy="75" r="4" fill="#1b1607"/><circle cx="113" cy="75" r="4" fill="#1b1607"/><path d="M84 100 q16 10 32 0" stroke="#1b1607" stroke-width="3" fill="none"/><path d="M96 102 v6 M106 102 v6" stroke="#fff" stroke-width="3"/></svg>
+        <div><h3>Snik</h3><p>A young goblin who stole a pie and got caught. Snik talks about Snik a lot. Snik saw something.</p></div>
+      </article>
+      <article class="face" data-at="2">
+        <svg viewBox="0 0 200 150" aria-hidden="true"><circle class="sil" cx="100" cy="80" r="40" fill="#2c4a3f"/><path d="M62 70 L66 22 L92 56Z" fill="#d9661f"/><path d="M138 70 L134 22 L108 56Z" fill="#f4efe4"/><path d="M58 64 Q100 40 142 64 L100 128Z" fill="#e2762a"/><path d="M76 92 L100 128 L124 92 Q100 104 76 92Z" fill="#f4efe4"/><circle cx="100" cy="126" r="6" fill="#1b1607"/><circle cx="84" cy="76" r="5" fill="#1b1607"/><circle cx="116" cy="76" r="5" fill="#1b1607"/></svg>
+        <div><h3>Pip</h3><p>A talking fox with one white ear. Wants news first, cheese second. Knows the forest paths.</p></div>
+      </article>
+      <article class="face" data-at="3">
+        <svg viewBox="0 0 200 150" aria-hidden="true"><circle class="sil" cx="100" cy="80" r="40" fill="#2c4a3f"/><path d="M60 112 Q70 50 116 52 Q150 56 146 98 Q120 124 60 112Z" fill="#241f30"/><circle cx="128" cy="58" r="24" fill="#2c2438"/><path d="M150 56 L180 64 L150 70Z" fill="#4a4458"/><circle cx="134" cy="54" r="5" fill="#ffc94a"/><path d="M70 104 L36 128 L84 112Z" fill="#1a1624"/></svg>
+        <div><h3>Cinder</h3><p>A black raven that always seems to be watching. It looks hungry, and a little lonely.</p></div>
+      </article>
+      <article class="face" data-at="4">
+        <svg viewBox="0 0 200 150" aria-hidden="true"><circle class="sil" cx="100" cy="80" r="40" fill="#2c4a3f"/><path d="M50 150 Q60 70 100 64 Q140 70 150 150Z" fill="#1c1826"/><path d="M50 150 L40 120 L60 128 L54 104 L74 112 Z M150 150 L160 120 L140 128 L146 104 L126 112Z" fill="#2c2438"/><circle cx="100" cy="56" r="26" fill="#d9b49a"/><path d="M72 56 Q74 20 100 24 Q126 20 128 56 Q118 36 100 38 Q82 36 72 56Z" fill="#3a2a22"/><circle cx="91" cy="58" r="3" fill="#1b1607"/><circle cx="109" cy="58" r="3" fill="#1b1607"/></svg>
+        <div><h3>Morwen Vell</h3><p>The woman in the black feather cloak. Bram's apprentice, once. She took the lantern. Nobody knows why.</p></div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<style>
+.towergrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:28px;margin-top:24px;align-items:center}
+.tw{position:relative;max-width:360px;width:100%;margin:0 auto;aspect-ratio:4/5}
+.tw svg{position:absolute;inset:0;width:100%;height:100%}
+.floors{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.floors li{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:center}
+.floors b{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#0f211b;color:var(--gold);font:22px "IM Fell English",serif}
+.floors span{color:var(--dim);font-size:15px;display:block}
+#towerFog{transition:opacity 1.4s}
+.locked-t .floors li{opacity:.35}
+.tmsg{color:var(--gold);font-weight:700;margin-top:12px}
+@media(max-width:760px){.towergrid{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" style="background:#12251f" id="towerSec">
+  <div class="wrap">
+    <h2>The crooked tower</h2>
+    <p class="lede">What Pip remembers of the tower in the Hollow Fen. The mist will clear once you arrive.</p>
+    <div class="towergrid">
+      <div class="tw">
+        <svg viewBox="0 0 320 400" aria-label="Cut-away drawing of a crooked four-floor tower">
+          <rect width="320" height="400" fill="#152c25" rx="12"/>
+          <ellipse cx="160" cy="372" rx="140" ry="18" fill="#1f4a46"/>
+          <path d="M80 370 L96 60 L232 54 L246 370Z" fill="#4b5752"/>
+          <path d="M80 370 L96 60 L112 59 L100 370Z" fill="#66756f"/>
+          <path d="M84 60 L164 6 L244 54Z" fill="#2c2438"/>
+          <g stroke="#2a3330" stroke-width="5"><path d="M88 290 H242"/><path d="M92 210 H238"/><path d="M95 130 H235"/></g>
+          <rect x="140" y="320" width="40" height="50" rx="20" fill="#2a2112"/>
+          <path d="M120 300 h20 v28 h-20z" fill="#8a96a0"/><circle cx="130" cy="296" r="8" fill="#8a96a0"/>
+          <rect x="118" y="240" width="30" height="20" fill="#7a5a32"/><rect x="190" y="230" width="24" height="34" fill="#a3713a"/>
+          <path d="M120 200 L220 140" stroke="#7a5a32" stroke-width="10"/>
+          <path d="M196 152 q10 -12 22 -6 l10 4 l-10 4 q-12 6 -22 -2z" fill="#1a1624"/>
+          <circle cx="160" cy="96" r="44" fill="url(#glowM)"/>
+          <rect x="146" y="80" width="28" height="40" rx="4" fill="#c9973a"/><rect x="151" y="86" width="18" height="28" rx="3" fill="#ffe08a"/>
+          <rect x="196" y="160" width="16" height="22" rx="3" fill="#ffc94a"/>
+          <g id="towerFog"><rect width="320" height="400" rx="12" fill="#b9c4bf" opacity=".92"/><ellipse cx="160" cy="200" rx="200" ry="160" fill="url(#mistM)"/></g>
+        </svg>
+      </div>
+      <div id="tFloors">
+        <ol class="floors">
+          <li><b>4</b><div>The top room<span>A golden light glows behind the door.</span></div></li>
+          <li><b>3</b><div>The winding stairs<span>Something with feathers keeps watch here.</span></div></li>
+          <li><b>2</b><div>The living rooms<span>A kitchen, hanging herbs and books. Someone lives here alone.</span></div></li>
+          <li><b>1</b><div>The front door<span>Something made of metal stands guard. The old walls have good handholds, though.</span></div></li>
+        </ol>
+        <p class="tmsg" id="tMsg"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+.dice{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:24px;align-items:stretch}
+.roller{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px}
+.dz{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.dz button,.md button{min-height:44px;min-width:56px;border-radius:10px;border:1px solid var(--line);background:#0f211b;font-weight:700}
+.dz button[aria-pressed=true],.md button[aria-pressed=true]{background:var(--gold);color:#1b1607;border-color:var(--gold)}
+.row{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-bottom:16px}
+.row label{font-weight:700}
+.row input{width:90px;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0b1a16;color:var(--ink)}
+.md{display:flex;flex-wrap:wrap;gap:8px}
+.go{width:100%;min-height:56px;border:0;border-radius:12px;background:var(--ember);color:#1b0d03;font:700 20px "Alegreya Sans",sans-serif}
+.res{display:grid;place-items:center;text-align:center;background:#0b1a16;border:1px solid var(--line);border-radius:14px;padding:22px}
+.big{font:clamp(64px,12vw,112px)/1 "IM Fell English",serif;color:var(--gold)}
+.how{color:var(--dim);font-size:15px;margin-top:8px;min-height:1.5em}
+.flair{font-weight:700;color:var(--ember);min-height:1.5em}
+.ladder{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px;width:100%}
+.ladder div{border:1px solid var(--line);border-radius:10px;padding:8px 6px;font-size:14px}
+.ladder b{display:block;font-size:20px}
+.ladder .hit{background:#2f4f22;border-color:#7fa04a}
+.rules{margin-top:22px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:16px}
+.rules div{border-top:2px solid var(--gold);padding-top:10px}
+.rules h3{font-size:21px;margin-bottom:6px}
+.rules p{font-size:15px;color:var(--dim)}
+@keyframes pop{from{transform:scale(.6) rotate(-20deg);opacity:.2}to{transform:none;opacity:1}}
+.big.pop{animation:pop .35s ease-out}
+@media(max-width:760px){.dice{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="dice">
+  <div class="wrap">
+    <h2>Roll the dice</h2>
+    <p class="lede">New to D&amp;D? When your hero tries something risky, roll a d20, add your bonus, and try to reach the number the DM has in mind.</p>
+    <div class="dice">
+      <div class="roller">
+        <div class="dz" role="group" aria-label="Die"></div>
+        <div class="row"><label for="mod">Bonus</label><input id="mod" type="number" inputmode="numeric" value="3" min="-5" max="15"></div>
+        <div class="row"><div class="md" role="group" aria-label="Roll mode">
+          <button data-m="n" aria-pressed="true">Normal</button><button data-m="a" aria-pressed="false">Advantage</button><button data-m="d" aria-pressed="false">Disadvantage</button>
+        </div></div>
+        <button class="go" id="go">Roll</button>
+      </div>
+      <div class="res" aria-live="polite">
+        <div><div class="big" id="big">13</div><div class="how" id="how">d20 rolled 10, plus 3</div><div class="flair" id="flair"></div></div>
+        <div class="ladder" id="ladder"></div>
+      </div>
+    </div>
+    <div class="rules">
+      <div><h3>Ability checks</h3><p>Climbing, sneaking, talking someone round. Roll d20 and add the skill bonus from your sheet.</p></div>
+      <div><h3>Attacks</h3><p>Roll d20 plus your attack bonus. Match or beat the enemy's Armour Class to hit, then roll your weapon's damage die.</p></div>
+      <div><h3>Advantage</h3><p>When luck is on your side, roll two d20s and keep the higher. Disadvantage: keep the lower.</p></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.dmgate{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:20px}
+.dmbtn{min-height:48px;padding:0 20px;border-radius:12px;border:1px solid var(--ember);background:transparent;color:var(--ember);font-weight:700}
+.dmbtn[aria-expanded=true]{background:var(--ember);color:#1b0d03}
+.secret{background:#241f30;border:1px solid #4a3f63;border-radius:14px;padding:18px 20px;margin-top:22px}
+.secret h3{color:#e7d9ff;margin-bottom:8px}
+.secret p{font-size:16px;margin-bottom:8px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:24px 0 0;border-bottom:1px solid var(--line)}
+.tabs button{min-height:46px;padding:0 16px;border:1px solid var(--line);border-bottom:0;border-radius:10px 10px 0 0;background:#0f211b;font-weight:700;color:var(--dim)}
+.tabs button[aria-selected=true]{background:var(--panel);color:var(--gold)}
+.panel{background:var(--panel);border:1px solid var(--line);border-top:0;border-radius:0 0 14px 14px;padding:clamp(18px,3vw,30px)}
+.phead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:baseline;border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:18px}
+.phead h3{font-size:clamp(26px,3.4vw,34px);color:var(--gold)}
+.clock{font-weight:700;white-space:nowrap;background:#0f211b;border-radius:20px;padding:4px 12px}
+.goal{font-size:18px;margin-bottom:18px}
+.goal b{color:var(--gold)}
+.cols{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:28px}
+.panel h4{font:700 15px "Alegreya Sans",sans-serif;color:var(--gold);margin:0 0 8px}
+.steps{margin:0 0 20px;padding-left:22px}
+.steps li{margin-bottom:10px}
+.steps li b{color:var(--ink)}
+.steps .tm{color:var(--gold);font-weight:700;white-space:nowrap}
+.ra{margin:0 0 16px;padding:14px 16px;border-left:4px solid var(--gold);background:#0f211b;border-radius:0 10px 10px 0;font:italic 18px/1.45 "IM Fell English",Georgia,serif}
+.ra::before{content:"Read aloud";display:block;font:700 13px "Alegreya Sans",sans-serif;color:var(--gold);margin-bottom:4px;font-style:normal}
+.tbl{overflow-x:auto;margin-bottom:18px}
+.tbl table{width:100%;border-collapse:collapse;font-size:15px}
+.tbl th{text-align:left;color:var(--gold);font-weight:700;border-bottom:1px solid var(--line);padding:6px 8px}
+.tbl td{border-bottom:1px solid #22392f;padding:7px 8px;vertical-align:top}
+.tbl td.n{white-space:nowrap;font-weight:700}
+.box{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:15px}
+.box.warn{border-color:#7a4a22;background:#22170f}
+.box p:last-child,.box ul:last-child{margin-bottom:0}
+.box ul{margin:0;padding-left:18px}
+.next{font-weight:700;color:var(--gold);margin:0}
+.goact{margin-top:18px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--gold);background:transparent;color:var(--gold);font-weight:700}
+.sb{background:#e9e1c8;color:#2a2112;border-radius:8px;padding:16px 18px;font-size:15px;border-top:4px solid #7a2e1c;border-bottom:4px solid #7a2e1c}
+.sb h4{color:#7a2e1c;font:22px "IM Fell English",serif;margin:0}
+.sb i{display:block;margin-bottom:8px}
+.sb p{margin:0 0 6px}
+.sb hr{border:0;border-top:1px solid #b9a77a;margin:8px 0}
+@media(max-width:820px){.cols{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="dm" style="background:#0c1916">
+  <div class="wrap">
+    <h2>Dungeon Master's guide</h2>
+    <p class="lede">Everything the DM needs to run each act, step by step. It contains spoilers, so players should look away.</p>
+    <div class="dmgate"><button class="dmbtn" id="dmToggle" aria-expanded="false" aria-controls="dmBody">Show the DM guide</button><span style="color:var(--dim);font-size:15px">Total running time: about 2 hours.</span></div>
+    <div id="dmBody" hidden>
+      <div class="secret">
+        <h3>The secret behind the story</h3>
+        <p>Twenty years ago, 14-year-old <b>Morwen Vell</b>, Old Bram's apprentice, accidentally set the mill on fire. Thornwick blamed her and drove her out. She grew up alone in a tower in the Hollow Fen.</p>
+        <p>There she met <b>the Pale Whisper</b>, a spirit of cold and forgetting whose power is trapped in the lantern's flame. It told her that stealing the lantern would make the village beg her to come home. Really, it wants the flame to die so it can go free.</p>
+        <p><b>Morwen isn't evil, just hurt and being used.</b> The best ending comes when the heroes talk her round and fight the Whisper together.</p>
+      </div>
+      <div class="tabs" role="tablist" aria-label="Acts">
+        <button role="tab" id="t1" aria-controls="p1" aria-selected="true">Act I</button>
+        <button role="tab" id="t2" aria-controls="p2" aria-selected="false">Act II</button>
+        <button role="tab" id="t3" aria-controls="p3" aria-selected="false">Act III</button>
+        <button role="tab" id="t4" aria-controls="p4" aria-selected="false">Act IV</button>
+        <button role="tab" id="t5" aria-controls="p5" aria-selected="false">Ending</button>
+      </div>
+
+      <div class="panel" role="tabpanel" id="p1" aria-labelledby="t1">
+        <div class="phead"><h3>Act I: The light goes out</h3><span class="clock">25 minutes</span></div>
+        <p class="goal"><b>By the end of this act:</b> the players know their heroes, have tried a roll and a fight, know the thief went north to a tower, and are carrying the Ember Shard and the Keeper's Hymn.</p>
+        <div class="cols">
+          <div>
+            <h4>Step by step</h4>
+            <ol class="steps">
+              <li><span class="tm">5 min.</span> <b>Set the scene.</b> Read the opening text. Ask each player to say their hero's name and one thing about them.</li>
+              <li><span class="tm">5 min.</span> <b>Festival games.</b> Each player picks a game and rolls. This teaches the d20 roll before anything is at stake. Winners get a small prize and a cheer.</li>
+              <li><span class="tm">5 min.</span> <b>The lights go out.</b> Read the darkness text. Let players look around: the empty pillar, Bram on the ground, a frost trail, a black feather. No rolls needed to find these.</li>
+              <li><span class="tm">10 min.</span> <b>Goblin fight.</b> Goblins rush in from the Mist to grab food. Have everyone roll initiative. Teach attacks on the first turn. When half the goblins are down, the rest surrender.</li>
+              <li><span class="tm">5 min.</span> <b>The clue.</b> A captured goblin, Snik, says he saw a lady in a black feather cloak carrying a little sun towards the crooked tower in the fen.</li>
+              <li><span class="tm">5 min.</span> <b>The quest.</b> Bram wakes up, says the thief is Morwen, his old apprentice, and asks the heroes to bring the light back. He gives them the Ember Shard and the Keeper's Hymn. Make sure a player writes the Hymn down.</li>
+            </ol>
+          </div>
+          <div>
+            <blockquote class="ra">Lanterns of every colour hang from the rooftops of Thornwick. Fiddles squeal, chestnuts roast, and the great Hearthlantern glows like a small, friendly sun. Beyond the last cottage, the Grey Mist waits.</blockquote>
+            <blockquote class="ra">An icy wind sweeps the square. Every lantern gutters out. A crash, a shout, darkness. When torches are relit, the pillar stands empty, Old Bram lies beside it, and the Mist is curling over the rooftops.</blockquote>
+            <blockquote class="ra">"Black feathers. It's Morwen. My old apprentice. We drove her out for an accident, and I said nothing. Bring the light back. And if she'll listen, tell her the door's still open."</blockquote>
+          </div>
+        </div>
+        <h4>Rolls in this act</h4>
+        <div class="tbl"><table><thead><tr><th>Moment</th><th>Roll</th><th>DC</th><th>What happens</th></tr></thead><tbody>
+          <tr><td>Archery game</td><td>Dexterity</td><td class="n">13</td><td>Win a silver arrow pin</td></tr>
+          <tr><td>Arm-wrestling</td><td>Strength (Athletics)</td><td class="n">14</td><td>Win a free meal at the inn</td></tr>
+          <tr><td>Charm the crowd</td><td>Charisma (Performance)</td><td class="n">12</td><td>The crowd throws a few coins</td></tr>
+          <tr><td>Start of the fight</td><td>Initiative (d20 + Dexterity)</td><td class="n">none</td><td>Highest goes first</td></tr>
+        </tbody></table></div>
+        <div class="box"><b>Monsters:</b> one goblin per player, minus one. Goblins are scared, not evil. They beg for mercy once half are down.</div>
+        <div class="box warn"><b>Running late?</b> Skip the fight. Snik runs up on his own and gives the clue.</div>
+        <p class="next">Leads to Act II: the heroes head north into the Mistwood.</p>
+        <button class="goact" data-go="1">Move the party to Act I on the map</button>
+      </div>
+
+      <div class="panel" role="tabpanel" id="p2" aria-labelledby="t2" hidden>
+        <div class="phead"><h3>Act II: The Mistwood</h3><span class="clock">25 minutes</span></div>
+        <p class="goal"><b>By the end of this act:</b> the party has crossed the forest, met Pip, dealt with the wolves (by fighting, sneaking or a trick), and reached the edge of the Hollow Fen.</p>
+        <div class="cols">
+          <div>
+            <h4>Step by step</h4>
+            <ol class="steps">
+              <li><span class="tm">2 min.</span> <b>Into the fog.</b> Read the forest text. Remind players the Ember Shard keeps them safe within 10 feet. Anyone who wanders off gets lost for a minute.</li>
+              <li><span class="tm">8 min.</span> <b>Meet Pip.</b> A talking fox wants news and cheese. If the heroes are friendly, Pip guides them and warns them about the wolves. If not, Pip still points the way but gives no warning.</li>
+              <li><span class="tm">15 min.</span> <b>The wolves.</b> Silver-eyed wolves circle the light. Ask the players: "What do you do?" Let them choose to fight, sneak past or distract the pack with food. Any plan that makes sense can work.</li>
+            </ol>
+          </div>
+          <div>
+            <blockquote class="ra">The Ember Shard throws a circle of warm light around you. Beyond it, the world is grey. Trees loom out of the fog and vanish again. Somewhere, water drips. Somewhere else, something breathes.</blockquote>
+            <blockquote class="ra">A red fox with one white ear trots into the light. "Oh, thank goodness, a light! Do you have any news? Or cheese? News first, cheese second."</blockquote>
+          </div>
+        </div>
+        <h4>Rolls in this act</h4>
+        <div class="tbl"><table><thead><tr><th>Moment</th><th>Roll</th><th>DC</th><th>What happens</th></tr></thead><tbody>
+          <tr><td>Wandering from the light</td><td>Wisdom saving throw</td><td class="n">10</td><td>Fail: lost and confused for a minute</td></tr>
+          <tr><td>Sneak past the wolves</td><td>Dexterity (Stealth), everyone</td><td class="n">12</td><td>If half or more succeed, the whole party slips by. Pip's warning gives advantage.</td></tr>
+          <tr><td>Distract the wolves</td><td>Wisdom (Animal Handling)</td><td class="n">13</td><td>Throw food and the pack runs off to fight over it</td></tr>
+        </tbody></table></div>
+        <div class="box"><b>Monsters:</b> one wolf per player, minus one (minimum 2). Wolves have Pack Tactics: advantage on attacks when another wolf is next to the target. Explain this when it first happens.</div>
+        <div class="box warn"><b>Running late?</b> The wolves snarl at the Ember Shard and back away into the fog.</div>
+        <p class="next">Leads to Act III: the forest opens into the marsh, and the crooked tower appears.</p>
+        <button class="goact" data-go="2">Move the party to Act II on the map</button>
+      </div>
+
+      <div class="panel" role="tabpanel" id="p3" aria-labelledby="t3" hidden>
+        <div class="phead"><h3>Act III: The crooked tower</h3><span class="clock">30 minutes</span></div>
+        <p class="goal"><b>By the end of this act:</b> the party is inside the tower, has read Morwen's diary (the key to the best ending), ideally befriended her raven, and is standing at the door to the top room.</p>
+        <div class="cols">
+          <div>
+            <h4>Step by step</h4>
+            <ol class="steps">
+              <li><span class="tm">2 min.</span> <b>Arrive.</b> Read the marsh text and show the tower on the map.</li>
+              <li><span class="tm">13 min.</span> <b>The door.</b> A suit of animated armour guards it and attacks when someone touches the handle. Players can fight it or climb the outside wall to a second-floor window. If they climb, the armour never wakes.</li>
+              <li><span class="tm">10 min.</span> <b>Morwen's rooms.</b> Describe a cosy, lonely home: one cup, one plate, herbs, books. The diary lies open. Read out the diary lines. This is the most important clue in the game.</li>
+              <li><span class="tm">5 min.</span> <b>Cinder the raven.</b> The raven blocks the stairs. Food or kindness wins it over, and it sits on a hero's shoulder.</li>
+              <li><span class="tm">1 min.</span> <b>The door at the top.</b> Read the final text, and stop for a dramatic pause before Act IV.</li>
+            </ol>
+          </div>
+          <div>
+            <blockquote class="ra">The forest gives way to marsh. Black pools steam in the cold. On an island in the middle, a crooked stone tower rises into the fog. A single window glows gold at the very top.</blockquote>
+            <blockquote class="ra">The diary reads: "I set two places at supper again. Silly." ... "The Whisper says if I take the lantern, they'll finally need me." ... "The Whisper wants the flame to die completely. But Bram tended it for forty years. I'm not sure anymore."</blockquote>
+            <blockquote class="ra">The Hearthlantern stands in the middle of a round room, its flame shrunk to a candle. A thin woman in a black feather cloak kneels before it, whispering. Her shadow on the wall is far too large, and it is smiling.</blockquote>
+          </div>
+        </div>
+        <h4>Rolls in this act</h4>
+        <div class="tbl"><table><thead><tr><th>Moment</th><th>Roll</th><th>DC</th><th>What happens</th></tr></thead><tbody>
+          <tr><td>Climb the tower wall</td><td>Strength (Athletics)</td><td class="n">13</td><td>Fail: slip, take 1d6 damage, try again. A rope from the first climber gives everyone else advantage.</td></tr>
+          <tr><td>Win over Cinder</td><td>Wisdom (Animal Handling), or offer food</td><td class="n">12</td><td>Food works automatically. A friendly raven helps in Act IV.</td></tr>
+        </tbody></table></div>
+        <div class="box"><b>Monsters:</b> one animated armour (AC 18, so remind spellcasters that saving-throw spells ignore armour). Skip it if the party climbs.</div>
+        <div class="box warn"><b>Running late?</b> The door is unlocked and the armour is just decoration. Go straight to the diary. Don't skip the diary.</div>
+        <p class="next">Leads to Act IV: the heroes step into the top room.</p>
+        <button class="goact" data-go="3">Move the party to Act III on the map</button>
+      </div>
+
+      <div class="panel" role="tabpanel" id="p4" aria-labelledby="t4" hidden>
+        <div class="phead"><h3>Act IV: The Pale Whisper</h3><span class="clock">35 minutes</span></div>
+        <p class="goal"><b>By the end of this act:</b> the party has tried to talk Morwen round, fought the Pale Whisper, and (hopefully) relit the lantern with the Keeper's Hymn.</p>
+        <div class="cols">
+          <div>
+            <h4>Step by step</h4>
+            <ol class="steps">
+              <li><span class="tm">10 min.</span> <b>Talk to Morwen.</b> She is scared, not attacking. The heroes need <b>2 successes before 2 failures</b>. Each player gets one attempt with whatever skill fits what they say (DC 13). These count as automatic successes: Bram's message ("the door's still open"), quoting her diary, or Cinder landing on her shoulder. Meanwhile the shadow whispers: "They're lying. They'll leave you, just like before."</li>
+              <li><b>If they succeed:</b> Morwen shouts "No more!" and fights with the heroes. Once per round she heals one hero for 1d8+2 or hits the Whisper for 1d10 fire.</li>
+              <li><b>If they fail:</b> Morwen attacks (cult fanatic stat block). At 0 hit points she falls unconscious, not dead.</li>
+              <li><span class="tm">20 min.</span> <b>Fight the Pale Whisper.</b> The shadow tears free of the wall. Wolves leap out of the fog to help it.</li>
+              <li><b>The Keeper's Hymn.</b> A hero next to the lantern uses their action to sing it. On a success the flame blazes, the Whisper loses its resistances and takes 2d10 radiant at the start of each of its turns. If nobody remembers, make the flame flicker when someone acts bravely, or have Morwen gasp, "The Hymn! Bram used to sing it!"</li>
+              <li><b>Safety net.</b> If a hero is about to die, Pip drags them out of the fog or Morwen leaps in the way. Use this once only.</li>
+            </ol>
+            <h4>Rolls in this act</h4>
+            <div class="tbl"><table><thead><tr><th>Moment</th><th>Roll</th><th>DC</th><th>What happens</th></tr></thead><tbody>
+              <tr><td>Convince Morwen</td><td>Persuasion, Insight or any fitting skill</td><td class="n">13</td><td>2 successes before 2 failures</td></tr>
+              <tr><td>Sing the Hymn</td><td>Charisma (Performance) or Intelligence (Religion)</td><td class="n">13</td><td>Allies singing along (Help action) give advantage</td></tr>
+              <tr><td>Wave of Forgetting</td><td>Wisdom saving throw</td><td class="n">13</td><td>2d8 psychic, half on a success</td></tr>
+            </tbody></table></div>
+            <div class="box"><b>Monsters:</b> the Pale Whisper, plus one wolf per two players (minimum 1). Morwen (cult fanatic) only if the talk fails.</div>
+          </div>
+          <div>
+            <blockquote class="ra">"Did they send you to drag me back in chains?"</blockquote>
+            <blockquote class="ra">The shadow peels off the wall: a tall shape of grey fog with a smooth, smiling face and long, cold fingers.</blockquote>
+            <blockquote class="ra">The flame leaps up, bright as noon. Gold light floods the room and pours out of every window. The Mist screams.</blockquote>
+            <div class="sb">
+              <h4>The Pale Whisper</h4><i>Large undead, neutral evil</i><hr>
+              <p><b>Armour Class</b> 13 · <b>Hit Points</b> 50 (35 for 3 players, 65 for 5)</p>
+              <p><b>Speed</b> fly 30 ft. (hover)</p><hr>
+              <p>STR 10 · DEX 16 · CON 14 · INT 14 · WIS 12 · CHA 16</p><hr>
+              <p><b>Resists</b> cold, necrotic (lost when the Hymn is sung) · <b>Vulnerable</b> radiant · <b>Immune</b> charmed, frightened, poisoned</p><hr>
+              <p><b>Multiattack.</b> Two Cold Touch attacks.</p>
+              <p><b>Cold Touch.</b> +5 to hit, reach 10 ft. Hit: 6 (1d8+2) cold.</p>
+              <p><b>Wave of Forgetting (recharge 5-6).</b> 15-ft cone, DC 13 Wisdom save, 9 (2d8) psychic, half on a success.</p>
+            </div>
+          </div>
+        </div>
+        <p class="next">Leads to the ending: which one depends on Morwen.</p>
+        <button class="goact" data-go="4">Move the party to Act IV on the map</button>
+      </div>
+
+      <div class="panel" role="tabpanel" id="p5" aria-labelledby="t5" hidden>
+        <div class="phead"><h3>Ending</h3><span class="clock">5 minutes</span></div>
+        <p class="goal"><b>Pick the ending that matches what happened,</b> read it, then let each player describe one last moment for their hero.</p>
+        <div class="tbl"><table><thead><tr><th>If...</th><th>Then</th></tr></thead><tbody>
+          <tr><td><b>Morwen helped</b></td><td>The Whisper falls, the lantern blazes, and the Mist rolls back across the whole forest. Morwen carries the lantern home herself. Bram waits at the village edge, and the festival starts again in the heroes' honour.</td></tr>
+          <tr><td><b>Morwen fought them</b></td><td>The Whisper is destroyed and the lantern returned. Morwen wakes ashamed and slips into the fen before anyone can stop her. The village celebrates, but Bram watches the forest for a long time.</td></tr>
+          <tr><td><b>The heroes fell</b></td><td>The Whisper is freed and the Mist swallows Thornwick. The villagers flee south. A sad ending, and a great start for a sequel.</td></tr>
+        </tbody></table></div>
+        <div class="box"><b>Rewards:</b> 25 gold pieces each from the village, and a tiny Ember Shard keepsake that glows like a candle.</div>
+        <button class="goact" data-go="5">Show dawn on the map</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer class="band" style="background:#0a1613;text-align:center;color:var(--dim);font-size:15px">
+  <p>The Lost Lantern: a one-shot adventure for new heroes. Play it with the free D&amp;D Basic Rules.</p>
+</footer>
+</div>
+
+<script>
+{
+  let seed = 7;
+  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const NS = 'http://www.w3.org/2000/svg';
+  const $ = s => document.querySelector(s);
+
+  // hero stars, trees, cottages
+  $('#stars').innerHTML = Array.from({length: 70}, () => `<circle cx="${(rnd()*1200).toFixed(0)}" cy="${(rnd()*260).toFixed(0)}" r="${(rnd()*1.6+.4).toFixed(1)}" opacity="${(rnd()*.6+.3).toFixed(2)}"/>`).join('');
+  $('#farTrees').innerHTML = Array.from({length: 46}, (_, i) => { const x = i*27 + rnd()*14, h = 50 + rnd()*60, b = 330 + rnd()*30; return `<path d="M${x-16} ${b} L${x} ${b-h} L${x+16} ${b}Z"/>`; }).join('');
+  const cot = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><rect x="-40" y="-40" width="80" height="54" fill="#2b3a33"/><path d="M-50 -38 L0 -80 L50 -38Z" fill="#5a4426"/><path d="M-50 -38 L0 -80 L0 -38Z" fill="#6e542f"/><rect x="-26" y="-26" width="16" height="16" fill="#ffd76a"/><rect x="10" y="-26" width="16" height="16" fill="#ffd76a"/><rect x="-6" y="-10" width="14" height="24" fill="#1b1607"/></g>`;
+  $('#cots').innerHTML = cot(330, 470, 1.1) + cot(460, 460, .8) + cot(760, 462, .85) + cot(900, 478, 1.15) + cot(160, 486, .9) + cot(1060, 490, .9);
+
+  // map art
+  seed = 11;
+  const tree = (x, y, s) => `<g transform="translate(${x.toFixed(0)} ${y.toFixed(0)}) scale(${s.toFixed(2)})"><ellipse cx="4" cy="16" rx="16" ry="5" fill="#0c1a16" opacity=".5"/><path d="M-14 14 L0 -26 L14 14Z" fill="#285c47"/><path d="M-14 14 L0 -26 L0 14Z" fill="#33735a"/></g>`;
+  let t = '';
+  for (let i = 0; i < 230; i++) {
+    const x = rnd()*1000, y = 190 + rnd()*330;
+    const dx = x - 490, onRoad = Math.abs(dx - (y < 300 ? 60 : y < 420 ? 20 : -60)) < 55;
+    if (!onRoad && !(x > 700 && x < 860)) t += tree(x, y, .8 + rnd()*.7);
+  }
+  $('#trees').innerHTML = t;
+  let f = '';
+  for (let i = 0; i < 14; i++) f += `<ellipse cx="${(250 + rnd()*500).toFixed(0)}" cy="${(40 + rnd()*140).toFixed(0)}" rx="${(30 + rnd()*40).toFixed(0)}" ry="${(8 + rnd()*10).toFixed(0)}" fill="#1f4a46"/>`;
+  for (let i = 0; i < 60; i++) { const x = 220 + rnd()*560, y = 40 + rnd()*150; f += `<path d="M${x.toFixed(0)} ${y.toFixed(0)} l${(rnd()*6-3).toFixed(1)} -14" stroke="#6f8a52" stroke-width="2"/>`; }
+  $('#fen').innerHTML = `<rect x="0" y="0" width="1000" height="200" fill="#1a3833"/>` + f;
+  let tw = '';
+  [[470,600,1],[530,610,1.1],[500,640,.9],[440,630,.8],[560,640,.8]].forEach(([x,y,s]) => tw += `<g transform="translate(${x} ${y}) scale(${s})"><rect x="-16" y="-14" width="32" height="20" fill="#3c4a43"/><path d="M-20 -12 L0 -30 L20 -12Z" fill="#7a5a32"/><rect x="-5" y="-8" width="8" height="8" fill="#ffd76a"/></g>`);
+  $('#town').innerHTML = `<circle id="townGlow" cx="500" cy="615" r="90" fill="url(#glowM)" opacity=".25"/>` + tw;
+
+  // mist patches: clear = the act at which they lift
+  seed = 23;
+  const patch = (cx, cy, w, h, n, clear) => { let s = ''; for (let i = 0; i < n; i++) s += `<ellipse cx="${(cx + (rnd()-.5)*w).toFixed(0)}" cy="${(cy + (rnd()-.5)*h).toFixed(0)}" rx="${(120 + rnd()*120).toFixed(0)}" ry="${(70 + rnd()*60).toFixed(0)}" fill="url(#mistM)"/>`; return `<g class="mz" data-c="${clear}">${s}</g>`; };
+  $('#cloud').innerHTML = patch(500, 380, 1000, 300, 26, 2) + patch(500, 110, 1000, 200, 20, 3) + patch(500, 360, 1100, 700, 12, 5);
+
+  const L = [
+    {t: 'Thornwick', x: 50, y: 94, a: 1},
+    {t: 'The Mistwood', x: 25, y: 52, a: 2},
+    {t: 'Silver-eyes hollow', x: 70, y: 45, a: 2},
+    {t: 'The Hollow Fen', x: 28, y: 12, a: 3},
+    {t: 'The crooked tower', x: 61, y: 9, a: 3}
+  ];
+  $('#lbls').innerHTML = L.map((l, i) => `<div class="lbl" id="l${i}" style="left:${l.x}%;top:${l.y}%">${l.t}</div>`).join('');
+
+  const ACTS = [
+    null,
+    {n: 'Act I: The light goes out', p: 0, d: 'The Lantern Festival in Thornwick. Music, games, roasted chestnuts and a great golden lantern in the square. Then the lights go out.'},
+    {n: 'Act II: The Mistwood', p: .52, d: 'Grey fog, black trees and something breathing. Keep close to the Ember Shard and listen for small voices in the dark.'},
+    {n: 'Act III: The crooked tower', p: .93, d: 'Past the black pools of the Hollow Fen, a stone tower leans into the fog. One window at the top glows gold.'},
+    {n: 'Act IV: The top of the tower', p: 1, d: 'The Hearthlantern is here, its flame no bigger than a candle. And someone is waiting beside it.'},
+    {n: 'Dawn', p: 1, d: 'The mist pulls back from the forest. Whatever happened in the tower, the story of this night will be told in Thornwick for years.'}
+  ];
+  const road = $('#road'), trail = $('#trail'), tok = $('#tok'), tg = $('#tokGlow');
+  const len = road.getTotalLength();
+  trail.style.strokeDasharray = `${len} ${len}`;
+  let cur = 0, act = 1, raf = 0;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const place = p => {
+    const pt = road.getPointAtLength(p * len);
+    tok.setAttribute('transform', `translate(${pt.x} ${pt.y})`);
+    tg.setAttribute('cx', pt.x); tg.setAttribute('cy', pt.y);
+    trail.style.strokeDashoffset = len - p * len;
+    cur = p;
+  };
+  const moveTo = p => {
+    cancelAnimationFrame(raf);
+    if (reduce) return place(p);
+    const from = cur, t0 = performance.now(), dur = 1400;
+    const step = now => { const k = Math.min(1, (now - t0) / dur), e = k < .5 ? 2*k*k : 1 - (-2*k + 2)**2 / 2; place(from + (p - from) * e); if (k < 1) raf = requestAnimationFrame(step); };
+    raf = requestAnimationFrame(step);
+  };
+
+  const setAct = (a, first) => {
+    act = a;
+    const A = ACTS[a];
+    document.querySelectorAll('.acts button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.a === a));
+    $('#actName').textContent = A.n;
+    $('#actText').textContent = A.d;
+    $('#navAct').textContent = a === 5 ? 'Dawn' : 'Act ' + ['','I','II','III','IV'][a];
+    document.querySelectorAll('.mz').forEach(g => g.style.opacity = a >= +g.dataset.c ? 0 : 1);
+    L.forEach((l, i) => $('#l' + i).classList.toggle('off', a < l.a));
+    $('#townGlow').setAttribute('opacity', a >= 5 ? .95 : .25);
+    first ? place(A.p) : moveTo(A.p);
+    document.querySelectorAll('.face').forEach(c => c.classList.toggle('locked', a < +c.dataset.at));
+    const open = a >= 3;
+    $('#towerFog').style.opacity = open ? 0 : 1;
+    $('#towerSec').classList.toggle('locked-t', !open);
+    $('#tMsg').textContent = open ? '' : 'Still hidden by mist. You will reach the tower in Act III.';
+    try { localStorage.setItem('lostLanternAct', a); } catch (e) {}
+  };
+
+  // dice roller
+  const DIE = [4, 6, 8, 10, 12, 20];
+  let die = 20, mode = 'n';
+  $('.dz').innerHTML = DIE.map(d => `<button data-d="${d}" aria-pressed="${d === 20}">d${d}</button>`).join('');
+  const DCS = [['Easy', 10], ['Medium', 13], ['Hard', 15]];
+  const ladder = total => { $('#ladder').innerHTML = die === 20 ? DCS.map(([n, v]) => `<div class="${total >= v ? 'hit' : ''}"><b>${v}</b>${n}${total >= v ? ' ✓' : ''}</div>`).join('') : ''; };
+  ladder(13);
+  document.querySelectorAll('.dz button').forEach(b => b.addEventListener('click', () => {
+    die = +b.dataset.d;
+    document.querySelectorAll('.dz button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  }));
+  document.querySelectorAll('.md button').forEach(b => b.addEventListener('click', () => {
+    mode = b.dataset.m;
+    document.querySelectorAll('.md button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  }));
+  const r = n => 1 + Math.floor(Math.random() * n);
+  $('#go').addEventListener('click', () => {
+    let m = parseInt($('#mod').value, 10); if (isNaN(m)) m = 0;
+    let a = r(die), how;
+    if (die === 20 && mode !== 'n') {
+      const b = r(20), keep = mode === 'a' ? Math.max(a, b) : Math.min(a, b);
+      how = `d20 rolled ${a} and ${b}, kept ${keep}`; a = keep;
+    } else how = `d${die} rolled ${a}`;
+    const total = a + m;
+    how += m ? (m > 0 ? `, plus ${m}` : `, minus ${-m}`) : '';
+    const big = $('#big');
+    big.textContent = total; big.classList.remove('pop'); void big.offsetWidth; big.classList.add('pop');
+    $('#how').textContent = how;
+    $('#flair').textContent = die === 20 && a === 20 ? 'Natural 20! Something amazing happens.' : die === 20 && a === 1 ? 'Natural 1. Oh no.' : '';
+    ladder(total);
+    MP.roll && MP.roll({t: total, how, f: $('#flair').textContent, d: die});
+  });
+
+  // heroes
+  const IC = {
+    sword:'<path d="M14 4h6v6L9 21l-3-3z"/><path d="M5 14l5 5M3 21l3-3"/>',
+    axe:'<path d="M6 21L18 5"/><path d="M14 4c4 0 7 3 6 7-3 0-5-1-7-3"/>',
+    dagger:'<path d="M18 3l3 3-9 9-3-3z"/><path d="M8 13l3 3M4 20l4-4"/>',
+    bow:'<path d="M5 3c8 3 13 8 16 16"/><path d="M5 3l16 16"/><path d="M3 12l9 0M9 9l3 3-3 3"/>',
+    sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
+    shield:'<path d="M12 2l8 3v6c0 6-4 9-8 11-4-2-8-5-8-11V5z"/><path d="M12 7v10M8 11h8"/>',
+    book:'<path d="M4 4h7a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4z"/><path d="M20 4h-5a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h5z"/>',
+    flame:'<path d="M12 2c3 4 7 7 7 12a7 7 0 0 1-14 0c0-3 2-5 3-7 1 2 2 3 4 3 0-3-1-5 0-8z"/>',
+    eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    lute:'<circle cx="9" cy="15" r="5"/><path d="M12 12l8-8M18 2l4 4"/><circle cx="9" cy="15" r="1"/>',
+    leaf:'<path d="M5 19C5 9 11 4 20 4c0 9-5 15-15 15z"/><path d="M5 19l9-9"/>',
+    fist:'<path d="M7 11V6a2 2 0 0 1 4 0v4M11 9V5a2 2 0 0 1 4 0v5M15 9a2 2 0 0 1 4 0v4c0 5-3 8-7 8s-6-2-7-5l-1-4a2 2 0 0 1 4-1"/>'
+  };
+  const HEROES = [
+    {n:'Maren Holt', c:'Human Fighter', i:'sword', col:'#8a3b2a', d:'Easy', ac:18, hp:28, atk:'+5', role:'Stands in front and protects everyone', m:['Longsword: +5 to hit, 1d8+3 damage','Second Wind: heal 1d10+3 once per rest','Action Surge: take an extra action once per rest'], h:'Undefeated arm-wrestling champion of the Lantern Festival.'},
+    {n:'Grug Ashfoot', c:'Half-orc Barbarian', i:'axe', col:'#6b3d1f', d:'Easy', ac:14, hp:35, atk:'+5', role:'Hits hardest and is very hard to knock down', m:['Greataxe: +5 to hit, 1d12+3 damage','Rage (3 per day): +2 damage and take half damage from weapons','Reckless Attack: attack with advantage, but enemies get advantage too'], h:'Hauls flour sacks at the mill. Gentle, until something threatens the village.'},
+    {n:'Tess Quickfingers', c:'Halfling Rogue', i:'dagger', col:'#3c3a5c', d:'Easy', ac:14, hp:21, atk:'+5', role:'Sneaking, locks, traps and big surprise hits', m:['Shortsword or shortbow: +5 to hit, 1d6+3 damage','Sneak Attack: +2d6 damage once a turn with advantage or an ally next to the target','Cunning Action: hide, dash or disengage as a bonus action'], h:'Was "borrowing" festival prizes when the lights went out.'},
+    {n:'Faelin Ashwood', c:'Wood Elf Ranger', i:'bow', col:'#2f5a3a', d:'Medium', ac:15, hp:25, atk:'+7', role:'Deadly with a bow, knows the forest', m:['Longbow: +7 to hit, 1d8+3 damage, shoots 150 feet','Hunter\'s Mark: +1d6 damage to one marked enemy','Natural Explorer: never gets lost in forests'], h:'Scouts the edge of the Mistwood and has seen a crooked tower in the fog.'},
+    {n:'Brother Odo', c:'Dwarf Life Cleric', i:'sun', col:'#9a6a14', d:'Medium', ac:18, hp:27, atk:'+4', role:'The party\'s healer, tough enough to stand in front', m:['Healing Word: heal an ally 1d4+6 from 60 feet as a bonus action','Spiritual Weapon: a glowing mace that hits for 1d8+3 each turn','Sacred Flame: enemy makes a Dexterity save or takes 1d8 radiant'], h:'Blesses the Hearthlantern at every festival. Old Bram is his oldest friend.'},
+    {n:'Seraphine Vale', c:'Dragonborn Paladin', i:'shield', col:'#7a2e45', d:'Medium', ac:18, hp:28, atk:'+5', role:'Holy warrior who can heal and smite', m:['Longsword: +5 to hit, 1d8+3 damage','Divine Smite: spend a spell slot for +2d8 radiant on a hit','Lay on Hands: heal up to 15 hit points per day by touch'], h:'Swore an oath to protect Thornwick when she was a child, after the mill fire.'},
+    {n:'Pemberton Fizzlewick', c:'Gnome Wizard', i:'book', col:'#2c4a7a', d:'Tricky', ac:12, hp:17, atk:'+5', role:'Most spells of anyone, but fragile', m:['Fire Bolt: +5 to hit, 1d10 fire damage from 120 feet','Sleep: puts weak enemies to sleep, no roll needed','Shield: +5 Armour Class until your next turn when you are hit'], h:'Studies old books about the first lantern-keepers.'},
+    {n:'Ember', c:'Tiefling Sorcerer', i:'flame', col:'#a3401c', d:'Medium', ac:12, hp:20, atk:'+5', role:'Raw magical fire, flashy and powerful', m:['Fire Bolt: +5 to hit, 1d10 fire damage','Burning Hands: 15-foot cone, 3d6 fire, Dexterity save for half','Scorching Ray: three fiery rays, 2d6 each'], h:'Lights the festival fireworks with a snap of the fingers.'},
+    {n:'Wren Blackthorn', c:'Half-elf Warlock', i:'eye', col:'#3a2a4f', d:'Easy', ac:13, hp:21, atk:'+5', role:'Reliable magic blasts every single turn', m:['Eldritch Blast: +5 to hit, 1d10+3 force damage from 120 feet','Hex: +1d6 damage to a cursed enemy','Misty Step: teleport 30 feet as a bonus action'], h:'Made a bargain with a fey spirit of the woods. Pip the fox may know them.'},
+    {n:'Lark Merriweather', c:'Half-elf Bard', i:'lute', col:'#8c5a1e', d:'Medium', ac:13, hp:21, atk:'+4', role:'Talker, helper and healer', m:['Bardic Inspiration (3 per day): give an ally a d6 to add to a roll','Vicious Mockery: insult an enemy for 1d4 psychic and disadvantage on its next attack','Healing Word: heal 1d4+3 from 60 feet'], h:'Plays fiddle in the festival band and knows every song in Thornwick.'},
+    {n:'Moss', c:'Human Druid', i:'leaf', col:'#3f6b2a', d:'Tricky', ac:15, hp:24, atk:'+5', role:'Nature magic and turning into animals', m:['Wild Shape: turn into a wolf or other beast twice per rest','Entangle: vines hold enemies in a 20-foot square','Moonbeam: a beam of silver light, 2d10 radiant'], h:'Lives in a hut at the forest edge and talks to the birds.'},
+    {n:'Sister Juniper', c:'Human Monk', i:'fist', col:'#5a5a2a', d:'Medium', ac:15, hp:21, atk:'+5', role:'Fast, many attacks, no armour needed', m:['Unarmed strike: +5 to hit, 1d4+3, with a bonus-action extra punch','Flurry of Blows: spend 1 ki for two extra punches (3 ki per rest)','Deflect Missiles: catch arrows out of the air'], h:'Sweeps the temple steps each morning and practises in the square at dawn.'}
+  ];
+  let claimed = {};
+  try { claimed = JSON.parse(localStorage.getItem('lostLanternClaimed') || '{}') || {}; } catch (e) { claimed = {}; }
+  let filt = 'all';
+  // multiplayer state (filled in once the shared table connects)
+  const MP = {on: false, uid: null, isDM: false, canWrite: true, party: {}, names: {}, online: new Set()};
+  const claimInfo = n => {
+    if (!MP.on) { const t = !!claimed[n]; return {taken: t, dis: false, label: t ? 'Claimed' : 'Claim this hero'}; }
+    const owner = Object.keys(MP.party).find(id => MP.party[id].hero === n);
+    if (!owner) return {taken: false, dis: !MP.canWrite, label: MP.canWrite ? 'Claim this hero' : 'Ask the DM for Contributor access to claim'};
+    if (owner === MP.uid) return {taken: true, dis: false, label: 'Your hero (tap to release)'};
+    return {taken: true, dis: true, label: 'Played by ' + (MP.names[owner] || 'another player')};
+  };
+  const esc = v => String(v).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  const drawHeroes = () => {
+    $('#heroGrid').innerHTML = HEROES.filter(h => filt === 'all' || h.d === filt).map(h => {
+      const ci = claimInfo(h.n), t = ci.taken;
+      return `<article class="hc${t ? ' taken' : ''}" style="--c:${h.col}">
+        <div class="top"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[h.i]}</svg><div><h3>${esc(h.n)}</h3><div class="cls">${esc(h.c)}</div></div></div>
+        <div class="body">
+          <div><span class="pill">${h.d}</span><span style="font-size:15px">${esc(h.role)}</span></div>
+          <div class="stats"><div><b>${h.ac}</b>Armour</div><div><b>${h.hp}</b>Hit points</div><div><b>${h.atk}</b>To hit</div></div>
+          <ul>${h.m.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+          <p class="hook">${esc(h.h)}</p>
+          <button class="claim" data-n="${esc(h.n)}" aria-pressed="${t}"${ci.dis ? ' disabled' : ''}>${esc(ci.label)}</button>
+        </div></article>`;
+    }).join('');
+  };
+  $('#heroGrid').addEventListener('click', e => {
+    const b = e.target.closest('.claim'); if (!b) return;
+    const n = b.dataset.n;
+    if (MP.on) { MP.claim(n); return; }
+    if (claimed[n]) delete claimed[n]; else claimed[n] = 1;
+    try { localStorage.setItem('lostLanternClaimed', JSON.stringify(claimed)); } catch (err) {}
+    drawHeroes();
+  });
+  document.querySelectorAll('.filt button').forEach(b => b.addEventListener('click', () => {
+    filt = b.dataset.f;
+    document.querySelectorAll('.filt button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    drawHeroes();
+  }));
+  drawHeroes();
+
+  // class handbook
+  const MOD = v => { const m = Math.floor((v - 10) / 2); return (m >= 0 ? '+' : '') + m; };
+  const PROF = l => '+' + (2 + Math.floor((l - 1) / 4));
+  const FULL = ['2','3','4·2','4·3','4·3·2','4·3·3','4·3·3·1','4·3·3·2','4·3·3·3·1','4·3·3·3·2','4·3·3·3·2·1','4·3·3·3·2·1','4·3·3·3·2·1·1','4·3·3·3·2·1·1','4·3·3·3·2·1·1·1','4·3·3·3·2·1·1·1','4·3·3·3·2·1·1·1·1','4·3·3·3·3·1·1·1·1','4·3·3·3·3·2·1·1·1','4·3·3·3·3·2·2·1·1'];
+  const HALF = ['–','2','3','3','4·2','4·2','4·3','4·3','4·3·2','4·3·2','4·3·3','4·3·3','4·3·3·1','4·3·3·1','4·3·3·2','4·3·3·2','4·3·3·3·1','4·3·3·3·1','4·3·3·3·2','4·3·3·3·2'];
+  const cant = (a, b, c) => Array.from({length: 20}, (_, i) => i < 3 ? a : i < 9 ? b : c);
+  const ASI = 'Ability Score Improvement (raise scores or take a feat)';
+  const SP = {
+    cleric: [['Cantrips','Guidance, Light, Mending, Resistance, Sacred Flame, Spare the Dying, Thaumaturgy'],['1st','Bane, Bless, Command, Create or Destroy Water, Cure Wounds, Detect Evil and Good, Detect Magic, Detect Poison and Disease, Guiding Bolt, Healing Word, Inflict Wounds, Protection from Evil and Good, Purify Food and Drink, Sanctuary, Shield of Faith'],['2nd','Aid, Augury, Blindness/Deafness, Calm Emotions, Continual Flame, Enhance Ability, Find Traps, Gentle Repose, Hold Person, Lesser Restoration, Locate Object, Prayer of Healing, Protection from Poison, Silence, Spiritual Weapon, Warding Bond, Zone of Truth'],['3rd','Animate Dead, Beacon of Hope, Bestow Curse, Clairvoyance, Create Food and Water, Daylight, Dispel Magic, Glyph of Warding, Magic Circle, Mass Healing Word, Meld into Stone, Protection from Energy, Remove Curse, Revivify, Sending, Speak with Dead, Spirit Guardians, Tongues, Water Walk'],['4th','Banishment, Control Water, Death Ward, Divination, Freedom of Movement, Guardian of Faith, Locate Creature, Stone Shape'],['5th','Commune, Contagion, Dispel Evil and Good, Flame Strike, Geas, Greater Restoration, Hallow, Insect Plague, Legend Lore, Mass Cure Wounds, Planar Binding, Raise Dead, Scrying'],['6th','Blade Barrier, Create Undead, Find the Path, Forbiddance, Harm, Heal, Heroes\' Feast, Planar Ally, True Seeing, Word of Recall'],['7th','Conjure Celestial, Divine Word, Etherealness, Fire Storm, Plane Shift, Regenerate, Resurrection, Symbol'],['8th','Antimagic Field, Control Weather, Earthquake, Holy Aura'],['9th','Astral Projection, Gate, Mass Heal, True Resurrection']],
+    druid: [['Cantrips','Druidcraft, Guidance, Mending, Poison Spray, Produce Flame, Resistance, Shillelagh'],['1st','Charm Person, Create or Destroy Water, Cure Wounds, Detect Magic, Detect Poison and Disease, Entangle, Faerie Fire, Fog Cloud, Goodberry, Healing Word, Jump, Longstrider, Purify Food and Drink, Speak with Animals, Thunderwave'],['2nd','Animal Messenger, Barkskin, Darkvision, Enhance Ability, Find Traps, Flame Blade, Flaming Sphere, Gust of Wind, Heat Metal, Hold Person, Lesser Restoration, Locate Animals or Plants, Locate Object, Moonbeam, Pass without Trace, Protection from Poison, Spike Growth'],['3rd','Call Lightning, Conjure Animals, Daylight, Dispel Magic, Meld into Stone, Plant Growth, Protection from Energy, Sleet Storm, Speak with Plants, Water Breathing, Water Walk, Wind Wall'],['4th','Blight, Confusion, Conjure Minor Elementals, Conjure Woodland Beings, Control Water, Dominate Beast, Freedom of Movement, Giant Insect, Hallucinatory Terrain, Ice Storm, Locate Creature, Polymorph, Stone Shape, Stoneskin, Wall of Fire'],['5th','Antilife Shell, Awaken, Commune with Nature, Conjure Elemental, Contagion, Geas, Greater Restoration, Insect Plague, Mass Cure Wounds, Planar Binding, Reincarnate, Scrying, Tree Stride, Wall of Stone'],['6th','Conjure Fey, Find the Path, Heal, Heroes\' Feast, Move Earth, Sunbeam, Transport via Plants, Wall of Thorns, Wind Walk'],['7th','Fire Storm, Mirage Arcane, Plane Shift, Regenerate, Reverse Gravity'],['8th','Animal Shapes, Antipathy/Sympathy, Control Weather, Earthquake, Feeblemind, Sunburst'],['9th','Foresight, Shapechange, Storm of Vengeance, True Resurrection']],
+    ranger: [['1st','Alarm, Animal Friendship, Cure Wounds, Detect Magic, Detect Poison and Disease, Fog Cloud, Goodberry, Hunter\'s Mark, Jump, Longstrider, Speak with Animals'],['2nd','Animal Messenger, Barkskin, Darkvision, Find Traps, Lesser Restoration, Locate Animals or Plants, Locate Object, Pass without Trace, Protection from Poison, Silence, Spike Growth'],['3rd','Conjure Animals, Daylight, Nondetection, Plant Growth, Protection from Energy, Speak with Plants, Water Breathing, Water Walk, Wind Wall'],['4th','Conjure Woodland Beings, Freedom of Movement, Locate Creature, Stoneskin'],['5th','Commune with Nature, Tree Stride']],
+    wizard: [['Cantrips','Acid Splash, Chill Touch, Dancing Lights, Fire Bolt, Light, Mage Hand, Mending, Message, Minor Illusion, Poison Spray, Prestidigitation, Ray of Frost, Shocking Grasp, True Strike'],['1st','Alarm, Burning Hands, Charm Person, Color Spray, Comprehend Languages, Detect Magic, Disguise Self, Expeditious Retreat, False Life, Feather Fall, Find Familiar, Floating Disk, Fog Cloud, Grease, Hideous Laughter, Identify, Illusory Script, Jump, Longstrider, Mage Armor, Magic Missile, Protection from Evil and Good, Shield, Silent Image, Sleep, Thunderwave, Unseen Servant'],['2nd','Acid Arrow, Alter Self, Arcane Lock, Arcanist\'s Magic Aura, Blindness/Deafness, Blur, Continual Flame, Darkness, Darkvision, Detect Thoughts, Enlarge/Reduce, Flaming Sphere, Gentle Repose, Gust of Wind, Hold Person, Invisibility, Knock, Levitate, Locate Object, Magic Mouth, Magic Weapon, Mirror Image, Misty Step, Ray of Enfeeblement, Rope Trick, Scorching Ray, See Invisibility, Shatter, Spider Climb, Suggestion, Web'],['3rd','Animate Dead, Bestow Curse, Blink, Clairvoyance, Counterspell, Dispel Magic, Fear, Fireball, Fly, Gaseous Form, Glyph of Warding, Haste, Hypnotic Pattern, Lightning Bolt, Magic Circle, Major Image, Nondetection, Phantom Steed, Protection from Energy, Remove Curse, Sending, Sleet Storm, Slow, Stinking Cloud, Tiny Hut, Tongues, Vampiric Touch, Water Breathing'],['4th','Arcane Eye, Banishment, Black Tentacles, Blight, Confusion, Conjure Minor Elementals, Control Water, Dimension Door, Fabricate, Faithful Hound, Fire Shield, Greater Invisibility, Hallucinatory Terrain, Ice Storm, Locate Creature, Phantasmal Killer, Polymorph, Private Sanctum, Resilient Sphere, Secret Chest, Stone Shape, Stoneskin, Wall of Fire'],['5th','Animate Objects, Arcane Hand, Cloudkill, Cone of Cold, Conjure Elemental, Contact Other Plane, Creation, Dominate Person, Dream, Geas, Hold Monster, Legend Lore, Mislead, Modify Memory, Passwall, Planar Binding, Scrying, Seeming, Telekinesis, Telepathic Bond, Teleportation Circle, Wall of Force, Wall of Stone'],['6th','Chain Lightning, Circle of Death, Contingency, Create Undead, Disintegrate, Eyebite, Flesh to Stone, Freezing Sphere, Globe of Invulnerability, Guards and Wards, Instant Summons, Irresistible Dance, Magic Jar, Mass Suggestion, Move Earth, Programmed Illusion, Sunbeam, True Seeing, Wall of Ice'],['7th','Arcane Sword, Delayed Blast Fireball, Etherealness, Finger of Death, Forcecage, Magnificent Mansion, Mirage Arcane, Plane Shift, Prismatic Spray, Project Image, Reverse Gravity, Sequester, Simulacrum, Symbol, Teleport'],['8th','Antimagic Field, Antipathy/Sympathy, Clone, Control Weather, Demiplane, Dominate Monster, Feeblemind, Incendiary Cloud, Maze, Mind Blank, Power Word Stun, Sunburst'],['9th','Astral Projection, Foresight, Gate, Imprisonment, Meteor Swarm, Power Word Kill, Prismatic Wall, Shapechange, Time Stop, True Polymorph, Weird, Wish']]
+  };
+  const CL = [
+    {k:'Fighter', alt:'warrior', i:'sword', col:'#8a3b2a', hd:'d10', save:'Strength, Constitution', arm:'All armour and shields', wpn:'All simple and martial weapons', sub:'Champion',
+     who:'Maren Holt, Human Fighter (Soldier)', ab:[16,14,15,9,13,11], ac:18, hp:28, spd:30, saves:'Strength +5, Constitution +4', skills:'Athletics +5, Perception +3, Survival +3, Intimidation +2',
+     feats:['Fighting Style (Protection): use your reaction and shield to give an attacker disadvantage against an ally next to you','Second Wind: bonus action, regain 1d10+3 hit points, once per short rest','Action Surge: one extra action on your turn, once per short rest','Improved Critical: your attacks score a critical hit on a 19 or 20'],
+     gear:'Chain mail, shield, longsword, 2 handaxes, light crossbow and 20 bolts, explorer\'s pack, 10 gp',
+     w:[['Longsword','+5','1d8+3 slashing','Versatile: 1d10+3 two-handed'],['Handaxe','+5','1d6+3 slashing','Light, thrown 20/60 ft'],['Light crossbow','+4','1d8+2 piercing','Range 80/320 ft, loading']],
+     cols:[], feat:['Fighting Style, Second Wind','Action Surge (one use)','Martial Archetype: Champion. Improved Critical (19–20)',ASI,'Extra Attack (attack twice)',ASI,'Remarkable Athlete',ASI,'Indomitable (one use)','Additional Fighting Style','Extra Attack (attack three times)',ASI,'Indomitable (two uses)',ASI,'Superior Critical (18–20)',ASI,'Action Surge (two uses), Indomitable (three uses)','Survivor',ASI,'Extra Attack (attack four times)']},
+    {k:'Barbarian', i:'axe', col:'#6b3d1f', hd:'d12', save:'Strength, Constitution', arm:'Light and medium armour, shields', wpn:'All simple and martial weapons', sub:'Path of the Berserker',
+     who:'Grug Ashfoot, Half-orc Barbarian (Outlander)', ab:[16,13,16,8,12,10], ac:14, hp:35, spd:30, saves:'Strength +5, Constitution +5', skills:'Athletics +5, Animal Handling +3, Perception +3, Survival +3, Intimidation +2',
+     feats:['Rage (3 per long rest): bonus action; +2 melee damage, advantage on Strength checks and saves, half damage from bludgeoning, piercing and slashing','Unarmoured Defence: AC = 10 + Dexterity + Constitution','Reckless Attack: attack with advantage, but attacks against you also have advantage','Danger Sense: advantage on Dexterity saves against things you can see','Frenzy: while raging, make one extra melee attack as a bonus action (one level of exhaustion when the rage ends)','Half-orc: darkvision 60 ft; Relentless Endurance (drop to 1 hit point instead of 0, once per long rest); Savage Attacks (extra weapon die on a critical hit)'],
+     gear:'Greataxe, 2 handaxes, 4 javelins, explorer\'s pack, hunting trap, 10 gp',
+     w:[['Greataxe','+5','1d12+3 slashing','Heavy, two-handed (+2 damage while raging)'],['Handaxe','+5','1d6+3 slashing','Light, thrown 20/60 ft'],['Javelin','+5','1d6+3 piercing','Thrown 30/120 ft']],
+     cols:[['Rages', l => l === 20 ? 'Unlimited' : [2,2,3,3,3,4,4,4,4,4,4,5,5,5,5,5,6,6,6][l-1]],['Rage damage', l => l < 9 ? '+2' : l < 16 ? '+3' : '+4']],
+     feat:['Rage, Unarmoured Defence','Reckless Attack, Danger Sense','Primal Path: Berserker. Frenzy',ASI,'Extra Attack, Fast Movement (+10 ft speed)','Mindless Rage (can\'t be charmed or frightened while raging)','Feral Instinct (advantage on initiative)',ASI,'Brutal Critical (1 extra die)','Intimidating Presence','Relentless Rage',ASI,'Brutal Critical (2 extra dice)','Retaliation',`Persistent Rage`,ASI,'Brutal Critical (3 extra dice)','Indomitable Might',ASI,'Primal Champion (+4 Strength and Constitution)']},
+    {k:'Rogue', i:'dagger', col:'#3c3a5c', hd:'d8', save:'Dexterity, Intelligence', arm:'Light armour', wpn:'Simple weapons, hand crossbows, longswords, rapiers, shortswords; thieves\' tools', sub:'Thief',
+     who:'Tess Quickfingers, Lightfoot Halfling Rogue (Criminal)', ab:[8,17,13,12,10,15], ac:14, hp:21, spd:25, saves:'Dexterity +5, Intelligence +3', skills:'Stealth +7, Thieves\' tools +7, Acrobatics +5, Sleight of Hand +5, Deception +4, Investigation +3, Perception +2',
+     feats:['Expertise: double proficiency in Stealth and thieves\' tools','Sneak Attack: +2d6 damage once per turn when you have advantage, or an ally is next to the target','Thieves\' Cant: secret rogue language','Cunning Action: Dash, Disengage or Hide as a bonus action','Fast Hands: use an object or thieves\' tools as a bonus action','Second-Story Work: climb at full speed, longer running jumps','Halfling: Lucky (reroll a natural 1), Brave, Nimbleness, Naturally Stealthy'],
+     gear:'Leather armour, shortsword, shortbow and 20 arrows, 2 daggers, thieves\' tools, burglar\'s pack, 15 gp',
+     w:[['Shortsword','+5','1d6+3 piercing','Finesse, light'],['Shortbow','+5','1d6+3 piercing','Range 80/320 ft'],['Dagger','+5','1d4+3 piercing','Finesse, light, thrown 20/60 ft']],
+     cols:[['Sneak Attack', l => Math.ceil(l / 2) + 'd6']],
+     feat:['Expertise, Sneak Attack, Thieves\' Cant','Cunning Action','Roguish Archetype: Thief. Fast Hands, Second-Story Work',ASI,'Uncanny Dodge (halve an attack\'s damage)','Expertise (two more)','Evasion',ASI,'Supreme Sneak',ASI,'Reliable Talent (treat rolls under 10 as 10 on proficient checks)',ASI,'Use Magic Device','Blindsense','Slippery Mind',ASI,'Thief\'s Reflexes (two turns in the first round)','Elusive',ASI,'Stroke of Luck']},
+    {k:'Ranger', alt:'archer', i:'bow', col:'#2f5a3a', hd:'d10', save:'Strength, Dexterity', arm:'Light and medium armour, shields', wpn:'All simple and martial weapons', sub:'Hunter', spells:'ranger',
+     who:'Faelin Ashwood, Wood Elf Ranger (Outlander)', ab:[12,17,13,10,15,8], ac:15, hp:25, spd:35, saves:'Strength +3, Dexterity +5', skills:'Stealth +5, Animal Handling +4, Perception +4, Survival +4, Athletics +3, Nature +2',
+     feats:['Favoured Enemy (undead): advantage on Survival checks to track them and on Intelligence checks to recall information about them','Natural Explorer (forest): can\'t get lost there, moves quickly and stealthily','Fighting Style (Archery): +2 to hit with ranged weapons','Hunter\'s Prey (Colossus Slayer): +1d8 damage once per turn to a creature that is already hurt','Primeval Awareness: spend a spell slot to sense nearby aberrations, dragons, undead and similar creatures','Wood elf: darkvision 60 ft, Fey Ancestry, Trance, Mask of the Wild'],
+     gear:'Studded leather armour, longbow and 20 arrows, 2 shortswords, explorer\'s pack, 10 gp',
+     w:[['Longbow','+7','1d8+3 piercing','Range 150/600 ft, heavy, two-handed'],['Shortsword','+5','1d6+3 piercing','Finesse, light (fight with two)']],
+     magic:{dc:12, atk:'+4', slots:'3 first-level', list:[['Hunter\'s Mark','1st','Bonus action: +1d6 damage to the marked target (concentration, 1 hour)'],['Cure Wounds','1st','Touch: heal 1d8+2 hit points'],['Goodberry','1st','10 berries; each heals 1 hit point and feeds a person for a day']]},
+     cols:[['Spells known', l => l < 2 ? '–' : [0,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11][l-1]],['Slots (1st·2nd·…)', l => HALF[l-1]]],
+     feat:['Favoured Enemy, Natural Explorer','Fighting Style, Spellcasting','Ranger Archetype: Hunter. Hunter\'s Prey; Primeval Awareness',ASI,'Extra Attack','Favoured Enemy and Natural Explorer improve','Defensive Tactics (Hunter)',ASI + '; Land\'s Stride','No new feature','Natural Explorer improves; Hide in Plain Sight','Multiattack (Hunter: Volley or Whirlwind Attack)',ASI,'No new feature','Favoured Enemy improves; Vanish','Superior Hunter\'s Defence',ASI,'No new feature','Feral Senses',ASI,'Foe Slayer']},
+    {k:'Cleric', i:'sun', col:'#9a6a14', hd:'d8', save:'Wisdom, Charisma', arm:'Light, medium and heavy armour (Life domain), shields', wpn:'All simple weapons', sub:'Life Domain', spells:'cleric',
+     who:'Brother Odo, Hill Dwarf Cleric (Acolyte)', ab:[14,8,15,10,16,12], ac:18, hp:27, spd:25, saves:'Wisdom +5, Charisma +3', skills:'Insight +5, Medicine +5, Persuasion +3, Religion +2',
+     feats:['Disciple of Life: healing spells heal an extra 2 + the spell\'s level','Channel Divinity (1 per short rest): Turn Undead (undead within 30 ft must flee on a failed DC 13 Wisdom save) or Preserve Life (share out 15 hit points of healing)','Hill dwarf: darkvision 60 ft, Dwarven Resilience (poison), Dwarven Toughness (+1 hit point per level), Stonecunning'],
+     gear:'Chain mail, shield, mace, light crossbow and 20 bolts, holy symbol, priest\'s pack, 15 gp',
+     w:[['Mace','+4','1d6+2 bludgeoning','Simple melee'],['Light crossbow','+1','1d8–1 piercing','Range 80/320 ft, loading']],
+     magic:{dc:13, atk:'+5', slots:'4 first-level, 2 second-level', list:[['Sacred Flame','Cantrip','Target in 60 ft makes a Dexterity save or takes 1d8 radiant'],['Guidance','Cantrip','A touched ally adds 1d4 to one ability check'],['Light','Cantrip','An object shines like a torch'],['Bless','1st, always','Up to 3 allies add 1d4 to attacks and saves (concentration)'],['Cure Wounds','1st, always','Touch: heal 1d8+6'],['Healing Word','1st','Bonus action, 60 ft: heal 1d4+6'],['Guiding Bolt','1st','+5 to hit, 4d6 radiant; the next attack on the target has advantage'],['Shield of Faith','1st','Bonus action: +2 AC to one creature (concentration)'],['Sanctuary','1st','Enemies must pass a Wisdom save to attack the protected creature'],['Lesser Restoration','2nd, always','End blindness, deafness, paralysis, poison or a disease'],['Spiritual Weapon','2nd, always','Bonus action: a floating mace that attacks at +5 for 1d8+3 each turn'],['Aid','2nd','Up to 3 allies gain 5 extra hit points for 8 hours'],['Prayer of Healing','2nd','10 minutes: up to 6 allies heal 2d8+7']]},
+     cols:[['Cantrips', l => cant(3,4,5)[l-1]],['Slots (1st·2nd·…)', l => FULL[l-1]]],
+     feat:['Spellcasting; Life Domain: Disciple of Life, heavy armour; domain spells Bless, Cure Wounds','Channel Divinity (1 per rest): Turn Undead, Preserve Life','Domain spells: Lesser Restoration, Spiritual Weapon',ASI,'Destroy Undead (CR 1/2); domain spells Beacon of Hope, Revivify','Channel Divinity (2 per rest); Blessed Healer','Domain spells: Death Ward, Guardian of Faith',ASI + '; Destroy Undead (CR 1); Divine Strike (+1d8 radiant)','Domain spells: Mass Cure Wounds, Raise Dead','Divine Intervention','Destroy Undead (CR 2)',ASI,'No new feature','Destroy Undead (CR 3); Divine Strike (+2d8)','No new feature',ASI,'Destroy Undead (CR 4); Supreme Healing (healing dice always roll maximum)','Channel Divinity (3 per rest)',ASI,'Divine Intervention always works']},
+    {k:'Druid', i:'leaf', col:'#3f6b2a', hd:'d8', save:'Intelligence, Wisdom', arm:'Light and medium armour, shields (never metal)', wpn:'Clubs, daggers, darts, javelins, maces, quarterstaffs, scimitars, sickles, slings, spears', sub:'Circle of the Land (Forest)', spells:'druid',
+     who:'Moss, Human Druid (Hermit)', ab:[9,13,14,15,16,11], ac:15, hp:24, spd:30, saves:'Intelligence +4, Wisdom +5', skills:'Animal Handling +5, Medicine +5, Nature +4, Religion +4',
+     feats:['Druidic: the secret druid language','Wild Shape (2 per short rest): become a beast up to CR 1/4 with no flying or swimming speed (such as a wolf) for up to 1 hour','Natural Recovery: recover 2 levels of spell slots on a short rest, once per day','Circle spells (Forest): Barkskin and Spider Climb are always prepared'],
+     gear:'Hide armour, wooden shield, quarterstaff, scimitar, sprig of mistletoe (focus), herbalism kit, explorer\'s pack, 5 gp',
+     w:[['Quarterstaff (Shillelagh)','+5','1d8+3 bludgeoning','Uses Wisdom while Shillelagh is active'],['Scimitar','+3','1d6+1 slashing','Finesse, light'],['Produce Flame','+5','1d8 fire','Spell attack, thrown 30 ft']],
+     magic:{dc:13, atk:'+5', slots:'4 first-level, 2 second-level', list:[['Produce Flame','Cantrip','A flame in your hand for light, or throw it for 1d8 fire'],['Shillelagh','Cantrip','Bonus action: your staff hits for 1d8 using Wisdom'],['Guidance','Cantrip','A touched ally adds 1d4 to one ability check'],['Entangle','1st','Vines fill a 20-ft square; Strength save or restrained (concentration)'],['Healing Word','1st','Bonus action, 60 ft: heal 1d4+3'],['Goodberry','1st','10 berries; each heals 1 hit point'],['Thunderwave','1st','15-ft cube, Constitution save, 2d8 thunder and pushed 10 ft'],['Barkskin','2nd, always','AC can\'t be lower than 16 (concentration)'],['Spider Climb','2nd, always','Climb walls and ceilings (concentration)'],['Moonbeam','2nd','A beam of moonlight, Constitution save, 2d10 radiant; move it each turn (concentration)'],['Pass without Trace','2nd','Allies within 30 ft get +10 to Stealth for an hour']]},
+     cols:[['Cantrips', l => cant(2,3,4)[l-1]],['Slots (1st·2nd·…)', l => FULL[l-1]]],
+     feat:['Druidic, Spellcasting','Wild Shape (CR 1/4, no flying or swimming); Circle of the Land: bonus cantrip, Natural Recovery','Circle spells: Barkskin, Spider Climb','Wild Shape (CR 1/2, can swim); ' + ASI,'Circle spells: Call Lightning, Plant Growth','Land\'s Stride','Circle spells: Divination, Freedom of Movement','Wild Shape (CR 1, can fly); ' + ASI,'Circle spells: Commune with Nature, Tree Stride','Nature\'s Ward','No new feature',ASI,'No new feature','Nature\'s Sanctuary','No new feature',ASI,'No new feature','Timeless Body, Beast Spells',ASI,'Archdruid (unlimited Wild Shape)']},
+    {k:'Wizard', i:'book', col:'#2c4a7a', hd:'d6', save:'Intelligence, Wisdom', arm:'None', wpn:'Daggers, darts, slings, quarterstaffs, light crossbows', sub:'School of Evocation', spells:'wizard',
+     who:'Pemberton Fizzlewick, Rock Gnome Wizard (Sage)', ab:[8,14,13,17,13,10], ac:12, hp:17, spd:25, saves:'Intelligence +5, Wisdom +3', skills:'Arcana +5, History +5, Investigation +5, Insight +3',
+     feats:['Arcane Recovery: on a short rest, recover spell slots totalling 2 levels, once per day','Sculpt Spells: protect allies caught in your own evocation spells','Evocation Savant: copy evocation spells into your spellbook for half the cost','Rock gnome: darkvision 60 ft, Gnome Cunning (advantage on Intelligence, Wisdom and Charisma saves against magic), Tinker'],
+     gear:'Quarterstaff, 2 daggers, spellbook, component pouch, scholar\'s pack, 10 gp. Spellbook also holds Burning Hands, Detect Magic, Feather Fall and Hold Person.',
+     w:[['Fire Bolt','+5','1d10 fire','Spell attack, 120 ft'],['Dagger','+4','1d4+2 piercing','Finesse, light, thrown 20/60 ft'],['Quarterstaff','+1','1d6–1 bludgeoning','Versatile 1d8']],
+     magic:{dc:13, atk:'+5', slots:'4 first-level, 2 second-level', list:[['Fire Bolt','Cantrip','+5 to hit, 1d10 fire, 120 ft'],['Ray of Frost','Cantrip','+5 to hit, 1d8 cold, target loses 10 ft of speed'],['Mage Hand','Cantrip','A floating hand that moves small objects'],['Magic Missile','1st','Three darts of 1d4+1 force that never miss'],['Shield','1st','Reaction: +5 AC until your next turn'],['Sleep','1st','5d8 hit points of creatures fall asleep, weakest first'],['Mage Armor','1st','AC becomes 15 for 8 hours'],['Misty Step','2nd','Bonus action: teleport 30 ft'],['Scorching Ray','2nd','Three rays, each +5 to hit for 2d6 fire']]},
+     cols:[['Cantrips', l => cant(3,4,5)[l-1]],['Slots (1st·2nd·…)', l => FULL[l-1]]],
+     feat:['Spellcasting, Arcane Recovery','Arcane Tradition: Evocation. Evocation Savant, Sculpt Spells','No new feature (more spells)',ASI,'No new feature (3rd-level spells)','Potent Cantrip',`No new feature (4th-level spells)`,ASI,'No new feature (5th-level spells)','Empowered Evocation','No new feature (6th-level spells)',ASI,'No new feature (7th-level spells)','Overchannel','No new feature (8th-level spells)',ASI,'No new feature (9th-level spells)','Spell Mastery',ASI,'Signature Spells']}
+  ];
+  SP.bard = [['Cantrips','Dancing Lights, Light, Mage Hand, Mending, Message, Minor Illusion, Prestidigitation, True Strike, Vicious Mockery'],['1st','Animal Friendship, Bane, Charm Person, Comprehend Languages, Cure Wounds, Detect Magic, Disguise Self, Faerie Fire, Feather Fall, Healing Word, Heroism, Hideous Laughter, Identify, Illusory Script, Longstrider, Silent Image, Sleep, Speak with Animals, Thunderwave, Unseen Servant'],['2nd','Animal Messenger, Blindness/Deafness, Calm Emotions, Detect Thoughts, Enhance Ability, Enthrall, Heat Metal, Hold Person, Invisibility, Knock, Lesser Restoration, Locate Animals or Plants, Locate Object, Magic Mouth, See Invisibility, Shatter, Silence, Suggestion, Zone of Truth'],['3rd','Bestow Curse, Clairvoyance, Dispel Magic, Fear, Glyph of Warding, Hypnotic Pattern, Major Image, Nondetection, Plant Growth, Sending, Speak with Dead, Speak with Plants, Stinking Cloud, Tiny Hut, Tongues'],['4th','Compulsion, Confusion, Dimension Door, Freedom of Movement, Greater Invisibility, Hallucinatory Terrain, Locate Creature, Polymorph'],['5th','Animate Objects, Awaken, Dominate Person, Dream, Geas, Greater Restoration, Hold Monster, Legend Lore, Mass Cure Wounds, Mislead, Modify Memory, Planar Binding, Raise Dead, Scrying, Seeming, Teleportation Circle'],['6th','Eyebite, Find the Path, Guards and Wards, Mass Suggestion, Programmed Illusion, True Seeing'],['7th','Arcane Sword, Etherealness, Forcecage, Magnificent Mansion, Mirage Arcane, Project Image, Regenerate, Resurrection, Symbol, Teleport'],['8th','Dominate Monster, Feeblemind, Glibness, Mind Blank, Power Word Stun'],['9th','Foresight, Power Word Kill, True Polymorph']];
+  CL.push({k:'Bard', i:'lute', col:'#8c5a1e', hd:'d8', save:'Dexterity, Charisma', arm:'Light armour', wpn:'Simple weapons, hand crossbows, longswords, rapiers, shortswords; three musical instruments', sub:'College of Lore', spells:'bard',
+    who:'Lark Merriweather, Half-elf Bard (Entertainer)', ab:[8,14,13,10,14,17], ac:13, hp:21, spd:30, saves:'Dexterity +4, Charisma +5', skills:'Performance +7, Persuasion +7, Deception +5, Acrobatics +4, Insight +4, Perception +4, Sleight of Hand +4, Arcana +2, History +2, Investigation +2',
+    feats:['Bardic Inspiration (3 per long rest): bonus action, give an ally within 60 ft a d6 to add to one attack, check or save in the next 10 minutes','Jack of All Trades: add +1 to any ability check you are not proficient in','Song of Rest: allies who spend hit dice during your short rest heal an extra 1d6','Expertise: double proficiency in Performance and Persuasion','Cutting Words (College of Lore): reaction, spend a Bardic Inspiration to subtract the die from an enemy\'s attack, check or damage roll','Bonus Proficiencies (College of Lore): three extra skills (Arcana, Investigation, Sleight of Hand)','Half-elf: darkvision 60 ft, Fey Ancestry (advantage against being charmed, can\'t be put to sleep by magic)'],
+    gear:'Leather armour, rapier, dagger, fiddle, costume, entertainer\'s pack, 15 gp',
+    w:[['Rapier','+4','1d8+2 piercing','Finesse'],['Dagger','+4','1d4+2 piercing','Finesse, light, thrown 20/60 ft'],['Vicious Mockery','DC 13','1d4 psychic','Wisdom save; target has disadvantage on its next attack']],
+    magic:{dc:13, atk:'+5', slots:'4 first-level, 2 second-level', list:[['Vicious Mockery','Cantrip','Insult a creature: Wisdom save or 1d4 psychic and disadvantage on its next attack'],['Minor Illusion','Cantrip','Create a sound or a small still image'],['Healing Word','1st','Bonus action, 60 ft: heal 1d4+3'],['Faerie Fire','1st','20-ft cube, Dexterity save; outlined creatures can\'t hide and attacks against them have advantage (concentration)'],['Hideous Laughter','1st','Wisdom save or the target falls over laughing, unable to act (concentration)'],['Sleep','1st','5d8 hit points of creatures fall asleep, weakest first'],['Invisibility','2nd','A touched creature turns invisible for up to an hour, until it attacks or casts (concentration)'],['Shatter','2nd','10-ft sphere, Constitution save, 3d8 thunder']]},
+    cols:[['Cantrips', l => cant(2,3,4)[l-1]],['Spells known', l => [4,5,6,7,8,9,10,11,12,14,15,15,16,18,19,19,20,22,22,22][l-1]],['Inspiration die', l => l < 5 ? 'd6' : l < 10 ? 'd8' : l < 15 ? 'd10' : 'd12'],['Slots (1st·2nd·…)', l => FULL[l-1]]],
+    feat:['Spellcasting, Bardic Inspiration (d6)','Jack of All Trades, Song of Rest (d6)','Bard College: Lore (Bonus Proficiencies, Cutting Words); Expertise',ASI,'Bardic Inspiration (d8), Font of Inspiration','Countercharm; Additional Magical Secrets','No new feature',ASI,'Song of Rest (d8)','Bardic Inspiration (d10), Expertise, Magical Secrets','No new feature',ASI,'Song of Rest (d10)','Magical Secrets; Peerless Skill','Bardic Inspiration (d12)',ASI,'Song of Rest (d12)','Magical Secrets',ASI,'Superior Inspiration']});
+  const WEAP = [
+    ['Simple melee',[['Club','1d4 bludgeoning','Light'],['Dagger','1d4 piercing','Finesse, light, thrown 20/60'],['Greatclub','1d8 bludgeoning','Two-handed'],['Handaxe','1d6 slashing','Light, thrown 20/60'],['Javelin','1d6 piercing','Thrown 30/120'],['Light hammer','1d4 bludgeoning','Light, thrown 20/60'],['Mace','1d6 bludgeoning','–'],['Quarterstaff','1d6 bludgeoning','Versatile 1d8'],['Sickle','1d4 slashing','Light'],['Spear','1d6 piercing','Thrown 20/60, versatile 1d8']]],
+    ['Simple ranged',[['Light crossbow','1d8 piercing','Range 80/320, loading, two-handed'],['Dart','1d4 piercing','Finesse, thrown 20/60'],['Shortbow','1d6 piercing','Range 80/320, two-handed'],['Sling','1d4 bludgeoning','Range 30/120']]],
+    ['Martial melee',[['Battleaxe','1d8 slashing','Versatile 1d10'],['Flail','1d8 bludgeoning','–'],['Glaive','1d10 slashing','Heavy, reach, two-handed'],['Greataxe','1d12 slashing','Heavy, two-handed'],['Greatsword','2d6 slashing','Heavy, two-handed'],['Halberd','1d10 slashing','Heavy, reach, two-handed'],['Lance','1d12 piercing','Reach, special'],['Longsword','1d8 slashing','Versatile 1d10'],['Maul','2d6 bludgeoning','Heavy, two-handed'],['Morningstar','1d8 piercing','–'],['Pike','1d10 piercing','Heavy, reach, two-handed'],['Rapier','1d8 piercing','Finesse'],['Scimitar','1d6 slashing','Finesse, light'],['Shortsword','1d6 piercing','Finesse, light'],['Trident','1d6 piercing','Thrown 20/60, versatile 1d8'],['War pick','1d8 piercing','–'],['Warhammer','1d8 bludgeoning','Versatile 1d10'],['Whip','1d4 slashing','Finesse, reach']]],
+    ['Martial ranged',[['Blowgun','1 piercing','Range 25/100, loading'],['Hand crossbow','1d6 piercing','Range 30/120, light, loading'],['Heavy crossbow','1d10 piercing','Range 100/400, heavy, loading, two-handed'],['Longbow','1d8 piercing','Range 150/600, heavy, two-handed'],['Net','–','Thrown 5/15, restrains the target']]]
+  ];
+
+  const ASI2 = '**Ability Score Improvement:** +2 to one ability or +1 to two, or take a feat instead';
+  const EXTRA = {
+    Fighter: {con:2, armour:'Chain mail (AC 16, heavy: disadvantage on Stealth) plus a shield (+2) = AC 18', story:'Maren served six years with the duke\'s soldiers, guarding the trade road against bandits. She came home to Thornwick to help her mother run the smithy, and has won the festival arm-wrestling contest three years running. She misses army life more than she admits, and she wakes at dawn out of habit to drill in the square.',
+      pers:{Trait:'I face problems head-on. A simple, direct answer is usually the right one.', Ideal:'Protection. People who can\'t fight deserve someone who will.', Bond:'My mother\'s forge, and everyone who buys a horseshoe from it.', Flaw:'I hate admitting I need help.'},
+      fx:['**Fighting Style:** pick a combat speciality (Maren has Protection). **Second Wind:** bonus action, heal 1d10 + your level, once per rest','**Action Surge:** take one extra action on your turn, once per rest','**Champion: Improved Critical.** Your attacks are critical hits on a 19 or 20',ASI2,'**Extra Attack:** attack twice whenever you take the Attack action',ASI2 + ' (fighters get extra)','**Remarkable Athlete:** add half your proficiency to Strength, Dexterity and Constitution checks; jump further',ASI2,'**Indomitable:** reroll a failed saving throw, once per long rest','**Additional Fighting Style:** pick a second speciality','**Extra Attack:** attack three times',ASI2,'**Indomitable** works twice per long rest',ASI2,'**Superior Critical:** critical hits on 18, 19 or 20',ASI2,'**Action Surge** twice per rest; **Indomitable** three times','**Survivor:** at the start of each turn below half hit points, heal 5 + Constitution',ASI2,'**Extra Attack:** attack four times']},
+    Barbarian: {con:3, armour:'No armour. Unarmoured Defence: 10 + Dexterity (+1) + Constitution (+3) = AC 14', story:'Grug was found as a baby at the edge of the Mistwood, wrapped in a wolf pelt. The miller raised him as her own. Now he is the strongest person in Thornwick, carries flour sacks three at a time, and hums to the trees when he thinks no one is listening. He has never forgotten that the forest gave him up, and he wonders why.',
+      pers:{Trait:'I\'m slow to trust, but once you\'re my friend I\'d carry you over a mountain.', Ideal:'Family. The people who took me in are my tribe.', Bond:'The miller who raised me. Nobody hurts her.', Flaw:'When I get angry, I stop thinking.'},
+      fx:['**Rage:** bonus action for 1 minute: extra melee damage, advantage on Strength checks and saves, half damage from weapons. **Unarmoured Defence:** AC = 10 + Dexterity + Constitution','**Reckless Attack:** give yourself advantage, but enemies get advantage on you. **Danger Sense:** advantage on Dexterity saves against things you can see','**Berserker: Frenzy.** While raging, make an extra attack as a bonus action each turn (you\'re exhausted afterwards)',ASI2,'**Extra Attack:** attack twice. **Fast Movement:** +10 feet of speed','**Mindless Rage:** you can\'t be charmed or frightened while raging','**Feral Instinct:** advantage on initiative rolls',ASI2,'**Brutal Critical:** roll one extra weapon die on a critical hit','**Intimidating Presence:** use your action to frighten a creature','**Relentless Rage:** when you drop to 0 while raging, a Constitution save keeps you at 1 hit point',ASI2,'**Brutal Critical:** two extra dice','**Retaliation:** when hit in melee, strike back as a reaction','**Persistent Rage:** your rage only ends if you choose or fall unconscious',ASI2,'**Brutal Critical:** three extra dice','**Indomitable Might:** Strength checks never total less than your Strength score',ASI2,'**Primal Champion:** +4 Strength and Constitution (up to 24)']},
+    Rogue: {con:1, armour:'Leather armour (11) + Dexterity (+3) = AC 14. Light and quiet, so no Stealth penalty', story:'Tess grew up picking pockets in a big port city until a job went badly wrong and she had to disappear. She ended up in Thornwick, where nobody asked questions. Now she runs the festival ring-toss (slightly rigged) and has quietly started to love the place. She has never told anyone her real name.',
+      pers:{Trait:'I always know where the exits are.', Ideal:'Freedom. Locks are for opening.', Bond:'Thornwick took me in when no one else would. I won\'t let it fall.', Flaw:'If I see something shiny, my fingers start to itch.'},
+      fx:['**Expertise:** double proficiency on two skills. **Sneak Attack:** extra damage once a turn when you have advantage or an ally is next to the target. **Thieves\' Cant:** secret language','**Cunning Action:** Dash, Disengage or Hide as a bonus action','**Thief: Fast Hands** (use an object or tools as a bonus action) and **Second-Story Work** (climb at full speed, jump further)',ASI2,'**Uncanny Dodge:** reaction to halve the damage from an attack you can see','**Expertise:** two more skills','**Evasion:** on a successful Dexterity save you take no damage, and only half on a failure',ASI2,'**Supreme Sneak:** advantage on Stealth if you move at half speed',ASI2 + ' (rogues get extra)','**Reliable Talent:** a roll below 10 on a skill you\'re proficient in counts as 10',ASI2,'**Use Magic Device:** use any magic item, whatever its requirements','**Blindsense:** you know where hidden creatures within 10 feet are','**Slippery Mind:** proficiency in Wisdom saving throws',ASI2,'**Thief\'s Reflexes:** take two turns in the first round of combat','**Elusive:** no attack against you ever has advantage',ASI2,'**Stroke of Luck:** turn a miss into a hit, or a failed check into a 20, once per rest']},
+    Ranger: {con:1, armour:'Studded leather (12) + Dexterity (+3) = AC 15', story:'Faelin is 140 years old and has watched the border of the Mistwood for most of that time. Faelin is the only person in Thornwick who has walked into the Mist and come back, and once glimpsed a crooked tower deep inside it. Villagers find Faelin strange and quiet. The animals don\'t.',
+      pers:{Trait:'I\'m more comfortable with animals than with people.', Ideal:'Balance. The forest and the village can live side by side.', Bond:'The Mistwood is my home, even if it frightens everyone else.', Flaw:'I assume short-lived folk are reckless and in a hurry.'},
+      fx:['**Favoured Enemy:** choose a creature type you know well, with advantage to track and recall it. **Natural Explorer:** expert in one kind of land','**Fighting Style:** Faelin has Archery (+2 to ranged attacks). **Spellcasting:** learn ranger spells','**Hunter: Hunter\'s Prey** (Colossus Slayer: +1d8 once a turn against a hurt target). **Primeval Awareness:** sense certain creatures nearby',ASI2,'**Extra Attack:** attack twice. Second-level spells','Pick one more **Favoured Enemy** and one more **Natural Explorer** terrain','**Defensive Tactics:** e.g. Escape the Horde or Multiattack Defence',ASI2 + '. **Land\'s Stride:** plants don\'t slow you down','Third-level spells','**Natural Explorer:** one more terrain. **Hide in Plain Sight:** camouflage for +10 Stealth','**Multiattack:** Volley (shoot every enemy in a 10-foot area) or Whirlwind Attack',ASI2,'Fourth-level spells','One more **Favoured Enemy**. **Vanish:** Hide as a bonus action; you can\'t be tracked','**Superior Hunter\'s Defence:** Evasion, Stand Against the Tide or Uncanny Dodge',ASI2,'Fifth-level spells','**Feral Senses:** fight invisible creatures without disadvantage',ASI2,'**Foe Slayer:** add Wisdom to one attack or damage roll a turn against favoured enemies']},
+    Cleric: {con:2, hpx:1, armour:'Chain mail (16) + shield (+2) = AC 18. Heavy armour gives disadvantage on Stealth', story:'Brother Odo grew up in a monastery high in the mountains and came down to tend Thornwick\'s little shrine thirty years ago. He has blessed the Hearthlantern at every festival since. Old Bram is his oldest friend; they play stones every evening and argue about the weather. Odo believes the lantern is holy, and he is not entirely wrong.',
+      pers:{Trait:'I see omens in everything: clouds, birds, spilt soup.', Ideal:'Charity. I help anyone in need, whatever it costs me.', Bond:'Old Bram is like a brother to me.', Flaw:'Once I decide what\'s right, nothing will move me.'},
+      fx:['**Spellcasting.** **Life Domain:** heavy armour, **Disciple of Life** (healing spells heal 2 + spell level extra), Bless and Cure Wounds always prepared','**Channel Divinity** (once per rest): Turn Undead (undead flee) or Preserve Life (share out 5 × level hit points)','Second-level spells; Lesser Restoration and Spiritual Weapon always prepared',ASI2 + '. One more cantrip','Third-level spells (Beacon of Hope, Revivify). **Destroy Undead:** weak undead are destroyed by Turn Undead','**Channel Divinity** twice per rest. **Blessed Healer:** heal yourself when you heal others','Fourth-level spells (Death Ward, Guardian of Faith)',ASI2 + '. **Divine Strike:** +1d8 radiant once a turn with a weapon','Fifth-level spells (Mass Cure Wounds, Raise Dead)','**Divine Intervention:** ask your god for a miracle. One more cantrip','Sixth-level spells; Destroy Undead improves',ASI2,'Seventh-level spells','Destroy Undead improves. **Divine Strike:** +2d8','Eighth-level spells',ASI2,'Ninth-level spells. **Supreme Healing:** healing dice always roll their maximum','**Channel Divinity** three times per rest',ASI2,'**Divine Intervention** always works']},
+    Druid: {con:2, armour:'Hide armour (12) + Dexterity (+1) + wooden shield (+2) = AC 15. Druids never wear metal. Barkskin raises it to at least 16', story:'Moss was raised by Thornwick\'s herbalist. At twelve, Moss wandered into the Mistwood and came back three days later able to speak with birds, and has never explained what happened. Moss now lives in a moss-covered hut at the forest edge, mends the village\'s injured animals, and is visited every morning by an old crow called Hazel.',
+      pers:{Trait:'I talk to plants, and sometimes they talk back.', Ideal:'Nature. Every living thing has its place, even wolves.', Bond:'Hazel the crow, my oldest friend.', Flaw:'I forget that people need things like sleep and dinner.'},
+      fx:['**Druidic:** secret language of druids. **Spellcasting:** prepare any druid spell each day','**Wild Shape:** turn into a beast (CR 1/4, no flying or swimming) twice per rest. **Circle of the Land:** bonus cantrip; **Natural Recovery** (regain slots on a short rest)','Second-level spells; Barkskin and Spider Climb always prepared','**Wild Shape:** up to CR 1/2, can swim. ' + ASI2 + '. One more cantrip','Third-level spells (Call Lightning, Plant Growth always prepared)','**Land\'s Stride:** plants and thorns don\'t slow or hurt you','Fourth-level spells (Divination, Freedom of Movement)','**Wild Shape:** up to CR 1, can fly. ' + ASI2,'Fifth-level spells (Commune with Nature, Tree Stride)','**Nature\'s Ward:** immune to poison and disease; fey and elementals can\'t charm or frighten you. One more cantrip','Sixth-level spells',ASI2,'Seventh-level spells','**Nature\'s Sanctuary:** beasts and plants must pass a Wisdom save to attack you','Eighth-level spells',ASI2,'Ninth-level spells','**Timeless Body:** you age slowly. **Beast Spells:** cast spells while in Wild Shape',ASI2,'**Archdruid:** Wild Shape as often as you like']},
+    Wizard: {con:1, armour:'No armour: 10 + Dexterity (+2) = AC 12. Mage Armor makes it 15 for 8 hours; the Shield spell adds +5 for one round', story:'Pemberton came to Thornwick from a city academy to study the Hearthlantern, a magic that no scholar has ever explained. Three notebooks of theories later, Pemberton still doesn\'t understand it, but has become very fond of the village, its pies and its festival. The other scholars said the trip was a waste of time.',
+      pers:{Trait:'I explain everything, whether anyone asked or not.', Ideal:'Knowledge. A mystery is just a lesson nobody has learned yet.', Bond:'My spellbook, and my unfinished book about the lantern.', Flaw:'I\'ll poke a dangerous magical thing just to see what happens.'},
+      fx:['**Spellcasting** from a spellbook (you add 2 new spells every level). **Arcane Recovery:** regain some slots on a short rest','**Evocation: Evocation Savant** (copy evocation spells cheaply) and **Sculpt Spells** (keep allies safe from your blasts)','Second-level spells',ASI2 + '. One more cantrip','Third-level spells: Fireball, Counterspell, Fly','**Potent Cantrip:** creatures that save against your cantrips still take half damage','Fourth-level spells',ASI2,'Fifth-level spells','**Empowered Evocation:** add Intelligence to evocation damage. One more cantrip','Sixth-level spells',ASI2,'Seventh-level spells','**Overchannel:** deal maximum damage with a spell of 5th level or lower (it hurts you after the first time)','Eighth-level spells',ASI2,'Ninth-level spells','**Spell Mastery:** cast one 1st-level and one 2nd-level spell at will',ASI2,'**Signature Spells:** two 3rd-level spells, each free once per rest']}
+  };
+  EXTRA.Bard = {con:1, armour:'Leather armour (11) + Dexterity (+2) = AC 13. Light, so no Stealth penalty', story:'Lark plays fiddle in the festival band and knows every song ever sung in Thornwick, plus a few nobody else remembers. Lark grew up travelling with a troupe of players, settled in the village five summers ago, and now collects stories from anyone who will tell one. Lark has heard old Bram humming a strange verse to the lantern at night, and would very much like to know what it means.',
+    pers:{Trait:'I know a story for every occasion, and I will tell it.', Ideal:'Joy. A good song can mend almost anything.', Bond:'The festival band, my fiddle, and the stories of Thornwick.', Flaw:'I can\'t resist showing off when there\'s an audience.'},
+    fx:['**Spellcasting** with Charisma. **Bardic Inspiration:** bonus action, give an ally a d6 to add to one roll; uses equal to your Charisma bonus per long rest','**Jack of All Trades:** add half your proficiency to any check you\'re not proficient in. **Song of Rest:** allies heal an extra d6 on a short rest','**College of Lore:** three bonus skills and **Cutting Words** (spend an inspiration to weaken an enemy\'s roll). **Expertise:** double proficiency on two skills',ASI2 + '. One more cantrip','Inspiration die becomes a d8. **Font of Inspiration:** inspiration comes back on a short rest','**Countercharm:** your performance protects allies from fear and charm. **Additional Magical Secrets:** learn two spells from any class','Fourth-level spells',ASI2,'Fifth-level spells; Song of Rest becomes a d8','Inspiration die becomes a d10. **Expertise:** two more skills. **Magical Secrets:** two spells from any class. One more cantrip','Sixth-level spells',ASI2,'Seventh-level spells; Song of Rest becomes a d10','**Magical Secrets:** two more. **Peerless Skill:** add an inspiration die to your own ability checks','Inspiration die becomes a d12; eighth-level spells',ASI2,'Ninth-level spells; Song of Rest becomes a d12','**Magical Secrets:** two more',ASI2,'**Superior Inspiration:** regain one inspiration when you roll initiative with none left']};
+  EXTRA.Druid.forms = [['Wolf','13','11','40 ft','Bite +4, 2d4+2; target knocked prone (DC 11 Strength)','Pack Tactics, keen smell. The best all-round fighter'],['Panther','12','13','50 ft, climb 40 ft','Claw +4, 1d4+2; bite +4, 1d6+2','Pounce: knock prone after charging 20 ft. Great climber'],['Giant wolf spider','13','11','40 ft, climb 40 ft','Bite +3, 1d6+1 plus 2d6 poison (DC 11 Constitution)','Walks on walls and ceilings, senses webs'],['Boar','11','11','40 ft','Tusk +3, 1d6+1 (+1d6 when charging)','Relentless: once, drop to 1 hit point instead of 0'],['Elk','10','13','50 ft','Ram +5, 1d6+3; hooves +5, 2d4+3 on a prone target','Fast, can charge'],['Giant badger','10','13','30 ft, burrow 10 ft','Bite +3, 1d6+1 and claws +3, 2d4+1','Digs tunnels, can smell well'],['Cat','12','2','40 ft, climb 30 ft','Claws +0, 1 damage','Stealth +4. For scouting and sneaking, not fighting']];
+  EXTRA.Druid.tips = ['Wild Shape is like a second set of hit points: when the beast drops to 0, Moss changes back with all their own hit points left.','In beast form Moss keeps their own mind and Wisdom, but can\'t cast spells or talk.','Use Wild Shape when scouting (as a cat) or when spell slots run low (as a wolf).','Concentration spells such as Entangle and Moonbeam keep working in beast form, if Moss casts them first.','Herbalism kit: on a short rest Moss can gather herbs and give a fellow hero advantage on their next saving throw against poison.','Goodberry is a lifesaver after a fight: ten berries, ten free hit points.'];
+  CL.forEach(c => Object.assign(c, EXTRA[c.k] || {}));
+  const XP = [0,50,150,300,500,750,1050,1400,1800,2250,2750,3300,3900,4550,5250,6000,6800,7650,8550,9500];
+  const rich = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  const hpAt = (c, l) => { const hd = +c.hd.slice(1), x = c.hpx || 0; return hd + c.con + x + (l - 1) * (hd / 2 + 1 + c.con + x); };
+
+  // editable sheets
+  const SHEETX = {Fighter:{gold:10,res:[['Second Wind',1,1],['Action Surge',1,1]]},Barbarian:{gold:10,res:[['Rage',3,0]]},Rogue:{gold:15,res:[['Halfling Lucky (no limit)',0,0]]},Ranger:{gold:10,slotMax:[3],res:[]},Cleric:{gold:15,slotMax:[4,2],res:[['Channel Divinity',1,1]]},Druid:{gold:5,slotMax:[4,2],res:[['Wild Shape',2,1]]},Wizard:{gold:10,slotMax:[4,2],res:[['Arcane Recovery',1,0]]},Bard:{gold:15,slotMax:[4,2],res:[['Bardic Inspiration',3,0]]}};
+  CL.forEach(c => Object.assign(c, SHEETX[c.k] || {}));
+  CL.forEach(c => { if (c.res) c.res = c.res.filter(r => r[1] > 0); });
+  const SKEY = k => 'lostLanternSheet:' + k;
+  const SKILLS = [['Athletics',0],['Acrobatics',1],['Sleight of Hand',1],['Stealth',1],['Arcana',3],['History',3],['Investigation',3],['Nature',3],['Religion',3],['Animal Handling',4],['Insight',4],['Medicine',4],['Perception',4],['Survival',4],['Deception',5],['Intimidation',5],['Performance',5],['Persuasion',5]];
+  const ABN = ['Strength','Dexterity','Constitution','Intelligence','Wisdom','Charisma'];
+  const defSk = c => { const o = {}; SKILLS.forEach(([n, a]) => { const m = c.skills.match(new RegExp(n.replace(/ /g, '\\s') + ' ([+-]\\d+)')); if (m) { const base = Math.floor((c.ab[a] - 10) / 2); o[n] = +m[1] >= base + 4 ? 2 : 1; } }); return o; };
+  const defSv = c => ABN.map(n => c.save.includes(n));
+  const defSheet = c => ({hp: c.hp, max: c.hp, temp: 0, ac: c.ac, spd: c.spd, init: Math.floor((c.ab[1] - 10) / 2), gold: c.gold || 0, ab: c.ab.slice(), slots: [], res: [], dss: 0, dsf: 0, cond: '', prof: 2, sk: defSk(c), sv: defSv(c)});
+  const sgn = n => (n >= 0 ? '+' : '') + n;
+  const skB = (st, n, a) => Math.floor((st.ab[a] - 10) / 2) + (st.sk[n] || 0) * st.prof;
+  const svB = (st, i) => Math.floor((st.ab[i] - 10) / 2) + (st.sv[i] ? st.prof : 0);
+  const subsHtml = (c, st) => `<div class="subs"><div class="subh"><h4>Saving throws and skills</h4><label>Proficiency bonus <input type="number" inputmode="numeric" min="2" max="6" data-f="prof" value="${st.prof}"></label></div>
+    <div class="subg">${ABN.map((an, i) => `<div class="sgrp"><div class="sab"><b>${an}</b><span id="sabm${i}">${MOD(st.ab[i])}</span></div>
+      <button class="srow" data-sv="${i}" aria-pressed="${!!st.sv[i]}"><i class="dot${st.sv[i] ? ' p1' : ''}"></i><span>Saving throw</span><b id="sv${i}">${sgn(svB(st, i))}</b></button>
+      ${SKILLS.filter(x => x[1] === i).map(([n]) => { const lv = st.sk[n] || 0; return `<button class="srow" data-sk="${n}" aria-label="${n}: ${['not proficient','proficient','expertise'][lv]}"><i class="dot p${lv}"></i><span>${n}</span><b id="sk-${n.replace(/ /g, '')}">${sgn(skB(st, n, i))}</b></button>`; }).join('')}
+    </div>`).join('')}</div>
+    <div class="spass"><span>Passive Perception</span><b id="passP">${10 + skB(st, 'Perception', 4)}</b><span>Passive Insight</span><b id="passI">${10 + skB(st, 'Insight', 4)}</b></div>
+    <p class="saved">Tap a skill to cycle: not proficient, proficient (filled), expertise (double ring, double bonus).${c.k === 'Rogue' ? ' Thieves\' tools: +7 (expertise).' : ''}</p></div>`;
+  const updSubs = st => {
+    ABN.forEach((_, i) => { const m = $('#sabm' + i); if (m) m.textContent = MOD(st.ab[i]); const v = $('#sv' + i); if (v) v.textContent = sgn(svB(st, i)); });
+    SKILLS.forEach(([n, a]) => { const e = $('#sk-' + n.replace(/ /g, '')); if (e) e.textContent = sgn(skB(st, n, a)); });
+    const pp = $('#passP'); if (pp) pp.textContent = 10 + skB(st, 'Perception', 4);
+    const pi = $('#passI'); if (pi) pi.textContent = 10 + skB(st, 'Insight', 4);
+  };
+  const SHEETS = {};
+  const getSheet = c => {
+    if (!SHEETS[c.k]) {
+      let saved = null;
+      try { saved = JSON.parse(localStorage.getItem(SKEY(c.k)) || 'null'); } catch (e) {}
+      SHEETS[c.k] = Object.assign(defSheet(c), saved && typeof saved === 'object' ? saved : {});
+    }
+    return SHEETS[c.k];
+  };
+  const saveSheet = c => { try { localStorage.setItem(SKEY(c.k), JSON.stringify(SHEETS[c.k])); } catch (e) {} if (MP.sheetChanged) MP.sheetChanged(c); };
+  const AB = ['Strength','Dexterity','Constitution','Intelligence','Wisdom','Charisma'];
+  const ABS = ['STR','DEX','CON','INT','WIS','CHA'];
+  const renderClass = c => {
+    const head = `<div class="ch" style="--c:${c.col}"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[c.i]}</svg><div><h3>${c.k}${c.alt ? ` <span>(the ${c.alt})</span>` : ''}</h3><p>${esc(c.who)} · level 3 · ${esc(c.sub)}</p></div></div>`;
+    const facts = `<div class="facts"><div><b>Hit die</b>${c.hd}</div><div><b>Saving throws</b>${esc(c.save)}</div><div><b>Armour</b>${esc(c.arm)}</div><div><b>Weapons</b>${esc(c.wpn)}</div></div>`;
+    const st = getSheet(c);
+    const pips = (kind, i, max, used) => Array.from({length: max}, (_, k) => `<button class="pip${k < used ? ' used' : ''}" data-p="${kind}:${i}:${k}" aria-label="${kind} ${k + 1} of ${max}${k < used ? ', used' : ''}"></button>`).join('');
+    const abil = `<div class="abil">${st.ab.map((v, i) => `<div title="${AB[i]}"><span>${ABS[i]}</span><b class="am" id="am${i}">${MOD(v)}</b><input type="number" inputmode="numeric" min="1" max="30" data-f="ab" data-i="${i}" value="${v}" aria-label="${AB[i]} score"></div>`).join('')}</div>`;
+    const pct = Math.max(0, Math.min(100, st.hp / Math.max(1, st.max) * 100));
+    const slotsHtml = (c.slotMax || []).map((m, i) => `<div class="trow"><span>Level ${i + 1} spell slots</span><div class="pips">${pips('slot', i, m, st.slots[i] || 0)}</div></div>`).join('');
+    const resHtml = (c.res || []).map((r, i) => `<div class="trow"><span>${esc(r[0])} <small>(${r[2] ? 'short rest' : 'long rest'})</small></span><div class="pips">${pips('res', i, r[1], st.res[i] || 0)}</div></div>`).join('');
+    const strip = `<div class="trk">
+      <div class="hpbox">
+        <div class="hpt"><label for="hpNow">Hit points</label><span class="hpnum"><input id="hpNow" type="number" inputmode="numeric" data-f="hp" value="${st.hp}" aria-label="Current hit points"><span>/</span><input type="number" inputmode="numeric" data-f="max" value="${st.max}" aria-label="Maximum hit points"></span></div>
+        <div class="hpbar"><i id="hpBar" style="width:${pct}%"></i></div>
+        <div class="hpctl"><input id="amt" type="number" inputmode="numeric" min="1" value="5" aria-label="Amount"><button data-act="dmg" class="dmg">Take damage</button><button data-act="heal" class="heal">Heal</button></div>
+        <label class="tmp">Temporary hit points <input type="number" inputmode="numeric" min="0" data-f="temp" value="${st.temp}"></label>
+      </div>
+      <div class="mini">
+        <label>Armour Class<input type="number" inputmode="numeric" data-f="ac" value="${st.ac}"></label>
+        <label>Speed (ft)<input type="number" inputmode="numeric" step="5" data-f="spd" value="${st.spd}"></label>
+        <label>Initiative<input type="number" inputmode="numeric" data-f="init" value="${st.init}"></label>
+        <label>Gold<input type="number" inputmode="numeric" min="0" data-f="gold" value="${st.gold}"></label>
+      </div>
+      ${resHtml}${slotsHtml}
+      <div class="trow"><span>Death saves <small>(roll at 0 HP)</small></span><div class="pips ds"><em>Pass</em>${pips('dss', 0, 3, st.dss)}<em>Fail</em>${pips('dsf', 0, 3, st.dsf)}</div></div>
+      <label class="cond">Conditions and reminders<input type="text" data-f="cond" value="${esc(st.cond)}" placeholder="e.g. poisoned, raging, concentrating on Bless"></label>
+      <div class="rest"><button data-act="short">Short rest</button><button data-act="long">Long rest</button><button data-act="reset" class="rs">Reset sheet</button></div>
+      <p class="saved">Changes save automatically in this browser. Proficiency bonus: +2.</p>
+    </div>`;
+    const who = `<div class="who"><div><h4>Backstory</h4><p>${esc(c.story)}</p></div><div class="pers">${Object.entries(c.pers).map(([k, v]) => `<div><b>${k}</b>${esc(v)}</div>`).join('')}</div></div>`;
+    const def = `<div class="def"><div><b>Armour</b>${esc(c.armour)}</div><div><b>Speed</b>${c.spd} feet per turn (${c.spd / 5} squares on a grid)</div><div><b>Initiative</b>Roll d20 ${MOD(c.ab[1])} when a fight starts. Highest goes first</div><div><b>Feats</b>None yet. At level 4 you can take a feat (such as Alert, +5 initiative) instead of raising ability scores</div></div>`;
+    const sheet = `<div class="sheet"><h4>Character sheet</h4>${abil}${strip}${subsHtml(c, st)}${def}<h4>Features</h4><ul>${c.feats.map(f => `<li>${esc(f)}</li>`).join('')}</ul><p><b>Equipment:</b> ${esc(c.gear)}</p></div>`;
+    const wt = `<h4>Attacks</h4><div class="tbl"><table><thead><tr><th>Weapon</th><th>To hit</th><th>Damage</th><th>Notes</th></tr></thead><tbody>${c.w.map(r => `<tr><td>${esc(r[0])}</td><td class="n">${r[1]}</td><td class="n">${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`).join('')}</tbody></table></div>`;
+    const mg = c.magic ? `<h4>Spells</h4><p class="sl">Spell save DC <b>${c.magic.dc}</b> · Spell attack <b>${c.magic.atk}</b> · Slots: <b>${c.magic.slots}</b></p><div class="tbl"><table><thead><tr><th>Spell</th><th>Level</th><th>What it does</th></tr></thead><tbody>${c.magic.list.map(r => `<tr><td class="n">${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('')}</tbody></table></div>` : `<div class="box"><b>No spells.</b> The ${c.k.toLowerCase()} relies on weapons and toughness.</div>`;
+    const lv = `<h4 class="lvh">Every level, 1 to 20</h4><div class="tbl lv"><table><thead><tr><th>Level</th><th>XP needed</th><th>Prof.</th><th>Hit points</th><th>What you unlock</th>${c.cols.map(x => `<th>${x[0]}</th>`).join('')}</tr></thead><tbody>${c.feat.map((f, i) => `<tr class="${i === 2 ? 'now' : ''}"><td class="n">${i + 1}</td><td class="n">${XP[i].toLocaleString('en-US')}</td><td class="n">${PROF(i + 1)}</td><td class="n">${hpAt(c, i + 1)}</td><td>${rich(c.fx ? c.fx[i] : f)}</td>${c.cols.map(x => `<td class="n">${x[1](i + 1)}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="hnote">The highlighted row is level 3, where the one-shot heroes start. Hit points assume the average roll each level; you can roll the hit die instead. XP needed is the total experience a hero must have to reach that level, the same for every class. These are gentler house-rule numbers for faster levelling (the official rules ask for much more, such as 6,500 for level 5). The one-shot skips XP and simply starts everyone at level 3.</p>`;
+    const dr = c.forms ? `<h4 class="lvh">Wild Shape forms at level 3</h4><p class="sl">Moss can become any beast of CR 1/4 or lower that doesn't fly or swim, twice per short rest, for up to 1 hour. Use the beast's Armour Class, hit points, speed and attacks.</p><div class="tbl"><table><thead><tr><th>Beast</th><th>AC</th><th>HP</th><th>Speed</th><th>Attacks</th><th>Good for</th></tr></thead><tbody>${c.forms.map(r => `<tr><td class="n">${r[0]}</td><td class="n">${r[1]}</td><td class="n">${r[2]}</td><td class="n">${r[3]}</td><td>${esc(r[4])}</td><td>${esc(r[5])}</td></tr>`).join('')}</tbody></table></div><h4>How to play a druid</h4><ul>${c.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '';
+    const sl = c.spells ? `<details class="spl"><summary>Full ${c.k.toLowerCase()} spell list</summary>${SP[c.spells].map(r => `<div><b>${r[0]}</b><p>${esc(r[1])}</p></div>`).join('')}</details>` : '';
+    return head + who + facts + `<div class="cols2">${sheet}<div>${wt}${mg}</div></div>` + dr + lv + sl;
+  };
+  const renderWeapons = () => `<div class="ch" style="--c:#4a4f3a"><svg viewBox="0 0 24 24" aria-hidden="true">${IC.sword}</svg><div><h3>All weapons</h3><p>Every weapon in the core rules. Add your Strength modifier (or Dexterity for finesse and ranged weapons) to damage.</p></div></div>` + WEAP.map(g => `<h4>${g[0]}</h4><div class="tbl"><table><thead><tr><th>Weapon</th><th>Damage</th><th>Properties</th></tr></thead><tbody>${g[1].map(r => `<tr><td class="n">${r[0]}</td><td class="n">${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table></div>`).join('') + `<div class="box"><b>Property guide.</b> Finesse: use Strength or Dexterity. Light: good for fighting with two weapons. Heavy: Small heroes (halflings, gnomes) attack with disadvantage. Reach: hits 10 ft away. Versatile: bigger damage die used two-handed. Loading: one shot per action. Thrown: can be thrown at the listed range.</div>`;
+  const ctabs = $('#ctabs');
+  const tabsData = CL.map(c => c.k + (c.alt ? ` (${c.alt})` : '')).concat('All weapons');
+  ctabs.innerHTML = tabsData.map((t, i) => `<button role="tab" aria-selected="${i === 0}" data-i="${i}">${t}</button>`).join('');
+  let curClass = 0;
+  const showClass = (i, keep) => {
+    curClass = i;
+    ctabs.querySelectorAll('button').forEach((b, j) => { b.setAttribute('aria-selected', i === j); b.tabIndex = i === j ? 0 : -1; });
+    const y = scrollY;
+    $('#cpanel').innerHTML = i < CL.length ? renderClass(CL[i]) : renderWeapons();
+    if (keep) scrollTo(0, y);
+  };
+  ctabs.addEventListener('click', e => { const b = e.target.closest('button'); if (b) showClass(+b.dataset.i); });
+  ctabs.addEventListener('keydown', e => { if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return; const bs = [...ctabs.querySelectorAll('button')]; const cur = bs.findIndex(b => b.getAttribute('aria-selected') === 'true'); const k = (cur + (e.key === 'ArrowRight' ? 1 : bs.length - 1)) % bs.length; showClass(k); bs[k].focus(); });
+  showClass(0);
+  const num = (v, d) => { const n = parseInt(v, 10); return isNaN(n) ? d : n; };
+  $('#cpanel').addEventListener('input', e => {
+    const el = e.target, f = el.dataset.f;
+    if (!f || curClass >= CL.length) return;
+    const c = CL[curClass], st = getSheet(c);
+    if (f === 'cond') st.cond = el.value;
+    else if (f === 'ab') { st.ab[+el.dataset.i] = num(el.value, st.ab[+el.dataset.i]); $('#am' + el.dataset.i).textContent = MOD(st.ab[+el.dataset.i]); }
+    else st[f] = num(el.value, st[f]);
+    if (f === 'ab' || f === 'prof') updSubs(st);
+    if (f === 'hp' || f === 'max') $('#hpBar').style.width = Math.max(0, Math.min(100, st.hp / Math.max(1, st.max) * 100)) + '%';
+    saveSheet(c);
+  });
+  let resetArm = false;
+  $('#cpanel').addEventListener('click', e => {
+    if (curClass >= CL.length) return;
+    const c = CL[curClass], st = getSheet(c);
+    const sr = e.target.closest('.srow');
+    if (sr) {
+      if (sr.dataset.sv !== undefined) st.sv[+sr.dataset.sv] = !st.sv[+sr.dataset.sv];
+      else { const n = sr.dataset.sk; st.sk[n] = ((st.sk[n] || 0) + 1) % 3; }
+      saveSheet(c); showClass(curClass, true); return;
+    }
+    const p = e.target.closest('.pip');
+    if (p) {
+      const [kind, i, k] = p.dataset.p.split(':'), ki = +k;
+      const get = () => kind === 'slot' ? (st.slots[+i] || 0) : kind === 'res' ? (st.res[+i] || 0) : kind === 'dss' ? st.dss : st.dsf;
+      const nv = get() > ki ? ki : ki + 1;
+      if (kind === 'slot') st.slots[+i] = nv; else if (kind === 'res') st.res[+i] = nv; else if (kind === 'dss') st.dss = nv; else st.dsf = nv;
+      saveSheet(c); showClass(curClass, true); return;
+    }
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const a = b.dataset.act, amt = Math.max(0, num($('#amt') && $('#amt').value, 0));
+    if (a === 'dmg') { let d = amt; const t = Math.min(st.temp, d); st.temp -= t; d -= t; st.hp = Math.max(0, st.hp - d); }
+    if (a === 'heal') { st.hp = Math.min(st.max, st.hp + amt); if (st.hp > 0) { st.dss = 0; st.dsf = 0; } }
+    if (a === 'short') { (c.res || []).forEach((r, i) => { if (r[2]) st.res[i] = 0; }); }
+    if (a === 'long') { st.hp = st.max; st.temp = 0; st.res = []; st.slots = []; st.dss = 0; st.dsf = 0; }
+    if (a === 'reset') {
+      if (!resetArm) { resetArm = true; b.textContent = 'Tap again to reset'; setTimeout(() => { resetArm = false; if (b.isConnected) b.textContent = 'Reset sheet'; }, 3000); return; }
+      resetArm = false; SHEETS[c.k] = defSheet(c);
+    }
+    saveSheet(c); showClass(curClass, true);
+  });
+
+  const links = [...document.querySelectorAll('.nav a.lnk')];
+  const secs = links.map(l => document.querySelector(l.getAttribute('href')));
+  const spy = () => {
+    const y = innerHeight * .35; let idx = 0;
+    secs.forEach((s, i) => { if (s && s.getBoundingClientRect().top <= y) idx = i; });
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) idx = secs.length - 1;
+    links.forEach((l, i) => { l.classList.toggle('on', i === idx); if (i === idx) l.setAttribute('aria-current', 'true'); else l.removeAttribute('aria-current'); });
+  };
+  addEventListener('scroll', spy, {passive: true});
+  addEventListener('resize', spy);
+  spy();
+
+  // DM guide
+  const dmT = $('#dmToggle'), dmB = $('#dmBody');
+  dmT.addEventListener('click', () => {
+    const open = dmT.getAttribute('aria-expanded') !== 'true';
+    dmT.setAttribute('aria-expanded', open);
+    dmB.hidden = !open;
+    dmT.textContent = open ? 'Hide the DM guide' : 'Show the DM guide';
+    spy();
+  });
+  const tabs = [...document.querySelectorAll('#dmBody [role=tab]')];
+  const showTab = i => tabs.forEach((t, j) => { t.setAttribute('aria-selected', i === j); t.tabIndex = i === j ? 0 : -1; $('#p' + (j + 1)).hidden = i !== j; });
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => showTab(i));
+    t.addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const k = (i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length; showTab(k); tabs[k].focus(); } });
+  });
+  showTab(0);
+
+  // notepad
+  const npad = $('#npad'), ntab = $('#ntab'), notes = $('#notes'), nstat = $('#nstat');
+  try { notes.value = localStorage.getItem('lostLanternNotes') || ''; } catch (e) {}
+  const setPad = open => {
+    npad.classList.toggle('open', open); npad.setAttribute('aria-hidden', !open);
+    ntab.setAttribute('aria-expanded', open); ntab.style.display = open ? 'none' : '';
+    document.body.classList.toggle('notes-open', open);
+    if (open) notes.focus({preventScroll: true});
+    try { localStorage.setItem('lostLanternNotesOpen', open ? '1' : ''); } catch (e) {}
+  };
+  ntab.addEventListener('click', () => setPad(true));
+  $('#nclose').addEventListener('click', () => { setPad(false); ntab.focus(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && npad.classList.contains('open')) { setPad(false); ntab.focus(); } });
+  let nt = 0;
+  notes.addEventListener('input', () => { nstat.textContent = 'Saving...'; clearTimeout(nt); nt = setTimeout(() => { try { localStorage.setItem('lostLanternNotes', notes.value); nstat.textContent = 'Saved in this browser'; } catch (e) { nstat.textContent = 'Could not save here'; } }, 400); });
+  $('#ncopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText(notes.value); nstat.textContent = 'Copied'; } catch (e) { notes.select(); nstat.textContent = 'Press Ctrl+C to copy'; } });
+  let clearArm = false;
+  $('#nclear').addEventListener('click', e => {
+    const b = e.currentTarget;
+    if (!clearArm) { clearArm = true; b.textContent = 'Tap again to clear'; setTimeout(() => { clearArm = false; b.textContent = 'Clear'; }, 3000); return; }
+    clearArm = false; b.textContent = 'Clear'; notes.value = ''; try { localStorage.setItem('lostLanternNotes', ''); } catch (err) {} nstat.textContent = 'Cleared';
+  });
+  try { if (localStorage.getItem('lostLanternNotesOpen')) setPad(true); } catch (e) {}
+
+  // ---- shared table ----
+  const tEl = id => document.getElementById(id);
+  const CLKEYS = CL.map(c => c.k);
+  const heroCls = h => { const w = h.c.split(' ').pop(); return CLKEYS.includes(w) ? w : ''; };
+  const clone = o => JSON.parse(JSON.stringify(o));
+  let myRef = null, myDoc = null, myLastAt = 0, writing = false, pendingDoc = null, wTimer = 0;
+  const flush = async () => {
+    if (writing || !myRef) return; writing = true;
+    while (pendingDoc) {
+      const d = pendingDoc; pendingDoc = null;
+      try { if (d === 'DELETE') await myRef.delete(); else await myRef.set(d); }
+      catch (e) { if (e && e.code === 'invalid_argument') { MP.canWrite = false; renderParty(); drawHeroes(); } else if (e && e.code === 'quota_exceeded') { tEl('tStatus').textContent = 'The shared table is full. Ask the DM to clear old players.'; } }
+    }
+    writing = false;
+  };
+  const writeMine = (d, soon) => { myDoc = d; if (d !== 'DELETE') { d.at = Date.now(); myLastAt = d.at; } pendingDoc = d; clearTimeout(wTimer); if (soon) flush(); else wTimer = setTimeout(flush, 700); };
+  MP.claim = n => {
+    if (!MP.canWrite) return;
+    if (myDoc && myDoc !== 'DELETE' && myDoc.hero === n) { writeMine('DELETE', true); myDoc = null; delete MP.party[MP.uid]; drawHeroes(); renderParty(); return; }
+    if (Object.keys(MP.party).some(id => id !== MP.uid && MP.party[id].hero === n)) return;
+    const h = HEROES.find(x => x.n === n); if (!h) return;
+    const cls = heroCls(h), c = CL.find(x => x.k === cls), s = c ? getSheet(c) : null;
+    const d = {hero: n, cls, hp: s ? s.hp : h.hp, max: s ? s.max : h.hp, temp: s ? s.temp : 0, ac: s ? s.ac : h.ac, cond: s ? s.cond : ''};
+    if (s) d.sheet = clone(s);
+    writeMine(d, true); MP.party[MP.uid] = d; drawHeroes(); renderParty(); room && room.presence({hero: n}).catch(() => {});
+  };
+  MP.sheetChanged = c => {
+    if (!MP.on || !myDoc || myDoc === 'DELETE' || myDoc.cls !== c.k) return;
+    const s = SHEETS[c.k];
+    writeMine(Object.assign({}, myDoc, {hp: s.hp, max: s.max, temp: s.temp, ac: s.ac, cond: s.cond, sheet: clone(s)}));
+    MP.party[MP.uid] = myDoc; renderParty();
+  };
+  const nameOf = id => id === MP.uid ? 'You' : (MP.names[id] || 'Someone');
+  const loadNames = async ids => {
+    if (!MP.user) return;
+    const need = ids.filter(id => id && !(id in MP.names));
+    if (!need.length) return;
+    try { const ps = await MP.user.profiles(need); need.forEach(id => { MP.names[id] = (ps && ps[id] && ps[id].name) || ''; }); renderParty(true); drawHeroes(); renderRolls(); } catch (e) {}
+  };
+  const renderParty = noNames => {
+    const box = tEl('tParty'); if (!box) return;
+    const ids = Object.keys(MP.party);
+    if (!noNames) loadNames(ids);
+    if (!ids.length) { box.innerHTML = `<p class="tempty">${MP.on ? 'Nobody has claimed a hero yet. Pick one in Choose your hero.' : 'Connect to the shared table to see the party here.'}</p>`; return; }
+    ids.sort((a, b) => (a === MP.uid ? -1 : b === MP.uid ? 1 : 0));
+    box.innerHTML = ids.map(id => {
+      const p = MP.party[id], mine = id === MP.uid, hp = Number(p.hp) || 0, mx = Math.max(1, Number(p.max) || 1);
+      const pct = Math.max(0, Math.min(100, hp / mx * 100)), on = MP.online.has(id);
+      const h = HEROES.find(x => x.n === p.hero);
+      return `<article class="pm${mine ? ' me' : ''}"><div class="pmh"><i class="dotl${on ? ' on' : ''}" title="${on ? 'Here now' : 'Away'}"></i><div><b>${esc(p.hero || '')}</b><span>${esc(h ? h.c : '')} · ${esc(nameOf(id))}</span></div><span class="pac">AC ${esc(String(Number(p.ac) || 0))}</span></div>
+        <div class="hpbar"><i style="width:${pct}%"></i></div>
+        ${mine && MP.canWrite ? `<div class="pmed"><label>HP <input type="number" inputmode="numeric" data-pm="hp" value="${hp}"></label><span>/ ${mx}</span><button data-pmx="-1">−1</button><button data-pmx="-5">−5</button><button data-pmx="1">+1</button><button data-pmx="5">+5</button></div>
+        <label class="pmc">Conditions <input type="text" data-pm="cond" value="${esc(p.cond || '')}" placeholder="e.g. poisoned"></label>`
+        : `<div class="pmro"><span><b>${hp}</b> / ${mx} HP${Number(p.temp) ? ` (+${esc(String(Number(p.temp)))} temp)` : ''}</span><span>${p.cond ? esc(p.cond) : 'No conditions'}</span></div>`}
+      </article>`;
+    }).join('');
+  };
+  const applyMine = () => {
+    const c = CL.find(x => x.k === myDoc.cls);
+    if (c) { const s = getSheet(c); s.hp = myDoc.hp; s.cond = myDoc.cond; try { localStorage.setItem(SKEY(c.k), JSON.stringify(s)); } catch (e) {} if (CL[curClass] === c && !tEl('cpanel').contains(document.activeElement)) showClass(curClass, true); }
+    writeMine(Object.assign({}, myDoc, c ? {sheet: clone(getSheet(c))} : {}));
+    MP.party[MP.uid] = myDoc;
+  };
+  tEl('tParty').addEventListener('input', e => {
+    const f = e.target.dataset.pm; if (!f || !myDoc || myDoc === 'DELETE') return;
+    myDoc = Object.assign({}, myDoc, {[f]: f === 'hp' ? (parseInt(e.target.value, 10) || 0) : e.target.value});
+    applyMine();
+  });
+  tEl('tParty').addEventListener('click', e => {
+    const b = e.target.closest('[data-pmx]'); if (!b || !myDoc || myDoc === 'DELETE') return;
+    myDoc = Object.assign({}, myDoc, {hp: Math.max(0, Math.min(Number(myDoc.max) || 0, (Number(myDoc.hp) || 0) + +b.dataset.pmx))});
+    applyMine(); renderParty(true);
+  });
+  // rolls feed
+  const ROLLS = [];
+  const renderRolls = () => {
+    const ul = tEl('tRolls'); if (!ul) return;
+    if (!ROLLS.length) { ul.innerHTML = '<li class="tempty">Rolls from the Roll the dice section show up here for everyone.</li>'; return; }
+    ul.innerHTML = ROLLS.map(r => `<li><b class="rt">${r.t}</b><div><span>${esc(r.who)}</span>: ${esc(r.how)}${r.f ? ` <em>${esc(r.f)}</em>` : ''}</div></li>`).join('');
+  };
+  const addRoll = (msg) => {
+    const d = msg.data || {};
+    const t = Number(d.t); if (!isFinite(t)) return;
+    const hero = typeof d.hero === 'string' ? d.hero.slice(0, 40) : '';
+    const who = msg.isMe ? 'You' + (hero ? ` (${hero})` : '') : (hero || (msg.by && MP.names[msg.by]) || 'Someone');
+    ROLLS.unshift({t, how: String(d.how || '').slice(0, 80), f: String(d.f || '').slice(0, 60), who});
+    ROLLS.length = Math.min(ROLLS.length, 12);
+    if (msg.by) loadNames([msg.by]);
+    renderRolls();
+  };
+  let room = null;
+  MP.roll = d => { if (room) room.emit('roll', Object.assign({hero: myDoc && myDoc !== 'DELETE' ? myDoc.hero : ''}, d)).catch(() => {}); };
+  renderParty(); renderRolls();
+
+  const requestAct = a => {
+    if (MP.on && !MP.isDM) return;
+    setAct(a);
+    if (MP.on && MP.db) MP.db.doc('game/state').set({act: a}).catch(() => {});
+  };
+  document.querySelectorAll('.acts button').forEach(b => b.addEventListener('click', () => requestAct(+b.dataset.a)));
+  document.querySelectorAll('.goact').forEach(b => b.addEventListener('click', () => requestAct(+b.dataset.go)));
+
+  (async () => {
+    const C = window.claude; if (!C || !C.use) return;
+    const [db, user] = await Promise.all([C.use('db').catch(() => null), C.use('user').catch(() => null)]);
+    if (!db || !user) return;
+    const uid = await user.id().catch(() => null);
+    if (!uid) return;
+    MP.db = db; MP.user = user; MP.uid = uid; MP.on = true;
+    MP.isDM = !!(await user.canEdit().catch(() => false));
+    const cw = await user.can('data.write').catch(() => null);
+    MP.canWrite = cw === null ? true : !!cw;
+    myRef = db.doc('party/' + uid);
+    tEl('tRole').textContent = MP.isDM ? 'You are the Dungeon Master: you move the party on the map and can open the DM guide.' : MP.canWrite ? 'You are a player. Claim a hero, then keep your hit points up to date here or on your sheet.' : 'You can watch, but to play you need Contributor access. Ask the DM to change it in the Share menu.';
+    tEl('tStatus').textContent = 'Connecting to the shared table...';
+    document.body.classList.add('mp');
+    if (!MP.isDM) {
+      document.querySelectorAll('.acts button').forEach(b => { b.disabled = true; });
+      const n = document.querySelector('.legend .note'); if (n) n.textContent = 'Your DM moves the party. Your map follows along live.';
+      const g = tEl('dmToggle'); if (g) { g.hidden = true; const s = document.createElement('p'); s.className = 'lede'; s.textContent = 'Only the Dungeon Master can open this guide.'; g.parentNode.appendChild(s); }
+    }
+    drawHeroes();
+    let first = true;
+    const timer = setTimeout(() => { tEl('tStatus').textContent = 'Can\'t reach the shared table yet. Everything still works on this device.'; }, 10000);
+    db.collection('party').onSnapshot(snap => {
+      if (!snap.metadata.fromCache) clearTimeout(timer);
+      const next = {};
+      snap.docs.forEach(d => { const v = d.data(); if (v && typeof v.hero === 'string' && v.hero) next[d.id] = v; });
+      const mine = next[uid];
+      if (mine && !snap.metadata.hasPendingWrites && (Number(mine.at) || 0) > myLastAt) {
+        myDoc = Object.assign({}, mine); myLastAt = Number(mine.at) || 0;
+        const c = CL.find(x => x.k === mine.cls);
+        if (c && mine.sheet && typeof mine.sheet === 'object') {
+          SHEETS[c.k] = Object.assign(defSheet(c), clone(mine.sheet));
+          try { localStorage.setItem(SKEY(c.k), JSON.stringify(SHEETS[c.k])); } catch (e) {}
+          if (CL[curClass] === c && !tEl('cpanel').contains(document.activeElement)) showClass(curClass, true);
+        }
+        if (room) room.presence({hero: mine.hero}).catch(() => {});
+      }
+      if (!mine && !snap.metadata.fromCache && myDoc !== 'DELETE' && !pendingDoc && !writing) myDoc = null;
+      if (myDoc && myDoc !== 'DELETE') next[uid] = myDoc;
+      MP.party = next;
+      const count = Object.keys(next).length;
+      if (!snap.metadata.fromCache) tEl('tStatus').textContent = `Shared table connected. ${count} ${count === 1 ? 'hero' : 'heroes'} in the party.`;
+      if (first || !tEl('tParty').contains(document.activeElement)) renderParty();
+      first = false;
+      drawHeroes();
+    }, () => { clearTimeout(timer); tEl('tStatus').textContent = 'The shared table isn\'t available right now. Everything still works on this device.'; });
+    db.doc('game/state').onSnapshot(s => {
+      const v = s.exists ? s.data() : null;
+      const a = v && Number(v.act);
+      if (a >= 1 && a <= 5 && a !== act) setAct(a);
+    }, () => {});
+    room = await C.use('room').catch(() => null);
+    if (room) {
+      room.onPeers(ch => {
+        MP.online = new Set(ch.peers.map(p => p.by).filter(Boolean));
+        const n = ch.peers.length;
+        tEl('tHere').textContent = `${n} ${n === 1 ? 'person' : 'people'} here now`;
+        renderParty(true);
+      }, () => {});
+      room.on('roll', addRoll, () => {});
+      if (myDoc && myDoc !== 'DELETE') room.presence({hero: myDoc.hero}).catch(() => {});
+    }
+  })();
+
+  const start = d => {
+    let a = d && d.act;
+    if (!a) { try { a = +localStorage.getItem('lostLanternAct'); } catch (e) {} }
+    setAct(a >= 1 && a <= 5 ? a : 1, true);
+  };
+  window.claude?.hot?.snapshot?.(() => ({act}));
+  window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>

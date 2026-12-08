@@ -1,0 +1,104 @@
+/** Runs on the DM's device: owns the game, saves it on this device, and keeps every screen in step. */
+import { store, roomCode } from '../lib/store';
+import { HostNet, type Link, type Status } from './transport';
+import { applyDm, applyIntent, publicView, restore, type DmAction, type GameState, type Intent, type Role } from './state';
+
+interface Peer { link: Link; device: string; role: Role; name: string; seen: number }
+
+export class Host {
+  state: GameState;
+  net: HostNet;
+  private peers = new Map<Link, Peer>();
+  private subs = new Set<(s: GameState) => void>();
+  private statusSubs = new Set<(s: Status, d: string) => void>();
+  private sendT = 0 as unknown as ReturnType<typeof setTimeout>;
+  private saveT = 0 as unknown as ReturnType<typeof setTimeout>;
+  private beat = 0 as unknown as ReturnType<typeof setInterval>;
+
+  constructor(public campaign: string) {
+    let room = store.get<string>('room:' + campaign, '');
+    if (!room) { room = roomCode(); store.set('room:' + campaign, room); }
+    this.state = restore(store.get<GameState | null>('game:' + campaign, null), campaign, room);
+    this.state.room = room;
+    this.net = this.makeNet();
+  }
+  private makeNet() { return new HostNet(this.state.room, l => this.accept(l), (s, d) => this.statusSubs.forEach(f => f(s, d))); }
+
+  start() {
+    this.net.start();
+    clearInterval(this.beat);
+    this.beat = setInterval(() => {
+      const now = Date.now();
+      this.peers.forEach((p, l) => { if (now - p.seen > 20000) { l.close(); this.drop(l); } else l.send({ t: 'ping' }); });
+    }, 5000);
+    addEventListener('pagehide', () => this.save(true));
+  }
+  stop() { clearInterval(this.beat); this.peers.forEach((_, l) => l.close()); this.peers.clear(); this.net.stop(); }
+
+  get room() { return this.state.room; }
+  get connected() { return [...this.peers.values()]; }
+  onChange(f: (s: GameState) => void) { this.subs.add(f); return () => this.subs.delete(f); }
+  onStatus(f: (s: Status, d: string) => void) { this.statusSubs.add(f); f(this.net.status, this.net.detail); return () => this.statusSubs.delete(f); }
+
+  dm(a: DmAction) {
+    const prev = this.state;
+    this.state = applyDm(this.state, a);
+    if (a.t === 'kick') this.peers.forEach((p, l) => { if (p.device === a.id) l.send({ t: 'kicked' }); });
+    if (this.state !== prev) this.changed();
+  }
+
+  /** New room code: everyone has to join again. */
+  newRoom() {
+    this.stop();
+    const room = roomCode(); store.set('room:' + this.campaign, room);
+    this.state = { ...this.state, room, members: Object.fromEntries(Object.entries(this.state.members).map(([k, m]) => [k, { ...m, online: false }])) };
+    this.net = this.makeNet(); this.start(); this.changed();
+  }
+  /** Start the adventure again from Act I with an empty party. Keeps the room code. */
+  reset() { this.state = restore(null, this.campaign, this.state.room); this.changed(); }
+  load(s: GameState) { this.state = restore({ ...s, room: this.state.room }, this.campaign, this.state.room); this.changed(); }
+
+  private changed() {
+    this.subs.forEach(f => f(this.state));
+    clearTimeout(this.sendT); this.sendT = setTimeout(() => this.broadcast(), 30);
+    clearTimeout(this.saveT); this.saveT = setTimeout(() => this.save(), 300);
+  }
+  private save(now = false) { if (now) clearTimeout(this.saveT); store.set('game:' + this.campaign, this.state); }
+  private broadcast() {
+    const msg = { t: 'state', s: publicView(this.state) };
+    this.peers.forEach((p, l) => { if (p.device) l.send(msg); });
+  }
+
+  private accept(link: Link) {
+    const p: Peer = { link, device: '', role: 'player', name: '', seen: Date.now() };
+    this.peers.set(link, p);
+    link.onClose = () => this.drop(link);
+    link.onMessage = (m: any) => {
+      p.seen = Date.now();
+      if (!m || typeof m !== 'object') return;
+      if (m.t === 'pong') return;
+      if (m.t === 'hello') {
+        const device = String(m.id || '').slice(0, 40); if (!device) return;
+        // One live link per device: a reload replaces the old one.
+        this.peers.forEach((q, l) => { if (l !== link && q.device === device) { this.peers.delete(l); l.close(); } });
+        p.device = device; p.role = m.role === 'tv' ? 'tv' : 'player'; p.name = String(m.name || '').slice(0, 30);
+        link.send({ t: 'welcome', s: publicView(this.state) });
+        this.intent(device, { t: 'hello', name: p.name, role: p.role });
+        this.subs.forEach(f => f(this.state)); // connection list changed
+        return;
+      }
+      if (m.t === 'intent' && p.device && p.role === 'player' && m.i && typeof m.i.t === 'string') this.intent(p.device, m.i as Intent);
+    };
+  }
+  private intent(device: string, i: Intent) {
+    const prev = this.state;
+    this.state = applyIntent(this.state, device, i);
+    if (this.state !== prev) this.changed();
+  }
+  private drop(link: Link) {
+    const p = this.peers.get(link); if (!p) return;
+    this.peers.delete(link);
+    if (p.device && ![...this.peers.values()].some(q => q.device === p.device)) this.intent(p.device, { t: 'bye' });
+    this.subs.forEach(f => f(this.state));
+  }
+}

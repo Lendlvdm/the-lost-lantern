@@ -1,0 +1,30 @@
+{
+  "name": "the-lost-lantern",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "The Lost Lantern: a mini D&D campaign as an installable web app, with DM, player and TV views.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:e2e": "node tests/e2e/run.mjs",
+    "icons": "node scripts/make-icons.mjs",
+    "peer": "peerjs --port 9000 --path /ll"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@fontsource/alegreya-sans": "^5.3.1",
+    "@fontsource/im-fell-english": "^5.3.1",
+    "peerjs": "^1.5.5",
+    "uqr": "^0.1.3"
+  },
+  "devDependencies": {
+    "peer": "^1.0.2",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2"
+  }
+}
