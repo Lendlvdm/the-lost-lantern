@@ -52,7 +52,7 @@ export type PublicState = Omit<GameState, 'encounter' | 'rolls' | 'request'> & {
 export type Intent =
   | { t: 'hello'; name: string; role: Role }
   | { t: 'name'; name: string }
-  | { t: 'claim'; hero: string; cls: string; hp: number; max: number; temp: number; ac: number; cond: string; pp: number }
+  | { t: 'claim'; hero: string; name?: string; cls: string; hp: number; max: number; temp: number; ac: number; cond: string; pp: number }
   | { t: 'release' }
   | { t: 'me'; hp: number; max: number; temp: number; ac: number; cond: string; pp: number; rev: number }
   | { t: 'roll'; roll: Omit<Roll, 'id' | 'at' | 'who'> & { who?: string } }
@@ -123,7 +123,7 @@ export function applyIntent(s: GameState, from: string, i: Intent, now = Date.no
       const hero = s40(i.hero);
       if (!hero) return s;
       if (Object.values(s.members).some(x => x.id !== from && x.hero === hero)) return s; // someone else has it
-      const name = m?.name || '';
+      const name = s40(i.name, 30) || m?.name || '';
       const mem: Member = {
         id: from, name, hero, cls: s40(i.cls, 20), hp: int(i.hp, 1, 0), max: int(i.max, 1, 1), temp: int(i.temp, 0, 0),
         ac: int(i.ac, 10, 0, 40), cond: s40(i.cond, 80), pp: int(i.pp, 10, 0, 40), online: true, at: now, hpRev: m?.hero === hero ? m.hpRev : 0
