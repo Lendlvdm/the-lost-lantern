@@ -106,3 +106,18 @@ describe('what the TV shows', () => {
     expect(s.act).toBe(5);
   });
 });
+
+describe('input from phones', () => {
+  it('only accepts heroes from this adventure and trims long text', () => {
+    const s0 = freshState('x', 'R');
+    const bad = applyIntent(s0, 'a', { t: 'claim', hero: '<img src=x>', cls: 'Fighter', hp: 1, max: 1, temp: 0, ac: 1, cond: '', pp: 1 }, 0, ['Moss']);
+    expect(bad).toBe(s0);
+    let s = applyIntent(s0, 'a', { t: 'claim', hero: 'Moss', name: 'x'.repeat(500), cls: 'Druid', hp: 1e9, max: 24, temp: -5, ac: 99, cond: 'c'.repeat(500), pp: 15 }, 0, ['Moss']);
+    expect(s.members.a.name.length).toBeLessThanOrEqual(30);
+    expect(s.members.a.cond.length).toBeLessThanOrEqual(80);
+    expect(s.members.a.temp).toBe(0);
+    expect(s.members.a.ac).toBe(40);
+    s = applyIntent(s, 'b', { t: 'release' });
+    expect(Object.keys(s.members)).toEqual(['a']);
+  });
+});

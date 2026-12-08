@@ -15,7 +15,7 @@ export class Host {
   private saveT = 0 as unknown as ReturnType<typeof setTimeout>;
   private beat = 0 as unknown as ReturnType<typeof setInterval>;
 
-  constructor(public campaign: string) {
+  constructor(public campaign: string, private heroes?: string[]) {
     let room = store.get<string>('room:' + campaign, '');
     if (!room) { room = roomCode(); store.set('room:' + campaign, room); }
     this.state = restore(store.get<GameState | null>('game:' + campaign, null), campaign, room);
@@ -92,7 +92,7 @@ export class Host {
   }
   private intent(device: string, i: Intent) {
     const prev = this.state;
-    this.state = applyIntent(this.state, device, i);
+    this.state = applyIntent(this.state, device, i, Date.now(), this.heroes);
     if (this.state !== prev) this.changed();
   }
   private drop(link: Link) {

@@ -10,9 +10,10 @@ const PORT = 4173, PEER = 9000;
 const SHOTS = new URL('./shots/', import.meta.url).pathname;
 mkdirSync(SHOTS, { recursive: true });
 const procs = [];
-const run = (cmd, args) => { const p = spawn(cmd, args, { stdio: 'pipe' }); procs.push(p); return p; };
+const run = (cmd, args) => { const p = spawn(cmd, args, { stdio: 'pipe', detached: true }); procs.push(p); return p; };
 const waitPort = async (port) => { for (let i = 0; i < 100; i++) { try { await fetch(`http://127.0.0.1:${port}/`); return; } catch { await new Promise(r => setTimeout(r, 200)); } } throw new Error('port ' + port + ' never opened'); };
-const cleanup = () => procs.forEach(p => p.kill());
+// kill whole process groups: npx starts vite as a child that would otherwise outlive the test
+const cleanup = () => procs.forEach(p => { try { process.kill(-p.pid); } catch { /* already gone */ } });
 process.on('exit', cleanup);
 
 run('node', [new URL('./peer-server.mjs', import.meta.url).pathname, String(PEER), '127.0.0.1']);

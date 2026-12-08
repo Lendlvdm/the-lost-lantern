@@ -111,7 +111,7 @@ export function restore(saved: Partial<GameState> | null, campaign: string, room
 const sortInit = (list: Combatant[]) => list.slice().sort((a, b) => b.init - a.init || (a.kind === 'monster' ? 1 : -1) - (b.kind === 'monster' ? 1 : -1));
 
 /** Apply something a connected player or TV asked for. `from` is their device id. Never throws. */
-export function applyIntent(s: GameState, from: string, i: Intent, now = Date.now()): GameState {
+export function applyIntent(s: GameState, from: string, i: Intent, now = Date.now(), heroes?: string[]): GameState {
   const m = s.members[from];
   switch (i.t) {
     case 'hello':
@@ -121,7 +121,7 @@ export function applyIntent(s: GameState, from: string, i: Intent, now = Date.no
     }
     case 'claim': {
       const hero = s40(i.hero);
-      if (!hero) return s;
+      if (!hero || (heroes && !heroes.includes(hero))) return s; // only this adventure's heroes
       if (Object.values(s.members).some(x => x.id !== from && x.hero === hero)) return s; // someone else has it
       const name = s40(i.name, 30) || m?.name || '';
       const mem: Member = {

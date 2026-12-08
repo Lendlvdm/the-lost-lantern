@@ -9,6 +9,8 @@ export class Client {
   state: PublicState | null;
   status: ClientStatus = 'connecting';
   via: 'local' | 'peer' | '' = '';
+  /** Has this device reached the DM at least once since it opened? */
+  everOnline = false;
   readonly id = deviceId();
   private link: Link | null = null;
   private subs = new Set<(s: PublicState) => void>();
@@ -70,7 +72,7 @@ export class Client {
           this.state = m.s as PublicState;
           store.set('last:' + this.room, this.state);
           if (m.t === 'welcome') {
-            this.tries = 0; this.setStatus('online');
+            this.tries = 0; this.everOnline = true; this.setStatus('online');
             const q = this.queue; this.queue = [];
             q.forEach(i => link.send({ t: 'intent', i }));
           }

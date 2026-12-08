@@ -102,7 +102,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
   if (client) {
     client.onStatus(st => {
       const code = fmtCode(room!);
-      book.setStatus(`${STATUS[st]} · room ${code}`, client.via === 'local' ? 'Same device' : '', name ? `Playing as ${name}.` : '');
+      book.setStatus(`${st === 'offline' && !client.everOnline ? 'Looking for the DM\'s table…' : STATUS[st]} · room ${code}`, client.via === 'local' ? 'Same device' : '', name ? `Playing as ${name}.` : '');
       if (st === 'kicked') { reqEl.hidden = true; narEl.hidden = false; narEl.innerHTML = `<div class="k">Removed</div><p>The DM removed you from this table. <a href="#/join/${esc(room!)}">Join again</a></p>`; }
       root.classList.toggle('offline', st !== 'online');
     });

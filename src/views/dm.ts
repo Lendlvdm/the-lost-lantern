@@ -22,7 +22,7 @@ const KEYS: [string, string][] = [
 
 export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
   setSheetCampaign(c.id);
-  const host = new Host(c.id);
+  const host = new Host(c.id, c.heroes);
   const me = 'dm';
   let S: GameState = host.state;
   let showGuideTab: (i: number) => void = () => {};

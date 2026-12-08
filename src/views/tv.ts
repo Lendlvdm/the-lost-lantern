@@ -126,10 +126,16 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
     if (s.showJoin && j.dataset.room !== s.room) { j.dataset.room = s.room; j.innerHTML = `<div class="qr">${qrSvg(joinUrl(s.room, 'join', s.campaign))}</div><div><div class="k">Join on your phone</div><b>${fmtCode(s.room)}</b><span>Scan, or open this app and enter the code</span></div>`; }
   };
 
+  // Show how to join straight away: the room code is in this screen's link.
+  const j0 = $('.tvjoin', root);
+  j0.dataset.room = room;
+  j0.innerHTML = `<div class="qr">${qrSvg(joinUrl(room, 'join', c.id))}</div><div><div class="k">Join on your phone</div><b>${fmtCode(room)}</b><span>Scan, or open this app and enter the code</span></div>`;
+  $('.tvact h2', root).textContent = 'Waiting for the DM';
+  $('.tvact p', root).textContent = 'The adventure appears here once the Dungeon Master opens the table.';
   const client = new Client(room, 'tv', 'TV');
   const conn = $('.tvconn', root);
   const ST: Record<ClientStatus, string> = { connecting: 'Connecting…', online: '', offline: 'Reconnecting to the DM…', 'no-host': 'Waiting for the DM to open the table…', kicked: 'Removed by the DM' };
-  client.onStatus(st => { conn.textContent = ST[st]; conn.hidden = !ST[st]; $('.tvst', root).textContent = st === 'no-host' ? `Waiting for the DM to open room ${fmtCode(room)}…` : 'Connecting…'; });
+  client.onStatus(st => { const txt = st === 'offline' && !client.everOnline ? 'Looking for the DM\'s table…' : ST[st]; conn.textContent = txt; conn.hidden = !txt; $('.tvst', root).textContent = st === 'no-host' ? `Waiting for the DM to open room ${fmtCode(room)}…` : 'Connecting…'; });
   client.onState(draw);
   client.start();
   wakeLock(true);
