@@ -20,11 +20,13 @@ const KEYS: [string, string][] = [
   ...SKILLS.map(([n]: [string, number]) => ['skill:' + n, n] as [string, string])
 ];
 
-export function dmView(root: HTMLElement, c: Campaign) {
+export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
   setSheetCampaign(c.id);
   const host = new Host(c.id);
   const me = 'dm';
   let S: GameState = host.state;
+  let showGuideTab: (i: number) => void = () => {};
+  let guideAct = 0;
   const dmName = 'The DM';
 
   const book = buildBook(root, {
@@ -116,24 +118,25 @@ export function dmView(root: HTMLElement, c: Campaign) {
   dmSec.className = 'band'; dmSec.id = 'dm'; dmSec.style.background = '#0c1916';
   dmSec.innerHTML = `<div class="wrap"><h2>Dungeon Master's guide</h2><p class="lede">Everything you need to run each act, step by step. Use <b>Show on TV</b> beside any read-aloud text to put it on the big screen. Total running time: about 2 hours.</p><div class="guide">Loading the guide…</div></div>`;
   $('#dice', root).after(dmSec);
-  c.dmGuide().then((g: DmGuide) => mountGuide($('.guide', dmSec), g));
+  mountGuide($('.guide', dmSec), g);
 
-  function mountGuide(el: HTMLElement, g: DmGuide) {
-    el.innerHTML = g.secretHtml + `<div class="tabs" role="tablist" aria-label="Acts">${['Act I', 'Act II', 'Act III', 'Act IV', 'Ending'].map((t, i) => `<button role="tab" id="t${i + 1}" aria-controls="p${i + 1}" aria-selected="${i === 0}">${t}</button>`).join('')}</div>` + g.panels.join('');
+  function mountGuide(el: HTMLElement, gd: DmGuide) {
+    el.innerHTML = gd.secretHtml + `<div class="tabs" role="tablist" aria-label="Acts">${['Act I', 'Act II', 'Act III', 'Act IV', 'Ending'].map((t, i) => `<button role="tab" id="t${i + 1}" aria-controls="p${i + 1}" aria-selected="${i === 0}">${t}</button>`).join('')}</div>` + gd.panels.join('');
     const tabs = $$<HTMLButtonElement>('[role=tab]', el);
     const showTab = (i: number) => tabs.forEach((t, j) => { t.setAttribute('aria-selected', String(i === j)); t.tabIndex = i === j ? 0 : -1; $('#p' + (j + 1), el).hidden = i !== j; });
     tabs.forEach((t, i) => {
       t.addEventListener('click', () => showTab(i));
       t.addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const k = (i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length; showTab(k); tabs[k].focus(); } });
     });
-    showTab(Math.min(4, S.act - 1));
+    showGuideTab = showTab;
+    showTab(Math.min(4, S.act - 1)); guideAct = S.act;
     // "Show on TV" beside every read-aloud block
     $$('.ra', el).forEach(q => {
       const b = document.createElement('button'); b.className = 'ontv'; b.textContent = 'Show on TV';
       b.dataset.text = q.textContent!.trim(); q.after(b);
     });
     // per-act quick buttons: who and what appears in this act
-    g.panels.forEach((_, i) => {
+    gd.panels.forEach((_, i) => {
       const a = i + 1, panel = $('#p' + a, el);
       const chips: string[] = [];
       c.faces.filter(f => f.at === a).forEach(f => chips.push(`<button data-spot="face:${f.id}">Show ${esc(f.name)}</button>`));
@@ -142,10 +145,10 @@ export function dmView(root: HTMLElement, c: Campaign) {
       if (a === 3) chips.push('<button data-spot="tower:tower">Show the tower</button>');
       if (a === 4) chips.push('<button data-chal="1">Start the talk with Morwen</button>');
       if (a === 5) c.endings.forEach(e => chips.push(`<button data-end="${e.id}">Ending: ${esc(e.name)}</button>`));
-      const rolls = c.rolls.filter(r => r.act === a);
-      if (rolls.length) chips.push(...rolls.map(r => `<button data-req="${c.rolls.indexOf(r)}">Ask: ${esc(r.label)}</button>`));
-      const encs = c.encounters.filter(x => x.act === a);
-      if (encs.length) chips.push(...encs.map(x => `<button data-enc="${c.encounters.indexOf(x)}">Fight: ${esc(x.name)}</button>`));
+      const rolls = g.rolls.filter(r => r.act === a);
+      if (rolls.length) chips.push(...rolls.map(r => `<button data-req="${g.rolls.indexOf(r)}">Ask: ${esc(r.label)}</button>`));
+      const encs = g.encounters.filter(x => x.act === a);
+      if (encs.length) chips.push(...encs.map(x => `<button data-enc="${g.encounters.indexOf(x)}">Fight: ${esc(x.name)}</button>`));
       const div = document.createElement('div'); div.className = 'guidechips';
       div.innerHTML = `<h4>At the table</h4><div class="chips">${chips.join('')}</div>`;
       $('.phead', panel).after(div);
@@ -166,7 +169,7 @@ export function dmView(root: HTMLElement, c: Campaign) {
     else if (t.dataset.handout) { host.dm({ t: 'reveal', key: 'handout:' + t.dataset.handout, on: true }); host.dm({ t: 'spotlight', s: { kind: 'handout', id: t.dataset.handout } }); flash(t, 'On the TV'); }
     else if (t.dataset.end) { host.dm({ t: 'ending', id: t.dataset.end }); flash(t, 'On the TV'); }
     else if (t.dataset.chal) { host.dm({ t: 'chal', on: true, s: 0, f: 0 }); flash(t, 'Started'); }
-    else if (t.dataset.req) { const r = c.rolls[+t.dataset.req]; host.dm({ t: 'request', label: r.label, key: r.key, dc: r.dc, showDC: false, to: 'all' }); flash(t, 'Asked'); }
+    else if (t.dataset.req) { const r = g.rolls[+t.dataset.req]; host.dm({ t: 'request', label: r.label, key: r.key, dc: r.dc, showDC: false, to: 'all' }); flash(t, 'Asked'); }
     else if (t.dataset.enc) { addPreset(+t.dataset.enc); flash(t, 'Added'); }
     else if (t.dataset.rev) { const k = t.dataset.rev; host.dm({ t: 'reveal', key: k, on: !isRevealed(c, S, k) }); }
     else if (t.dataset.spotoff !== undefined) host.dm({ t: 'spotlight', s: null });
@@ -194,10 +197,10 @@ export function dmView(root: HTMLElement, c: Campaign) {
   const playersN = () => Math.max(1, Object.keys(S.members).length);
   const lastInit = (hero: string) => S.rolls.find(r => r.hero === hero && /initiative/i.test(r.label) && Date.now() - r.at < 15 * 60000)?.total;
   function addPreset(i: number) {
-    const p = c.encounters[i]; const n = playersN();
+    const p = g.encounters[i]; const n = playersN();
     const list: Combatant[] = [];
     for (const { key, count } of p.make(n)) {
-      const m = c.monsters[key];
+      const m = g.monsters[key];
       const hp = m.scale ? (m.scale[Math.max(3, Math.min(5, n))] ?? m.hp) : m.hp;
       const roll = (k: number) => 1 + Math.floor(Math.random() * 20) + m.init + k * 0;
       if (key === 'wolf' || key === 'goblin') {
@@ -284,7 +287,7 @@ export function dmView(root: HTMLElement, c: Campaign) {
     $('#revChips', con).innerHTML = revs.map(([k, n]) => `<button data-rev="${k}" class="rev${isRevealed(c, S, k) ? ' on' : ''}" aria-pressed="${isRevealed(c, S, k)}"><i></i>${esc(n)}</button>`).join('');
     ($('#showJoin', con) as HTMLInputElement).checked = S.showJoin;
     // requests
-    $('#reqPresets', con).innerHTML = c.rolls.filter(r => r.act === Math.min(4, S.act)).map(r => `<button data-req="${c.rolls.indexOf(r)}">${esc(r.label)}${r.dc ? ` · DC ${r.dc}` : ''}</button>`).join('');
+    $('#reqPresets', con).innerHTML = g.rolls.filter(r => r.act === Math.min(4, S.act)).map(r => `<button data-req="${g.rolls.indexOf(r)}">${esc(r.label)}${r.dc ? ` · DC ${r.dc}` : ''}</button>`).join('');
     const to = $('#reqTo', con) as HTMLSelectElement, keepTo = to.value;
     to.innerHTML = '<option value="all">Everyone</option>' + Object.values(S.members).map(m => `<option value="${esc(m.id)}">${esc(m.hero)}${m.name ? ` (${esc(m.name)})` : ''}</option>`).join('');
     to.value = [...to.options].some(o => o.value === keepTo) ? keepTo : 'all';
@@ -298,7 +301,7 @@ export function dmView(root: HTMLElement, c: Campaign) {
         ${rq.dc && answers.length ? `<p class="hint">${ok} of ${answers.length} succeeded${answers.length > 1 ? (ok * 2 >= answers.length ? ': half or more, so the group succeeds' : ': fewer than half') : ''}.</p>` : ''}</div>`;
     } else $('#reqNow', con).innerHTML = '<p class="hint">Players get a card on their phone with their bonus already worked out. Results land here and in Table rolls.</p>';
     // fight
-    $('#encPresets', con).innerHTML = c.encounters.map((x, i) => `<button data-enc="${i}" class="${x.act === S.act ? 'here' : ''}">${esc(x.name)}</button>`).join('');
+    $('#encPresets', con).innerHTML = g.encounters.map((x, i) => `<button data-enc="${i}" class="${x.act === S.act ? 'here' : ''}">${esc(x.name)}</button>`).join('');
     const e = S.encounter;
     $('#encList', con).innerHTML = e.list.length ? `<p class="hint">${e.on ? `Round ${e.round}. ` : 'Not started. '}Highest initiative goes first. Players and the TV see monsters as Unhurt, Hurt, Bloodied or Down, never their numbers.</p><ol class="enc">${e.list.map((x, i) => `<li data-cid="${x.id}" class="${e.on && i === e.turn ? 'now' : ''} ${x.kind}${x.hp <= 0 ? ' out' : ''}${x.hidden ? ' hid' : ''}">
         <input data-init="1" type="number" inputmode="numeric" value="${x.init}" aria-label="Initiative">
@@ -309,7 +312,7 @@ export function dmView(root: HTMLElement, c: Campaign) {
     ($('#encNext', con) as HTMLButtonElement).hidden = ($('#encPrev', con) as HTMLButtonElement).hidden = ($('#encEnd', con) as HTMLButtonElement).hidden = !e.list.length;
     const keys = [...new Set(e.list.map(x => x.ref).filter(r => r?.startsWith('mon:')).map(r => r!.slice(4)))];
     const open = new Set($$<HTMLDetailsElement>('#encBlocks details', con).filter(d => d.open).map(d => d.dataset.k));
-    $('#encBlocks', con).innerHTML = keys.map(k => `<details data-k="${k}"${open.has(k) ? ' open' : ''}><summary>${esc(c.monsters[k].name)} stat block</summary><div class="sb">${c.monsters[k].block}</div></details>`).join('');
+    $('#encBlocks', con).innerHTML = keys.map(k => `<details data-k="${k}"${open.has(k) ? ' open' : ''}><summary>${esc(g.monsters[k].name)} stat block</summary><div class="sb">${g.monsters[k].block}</div></details>`).join('');
     // challenge
     const ch = S.challenge;
     $('#chOn', con).textContent = ch.on ? 'Hide from the TV' : 'Show on the TV';
@@ -321,6 +324,7 @@ export function dmView(root: HTMLElement, c: Campaign) {
 
   const draw = () => {
     S = host.state;
+    if (S.act !== guideAct) { guideAct = S.act; showGuideTab(Math.min(4, S.act - 1)); }
     book.update({ ...publicView(S), rolls: S.rolls });
     drawConsole();
     const online = Object.values(S.members).filter(m => m.online).length;

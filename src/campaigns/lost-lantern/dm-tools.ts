@@ -1,0 +1,39 @@
+// DM-only tools for The Lost Lantern: monsters, one-tap fights and roll requests.
+import type { MonsterDef, EncounterPreset, RollPreset } from '../types';
+
+/* ---------- monsters (SRD 5.1 stat blocks, plus the artifact's Pale Whisper) ---------- */
+export const monsters: Record<string, MonsterDef> = {
+  goblin: { name: 'Goblin', ac: 15, hp: 7, init: 2, block: '<h4>Goblin</h4><i>Small humanoid, neutral evil</i><hr><p><b>Armour Class</b> 15 · <b>Hit Points</b> 7 · <b>Speed</b> 30 ft.</p><hr><p>STR 8 · DEX 14 · CON 10 · INT 10 · WIS 8 · CHA 8</p><hr><p><b>Nimble Escape.</b> Disengage or Hide as a bonus action.</p><p><b>Scimitar.</b> +4 to hit, 5 (1d6+2) slashing.</p><p><b>Shortbow.</b> +4 to hit, range 80/320 ft, 5 (1d6+2) piercing.</p><p><i>Scared, not evil. They beg for mercy once half are down.</i></p>' },
+  wolf: { name: 'Wolf', ac: 13, hp: 11, init: 2, block: '<h4>Silver-eyed wolf</h4><i>Medium beast</i><hr><p><b>Armour Class</b> 13 · <b>Hit Points</b> 11 · <b>Speed</b> 40 ft.</p><hr><p>STR 12 · DEX 15 · CON 12 · INT 3 · WIS 12 · CHA 6</p><hr><p><b>Keen Hearing and Smell.</b> Advantage on Perception checks that rely on hearing or smell.</p><p><b>Pack Tactics.</b> Advantage on attacks when another wolf is next to the target.</p><p><b>Bite.</b> +4 to hit, 7 (2d4+2) piercing. DC 11 Strength save or knocked prone.</p>' },
+  armour: { name: 'Animated armour', ac: 18, hp: 33, init: 0, block: '<h4>Animated armour</h4><i>Medium construct</i><hr><p><b>Armour Class</b> 18 · <b>Hit Points</b> 33 · <b>Speed</b> 25 ft.</p><hr><p>STR 14 · DEX 11 · CON 13 · INT 1 · WIS 3 · CHA 1</p><hr><p><b>Immune</b> poison, psychic; blinded, charmed, deafened, frightened, paralysed, petrified, poisoned.</p><p><b>False Appearance.</b> Looks like an ordinary suit of armour while still.</p><p><b>Multiattack.</b> Two Slam attacks. <b>Slam.</b> +4 to hit, 5 (1d6+2) bludgeoning.</p><p><i>AC 18: remind spellcasters that saving-throw spells ignore armour.</i></p>' },
+  whisper: { name: 'The Pale Whisper', ac: 13, hp: 50, init: 3, scale: { 3: 35, 4: 50, 5: 65 }, block: '<h4>The Pale Whisper</h4><i>Large undead, neutral evil</i><hr><p><b>Armour Class</b> 13 · <b>Hit Points</b> 50 (35 for 3 players, 65 for 5)</p><p><b>Speed</b> fly 30 ft. (hover)</p><hr><p>STR 10 · DEX 16 · CON 14 · INT 14 · WIS 12 · CHA 16</p><hr><p><b>Resists</b> cold, necrotic (lost when the Hymn is sung) · <b>Vulnerable</b> radiant · <b>Immune</b> charmed, frightened, poisoned</p><hr><p><b>Multiattack.</b> Two Cold Touch attacks.</p><p><b>Cold Touch.</b> +5 to hit, reach 10 ft. Hit: 6 (1d8+2) cold.</p><p><b>Wave of Forgetting (recharge 5-6).</b> 15-ft cone, DC 13 Wisdom save, 9 (2d8) psychic, half on a success.</p>' },
+  morwen: { name: 'Morwen Vell', ac: 13, hp: 33, init: 2, block: '<h4>Morwen Vell (cult fanatic)</h4><i>Medium humanoid</i><hr><p><b>Armour Class</b> 13 · <b>Hit Points</b> 33 · <b>Speed</b> 30 ft.</p><hr><p>STR 11 · DEX 14 · CON 12 · INT 10 · WIS 13 · CHA 14</p><hr><p><b>Dark Devotion.</b> Advantage on saves against being charmed or frightened.</p><p><b>Spellcasting</b> (Wisdom, save DC 11, +3 to hit): <i>light, sacred flame, thaumaturgy; command, inflict wounds, shield of faith; hold person, spiritual weapon.</i></p><p><b>Multiattack.</b> Two dagger attacks. <b>Dagger.</b> +4 to hit, 4 (1d4+2) piercing.</p><p><i>At 0 hit points she falls unconscious, not dead.</i></p>' }
+};
+
+
+/** One-tap encounters, sized by the DM guide's rules. */
+export const encounters: EncounterPreset[] = [
+    { act: 1, name: 'Goblins in the square', make: n => [{ key: 'goblin', count: Math.max(1, n - 1) }] },
+    { act: 2, name: 'The silver-eyed wolves', make: n => [{ key: 'wolf', count: Math.max(2, n - 1) }] },
+    { act: 3, name: 'Animated armour at the door', make: () => [{ key: 'armour', count: 1 }] },
+    { act: 4, name: 'The Pale Whisper', make: n => [{ key: 'whisper', count: 1 }, { key: 'wolf', count: Math.max(1, Math.floor(n / 2)) }] },
+    { act: 4, name: 'Morwen (if the talk fails)', make: () => [{ key: 'morwen', count: 1 }] }
+];
+/** The "Rolls in this act" tables, as one-tap roll requests. Keys tell player sheets which bonus to add. */
+export const rolls: RollPreset[] = [
+    { act: 1, label: 'Archery game', key: 'ability:1', dc: 13 },
+    { act: 1, label: 'Arm-wrestling', key: 'skill:Athletics', dc: 14 },
+    { act: 1, label: 'Charm the crowd', key: 'skill:Performance', dc: 12 },
+    { act: 1, label: 'Initiative', key: 'init', dc: 0 },
+    { act: 2, label: 'Wandering from the light (Wisdom save)', key: 'save:4', dc: 10 },
+    { act: 2, label: 'Sneak past the wolves', key: 'skill:Stealth', dc: 12 },
+    { act: 2, label: 'Distract the wolves', key: 'skill:Animal Handling', dc: 13 },
+    { act: 2, label: 'Initiative', key: 'init', dc: 0 },
+    { act: 3, label: 'Climb the tower wall', key: 'skill:Athletics', dc: 13 },
+    { act: 3, label: 'Win over Cinder', key: 'skill:Animal Handling', dc: 12 },
+    { act: 3, label: 'Initiative', key: 'init', dc: 0 },
+    { act: 4, label: 'Convince Morwen', key: 'best:Persuasion,Insight,Deception,Performance', dc: 13 },
+    { act: 4, label: 'Sing the Hymn', key: 'best:Performance,Religion', dc: 13 },
+    { act: 4, label: 'Wave of Forgetting (Wisdom save)', key: 'save:4', dc: 13 },
+    { act: 4, label: 'Initiative', key: 'init', dc: 0 }
+  ];

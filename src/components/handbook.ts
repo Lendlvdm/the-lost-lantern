@@ -3,7 +3,7 @@
  * Sheets are saved on this device, one per class, per campaign.
  */
 import { IC, CL, SP, WEAP, XP, MOD, PROF, rich, hpAt, SKILLS, ABN, AB, ABS, defSheet, sgn, skB, svB } from '../world/rules.js';
-import { $, esc, num, armed } from '../lib/dom';
+import { $, esc, num, armed, editing } from '../lib/dom';
 import { store } from '../lib/store';
 
 export type Sheet = ReturnType<typeof defSheet>;
@@ -168,7 +168,7 @@ export function mountHandbook(ctabs: HTMLElement, cpanel: HTMLElement, onChange:
 
   return {
     show(key) { const i = CL.findIndex((c: any) => c.k === key); if (i >= 0) showClass(i); },
-    refresh() { if (!cpanel.contains(document.activeElement)) showClass(cur, true); },
+    refresh() { if (!editing(cpanel)) showClass(cur, true); },
     setMine(cls) { if (cls === mine) return; mine = cls; drawTabs(); showClass(cur, true); },
     current: () => (CL[cur] ? CL[cur].k : '')
   };

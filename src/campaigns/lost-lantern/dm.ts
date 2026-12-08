@@ -1,4 +1,5 @@
 // DM-only content for The Lost Lantern, ported verbatim from the artifact's DM guide.
+export { monsters, encounters, rolls } from './dm-tools';
 // Loaded lazily by the DM view only, so it is not part of the player and TV screens.
 export const secretHtml = `<div class="secret">
         <h3>The secret behind the story</h3>

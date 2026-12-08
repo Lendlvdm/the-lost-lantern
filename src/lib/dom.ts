@@ -15,3 +15,5 @@ export const armed = (b: HTMLElement, label: string, again = 'Tap again to confi
   return false;
 };
 export const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** True while the user is typing in a field inside `el` (so a live redraw shouldn't replace it). */
+export const editing = (el: Element) => { const a = document.activeElement; return !!a && el.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };

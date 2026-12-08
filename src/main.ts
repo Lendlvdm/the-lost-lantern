@@ -22,7 +22,7 @@ async function route() {
       const c = await loadCampaign(a || DEFAULT_CAMPAIGN);
       const { dmView } = await import('./views/dm');
       document.title = `${c.title} · DM`;
-      dmView(app, c);
+      dmView(app, c, await c.dmGuide());
     } else if (view === 'join' && a) {
       joinView(app, cleanCode(a), b || DEFAULT_CAMPAIGN);
     } else if (view === 'play' && a) {

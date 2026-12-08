@@ -5,7 +5,7 @@
 import { HEROES, IC, classOf, heroByName } from '../world/rules.js';
 import type { Campaign } from '../campaigns/types';
 import type { Member, PublicState, Roll } from '../sync/state';
-import { $, $$, esc, num, armed } from '../lib/dom';
+import { $, $$, esc, num, armed, editing } from '../lib/dom';
 import { store } from '../lib/store';
 import { rollDice, type DiceResult, type Mode } from '../lib/dice';
 import { mountMap, type MapView } from '../components/map';
@@ -398,7 +398,7 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
       state = s;
       if (s) applyAct(s.act);
       drawHeroes(); drawRolls(); drawYou(); drawReveals();
-      if (!pBox.contains(document.activeElement)) drawParty();
+      if (!editing(pBox)) drawParty();
       const m = myMember();
       const mine = m ? m.cls : '';
       if (mine !== lastMine) { lastMine = mine; handbook.setMine(mine); fillRollFor(); }

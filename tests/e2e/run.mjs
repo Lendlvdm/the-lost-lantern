@@ -1,0 +1,165 @@
+// End-to-end: a DM, two players and a TV, each in its own browser context (like separate devices),
+// talking over WebRTC through a local PeerJS broker. Run: npm run build && npm run test:e2e
+import { createRequire } from 'node:module';
+import { spawn } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+
+const PORT = 4173, PEER = 9000;
+const SHOTS = new URL('./shots/', import.meta.url).pathname;
+mkdirSync(SHOTS, { recursive: true });
+const procs = [];
+const run = (cmd, args) => { const p = spawn(cmd, args, { stdio: 'pipe' }); procs.push(p); return p; };
+const waitPort = async (port) => { for (let i = 0; i < 100; i++) { try { await fetch(`http://127.0.0.1:${port}/`); return; } catch { await new Promise(r => setTimeout(r, 200)); } } throw new Error('port ' + port + ' never opened'); };
+const cleanup = () => procs.forEach(p => p.kill());
+process.on('exit', cleanup);
+
+run('node', [new URL('./peer-server.mjs', import.meta.url).pathname, String(PEER), '127.0.0.1']);
+run('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1']);
+await waitPort(PEER); await waitPort(PORT);
+
+const base = `http://127.0.0.1:${PORT}/?peer=http://127.0.0.1:${PEER}/ll`;
+const browser = await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
+const errors = [];
+let step = 0;
+const ok = (msg) => console.log(`  ✓ ${++step}. ${msg}`);
+async function device(name, viewport) {
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errors.push(`[${name}] ${e.message}`));
+  page.on('console', m => { if (m.type() === 'error' && !/favicon|ERR_|peerjs|WebSocket|Failed to load resource/i.test(m.text())) errors.push(`[${name}] ${m.text()}`); });
+  return page;
+}
+const shot = (p, n) => p.screenshot({ path: SHOTS + n + '.png' });
+
+try {
+  // DM opens the table
+  const dm = await device('dm', { width: 1400, height: 900 });
+  await dm.goto(base + '#/dm/lost-lantern');
+  await dm.waitForFunction(() => document.querySelector('.dmbar .dotl')?.classList.contains('on'), null, { timeout: 20000 });
+  const code = (await dm.textContent('.dmbar .code')).replace('-', '');
+  ok(`DM table open, room ${code}`);
+
+  // Players join by link, enter a name, claim heroes
+  const join = async (name, hero) => {
+    const p = await device(name, { width: 400, height: 860 });
+    await p.goto(`${base}#/join/${code}/lost-lantern`);
+    await p.fill('input[name=name]', name);
+    await p.click('button.pri');
+    await p.waitForFunction(() => /Connected/.test(document.querySelector('.tStatus')?.textContent || ''), null, { timeout: 25000 });
+    await p.click(`.claim[data-n="${hero}"]`);
+    await p.waitForSelector('.you:not([hidden]) .youc', { timeout: 10000 });
+    return p;
+  };
+  const sam = await join('Sam', 'Maren Holt');
+  const alex = await join('Alex', 'Moss');
+  ok('two players joined and claimed Maren Holt and Moss');
+  await dm.waitForFunction(() => document.querySelectorAll('.tparty .pm').length === 2);
+  ok('DM sees both heroes in the party');
+  // Someone else's hero can't be claimed
+  if (!(await alex.isDisabled('.claim[data-n="Maren Holt"]'))) throw new Error('Maren should be locked for Alex');
+  ok('a claimed hero is locked for other players');
+
+  // TV joins
+  const tv = await device('tv', { width: 1600, height: 900 });
+  await tv.goto(`${base}#/tv/${code}/lost-lantern`);
+  await tv.waitForFunction(() => document.querySelectorAll('.tvp').length === 2, null, { timeout: 25000 });
+  ok('TV shows the party');
+
+  // DM moves to Act II: map moves on every device
+  await dm.click('.dmbar .mini-acts button[data-a="2"]');
+  await sam.waitForFunction(() => document.querySelector('.navAct')?.textContent === 'Act II');
+  await tv.waitForFunction(() => /Mistwood/.test(document.querySelector('.tvact h2')?.textContent || ''));
+  ok('Act II reaches the player and the TV');
+  // Items unlock in Act II; Pip is revealed
+  await sam.waitForSelector('.gear .item');
+  if (await sam.$('.face[data-face="pip"].locked')) throw new Error('Pip should be revealed in Act II');
+  ok('Act II unlocks the Ember Shard and Pip on phones');
+
+  // Read-aloud text from the DM guide to the TV
+  await dm.click('#p2 .ontv');
+  await tv.waitForFunction(() => /Ember Shard throws a circle/.test(document.querySelector('.tvnar')?.textContent || ''));
+  await sam.waitForSelector('.pnar:not([hidden])');
+  ok('"Show on TV" puts read-aloud text on the TV and phones');
+  await shot(tv, 'tv-narration');
+
+  // Roll request: DM asks, players roll from the card with their sheet bonus
+  await dm.click('#reqPresets button:has-text("Sneak past the wolves")');
+  await sam.waitForSelector('.preq:not([hidden])');
+  const bonusText = await sam.textContent('.preq p');
+  await shot(sam, 'player-request');
+  await sam.click('.preq [data-roll]');
+  await alex.waitForSelector('.preq:not([hidden])');
+  await alex.click('.preq [data-roll]');
+  await dm.waitForFunction(() => document.querySelectorAll('#reqNow li:not(.wait)').length === 2, null, { timeout: 10000 });
+  const results = await dm.textContent('#reqNow');
+  if (!/pass|fail/.test(results)) throw new Error('request results not judged: ' + results);
+  ok(`roll request answered by both players (${bonusText.trim()}) and judged against DC 12`);
+  await tv.waitForSelector('.tvrolls li .rt');
+  ok('the rolls appear on the TV');
+
+  // DM damages Maren: her phone's sheet follows
+  await dm.click('.tparty .pm:has-text("Maren Holt") [data-dmhp="-5"]');
+  await sam.waitForFunction(() => /23 \/ 28 HP/.test(document.querySelector('.youc span')?.textContent || ''));
+  await sam.click('.youc [data-sheet]');
+  await sam.waitForFunction(() => document.querySelector('#hpNow')?.value === '23');
+  ok('DM damage updates the player\'s own character sheet');
+  // Player heals on their sheet: DM and TV follow
+  await sam.fill('#amt', '3');
+  await sam.click('.hpctl .heal');
+  await dm.waitForFunction(() => /26/.test(document.querySelector('.tparty .pm[data-id] .pmro')?.textContent || '') || [...document.querySelectorAll('.tparty .pm')].some(x => /Maren/.test(x.textContent) && /\b26\b/.test(x.textContent)));
+  await tv.waitForFunction(() => [...document.querySelectorAll('.tvp')].some(x => /Maren/.test(x.textContent) && /26/.test(x.textContent)));
+  ok('player healing on the sheet reaches the DM and the TV');
+
+  // Fight: wolves sized for 2 players, heroes added, start
+  await dm.click('#encPresets button:has-text("silver-eyed wolves")');
+  await dm.click('#encHeroes');
+  await dm.click('#encStart');
+  await tv.waitForSelector('.tvenc:not([hidden]) li');
+  const tvEnc = await tv.textContent('.tvenc');
+  if (/\b11\b\/11/.test(tvEnc)) throw new Error('monster HP leaked to TV');
+  const wolves = await dm.$$eval('ol.enc li.monster', l => l.length);
+  if (wolves !== 2) throw new Error('expected 2 wolves for 2 players, got ' + wolves);
+  ok('fight with 2 wolves (sized for 2 players) shows on TV without monster HP');
+  await dm.click('ol.enc li.monster [data-d="-1"]');
+  await tv.waitForFunction(() => /Hurt|Bloodied|Down/.test(document.querySelector('.tvenc')?.textContent || ''));
+  ok('wounding a wolf shows as a health word on the TV');
+  await shot(tv, 'tv-fight');
+  await shot(dm, 'dm-console');
+
+  // Spotlight Morwen's diary, then an ending
+  await dm.click('.dmbar .mini-acts button[data-a="3"]');
+  await dm.click('#spotChips button:has-text("Morwen\'s diary")');
+  await tv.waitForFunction(() => /two places at supper/.test(document.querySelector('.tvspot')?.textContent || ''));
+  await sam.waitForSelector('.handouts .handout');
+  ok('Morwen\'s diary is shown on the TV and unlocked on phones');
+  await shot(tv, 'tv-handout');
+  await dm.click('#endChips button:has-text("Morwen helped")');
+  await tv.waitForFunction(() => /carries the lantern home/.test(document.querySelector('.tvspot')?.textContent || ''));
+  ok('ending shown on the TV');
+  await shot(tv, 'tv-ending');
+
+  // A player reloads: same hero, same sheet
+  await sam.reload();
+  await sam.waitForSelector('.you:not([hidden]) .youc', { timeout: 25000 });
+  ok('a player who reloads gets their hero back');
+  // The DM reloads: game state survives, players reconnect
+  await dm.reload();
+  await dm.waitForFunction(() => document.querySelectorAll('.tparty .pm').length === 2, null, { timeout: 20000 });
+  await alex.waitForFunction(() => /Connected/.test(document.querySelector('.tStatus')?.textContent || ''), null, { timeout: 40000 });
+  await dm.waitForFunction(() => document.querySelectorAll('.tparty .dotl.on').length === 2, null, { timeout: 40000 });
+  ok('the DM reloads; the game is restored and players reconnect on their own');
+
+  await shot(sam, 'player-phone');
+  await shot(dm, 'dm-top');
+  if (errors.length) { console.log('\nPage errors:\n' + errors.join('\n')); process.exitCode = 1; }
+  else console.log(`\nAll ${step} checks passed. Screenshots in tests/e2e/shots/`);
+} catch (e) {
+  console.error('\nFAILED at step', step + 1, ':', e.message);
+  if (errors.length) console.log('Page errors:\n' + errors.join('\n'));
+  process.exitCode = 1;
+} finally {
+  await browser.close();
+  cleanup();
+}

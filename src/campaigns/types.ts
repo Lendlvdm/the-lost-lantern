@@ -7,7 +7,7 @@ export interface Ending { id: string; name: string; text: string }
 export interface MonsterDef { name: string; ac: number; hp: number; init: number; block: string; scale?: Record<number, number> }
 export interface EncounterPreset { act: number; name: string; make: (players: number) => { key: string; count: number }[] }
 export interface RollPreset { act: number; label: string; key: string; dc: number }
-export interface DmGuide { secretHtml: string; panels: string[] }
+export interface DmGuide { secretHtml: string; panels: string[]; monsters: Record<string, MonsterDef>; encounters: EncounterPreset[]; rolls: RollPreset[] }
 
 export interface Campaign {
   id: string; title: string; world: string; tagline: string; blurb: string;
@@ -21,9 +21,6 @@ export interface Campaign {
   heroes: string[];
   items: Item[]; handouts: Handout[]; endings: Ending[]; rewards: string;
   defaultReveal(key: string, act: number): boolean;
-  monsters: Record<string, MonsterDef>;
-  encounters: EncounterPreset[];
-  rolls: RollPreset[];
   dmGuide: () => Promise<DmGuide>;
 }
 
