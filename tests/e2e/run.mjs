@@ -325,6 +325,40 @@ try {
   await dm.waitForFunction(() => document.querySelectorAll('.tparty .pm').length === 2 && ![...document.querySelectorAll('ol.enc li')].some(li => /Seraphine/.test(li.textContent)));
   await jo.context().close();
 
+  // Healing Word: a player joins as Brother Odo and heals Maren from a distance with his bonus action.
+  // Dice fixed: 1d4+6 = 4 + 6 = 10. The bonus action is spent; his action (Sacred Flame) is still free.
+  const pat = await join('Pat', 'Brother Odo');
+  await dm.click('#encHeroes');
+  const marenRow = dm.locator('ol.enc li', { hasText: 'Maren Holt' });
+  const fullMaren = await hpOf2(sam);
+  await marenRow.locator('.amt').fill('10');
+  await marenRow.locator('[data-d="-1"]').click();
+  await sam.waitForFunction(x => +((document.querySelector('.you .youc span')?.textContent || '').match(/(\d+) \/ \d+ HP/) || [])[1] === x, Math.max(0, fullMaren.hp - 10));
+  const hurtMaren = await hpOf2(sam);
+  for (let i = 0; i < 10 && !/Brother Odo/.test(await dm.textContent('ol.enc li.now .nm')); i++) await dm.click('#encNext');
+  await pat.waitForSelector('.pfight.mine .patk');
+  await pat.locator('.patk [data-asel]', { hasText: 'Healing Word' }).click();
+  await force(pat, 19);
+  await pat.locator('.patk [data-ahealt]', { hasText: 'Maren Holt' }).click();
+  await force(pat, null);
+  const hw = dm.locator('#encPending li.healp', { hasText: 'Healing Word from Brother Odo' });
+  await hw.waitFor();
+  if (await hw.locator('[data-pamt]').inputValue() !== '10') throw new Error('Healing Word should be 1d4+6 = 10');
+  await pat.waitForFunction(() => {
+    const btn = name => [...document.querySelectorAll('.patk [data-asel]')].find(b => b.textContent.includes(name));
+    const budget = document.querySelector('.patk .budget')?.textContent || '';
+    return /Bonus action: used/.test(budget) && /Action: free/.test(budget) && btn('Healing Word')?.disabled && btn('Spiritual Weapon')?.disabled && !btn('Sacred Flame')?.disabled;
+  });
+  await tv.waitForFunction(() => /Healing Word → Maren Holt/.test(document.querySelector('.tvroll')?.textContent || ''));
+  await hw.locator('[data-papply]').click();
+  const healed = Math.min(hurtMaren.max, hurtMaren.hp + 10);
+  await sam.waitForFunction(x => +((document.querySelector('.you .youc span')?.textContent || '').match(/(\d+) \/ \d+ HP/) || [])[1] === x, healed);
+  ok(`Healing Word: Brother Odo heals Maren for 10 with his bonus action (${hurtMaren.hp} → ${healed}), and his action is still free`);
+  const patCard = dm.locator('.tparty .pm', { hasText: 'Brother Odo' });
+  await patCard.locator('[data-dmkick]').click(); await patCard.locator('[data-dmkick]').click();
+  await dm.waitForFunction(() => document.querySelectorAll('.tparty .pm').length === 2 && ![...document.querySelectorAll('ol.enc li')].some(li => /Brother Odo/.test(li.textContent)));
+  await pat.context().close();
+
   // The DM puts the wolf's portrait on the TV; only the TV fetches it
   await dm.click('#encShow [data-monshow="wolf"]');
   await tv.waitForFunction(() => { const i = document.querySelector('.tvspot:not([hidden]) .spotcard.monster img'); return !!i && /dm\.monster\.wolf\.portrait/.test(i.src) && i.naturalWidth > 0; });
