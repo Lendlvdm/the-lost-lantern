@@ -16,7 +16,7 @@ The folder has four files. Keep the split: it keeps spoilers away from players.
 | `art.ts` | Everyone | The scene, map, tower and item SVGs, the faces (people the heroes meet) and the tower floors. |
 | `dm.ts` | DM only | The secret (HTML), and exports the run sheet from `guide.ts`. |
 | `guide.ts` | DM only | The DM's guide: each act as a run sheet of steps. |
-| `dm-tools.ts` | DM only | Monster stat blocks, fight presets and roll presets for the console. |
+| `dm-tools.ts` | DM only | Monster stat blocks, fight presets and roll presets for the DM's screen. |
 
 Anything that would spoil the story belongs in `dm.ts`, `guide.ts` or `dm-tools.ts`. Those files are loaded through `dmGuide: () => import('./dm')`, so they're a separate chunk that only the DM screen downloads.
 

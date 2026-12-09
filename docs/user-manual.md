@@ -18,9 +18,9 @@ You don't need an account and there's nothing to install, though you can install
 
 1. Open the app and tap **Run it as the DM** on the adventure you want.
 2. The bar at the top shows your **room code** (for example `KQ7-M3P`) and a status dot. Green means the table is open.
-3. Read the **Dungeon Master's guide** further down the page before your first game. It has the secret behind the story, and each act as a run sheet: the steps in order (see [The DM's guide](#the-dms-guide) below).
+3. Read the **guide** before your first game. It has the secret behind the story, and each act as a run sheet: the steps in order (see [The DM's guide](#the-dms-guide) below).
 
-The room code stays the same if you reload, so players don't need a new one. To start fresh with a new code, use **New room code** in the console's *This session* box (tap it twice). Everyone then has to rejoin.
+The room code stays the same if you reload, so players don't need a new one. To start fresh with a new code, use **New room code** in *This session* at the bottom of the **Table** view (tap it twice). Everyone then has to rejoin.
 
 ### 2. Put the TV on
 
@@ -43,18 +43,51 @@ New players can use the filters (*Easy to play*, *Medium*, *Tricky*) to pick a h
 
 ## Running the game (DM)
 
-Everything you do in the **Console** appears on the TV and the phones straight away. Players never see the console or the guide.
+The DM's screen is laid out for running the game, not for reading. Players never see it.
 
-- **Move the party:** the act buttons (I, II, III, IV, ☀) in the top bar move the lantern along the map and lift the mist on every screen. The guide follows to the matching act.
-- **Read-aloud text:** tap **Show on TV** on any read-aloud in the guide, or type your own under *Show on the TV*. **Clear the TV** in the top bar puts the map back.
+- **On a laptop or a wide tablet,** the **guide** stays on the left and the live table is on the right, with three views: **Table**, **Fight** and **TV**.
+- **On a phone or an upright tablet,** the same four parts are tabs along the bottom: **Guide · Table · Fight · TV**. A number on a tab means something there is waiting for you.
+
+Everything you do appears on the TV and the phones straight away.
+
+**The top bar**
+
+- **Room code** and a status dot (green: the table is open).
+- **Move the party:** the act buttons (I, II, III, IV, ☀) move the lantern along the map and lift the mist on every screen. On a phone this is a small menu. The guide follows to the matching act.
+- **Search** (or press `/`): type a few letters to do anything. *pip* shows Pip on the TV, *stealth* asks for the roll, *wolves* starts the fight, *maren* opens her hit points.
+- **Undo** puts back your last change. See [Undo](#undo) below.
+- **Invite** shows the QR codes again. On a phone it is under **⋯**, with the player handbook, this manual and the tour.
+
+**On the TV**
+
+The strip under the top bar always says what the table is looking at: the map, a picture, the read-aloud text, a fight. Tap a label to go to where it is controlled. **Clear the TV** takes the TV back to the map. A gold *Asking: …* label shows a roll request and how many players have answered.
+
+**Table**
+
+- **The party:** each hero's hit points with **−5 −1 +1 +5**. Tap the number itself to type any amount on a number pad, then **Damage**, **Heal** or **Set HP**. **Remove** takes a player out (tap it twice).
+- **Ask for a roll:** pick a ready-made roll for this act, or choose what to roll and the DC. Players get a card on their phone with their bonus already worked out. Results appear here with a pass or fail. Tick *Tell players the DC* if you want them to know the target.
+- **Table rolls**, **Quick dice** (roll anything, like `2d6+2`; tick *Secret* to keep it to yourself) and your **Notes**.
+- **This session:** export or import a save, a new room code, or restart the adventure.
+
+**Fight:** see [Fights](#fights) below.
+
+**TV**
+
 - **Spotlight:** show a face, an item, a handout (like Morwen's diary) or the tower on the TV. Tap **The map** to go back. The TV then lists everything the party has seen beside the map, with the last thing you showed at the top.
+- **Read-aloud text:** type your own, or use **Show on TV** on any read-aloud in the guide.
 - **What players can see:** faces, items and handouts unlock with the act. Tap one to reveal it early or hide it again.
-- **Ask for a roll:** pick a ready-made roll for this act, or choose what to roll and the DC. Players get a card on their phone with their bonus already worked out. Results appear in the console with a pass or fail. Tick *Tell players the DC* if you want them to know the target.
-- **Fights:** run from the **Fight** box. See [Fights](#fights) below.
 - **Talk to Morwen:** mark successes and failures for the big conversation in Act IV.
 - **Ending:** choose the ending that matches what happened. It appears on every screen. **Hide the ending** takes it off again.
-- **Quick dice:** roll anything, like `2d6+2`. Tick *Secret* to keep the result to yourself.
-- **The party:** under *The table*, you can change a hero's hit points (−5, −1, +1, +5) or **Remove** a player.
+
+### Undo
+
+**Undo** in the top bar lights up whenever your last change can be put back: a turn, hit points, damage you applied or skipped, an act move, an ending, a fighter you removed, the end of a fight. For the bigger ones a reminder with an **Undo** button also appears for ten seconds.
+
+Undo only puts back what *you* changed, so a roll a player made in the meantime is kept. If a player has since changed the same thing (for example, attacked after you moved the turn on), it's too late and the app says so.
+
+### Keyboard shortcuts
+
+On a laptop: `/` search · `N` next turn · `B` back a turn · `Space` tick the current step · `Z` undo · `1` to `4` switch view.
 
 ### The DM's guide
 
@@ -62,11 +95,11 @@ Each act is a **run sheet**: one numbered list of steps to work down in order. E
 
 - **what to do**, with its time;
 - the **read-aloud** text it uses, titled (for example *Darkness falls*), so the step can tell you which one to read. **Show on TV** puts it on the big screen and changes to *On the TV · tap to hide* while it's showing;
-- its **buttons**: moving the party on the map, showing a face, item, handout or the tower, starting the talk with Morwen, and **Set up the fight**, which puts the fight's monsters and the heroes into the Fight box and asks everyone for initiative (then tap **Start the fight** there);
+- its **buttons**: moving the party on the map, showing a face, item, handout or the tower, starting the talk with Morwen, and **Start the fight**, which sets the whole fight up in one tap (see [Fights](#fights));
 - its **rolls**, each with **Ask for it**, which sends the roll card to the players' phones;
 - any notes: the monsters, and what to skip if you're running late.
 
-Tap the circle beside a step when it's done. It folds away, and the next step is marked **You are here**. The tab shows how many steps you've done, and **Guide** in the top bar jumps straight to the step you're on. Your ticks are saved on this device for this game; restarting the adventure clears them. At the bottom of each act, **On to Act II** (and so on) opens the next act.
+Tap the circle beside a step when it's done. It folds away, and the next step is marked **You are here**. The tab shows how many steps you've done, and **You are here ↓** at the bottom of the guide jumps straight to the step you're on (on a phone, so does tapping the **Guide** tab again). Your ticks are saved on this device for this game; restarting the adventure clears them. At the bottom of each act, **On to Act II** (and so on) opens the next act.
 
 ## Playing (players)
 
@@ -82,23 +115,23 @@ If your phone sleeps or you reload, the app reconnects and gives you your hero b
 
 ## Fights
 
-Fights are run from the **Fight** box in the DM's console. Players attack and heal from their phones, the DM rolls for the monsters, and the TV shows the fight to the table. Every hit, failed save and heal waits for the DM to **Apply** it, so the DM always has the last word.
+Fights are run from the DM's **Fight** view. Players attack and heal from their phones, the DM rolls for the monsters, and the TV shows the fight to the table. Every hit, failed save and heal waits for the DM to **Apply** it, so the DM always has the last word.
 
 ### Running a fight, step by step (DM)
 
-1. **Pick a fight.** Tap a preset, such as *The silver-eyed wolves*. Presets are sized for the number of players at the table, and the ones for the current act are highlighted. You can also add your own monster with a name, HP, AC and initiative bonus.
-2. **Add the heroes.** Everyone who's claimed a hero joins the list.
-3. **Roll initiative.** Each hero gets a card on their phone with their initiative bonus added. As they roll, they move to the right place in the order. Monsters roll their own when they're added. You can also type any initiative into the box at the start of a row.
-4. **Start the fight.** The highest initiative goes first.
+1. **Start the fight from its step in the guide.** One tap on **Start the fight** adds the monsters (sized for the number of players), adds the heroes, opens the Fight view with the monster's stat block, and sends every hero an initiative card with their bonus added. Monsters roll their own.
+2. **The fight begins by itself** once every player at the table has rolled. To begin without waiting for someone, tap **Start now**. The highest initiative goes first.
+3. **To build a fight by hand instead,** open **Add to the fight** at the bottom of the Fight view: pick a preset, add your own monster with a name, HP, AC and initiative bonus, **Add the heroes**, and **Roll initiative**.
+4. You can type any initiative into the box at the start of a row.
 5. **Take turns:** tap **Next turn ▶** to move on, or **◀ Back** to step back. The current fighter is highlighted on every screen.
 6. **On a monster's turn,** tap one of its attacks (for example *Bite +4 · 2d4+2*), choose *Normal*, *Advantage* or *Disadvantage*, and tap the hero it attacks. The app rolls against that hero's Armour Class and shows *Hit!* or *Miss* on the TV. The note under an attack reminds you of extras, such as *Two Slams a turn* or the wolf's knock-prone save.
 7. **For an attack the heroes save against,** like the Pale Whisper's *Wave of Forgetting*, tick who's caught in it and tap **Send the save to their phones**. Each hero gets a save card with the DC and their bonus. The damage is rolled once, and every hero who fails takes it all; those who save take half (or none, depending on the attack).
 8. **Apply the damage** (see *Waiting for you* below).
-9. **End the fight** when it's over (tap it twice). The list clears everywhere.
+9. **End the fight** when it's over (tap it twice). The list clears everywhere and you're back on the Table view.
 
 Other controls on each row:
 
-- **−** and **+** with the number between them change hit points by hand.
+- **−5 −1 +1 +5** change hit points by hand. Tap the hit points themselves for a number pad to type any amount.
 - **Hide** keeps a monster off the TV and phones until it appears; **Reveal** brings it back. A hidden monster's turn doesn't show on the TV.
 - **✕** removes a fighter.
 - Under the list, **Show on the TV** puts a monster's picture on the big screen; **Back to the map** takes it down.
@@ -106,7 +139,7 @@ Other controls on each row:
 
 ### Waiting for you (DM)
 
-Damage and healing don't change anyone's hit points until you say so. They wait at the top of the Fight box:
+Damage and healing don't change anyone's hit points until you say so. They wait at the top of the Fight view, and the Fight tab shows how many are waiting:
 
 - *Wolf 1 takes **11** from Longsword (slashing) from Maren Holt, critical hit* — **Apply** or **Skip**.
 - *Moss heals **7** from Healing Word from Brother Odo* — healing rows are green.
@@ -144,7 +177,7 @@ Everything is worked out from your character sheet, so if you change an ability 
 ### On the TV
 
 - **Fight! Round 1** in the right-hand column lists the fighters in turn order with their pictures. Monsters show health words, never numbers.
-- **TV follows the turn** (a switch in the DM's Fight box, ticked unless the DM turns it off) puts whoever's turn it is on the big screen: a hero's portrait with their hit points, or a monster's picture. The DM's read-aloud text stays on screen.
+- **TV follows the turn** (a switch in the DM's Fight view, ticked unless the DM turns it off) puts whoever's turn it is on the big screen: a hero's portrait with their hit points, or a monster's picture. The DM's read-aloud text stays on screen.
 - Every roll pops up for a few seconds: *Hit!* or *Miss* for attacks, *Saved* or *Failed* for monster saves, *Healing* for heals. A natural 20 glows gold.
 
 ### What the app doesn't track
@@ -161,7 +194,7 @@ Keep these at the table, as you would on paper:
 ## Saving, moving and starting over
 
 - The game saves itself on the DM's device as you play. Close the browser and come back later: the same room code and the same game are waiting.
-- To move the game to another device, use **Export save** in *This session*, then **Import save** on the other device.
+- To move the game to another device, use **Export save** in *This session* (in the Table view), then **Import save** on the other device.
 - **Restart the adventure** clears the game. You'll be asked to tap twice so it can't happen by accident.
 - Each player's hero sheet and notes stay on their own phone.
 
@@ -174,7 +207,7 @@ Once installed, the app opens full screen and works without internet. Devices st
 
 ## Showing the tour again
 
-The first time you open each screen, a short tour points out the main controls. To see it again, tap **? Help** and choose **Show me around**. Help is in the menu (the left-hand column on a laptop, the top bar on a phone), at the top of the start screen, and at the bottom left of the TV. **Read the user manual** in the same menu opens this page.
+The first time you open each screen, a short tour points out the main controls. To see it again, tap **? Help** and choose **Show me around**. Help is in the menu (the left-hand column on a laptop, the top bar on a phone), at the top of the start screen, and at the bottom left of the TV. On the DM's screen it is under **⋯**. **Read the user manual** in the same menu opens this page.
 
 ## When something goes wrong
 
@@ -184,7 +217,9 @@ The first time you open each screen, a short tour points out the main controls. 
 - **A player claimed the wrong hero:** they tap it again to release it. The DM can also **Remove** them, and they can join again.
 - **The TV is showing old text:** tap **Clear the TV** on the DM screen.
 - **A player can't attack:** it has to be their turn, and their action (or bonus action) mustn't be used yet. The DM can tap **Give an extra action**.
-- **A hit didn't change anyone's hit points:** it's waiting for the DM in *Waiting for you* at the top of the Fight box.
+- **A hit didn't change anyone's hit points:** it's waiting for the DM in *Waiting for you* at the top of the Fight view.
+- **The DM tapped the wrong thing:** tap **Undo** in the top bar (or press `Z`).
+- **The fight hasn't started:** it waits for every player at the table to roll initiative. The DM can tap **Start now**.
 - **A phone's attacks don't do anything after an update:** every device needs the new version. Tap **Update** on the message at the bottom of each screen.
 - **The app looks out of date:** when a new version is ready, a message appears at the bottom with an **Update** button.
 

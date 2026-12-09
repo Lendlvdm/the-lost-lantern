@@ -331,7 +331,11 @@ export function applyDm(s: GameState, a: DmAction, now = Date.now()): GameState 
     }
     case 'kick': {
       const members = { ...s.members }; delete members[a.id];
-      return bump({ ...s, members, encounter: { ...s.encounter, list: s.encounter.list.filter(c => c.ref !== a.id) } });
+      // Their hero leaves the fight too; the turn stays with whoever had it (or passes on, if it was theirs).
+      const idx = s.encounter.list.findIndex(c => c.ref === a.id);
+      const list = s.encounter.list.filter(c => c.ref !== a.id);
+      let turn = s.encounter.turn; if (idx >= 0 && idx < turn) turn--; if (turn >= list.length) turn = 0;
+      return bump({ ...s, members, encounter: { ...s.encounter, list, turn } });
     }
     case 'request': return bump({ ...s, request: {
       id: newId(), label: s40(a.label, 80), key: s40(a.key, 40), dc: int(a.dc, 0, 0, 40), showDC: !!a.showDC, to: a.to, at: now,
@@ -446,4 +450,61 @@ export function publicView(s: GameState): PublicState {
     rolls: s.rolls.filter(r => !r.secret),
     request: s.request ? (({ effect: _dmg, ...r }) => ({ ...r, dc: r.showDC ? r.dc : null }))(s.request) : null
   };
+}
+
+/* ---------------- undo (the DM's last action) ---------------- */
+/** The parts of the game an action changes. Undo puts back only these, so nothing a player did since is lost. */
+export type UndoKey = 'act' | 'narration' | 'spotlight' | 'ending' | 'encounter' | 'pending' | 'challenge' | 'hp';
+/** `quiet`: a frequent, small change (a turn, a few hit points): Undo is offered without a reminder popping up. */
+export interface Undo { label: string; keys: UndoKey[]; quiet?: boolean; before: GameState; after: GameState }
+
+const hpOf = (s: GameState) => Object.values(s.members).map(m => `${m.id}:${m.hp}:${m.temp}`).sort().join('|');
+const ACTS = ['', 'Act I', 'Act II', 'Act III', 'Act IV', 'Dawn'];
+
+/** Apply a DM action and say how to undo it. `undo` is null when nothing changed or the action isn't one to undo. */
+export function applyDmUndoable(s: GameState, a: DmAction): { state: GameState; undo: Undo | null } {
+  const state = applyDm(s, a);
+  if (state === s) return { state, undo: null };
+  const nameOf = (id: string) => s.encounter.list.find(c => c.id === id)?.name || s.members[id]?.hero || 'them';
+  const hpWords = (id: string) => {
+    const b = s.encounter.list.find(c => c.id === id) || s.members[id], n = state.encounter.list.find(c => c.id === id) || state.members[id];
+    if (!b || !n || b.hp === n.hp) return 'Hit points changed';
+    return `${nameOf(id)} ${n.hp < b.hp ? 'took' : 'healed'} ${Math.abs(n.hp - b.hp)}`;
+  };
+  let u: { label: string; keys: UndoKey[]; quiet?: boolean } | null = null;
+  switch (a.t) {
+    case 'act': u = { label: `Moved the party to ${ACTS[state.act] || 'a new act'}`, keys: ['act', 'narration', 'spotlight'] }; break;
+    case 'ending': if (a.id) u = { label: 'Showed the ending', keys: ['ending', 'act', 'narration', 'spotlight'] }; break;
+    case 'enc-start': u = { label: 'Started the fight', keys: ['encounter'], quiet: true }; break;
+    case 'enc-next': u = { label: a.dir === -1 ? 'Went back a turn' : `Next turn: ${state.encounter.list[state.encounter.turn]?.name || ''}`, keys: ['encounter'], quiet: true }; break;
+    case 'enc-end': u = { label: 'Ended the fight', keys: ['encounter', 'pending'] }; break;
+    case 'enc-remove': u = { label: `Removed ${nameOf(a.id)} from the fight`, keys: ['encounter', 'pending'] }; break;
+    case 'enc-hp': case 'member-hp': u = { label: hpWords(a.id), keys: ['encounter', 'hp'], quiet: true }; break;
+    case 'pending-apply': { const p = s.pending.find(x => x.id === a.id); u = { label: p ? `${p.heal ? 'Healed' : 'Applied damage to'} ${p.targetName}` : 'Applied', keys: ['pending', 'encounter', 'hp'], quiet: true }; break; }
+    case 'pending-skip': u = { label: 'Skipped it', keys: ['pending'], quiet: true }; break;
+    case 'chal': if (a.s !== undefined || a.f !== undefined) u = { label: 'Changed the talk\'s tally', keys: ['challenge'], quiet: true }; break;
+  }
+  return { state, undo: u ? { ...u, before: s, after: state } : null };
+}
+
+/** True while nobody else has touched what the undo would put back. */
+export function canUndo(now: GameState, u: Undo) {
+  return now.started === u.after.started && u.keys.every(k => k === 'hp' ? hpOf(now) === hpOf(u.after) : now[k] === u.after[k]);
+}
+
+/** Put back what the action changed. Returns the same state if it's too late. */
+export function undoDm(now: GameState, u: Undo): GameState {
+  if (!canUndo(now, u)) return now;
+  const next = { ...now } as GameState;
+  for (const k of u.keys) {
+    if (k === 'hp') {
+      const members = { ...now.members };
+      for (const m of Object.values(now.members)) {
+        const b = u.before.members[m.id];
+        if (b && (b.hp !== m.hp || b.temp !== m.temp)) members[m.id] = { ...m, hp: b.hp, temp: b.temp, hpRev: m.hpRev + 1 };   // the player's sheet follows
+      }
+      next.members = members;
+    } else (next as any)[k] = u.before[k];
+  }
+  return bump(next);
 }

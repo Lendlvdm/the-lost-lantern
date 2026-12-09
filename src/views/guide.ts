@@ -3,7 +3,7 @@
  * what to do, the read-aloud text it uses (titled, with Show on TV), its buttons and its rolls, and can be
  * ticked off. The next step to run is highlighted. DM-only (imported by views/dm.ts).
  *
- * Buttons use the same data attributes as the console's chips, so the DM view handles them in one place.
+ * Buttons use the same data attributes as the chips in the Table, Fight and TV views, so the DM view handles them in one place.
  */
 import type { ActGuide, Campaign, DmGuide, GuideAction, GuideStep } from '../campaigns/types';
 import type { GameState } from '../sync/state';
@@ -20,7 +20,7 @@ function actionHtml(c: Campaign, g: DmGuide, a: GuideAction) {
     case 'item': { const it = c.items.find(x => x.id === a.id); return it ? `<button data-give="${it.id}">Bram gives: ${esc(it.name)}</button>` : ''; }
     case 'handout': { const h = c.handouts.find(x => x.id === a.id); return h ? `<button data-handout="${h.id}">Show ${esc(h.name)} on the TV</button>` : ''; }
     case 'tower': return '<button data-spot="tower:tower">Show the tower on the TV</button>';
-    case 'fight': { const i = g.encounters.findIndex(x => x.name === a.name); return i < 0 ? '' : `<button class="fight" data-setup="${i}" title="Adds the monsters and the heroes to the Fight box and asks for initiative">Set up the fight: ${esc(a.name)}</button>`; }
+    case 'fight': { const i = g.encounters.findIndex(x => x.name === a.name); return i < 0 ? '' : `<button class="fight" data-setup="${i}" title="Adds the monsters and the heroes, asks everyone for initiative, and starts when they have rolled">Start the fight: ${esc(a.name)}</button>`; }
     case 'talk': return '<button data-chal="1">Start the talk with Morwen</button>';
   }
 }
@@ -103,6 +103,7 @@ export function updateGuide(el: HTMLElement, c: Campaign, g: DmGuide, s: GameSta
   el.querySelectorAll<HTMLElement>('[data-handout]').forEach(b => on(b, sp?.kind === 'handout' && sp.id === b.dataset.handout));
   el.querySelectorAll<HTMLElement>('[data-give]').forEach(b => on(b, s.reveals['item:' + b.dataset.give] === true || (sp?.kind === 'item' && sp.id === b.dataset.give)));
   el.querySelectorAll<HTMLElement>('.goact').forEach(b => on(b, s.act === +b.dataset.go!, +b.dataset.go! === 5 ? 'Dawn is on the map' : 'The party is here on the map'));
+  el.querySelectorAll<HTMLElement>('[data-setup]').forEach(b => on(b, s.encounter.list.length > 0, s.encounter.on ? 'The fight is running: open it' : 'The fight is set up: open it'));
   el.querySelectorAll<HTMLElement>('[data-chal]').forEach(b => on(b, s.challenge.on));
   el.querySelectorAll<HTMLElement>('[data-end]').forEach(b => on(b, s.ending === b.dataset.end, 'On the TV'));
   el.querySelectorAll<HTMLElement>('[data-req]').forEach(b => on(b, !!s.request && s.request.label === g.rolls[+b.dataset.req!]?.label, 'Asking…'));

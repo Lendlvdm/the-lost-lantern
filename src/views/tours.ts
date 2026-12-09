@@ -4,7 +4,7 @@ import type { Step } from '../components/tour';
 const HELP: Step = { el: '.helpbtn', title: 'Help is always here', text: 'Tap Help for the user manual, or to see this tour again.' };
 
 /** Each screen's tour version. Raise it when cards are added (and mark them `since`), so returning visitors see what's new. */
-export const VERSION = { home: 1, dm: 3, player: 2, solo: 1, tv: 2 };
+export const VERSION = { home: 1, dm: 4, player: 2, solo: 1, tv: 2 };
 
 export const HOME: Step[] = [
   { title: 'Welcome to Tales of Thornwick', text: 'Short D&D adventures for your table. The Dungeon Master runs the story from a laptop, each player keeps their hero on their phone, and a TV shows the map to everyone.' },
@@ -16,20 +16,15 @@ export const HOME: Step[] = [
 
 export const DM: Step[] = [
   { title: 'You\'re the Dungeon Master', text: 'This screen is the table. It keeps the game and sends the story to the TV and the players\' phones, so keep it open while you play.' },
-  { el: '.dmbar .room', title: 'Your room code', text: 'Players and the TV join with this code. A green dot means the table is open. The code stays the same if you reload.' },
-  { el: '.dmbar .invite', title: 'Invite players and the TV', text: 'Shows a QR code and a link for the players\' phones, and another for the TV.' },
-  { el: '.dmbar .mini-acts', title: 'Move the party', text: 'Tap an act to move the lantern along the map and lift the mist on every screen. The DM guide turns to the same act.' },
-  { el: '#cTv', title: 'Show things on the TV', text: 'Send read-aloud text to the TV, put a face, item, handout or the tower in the spotlight, and choose what players can see.' },
-  { el: '#cReq', title: 'Ask for a roll', text: 'Pick a roll for this act or set your own and its DC. Each player gets a card with their bonus already added. Results show here with pass or fail.' },
-  { el: '#cFight', title: 'Run a fight', text: 'Pick a fight sized for your party, add the heroes, start it and step through the turns with Next turn. Players see the turn order on their phones, with monsters\' health as words, never numbers.' },
-  { el: '#encInitRoll', title: 'Roll initiative', text: 'Asks every hero in the fight to roll initiative on their phone, with their bonus added. Each roll puts that hero in the right place in the order.', since: 2 },
-  { el: '#encList', title: 'Attacks wait for you', text: 'Each monster\'s attacks appear under it: tap one, then the hero it attacks. Players attack and heal from their phones on their turn, one action and one bonus action. Every hit, failed save and heal waits at the top of this box until you tap Apply, and you can change the number first.', since: 2 },
-  { el: '#encExtra', title: 'Give an extra action', text: 'For Action Surge, Flurry of Blows or a reaction out of turn: the hero whose turn it is can act once more.', since: 2 },
-  { el: 'label:has(#encTv)', title: 'TV follows the turn', text: 'While it\'s ticked, the TV shows whoever\'s turn it is: a hero\'s portrait and hit points, or the monster\'s picture. Untick it to choose what the TV shows yourself.', since: 2 },
-  { el: '#dm .guide .tabs', title: 'The DM\'s guide', text: 'Each act is a run sheet: work down the steps in order. Every step has what to do, its read-aloud text (Show on TV), its buttons and its rolls. Tick a step when it\'s done and the next one is marked You are here.', since: 3 },
-  { el: '[data-guidenow]', title: 'Back to your place', text: 'Guide jumps to the step you\'re on in the current act, wherever you are on the page.', since: 3 },
-  { el: '#cSess', title: 'Your game is saved', text: 'The game saves on this device as you play. Export a save to move it to another device, or restart the adventure.' },
-  HELP
+  { el: '.ckbar .room', title: 'Your room code', text: 'Players and the TV join with this code. Invite shows a QR code for the phones and another for the TV. A green dot means the table is open.' },
+  { el: '.ckbar .mini-acts, .ckbar .actsel', title: 'Move the party', text: 'Pick an act to move the lantern along the map and lift the mist on every screen. The guide turns to the same act.' },
+  { el: '#dm .guide .tabs', title: 'The guide', text: 'Each act is a run sheet: work down the steps in order. Every step has what to do, its read-aloud text (Show on TV), its buttons and its rolls. Tick a step when it\'s done and the next one is marked You are here.', since: 3 },
+  { el: '.cktabs', title: 'Table, Fight and TV', text: 'The live table sits beside the guide. Table has the party\'s hit points and roll requests. Fight has the turn order and the damage waiting for you to apply. TV has the spotlight and what players can see. On a phone or tablet these are tabs at the bottom.', since: 4 },
+  { el: '#p1 [data-setup], #p2 [data-setup]', title: 'Fights start from the step', text: 'Start the fight adds the monsters and the heroes, opens the stat block and asks every phone for initiative. The fight begins by itself once everyone has rolled.', since: 4, optional: true },
+  { el: '.cktv', title: 'On the TV', text: 'Always shows what the table is looking at, so you don\'t have to look up. Clear the TV takes it back to the map.', since: 4 },
+  { el: '.cksearch', title: 'Search and do', text: 'Type a few letters to do anything: "pip" shows Pip, "stealth" asks for the roll, "wolves" starts the fight. On a keyboard press / to open it, N for the next turn and Space to tick the step.', since: 4 },
+  { el: '.ckundo', title: 'Undo', text: 'Tapped the wrong thing? Undo puts back your last change: a turn, hit points, an act move, the end of a fight. It lights up whenever there is something to undo.', since: 4 },
+  { el: '.ckmore', title: 'Everything else', text: 'Invite, the player handbook, the user manual and this tour are under the three dots. Your game is saved on this device as you play.' }
 ];
 
 export const PLAYER: Step[] = [

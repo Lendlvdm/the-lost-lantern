@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { freshState, applyIntent, applyDm, publicView, restore, healthWord, type GameState } from '../../src/sync/state';
+import { freshState, applyIntent, applyDm, applyDmUndoable, canUndo, undoDm, publicView, restore, healthWord, type GameState } from '../../src/sync/state';
 
 const claim = (s: GameState, id: string, hero: string, name = 'P') =>
   applyIntent(s, id, { t: 'claim', hero, name, cls: 'Fighter', hp: 28, max: 28, temp: 0, ac: 18, cond: '', pp: 13 });
@@ -84,6 +84,95 @@ describe('game state', () => {
     s = applyDm(s, { t: 'enc-hide', id: 'z', hidden: true });
     expect(s.spotlight).toBeNull();
     expect(JSON.stringify(publicView(s))).not.toContain('Lurker');
+  });
+
+  describe('undo', () => {
+    const fight = () => {
+      let s = claim(claim(freshState('x', 'R'), 'a', 'Maren Holt', 'Sam'), 'b', 'Moss', 'Alex');
+      s = applyDm(s, { t: 'enc-add', list: [
+        { id: 'w', name: 'Wolf', kind: 'monster', init: 12, hp: 11, max: 11, ac: 13 },
+        { id: 'h-a', name: 'Maren Holt', kind: 'hero', init: 20, hp: s.members.a.hp, max: s.members.a.max, ac: 18, ref: 'a' }
+      ] });
+      return applyDm(s, { t: 'enc-start' });
+    };
+
+    it('puts back a monster\'s hit points, the turn, and an act move', () => {
+      let s = fight();
+      let r = applyDmUndoable(s, { t: 'enc-hp', id: 'w', delta: -7 });
+      expect(r.undo?.label).toBe('Wolf took 7');
+      expect(r.undo?.quiet).toBe(true);
+      expect(undoDm(r.state, r.undo!).encounter.list.find(x => x.id === 'w')!.hp).toBe(11);
+
+      r = applyDmUndoable(s, { t: 'enc-next' });
+      expect(r.undo?.label).toBe('Next turn: Wolf');
+      expect(undoDm(r.state, r.undo!).encounter.turn).toBe(s.encounter.turn);
+
+      s = applyDm(s, { t: 'narrate', title: 'T', text: 'kept' });
+      r = applyDmUndoable(s, { t: 'act', act: 3 });
+      expect(r.state.narration).toBeNull();
+      expect(r.undo?.quiet).toBeFalsy();
+      const back = undoDm(r.state, r.undo!);
+      expect(back.act).toBe(1);
+      expect(back.narration?.text).toBe('kept');
+      expect(back.rev).toBeGreaterThan(r.state.rev);                 // every screen gets the change
+    });
+
+    it('puts back a hero\'s hit points on the sheet and in the fight', () => {
+      const s = fight(), full = s.members.a.hp;
+      const r = applyDmUndoable(s, { t: 'member-hp', id: 'a', delta: -5 });
+      expect(r.state.members.a.hp).toBe(full - 5);
+      const back = undoDm(r.state, r.undo!);
+      expect(back.members.a.hp).toBe(full);
+      expect(back.members.a.hpRev).toBeGreaterThan(r.state.members.a.hpRev);   // the player's phone follows
+      expect(back.encounter.list.find(x => x.ref === 'a')!.hp).toBe(full);
+    });
+
+    it('keeps what players did since, and refuses when they touched the same thing', () => {
+      const s = fight();
+      // A roll since the act move is kept.
+      const r = applyDmUndoable(s, { t: 'act', act: 2 });
+      const rolled = applyIntent(r.state, 'b', { t: 'roll', roll: { hero: 'Moss', label: 'Stealth', how: 'd20', total: 14, die: 20, flair: '' } }, 1);
+      expect(canUndo(rolled, r.undo!)).toBe(true);
+      const back = undoDm(rolled, r.undo!);
+      expect(back.act).toBe(1);
+      expect(back.rolls).toHaveLength(1);
+      // The hero attacked after "Next turn" was undone-able: the fight has moved on, so undo does nothing.
+      const n = applyDmUndoable(applyDm(s, { t: 'enc-next' }), { t: 'enc-next' });        // back to Maren's turn
+      expect(n.state.encounter.list[n.state.encounter.turn].name).toBe('Maren Holt');
+      const hit = applyIntent(n.state, 'a', { t: 'attack', rid: 'r1', name: 'Longsword', target: 'w', total: 19, nat: 14, how: 'd20', dmg: 6, crit: 12, type: 'slashing' }, 2);
+      expect(hit.pending).toHaveLength(1);
+      expect(canUndo(hit, n.undo!)).toBe(false);
+      expect(undoDm(hit, n.undo!)).toBe(hit);
+    });
+
+    it('does not offer to undo things that are one tap to put right', () => {
+      const s = fight();
+      expect(applyDmUndoable(s, { t: 'spotlight', s: { kind: 'tower', id: 'tower' } }).undo).toBeNull();
+      expect(applyDmUndoable(s, { t: 'narrate', title: '', text: 'x' }).undo).toBeNull();
+      expect(applyDmUndoable(s, { t: 'act', act: 1 }).undo).toBeNull();          // nothing changed
+    });
+  });
+
+  it('removing a player on their own turn passes the turn on instead of leaving it past the end', () => {
+    let s = claim(claim(freshState('x', 'R'), 'a', 'Maren Holt', 'Sam'), 'b', 'Moss', 'Alex');
+    s = applyDm(s, { t: 'enc-add', list: [
+      { id: 'w', name: 'Wolf', kind: 'monster', init: 12, hp: 11, max: 11, ac: 13 },
+      { id: 'h-a', name: 'Maren Holt', kind: 'hero', init: 20, hp: 28, max: 28, ac: 18, ref: 'a' },
+      { id: 'h-b', name: 'Moss', kind: 'hero', init: 3, hp: 24, max: 24, ac: 15, ref: 'b' }
+    ] });
+    s = applyDm(s, { t: 'enc-start' });
+    s = applyDm(s, { t: 'enc-next' }); s = applyDm(s, { t: 'enc-next' });
+    expect(s.encounter.list[s.encounter.turn].name).toBe('Moss');          // last in the order
+    s = applyDm(s, { t: 'kick', id: 'b' });
+    expect(s.encounter.list[s.encounter.turn]?.name).toBe('Maren Holt');   // wraps to the top, not off the end
+    // A monster added now doesn't get the turn.
+    s = applyDm(s, { t: 'enc-add', list: [{ id: 'z', name: 'Lurker', kind: 'monster', init: 1, hp: 9, max: 9, ac: 12 }] });
+    expect(s.encounter.list[s.encounter.turn].name).toBe('Maren Holt');
+    // Removing someone earlier in the order keeps the turn where it was.
+    s = applyDm(s, { t: 'enc-next' });
+    expect(s.encounter.list[s.encounter.turn].name).toBe('Wolf');
+    s = applyDm(s, { t: 'kick', id: 'a' });
+    expect(s.encounter.list[s.encounter.turn].name).toBe('Wolf');
   });
 
   it('keeps initiative order and the current turn through changes', () => {

@@ -46,6 +46,18 @@ try {
   await dm.waitForFunction(() => document.querySelector('.dmbar .dotl')?.classList.contains('on'), null, { timeout: 20000 });
   const code = (await dm.textContent('.dmbar .code')).replace('-', '');
   ok(`DM table open, room ${code}`);
+  // The cockpit shows the guide beside one of Table, Fight or TV. Like the DM, the test taps the view a control lives in.
+  const view = t => dm.locator('#ckt-' + t).click();
+  const reveal = sel => dm.evaluate(sel => {
+    const el = document.querySelector(sel), p = el?.closest('.ckp');
+    if (p && !p.offsetParent && p.dataset.p !== 'guide') document.querySelector('#ckt-' + p.dataset.p).click();
+    for (let d = el?.closest('details'); d; d = d.parentElement?.closest('details')) d.open = true;
+  }, sel.split(':has-text')[0]).catch(() => {});
+  for (const m of ['click', 'fill', 'selectOption']) {
+    const orig = dm[m].bind(dm);
+    dm[m] = async (sel, ...a) => { await reveal(sel); return orig(sel, ...a); };
+  }
+  const kick = async card => { await view('table'); for (let i = 0; i < 2; i++) await card.locator('[data-dmkick]').click(); await view('fight'); };   // Remove, tapped twice
 
   // First visit: the tour starts on its own, steps forward, and Esc ends it for good
   await dm.waitForSelector('dialog.tour[open]', { timeout: 5000 });
@@ -111,7 +123,15 @@ try {
   await dm.evaluate(() => scrollTo(0, 0));
   await dm.click('[data-guidenow]');
   await dm.waitForFunction(() => { const r = document.querySelector('#p2 .stepc.now')?.getBoundingClientRect(); return r && r.top >= 0 && r.top < innerHeight; });
-  ok('the run sheet: ticking Act II step 1 moves "You are here" to Meet Pip, and Guide jumps to it');
+  ok('the run sheet: ticking Act II step 1 moves "You are here" to Meet Pip, and You are here jumps to it');
+  // The cockpit: the step and the live table are on screen together, and the strip says what the TV is showing
+  const together = await dm.evaluate(() => {
+    const inView = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight; };
+    return inView(document.querySelector('#p2 .stepc.now')) && inView(document.querySelector('.tparty .pm')) && document.documentElement.scrollHeight <= innerHeight;
+  });
+  if (!together) throw new Error('the current step and the party should be on screen together, with no page scroll');
+  if (!/Into the Mistwood/.test(await dm.textContent('.tvnow'))) throw new Error('the On the TV strip should name the read-aloud: ' + await dm.textContent('.tvnow'));
+  ok('the cockpit shows the current step beside the party with no page scrolling, and "On the TV" names the read-aloud');
   await shot(tv, 'tv-narration');
 
   // Roll request: DM asks, players roll from the card with their sheet bonus
@@ -138,7 +158,7 @@ try {
   // Player heals on their sheet: DM and TV follow
   await sam.fill('#amt', '3');
   await sam.click('.hpctl .heal');
-  await dm.waitForFunction(() => /26/.test(document.querySelector('.tparty .pm[data-id] .pmro')?.textContent || '') || [...document.querySelectorAll('.tparty .pm')].some(x => /Maren/.test(x.textContent) && /\b26\b/.test(x.textContent)));
+  await dm.waitForFunction(() => [...document.querySelectorAll('.tparty .pm')].some(x => /Maren/.test(x.textContent) && x.querySelector('.hpb b')?.textContent === '26'));
   await tv.waitForFunction(() => [...document.querySelectorAll('.tvp')].some(x => /Maren/.test(x.textContent) && /26/.test(x.textContent)));
   ok('player healing on the sheet reaches the DM and the TV');
 
@@ -151,17 +171,20 @@ try {
   if (!(await tv.$('.tvwait .sceneart, .tvmapbox image[href*="map.base"]'))) throw new Error('the TV is not using the painted art');
   ok('painted art loads everywhere; no DM-only art on phones or the TV');
 
-  // Fight: set up from the run sheet (wolves sized for 2 players, the heroes, an initiative request), then start
+  // Fight: one tap on the step adds the wolves (sized for 2 players) and the heroes, opens the Fight view and the stat
+  // block, and asks for initiative. It starts by itself once both phones have rolled.
   await dm.click('#p2 [data-setup]');
   await dm.waitForFunction(() => document.querySelectorAll('ol.enc li.k-monster').length === 2 && document.querySelectorAll('ol.enc li.k-hero').length === 2 && /Asking: Initiative/.test(document.querySelector('#reqNow')?.textContent || ''));
-  await sam.waitForFunction(() => /Initiative/.test(document.querySelector('.preq:not([hidden])')?.textContent || ''));
-  await dm.click('#encStart');
+  if (!(await dm.locator('#cFight').isVisible()) || !(await dm.locator('#encBlocks details[open] .sb').isVisible())) throw new Error('the Fight view should open with the wolf\'s stat block showing');
+  if (!/Waiting for initiative from/.test(await dm.textContent('#encWait')) || await tv.locator('.tvenc li').count()) throw new Error('the fight should wait for initiative before it starts');
+  for (const p of [sam, alex]) { await p.waitForFunction(() => /Initiative/.test(document.querySelector('.preq:not([hidden])')?.textContent || '')); await p.click('.preq [data-roll]'); }
+  await dm.waitForSelector('ol.enc li.now');
   await tv.waitForSelector('.tvenc:not([hidden]) li');
   const tvEnc = await tv.textContent('.tvenc');
   if (/\b11\b\/11/.test(tvEnc)) throw new Error('monster HP leaked to TV');
   const wolves = await dm.$$eval('ol.enc li.k-monster', l => l.length);
   if (wolves !== 2) throw new Error('expected 2 wolves for 2 players, got ' + wolves);
-  ok('fight with 2 wolves (sized for 2 players) shows on TV without monster HP');
+  ok('Start the fight on a step sets up 2 wolves (sized for 2 players) and the heroes, and begins once both phones roll initiative; no monster HP on the TV');
   await tv.waitForFunction(() => [...document.querySelectorAll('.tvenc img.ftok')].some(i => /dm\.monster\.wolf\.token/.test(i.src) && i.naturalWidth > 0));
   // The TV follows the turn, so it may show a wolf's picture as well as its token, but nothing else of the DM's art.
   if ((dmArt.tv || []).some(f => !/wolf\.(token|portrait)/.test(f))) throw new Error('the TV fetched other DM art: ' + dmArt.tv);
@@ -177,11 +200,11 @@ try {
   ok('phones show the turn order with tokens and health words, never monster HP');
   await shot(sam, 'player-fight');
 
-  // Roll initiative: both phones get the card; their rolls set the heroes' places in the order
-  await dm.click('#encInitRoll');
-  for (const p of [sam, alex]) { await p.waitForSelector('.preq:not([hidden]) [data-roll]'); await p.click('.preq [data-roll]'); }
-  await dm.waitForFunction(() => [...document.querySelectorAll('ol.enc li.k-hero input[data-init]')].every(i => +i.value > 0));
-  ok('Roll initiative asks the heroes\' phones and fills their places in the fight');
+  // Their initiative rolls set the heroes' places, and the request is over
+  await dm.waitForFunction(() => [...document.querySelectorAll('ol.enc li.k-hero input[data-init]')].every(i => +i.value > 0) && !/Asking/.test(document.querySelector('#reqNow')?.textContent || ''));
+  await sam.waitForSelector('.preq', { state: 'hidden' });
+  if (!/running/.test(await dm.textContent('#p2 [data-setup]'))) throw new Error('the step\'s button should say the fight is running');
+  ok('the initiative rolls fill the heroes\' places in the fight, and the request closes by itself');
 
   // Fix the dice on a natural 20 (crypto is where the app gets its randomness)
   const force = (p, n) => p.evaluate(n => {
@@ -315,8 +338,7 @@ try {
   const jo = await join('Jo', 'Seraphine Vale');
   await dm.click('#encHeroes');
   const mossRow = dm.locator('ol.enc li', { hasText: 'Moss' });
-  await mossRow.locator('.amt').fill('5');
-  await mossRow.locator('[data-d="-1"]').click();
+  await mossRow.locator('[data-d="-5"]').click();
   await alex.waitForFunction(x => +((document.querySelector('.you .youc span')?.textContent || '').match(/(\d+) \/ \d+ HP/) || [])[1] === x, moss.max - 5);
   for (let i = 0; i < 10 && !/Seraphine Vale/.test(await dm.textContent('ol.enc li.now .nm')); i++) await dm.click('#encNext');
   await jo.waitForSelector('.pfight.mine .patk');
@@ -332,7 +354,7 @@ try {
   ok(`Lay on Hands: Seraphine asks for 40, the pool gives 15, it uses her action, and Moss goes from ${moss.max - 5} back to a full ${moss.max}`);
   // Jo leaves again (Remove, tapped twice), so the rest of the run is the two-player table it was
   const joCard = dm.locator('.tparty .pm', { hasText: 'Seraphine Vale' });
-  await joCard.locator('[data-dmkick]').click(); await joCard.locator('[data-dmkick]').click();
+  await kick(joCard);
   await dm.waitForFunction(() => document.querySelectorAll('.tparty .pm').length === 2 && ![...document.querySelectorAll('ol.enc li')].some(li => /Seraphine/.test(li.textContent)));
   await jo.context().close();
 
@@ -342,8 +364,7 @@ try {
   await dm.click('#encHeroes');
   const marenRow = dm.locator('ol.enc li', { hasText: 'Maren Holt' });
   const fullMaren = await hpOf2(sam);
-  await marenRow.locator('.amt').fill('10');
-  await marenRow.locator('[data-d="-1"]').click();
+  await marenRow.locator('[data-d="-5"]').click(); await marenRow.locator('[data-d="-5"]').click();
   await sam.waitForFunction(x => +((document.querySelector('.you .youc span')?.textContent || '').match(/(\d+) \/ \d+ HP/) || [])[1] === x, Math.max(0, fullMaren.hp - 10));
   const hurtMaren = await hpOf2(sam);
   for (let i = 0; i < 10 && !/Brother Odo/.test(await dm.textContent('ol.enc li.now .nm')); i++) await dm.click('#encNext');
@@ -366,7 +387,7 @@ try {
   await sam.waitForFunction(x => +((document.querySelector('.you .youc span')?.textContent || '').match(/(\d+) \/ \d+ HP/) || [])[1] === x, healed);
   ok(`Healing Word: Brother Odo heals Maren for 10 with his bonus action (${hurtMaren.hp} → ${healed}), and his action is still free`);
   const patCard = dm.locator('.tparty .pm', { hasText: 'Brother Odo' });
-  await patCard.locator('[data-dmkick]').click(); await patCard.locator('[data-dmkick]').click();
+  await kick(patCard);
   await dm.waitForFunction(() => document.querySelectorAll('.tparty .pm').length === 2 && ![...document.querySelectorAll('ol.enc li')].some(li => /Brother Odo/.test(li.textContent)));
   await pat.context().close();
 
@@ -406,7 +427,7 @@ try {
   });
   ok('Burning Hands: one cast catches two wolves, one damage roll of 6, Wolf 2 fails (11 → 5) and the other saves for half (11 → 8)');
   const emCard = dm.locator('.tparty .pm', { hasText: 'Ember' });
-  await emCard.locator('[data-dmkick]').click(); await emCard.locator('[data-dmkick]').click();
+  await kick(emCard);
   await dm.waitForFunction(() => document.querySelectorAll('.tparty .pm').length === 2 && ![...document.querySelectorAll('ol.enc li')].some(li => /^Ember/.test(li.querySelector('.nm')?.textContent || '')));
   await em.context().close();
 
@@ -440,7 +461,7 @@ try {
   if (await whisperHp() !== '0/35') throw new Error('three rays of 6 should take the Whisper from 15 to 0');
   ok('Scorching Ray: three rays from one action, each rolled to hit; a fourth is greyed out, and Apply all takes the Whisper from 15 to 0');
   const em2Card = dm.locator('.tparty .pm', { hasText: 'Ember' });
-  await em2Card.locator('[data-dmkick]').click(); await em2Card.locator('[data-dmkick]').click();
+  await kick(em2Card);
   await dm.waitForFunction(() => document.querySelectorAll('.tparty .pm').length === 2 && ![...document.querySelectorAll('ol.enc li')].some(li => /^Ember/.test(li.querySelector('.nm')?.textContent || '')));
   await em2.context().close();
 
@@ -475,7 +496,7 @@ try {
   if (await wolf2Hp() !== wolf2Before) throw new Error('a saved Vicious Mockery should do nothing');
   ok(`Vicious Mockery: Wolf 2 saves, so the row simply goes and its HP stays ${wolf2Before}; Lark's action is used, Healing Word still free`);
   const larkCard = dm.locator('.tparty .pm', { hasText: 'Lark Merriweather' });
-  await larkCard.locator('[data-dmkick]').click(); await larkCard.locator('[data-dmkick]').click();
+  await kick(larkCard);
   await dm.waitForFunction(() => document.querySelectorAll('.tparty .pm').length === 2 && ![...document.querySelectorAll('ol.enc li')].some(li => /^Lark/.test(li.querySelector('.nm')?.textContent || '')));
   await lark.context().close();
 
@@ -492,7 +513,8 @@ try {
   for (let i = 0; i < 12 && !/Lurker/.test(await dm.textContent('ol.enc li.now .nm')); i++) await dm.click('#encNext');
   if (!/Lurker/.test(await dm.textContent('ol.enc li.now .nm'))) throw new Error('the turn should reach the hidden monster');
   await tv.waitForTimeout(700);
-  const tvSees = await tv.textContent('.tvstage');
+  // What's actually showing: the spotlight layer if it's up, and the fight list (hidden layers keep their old text)
+  const tvSees = await tv.evaluate(() => [...document.querySelectorAll('.tvspot, .tvenc, .tvnar')].filter(e => getComputedStyle(e).display !== 'none').map(e => e.textContent).join(' | '));
   if (/Lurker/.test(tvSees)) throw new Error('the TV showed the hidden monster\'s turn: ' + tvSees.replace(/\s+/g, ' ').slice(0, 600));
   for (let i = 0; i < 12 && !/Maren Holt/.test(await dm.textContent('ol.enc li.now .nm')); i++) await dm.click('#encNext');
   await sam.waitForSelector('.pfight.mine .patk');
@@ -534,6 +556,7 @@ try {
   if (await dm.$$eval('#encPending li', l => l.length) !== queuedBefore) throw new Error('a miss should queue nothing');
   // A wolf bites Maren with disadvantage: both dice 20, a critical; the DM skips it
   const marenBefore = await hpOf2(sam);
+  await view('fight');
   await fighterRow('Wolf 2').locator('[data-atk="0"]').click();
   await dm.click('ol.enc .pick [data-mode="d"]');
   await force(dm, 19);
@@ -576,7 +599,7 @@ try {
   await tv.waitForFunction(() => [...document.querySelectorAll('.tvenc li')].filter(li => /^\d*Wolf( 2)?$/.test((li.querySelector('span')?.textContent || '').trim()) && /Down/.test(li.textContent)).length === 2);
   ok('extras and an extra action: Sneak Attack makes Tess\'s hit 12 instead of 6, and the DM\'s extra action lets her swing again');
   const tessCard = dm.locator('.tparty .pm', { hasText: 'Tess Quickfingers' });
-  await tessCard.locator('[data-dmkick]').click(); await tessCard.locator('[data-dmkick]').click();
+  await kick(tessCard);
   await dm.waitForFunction(() => document.querySelectorAll('.tparty .pm').length === 2);
   await tess.context().close();
 
@@ -593,6 +616,51 @@ try {
   ok('wounding a wolf shows as a health word on the TV');
   await shot(tv, 'tv-fight');
   await shot(dm, 'dm-console');
+
+  // ---- The cockpit's quick controls: number pad, undo, keyboard, search, and the phone layout ----
+  await view('fight');
+  const cid = await dm.locator('ol.enc li.k-hero:not(.out)').first().getAttribute('data-cid');
+  const padRow = dm.locator(`ol.enc li[data-cid="${cid}"]`);
+  const padHp = async () => +(await padRow.locator('.hp b').textContent());
+  const hpWas = await padHp();
+  await padRow.locator('[data-pad]').click();
+  await dm.locator('.hpad [data-k="1"]').click();
+  await dm.locator('.hpad [data-go="dmg"]').click();
+  await dm.waitForFunction(([id, n]) => +document.querySelector(`ol.enc li[data-cid="${id}"] .hp b`).textContent === n, [cid, hpWas - 1]);
+  if (await dm.isDisabled('.ckundo')) throw new Error('Undo should light up after a change');
+  await dm.keyboard.press('z');
+  await dm.waitForFunction(([id, n]) => +document.querySelector(`ol.enc li[data-cid="${id}"] .hp b`).textContent === n, [cid, hpWas]);
+  ok(`the number pad takes 1 off a hero (${hpWas} → ${hpWas - 1}), and Z puts it back`);
+  const turnWas = await dm.textContent('ol.enc li.now .nm');
+  await dm.keyboard.press('n');
+  await dm.waitForFunction(b => document.querySelector('ol.enc li.now .nm').textContent !== b, turnWas);
+  await dm.locator('.ckundo').click();
+  await dm.waitForFunction(b => document.querySelector('ol.enc li.now .nm').textContent === b, turnWas);
+  ok('N moves to the next turn, and the Undo button brings the turn back');
+  await dm.keyboard.press('/');
+  await dm.waitForSelector('dialog.ckpal[open]');
+  await dm.keyboard.type('tower');
+  if ((await dm.textContent('.ckpal [role=option][aria-selected=true] span')) !== 'Show the tower') throw new Error('search for "tower" should offer Show the tower first');
+  await dm.keyboard.press('Enter');
+  await tv.waitForFunction(() => getComputedStyle(document.querySelector('.tvspot')).display !== 'none');
+  await dm.waitForFunction(() => /The tower/.test(document.querySelector('.tvnow').textContent));
+  await dm.locator('.tvclear').click();
+  await tv.waitForFunction(() => getComputedStyle(document.querySelector('.tvspot')).display === 'none');
+  ok('"/" opens search: "tower" + Enter puts the tower on the TV, the strip says so, and Clear the TV takes it off');
+  await dm.setViewportSize({ width: 390, height: 844 });
+  const phone = () => dm.evaluate(() => {
+    const vis = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+    const small = [...document.querySelectorAll('button, a[href], input, select, summary')].filter(vis).filter(el => !(el.matches('input[type=checkbox]') && el.closest('label')))
+      .filter(el => { const r = el.getBoundingClientRect(); return r.width < 43.5 || r.height < 43.5; }).map(el => (el.id || el.className || el.tagName) + ' ' + Math.round(el.getBoundingClientRect().width) + 'x' + Math.round(el.getBoundingClientRect().height));
+    return { tabs: [...document.querySelectorAll('.cktabs [role=tab]')].filter(vis).length, panels: [...document.querySelectorAll('.ckp')].filter(vis).map(p => p.dataset.p), overflow: document.documentElement.scrollWidth - innerWidth, small };
+  });
+  for (const t of ['fight', 'table', 'tv', 'guide']) {
+    await view(t);
+    const ph = await phone();
+    if (ph.tabs !== 4 || ph.panels.join() !== t || ph.overflow > 0 || ph.small.length) throw new Error(`phone layout, ${t} view: ` + JSON.stringify(ph));
+  }
+  await dm.setViewportSize({ width: 1400, height: 900 });
+  ok('on a phone-sized screen the DM gets four bottom tabs, one view at a time, nothing wider than the screen, and every control at least 44px');
 
   // Spotlight Morwen's diary, then an ending
   await dm.click('.dmbar .mini-acts button[data-a="3"]');

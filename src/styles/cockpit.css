@@ -1,0 +1,161 @@
+/* The DM cockpit: a screen of its own. Guide beside the live table on a wide screen; four bottom tabs on a narrow one. */
+body.cockpit{overflow:hidden}
+.sronly{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.ck{display:grid;height:100vh;height:100dvh;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"bar" "tv" "panel" "tabs";background:#0c1916}
+.ck kbd,.ckpal kbd{font:700 12px/1 "Alegreya Sans",sans-serif;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:3px 5px;color:var(--dim);background:#0b1a16}
+
+/* ---- top bar: one line at every width ---- */
+.ck .ckbar{grid-area:bar;position:static;display:flex;flex-wrap:nowrap;align-items:center;gap:8px;padding:6px max(10px,env(safe-area-inset-left,0px)) 6px max(10px,env(safe-area-inset-right,0px));padding-top:max(6px,env(safe-area-inset-top,0px))}
+.ck .ckbar .room{gap:6px;flex:none}
+.ck .ckbar .room .k,.ck .ckbar .st,.ck .ckbar .tHere{display:none}
+.ck .ckbar .code{font-size:21px}
+.ck .ckbar .tHere{font-size:13px;color:var(--dim);white-space:nowrap}
+.ck .ckbar .mini-acts{display:none}
+.ck .actsel{min-height:44px;padding:0 6px;font-weight:700;color:var(--gold);border-color:var(--gold);max-width:104px}
+.ck .ckbar .btns{flex-wrap:nowrap;gap:6px;margin-left:auto}
+.ck .ckbar .btns button{min-width:44px;padding:0 10px}
+.ck .ckbar .btns svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ck .ckmore svg{fill:currentColor;stroke:none}
+.ck .ckbar .btns button span,.ck .ckbar .btns kbd,.ck .ckbar .invite{display:none}
+.ck .ckundo:disabled{opacity:.45;cursor:default}
+.ck .ckundo:not(:disabled){border-color:var(--gold);color:var(--gold)}
+@media(min-width:560px){.ck .ckbar .invite{display:inline-flex}.ck .ckbar .btns button span{display:inline}.ck .ckbar .tHere{display:inline}}
+
+/* ---- what the table is looking at ---- */
+.cktv{grid-area:tv;display:flex;align-items:center;gap:8px;min-height:52px;padding:4px 10px;background:#0a1613;border-bottom:1px solid var(--line)}
+.cktv .k{flex:none;font-size:13px}
+.tvnow{flex:1;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.tvnow button{flex:none;min-height:44px;padding:0 12px;border-radius:999px;border:1px solid #4a3f63;background:#241f30;color:#e7d9ff;font:700 14px "Alegreya Sans",sans-serif;white-space:nowrap;cursor:pointer}
+.tvnow button.base{border-color:var(--line);background:#13261f;color:var(--dim)}
+.tvnow button.ask{border-color:var(--gold);background:#2b2410;color:var(--gold)}
+.cktv .tvclear{flex:none;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#13261f;color:var(--ink);font:700 14px "Alegreya Sans",sans-serif;cursor:pointer}
+.cktv .tvclear:disabled{opacity:.4;cursor:default}
+
+/* ---- views ---- */
+.ckp{grid-area:panel;display:none;overflow-y:auto;overscroll-behavior:contain;padding:12px max(12px,env(safe-area-inset-right,0px)) 24px max(12px,env(safe-area-inset-left,0px));scroll-padding:70px 0 90px}
+.ck[data-tab=guide] .ckguide,.ck[data-tab=table] #ckTable,.ck[data-tab=fight] #ckFight,.ck[data-tab=tv] #ckTv{display:block}
+.ckp .cbox+.cbox{margin-top:12px}
+.ckp .cbox{padding:14px}
+.ck .cbox h3 label{font:inherit;color:inherit}
+.ck #dmNotes{width:100%;resize:vertical}
+.ck .crow .chk input{flex:none;min-width:0}
+.cktabs{grid-area:tabs;display:grid;grid-template-columns:repeat(4,1fr);background:#0a1613;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+.cktabs button{position:relative;display:grid;justify-items:center;align-content:center;gap:2px;min-height:58px;border:0;background:transparent;color:var(--dim);font:700 13px "Alegreya Sans",sans-serif;cursor:pointer}
+.cktabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.cktabs button[aria-selected=true]{color:var(--gold)}
+.cktabs button[aria-selected=true]::after{content:"";position:absolute;inset:0 22% auto;border-block-start:3px solid var(--gold)}
+.cktabs .badge{position:absolute;top:6px;left:calc(50% + 8px);min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--ember);color:#1b1607;font:700 13px/20px "Alegreya Sans",sans-serif;font-style:normal;text-align:center}
+
+/* ---- the guide pane ---- */
+.ckguide{container:guide/inline-size;padding-top:0}
+.ckguide .secret{margin-top:12px;padding:12px 14px}
+.ckguide .secret p{font-size:15px}
+.ckguide .tabs{position:sticky;top:0;z-index:3;margin-top:12px;padding-top:8px;background:#0c1916;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.ckguide .tabs button{flex:none;padding:0 12px}
+.ckguide .panel{padding:14px}
+.ckguide .phead{padding-bottom:10px;margin-bottom:12px}
+.ckguide .goal{font-size:17px;margin-bottom:14px}
+.ckguide ol.run{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.ckguide .stepc{scroll-margin:70px}
+.ckguide .stepc .tick{width:44px;height:44px}
+.ckguide .stepc .sbody{padding-left:70px}
+.ckguide .stepc .sacts button,.ckguide .rollrow button,.ckguide .endrow button,.ckguide .rabox .ontv{min-height:44px}
+.ckguide details summary{min-height:44px;display:flex;align-items:center}
+@container guide (inline-size < 620px){.ckguide .stepc .sbody{padding:0 12px 14px}.ckguide .stepc .sh{flex-wrap:wrap}.ckguide .stepc.sub{margin-left:14px}}
+.ckhere{position:sticky;bottom:12px;display:flex;margin:12px 0 0 auto;align-items:center;gap:6px;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--gold);background:#2b2410;color:var(--gold);font:700 14px "Alegreya Sans",sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.5);cursor:pointer;z-index:2}
+
+/* ---- the party ---- */
+.ck .tparty{grid-template-columns:minmax(0,1fr)}
+.ck .pm{padding:12px;gap:8px}
+.ck .pmh b{font-size:21px}
+.ck .pac{text-align:right;font-weight:700}
+.ck .pac small{display:block;font-weight:400;font-size:12px;color:var(--dim)}
+.hpctl{display:grid;grid-template-columns:48px 48px minmax(0,1fr) 48px 48px;gap:6px}
+.hpctl button,.ck .ctl button{min-width:48px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:#13261f;color:var(--ink);font:700 16px "Alegreya Sans",sans-serif;cursor:pointer}
+.hpctl .dmg,.ck .ctl .dmg{color:var(--ember);border-color:#5a2f1a}
+.hpctl .heal,.ck .ctl .heal{color:#a9cf5e;border-color:#3f5a2a}
+.hpb{background:#0b1a16!important;color:var(--dim)!important;font-weight:400!important}
+.hpb b{font:24px/1 "IM Fell English",serif;color:var(--ink)}
+.hpb small{font-size:12px}
+.pmx{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;color:var(--dim)}
+.pmx .kick{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid #5a2f1a;background:transparent;color:var(--ember);font:700 14px "Alegreya Sans",sans-serif;cursor:pointer}
+
+/* ---- the fight ---- */
+.ck .chips button,.ck .pend button,.ck .pend input{min-height:44px}
+.encwait{margin:10px 0;padding:10px 12px;border:1px solid var(--gold);border-radius:10px;background:#2b2410}
+.ck ol.enc li{grid-template-columns:60px minmax(0,1fr) auto;gap:8px 10px;padding:8px}
+.ck ol.enc input[data-init]{min-height:44px}
+.ck ol.enc .hpb{min-width:86px;min-height:44px;border-radius:10px;border:1px solid var(--line);cursor:pointer}
+.ck ol.enc .ctl{grid-column:1/-1;justify-content:flex-start;gap:5px;flex-wrap:nowrap}
+.ck ol.enc .ctl button{min-width:44px;padding:0 8px}
+.ck .ctl .gap{flex:1}
+.ck ol.enc li .atkrow>button,.ck .pick button,.ck .pick label.chk{min-height:44px}
+.fightbar{position:sticky;bottom:-24px;z-index:2;display:flex;gap:8px;margin:8px -14px 0;padding:12px 14px;background:linear-gradient(rgba(21,41,31,0),var(--panel) 28%)}
+.fightbar button{min-height:52px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:#13261f;color:var(--ink);font:700 17px "Alegreya Sans",sans-serif;cursor:pointer}
+.fightbar .pri{flex:1}
+.fightbar:not(:has(button:not([hidden]))){display:none}
+.encadd{margin-top:12px;border-top:1px solid var(--line)}
+.encadd summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700;color:var(--gold)}
+.ck #encBlocks{margin-top:8px}
+
+/* ---- wide: the guide stays put on the left, the live table on the right ---- */
+@media(min-width:1000px){
+  .ck{grid-template-columns:minmax(0,1.25fr) minmax(420px,1fr);grid-template-rows:auto auto auto minmax(0,1fr);grid-template-areas:"bar bar" "guide tv" "guide tabs" "guide side"}
+  .ck .ckbar{gap:14px;padding:8px 14px}
+  .ck .ckbar .room .k,.ck .ckbar .st{display:inline}
+  .ck .ckbar .code{font-size:26px}
+  .ck .ckbar .mini-acts{display:flex}
+  .ck .actsel{display:none}
+  .ck .ckbar .btns kbd{display:inline}
+  .ckguide{grid-area:guide;display:block!important;border-right:1px solid var(--line);padding:0 18px 24px}
+  .ckp:not(.ckguide){grid-area:side;display:none!important}
+  .ck[data-side=table] #ckTable,.ck[data-side=fight] #ckFight,.ck[data-side=tv] #ckTv{display:block!important}
+  .cktabs{grid-template-columns:repeat(3,1fr);border-top:0;border-bottom:1px solid var(--line);padding:0}
+  .cktabs #ckt-guide{display:none}
+  .cktabs button{grid-auto-flow:column;justify-content:center;gap:8px;min-height:48px;font-size:15px}
+  .cktabs button[aria-selected=true]::after{inset:auto 0 0}
+  .cktabs .badge{position:static}
+}
+
+/* ---- undo reminder (a manual popover: it doesn't close when you tap elsewhere) ---- */
+.cktoast{position:fixed;inset:auto auto calc(74px + env(safe-area-inset-bottom,0px)) 50%;translate:-50% 0;margin:0;max-width:min(520px,calc(100vw - 20px));align-items:center;gap:10px;padding:8px 8px 8px 16px;border:1px solid var(--gold);border-radius:14px;background:var(--panel);color:var(--ink);box-shadow:0 12px 36px rgba(0,0,0,.55);font-size:16px}
+.cktoast:is(:popover-open){display:flex}
+@supports not selector(:popover-open){.cktoast{display:none;z-index:70}.cktoast.show{display:flex}}
+.cktoast .msg{flex:1;overflow-wrap:anywhere}
+.cktoast button{flex:none;min-width:44px;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:#13261f;color:var(--ink);font:700 15px "Alegreya Sans",sans-serif;cursor:pointer}
+.cktoast .tundo{background:var(--gold);border-color:var(--gold);color:#1b1607}
+.cktoast .tclose{border-color:transparent;background:transparent;font-size:22px;padding:0}
+@media(min-width:1000px){.cktoast{inset:auto auto 20px 20px;translate:none}}
+@media(prefers-reduced-motion:no-preference){
+  .cktoast{opacity:1;transition:opacity .2s,display .2s,overlay .2s;transition-behavior:allow-discrete}
+  @starting-style{.cktoast:is(:popover-open){opacity:0}}
+}
+
+/* ---- dialogs: number pad and search ---- */
+.hpad:modal,.ckpal:modal,.invitedlg:modal{overscroll-behavior:contain}
+.hpad::backdrop,.ckpal::backdrop,.invitedlg::backdrop{background:rgba(0,0,0,.7);overflow:hidden;overscroll-behavior:contain}
+.hpad{width:min(340px,calc(100vw - 20px));padding:16px;border:1px solid var(--gold);border-radius:16px;background:var(--panel);color:var(--ink)}
+.hpad h2{font-size:26px;color:var(--gold);margin:0}
+.hpad .hpnow{margin:0;color:var(--dim);font-size:15px}
+.hpad .hpv{display:block;margin:8px 0;padding:6px 12px;border-radius:10px;background:#0b1a16;border:1px solid var(--line);font:44px/1.1 "IM Fell English",serif;text-align:right}
+.hpad .keys{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.hpad .keys button,.hpad .pgo button,.hpad form button{min-height:52px;border-radius:10px;border:1px solid var(--line);background:#13261f;color:var(--ink);font:700 20px "Alegreya Sans",sans-serif;cursor:pointer}
+.hpad .pgo{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
+.hpad .pgo button{font-size:16px}
+.hpad .pgo .dmg{background:var(--ember);border-color:var(--ember);color:#1b1607}
+.hpad .pgo .heal{background:#a9cf5e;border-color:#a9cf5e;color:#14302a}
+.hpad form{margin-top:6px;display:grid}
+.hpad form button{min-height:44px;font-size:15px;background:transparent}
+.hpad .hint{display:none}
+@media(hover:hover) and (pointer:fine){.hpad .hint{display:block}}
+.ckpal{margin-top:max(12px,10vh);width:min(640px,calc(100vw - 20px));max-height:calc(100dvh - 24px);padding:10px;border:1px solid var(--gold);border-radius:16px;background:var(--panel);color:var(--ink)}
+.ckpal:modal{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.ckpal input{width:100%;min-height:52px;font-size:19px}
+.ckpal ul{list-style:none;margin:8px 0 0;padding:0;overflow-y:auto;max-height:min(52vh,460px)}
+.ckpal li{display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 12px;border-radius:10px;cursor:pointer}
+.ckpal li span{flex:1;font-weight:700}
+.ckpal li small{color:var(--dim);font-size:14px;text-align:right}
+.ckpal li[aria-selected=true]{background:#1d3a30;outline:2px solid var(--gold);outline-offset:-2px}
+.ckpal li.none{color:var(--dim);cursor:default}
+.ckpal .keys{margin:8px 4px 2px;font-size:13px;color:var(--dim);display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center}
+@media(hover:none){.ckpal .keys{display:none}}

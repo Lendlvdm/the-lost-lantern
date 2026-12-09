@@ -54,7 +54,21 @@ A target for each device, so each phase can be checked the same way these number
 - **TV:** readable from 3 metres (nothing under 24 px at 1080p). Never two things on top of each other.
 - **Everyone:** every button at least 44 px. Tours of 3 cards or fewer.
 
-## Phase 1: the DM cockpit
+## Phase 1: the DM cockpit (built)
+
+Measured the same way as the table above, after the build:
+
+| Measure | Before | After |
+| --- | --- | --- |
+| DM page length | 18 screens on a laptop, 37 on a phone | 1 screen: each view scrolls on its own |
+| Current step to the Fight box | 12,400 px apart | side by side on a laptop; one tab away on a phone |
+| Taps to get a fight running from its step | Set up, scroll, Start, Roll initiative | 1 (it starts when the phones have rolled) |
+| Top bars on a phone | 201 px | 110 px (bar and "On the TV" strip) |
+| Buttons under 44 px | 93 of 211 | 0, checked by the end-to-end test in all four views at phone size |
+| Undo | none | last change, from the bar, a reminder or `Z` |
+| First-visit tour | 15 cards | 10 cards (the target of 3 belongs to Phase 4) |
+
+What was built is described in the [user manual](user-manual.md#running-the-game-dm). The list below is the original plan.
 
 The DM sets the pace for the whole table, so this is where time is lost first.
 
@@ -140,3 +154,6 @@ done once, in Phase 1.
 - **Adding a monster mid-fight could move the turn** to someone else, and a monster hidden after its turn
   had put it on the TV stayed there. Both fixed, with a unit test. This showed up as one failed run in four
   of the end-to-end suite.
+- **Removing a player on their own turn** (when they were last in the order) left the turn pointing past
+  the end of the list, so the next monster added took the turn. This was the root of the failure above.
+  Fixed during Phase 1, with a unit test.

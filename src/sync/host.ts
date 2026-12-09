@@ -1,7 +1,7 @@
 /** Runs on the DM's device: owns the game, saves it on this device, and keeps every screen in step. */
 import { store, roomCode } from '../lib/store';
 import { HostNet, type Link, type Status } from './transport';
-import { applyDm, applyIntent, publicView, restore, type DmAction, type GameState, type Intent, type Role } from './state';
+import { applyDmUndoable, applyIntent, canUndo, publicView, restore, undoDm, type DmAction, type GameState, type Intent, type Role, type Undo } from './state';
 
 interface Peer { link: Link; device: string; role: Role; name: string; seen: number }
 
@@ -40,11 +40,25 @@ export class Host {
   onChange(f: (s: GameState) => void) { this.subs.add(f); return () => this.subs.delete(f); }
   onStatus(f: (s: Status, d: string) => void) { this.statusSubs.add(f); f(this.net.status, this.net.detail); return () => this.statusSubs.delete(f); }
 
+  /** The DM's last undoable action, while it can still be undone. */
+  private last: Undo | null = null;
+  get undoable() { return this.last && canUndo(this.state, this.last) ? this.last : null; }
+
   dm(a: DmAction) {
     const prev = this.state;
-    this.state = applyDm(this.state, a);
+    const r = applyDmUndoable(this.state, a);
+    this.state = r.state;
+    if (r.undo) this.last = r.undo;
     if (a.t === 'kick') this.peers.forEach((p, l) => { if (p.device === a.id) l.send({ t: 'kicked' }); });
     if (this.state !== prev) this.changed();
+  }
+  /** Put back what the last action changed. False if a player has changed the same thing since. */
+  undo() {
+    const u = this.undoable; this.last = null;
+    if (!u) return false;
+    this.state = undoDm(this.state, u);
+    this.changed();
+    return true;
   }
 
   /** New room code: everyone has to join again. */
@@ -55,8 +69,8 @@ export class Host {
     this.net = this.makeNet(); this.start(); this.changed();
   }
   /** Start the adventure again from Act I with an empty party. Keeps the room code. */
-  reset() { this.state = restore(null, this.campaign, this.state.room); this.changed(); }
-  load(s: GameState) { this.state = restore({ ...s, room: this.state.room }, this.campaign, this.state.room); this.changed(); }
+  reset() { this.last = null; this.state = restore(null, this.campaign, this.state.room); this.changed(); }
+  load(s: GameState) { this.last = null; this.state = restore({ ...s, room: this.state.room }, this.campaign, this.state.room); this.changed(); }
 
   private changed() {
     this.subs.forEach(f => f(this.state));
