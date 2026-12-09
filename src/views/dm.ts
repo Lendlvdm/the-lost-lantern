@@ -169,7 +169,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     if (t.dataset.spot) { const [kind, id] = t.dataset.spot.split(':'); if (kind === 'face') host.dm({ t: 'reveal', key: 'face:' + id, on: true }); if (kind === 'tower') host.dm({ t: 'reveal', key: 'tower', on: true }); host.dm({ t: 'spotlight', s: { kind: kind as any, id } }); flash(t, 'On the TV'); }
     else if (t.dataset.give) { host.dm({ t: 'reveal', key: 'item:' + t.dataset.give, on: true }); host.dm({ t: 'spotlight', s: { kind: 'item', id: t.dataset.give } }); flash(t, 'Given'); }
     else if (t.dataset.handout) { host.dm({ t: 'reveal', key: 'handout:' + t.dataset.handout, on: true }); host.dm({ t: 'spotlight', s: { kind: 'handout', id: t.dataset.handout } }); flash(t, 'On the TV'); }
-    else if (t.dataset.end) { host.dm({ t: 'ending', id: t.dataset.end }); flash(t, 'On the TV'); }
+    else if (t.dataset.end !== undefined) { host.dm({ t: 'ending', id: t.dataset.end || null }); if (t.dataset.end) flash(t, 'On the TV'); }
     else if (t.dataset.chal) { host.dm({ t: 'chal', on: true, s: 0, f: 0 }); flash(t, 'Started'); }
     else if (t.dataset.req) { const r = g.rolls[+t.dataset.req]; host.dm({ t: 'request', label: r.label, key: r.key, dc: r.dc, showDC: false, to: 'all' }); flash(t, 'Asked'); }
     else if (t.dataset.enc) { addPreset(+t.dataset.enc); flash(t, 'Added'); }

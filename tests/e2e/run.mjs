@@ -152,10 +152,17 @@ try {
   await sam.waitForSelector('.handouts .handout');
   ok('Morwen\'s diary is shown on the TV and unlocked on phones');
   await shot(tv, 'tv-handout');
+  await dm.click('#spotChips [data-spotoff]');
+  await tv.waitForFunction(() => getComputedStyle(document.querySelector('.tvspot')).display === 'none' && /Morwen's diary\s*Just now/.test(document.querySelector('.tvknown:not([hidden])')?.textContent || ''));
+  ok('"The map" takes the TV back to the map, with the diary first in "The party has seen"');
+  await shot(tv, 'tv-seen');
   await dm.click('#endChips button:has-text("Morwen helped")');
   await tv.waitForFunction(() => /carries the lantern home/.test(document.querySelector('.tvspot')?.textContent || ''));
   ok('ending shown on the TV');
   await shot(tv, 'tv-ending');
+  await dm.click('#endChips [data-end=""]');
+  await tv.waitForFunction(() => getComputedStyle(document.querySelector('.tvspot')).display === 'none');
+  ok('"Hide the ending" takes it off the TV');
 
   // A player reloads: same hero, same sheet
   await sam.reload();

@@ -47,12 +47,12 @@ Everything you do in the **Console** appears on the TV and the phones straight a
 
 - **Move the party:** the act buttons (I, II, III, IV, ☀) in the top bar move the lantern along the map and lift the mist on every screen. The guide follows to the matching act.
 - **Read-aloud text:** tap **Show on TV** beside any boxed text in the guide, or type your own under *Show on the TV*. **Clear the TV** in the top bar puts the map back.
-- **Spotlight:** show a face, an item, a handout (like Morwen's diary) or the tower on the TV.
+- **Spotlight:** show a face, an item, a handout (like Morwen's diary) or the tower on the TV. Tap **The map** to go back. The TV then lists everything the party has seen beside the map, with the last thing you showed at the top.
 - **What players can see:** faces, items and handouts unlock with the act. Tap one to reveal it early or hide it again.
 - **Ask for a roll:** pick a ready-made roll for this act, or choose what to roll and the DC. Players get a card on their phone with their bonus already worked out. Results appear in the console with a pass or fail. Tick *Tell players the DC* if you want them to know the target.
 - **Fight:** tap a fight preset (sized for your party), then **Add the heroes** and **Start the fight**. Use **Next turn** to move through initiative, and **−** and **+** to change hit points. **Hide** keeps a monster off the TV until it appears. Stat blocks are underneath.
 - **Talk to Morwen:** mark successes and failures for the big conversation in Act IV.
-- **Ending:** choose the ending that matches what happened. It appears on every screen.
+- **Ending:** choose the ending that matches what happened. It appears on every screen. **Hide the ending** takes it off again.
 - **Quick dice:** roll anything, like `2d6+2`. Tick *Secret* to keep the result to yourself.
 - **The party:** under *The table*, you can change a hero's hit points (−5, −1, +1, +5) or **Remove** a player.
 

@@ -41,6 +41,7 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
   const tvWait = $('.tvwait', root);
   c.decorateScene(tvWait);
   const map = mountMap($('.tvmapbox', root), c);
+  map.el.insertAdjacentHTML('beforeend', '<div class="tvknown" hidden aria-label="What the party has seen"></div>');
   map.setAct(1, true);
 
   const fs = $('.tvfs', root);
@@ -79,6 +80,35 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
     return '';
   };
 
+  /* What the party has seen: small avatars beside the map once the TV is back on the map. */
+  const ICON = (d: string) => `<span class="av ic"><svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg></span>`;
+  const SCROLL = '<path d="M6 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V6"/><path d="M6 4a2 2 0 0 0-2 2v2h2M10 9h6M10 13h6M10 17h3"/>';
+  const NOTE = '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>';
+  const TOWER = '<path d="M7 21l1-14h8l1 14z"/><path d="M6 7l6-5 6 5"/><path d="M11 21v-4h2v4M11 11h2"/>';
+  const spotKey = (sp: PublicState['spotlight']) => !sp || sp.kind === 'map' ? '' : sp.kind === 'tower' ? 'tower' : `${sp.kind}:${sp.id}`;
+  let lastSeen = '';
+  const known = (s: PublicState) => {
+    const list: { key: string; name: string; av: string }[] = [];
+    c.faces.forEach(f => list.push({ key: 'face:' + f.id, name: f.name, av: `<span class="av">${f.svg.replace(/viewBox="[^"]*"/, 'viewBox="52 32 96 96"')}</span>` }));
+    c.items.forEach(it => list.push({ key: 'item:' + it.id, name: it.name, av: it.id === 'shard' ? `<span class="av">${c.shardSvg}</span>` : ICON(/song/i.test(it.kind) ? NOTE : SCROLL) }));
+    c.handouts.forEach(h => list.push({ key: 'handout:' + h.id, name: h.name, av: ICON(SCROLL) }));
+    list.push({ key: 'tower', name: 'The crooked tower', av: ICON(TOWER) });
+    const seen = list.filter(x => isRevealed(c, s, x.key));
+    const i = seen.findIndex(x => x.key === lastSeen);
+    if (i > 0) seen.unshift(...seen.splice(i, 1));
+    return seen;
+  };
+  const drawKnown = (s: PublicState) => {
+    const el = $('.tvknown', root);
+    const now = spotKey(s.spotlight);
+    if (now) lastSeen = now;
+    const items = known(s);
+    el.hidden = !!now || !!s.ending || !items.length;
+    if (el.hidden) return;
+    const html = `<div class="k">The party has seen</div>` + items.map(x => `<div class="kn${x.key === lastSeen ? ' new' : ''}">${x.av}<span>${esc(x.name)}${x.key === lastSeen ? '<small>Just now</small>' : ''}</span></div>`).join('');
+    if (el.dataset.k !== html) { el.innerHTML = html; el.dataset.k = html; }
+  };
+
   const draw = (s: PublicState) => {
     state = s;
     tvWait.hidden = true;
@@ -93,6 +123,7 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
       sp.innerHTML = html; sp.dataset.k = html.length + (s.spotlight?.id || '') + (s.ending || '');
       const tf = sp.querySelector<SVGGElement>('#towerFog'); if (tf) tf.style.opacity = isRevealed(c, s, 'tower') ? '0' : '1';
     }
+    drawKnown(s);
     // narration
     const nar = $('.tvnar', root);
     if (s.narration) {
