@@ -271,6 +271,34 @@ try {
   await dm.waitForFunction(() => /^15\/35$/.test([...document.querySelectorAll('ol.enc li')].find(li => /Pale Whisper/.test(li.textContent))?.querySelector('.hp')?.textContent.trim() || ''));
   ok('Moss\'s Moonbeam: the DM rolls the Whisper\'s save, it fails, and takes the full 20 once applied');
 
+  // Healing from the DM's side: Morwen, talked round, fights beside the heroes and heals them.
+  // Dice fixed: 1d8+2 = 4 + 2 = 6. The DM lowers one heal to 3 before applying it, and a big heal stops at full HP.
+  const hpOf2 = p => p.textContent('.you .youc span').then(t => { const m = t.match(/(\d+) \/ (\d+) HP/); return { hp: +m[1], max: +m[2] }; });
+  await dm.click('#chS'); await dm.click('#chS');                          // two successes: Morwen is convinced
+  await dm.click('#encPresets button:has-text("Morwen")');
+  const morwen = dm.locator('ol.enc li.k-ally', { hasText: 'Morwen Vell' });
+  await morwen.waitFor();
+  const heal = async (who, amount) => {
+    await morwen.locator('[data-atk="3"]').click();                       // her Healing
+    await force(dm, 19);
+    await dm.locator('ol.enc .pick [data-healt]', { hasText: who }).click();
+    await force(dm, null);
+    const row = dm.locator('#encPending li.healp', { hasText: who });
+    await row.waitFor();
+    const rolled = await row.locator('[data-pamt]').inputValue();
+    if (rolled !== '6') throw new Error('Morwen\'s heal should be 1d8+2 = 6, queued ' + rolled);
+    await row.locator('[data-pamt]').fill(String(amount));
+    await row.locator('[data-papply]').click();
+  };
+  const maren = await hpOf2(sam);
+  await heal('Maren Holt', 3);
+  await tv.waitForFunction(() => /Healing → Maren Holt/.test(document.querySelector('.tvroll')?.textContent || '') && /Healing/.test(document.querySelector('.tvroll .pass')?.textContent || ''));
+  await sam.waitForFunction(x => +((document.querySelector('.you .youc span')?.textContent || '').match(/(\d+) \/ \d+ HP/) || [])[1] === x, Math.min(maren.max, maren.hp + 3));
+  const moss = await hpOf2(alex);
+  await heal('Moss', 99);
+  await alex.waitForFunction(x => +((document.querySelector('.you .youc span')?.textContent || '').match(/(\d+) \/ \d+ HP/) || [])[1] === x, moss.max);
+  ok(`Morwen heals as an ally: the DM trims one heal to 3 (Maren ${maren.hp} → ${Math.min(maren.max, maren.hp + 3)}) and a big one stops at Moss's full ${moss.max} HP`);
+
   // The DM puts the wolf's portrait on the TV; only the TV fetches it
   await dm.click('#encShow [data-monshow="wolf"]');
   await tv.waitForFunction(() => { const i = document.querySelector('.tvspot:not([hidden]) .spotcard.monster img'); return !!i && /dm\.monster\.wolf\.portrait/.test(i.src) && i.naturalWidth > 0; });
