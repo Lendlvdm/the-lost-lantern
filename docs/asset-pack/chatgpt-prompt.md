@@ -85,7 +85,7 @@ The look comes from the original design notes. Keep it, but raise the craft.
   - **The Hearthlantern:** a brass lantern with a gold glass body and a teardrop flame, on a stone post in the village square.
   - **The Ember Shard:** a faceted gold-orange crystal chip that glows like a torch.
   - **The crooked tower:** a leaning grey stone tower of four floors with a dark purple roof and one gold window at the top. It stands in the Hollow Fen among black pools and reeds.
-  - **The Pale Whisper** (DM-only): a large, hovering spirit of cold and forgetting. Pale blue-white wisps, a mask-like face without features, and frost at its edges. Eerie, not gory.
+  - **The Pale Whisper** (DM-only): a spirit of cold and forgetting that first appears as Morwen's shadow on the wall, far too large and smiling. Then it peels off the wall as a tall, hovering shape of grey fog, with a smooth, smiling face, long cold fingers and frost at its edges. Eerie, not gory.
   - **Silver-eyed wolves:** grey forest wolves with glowing silver eyes.
   - **Goblins:** Snik's kin. Ragged, mischievous, small.
   - **Animated armour:** an empty, dented knight's suit with a faint glow inside the helm.
@@ -128,7 +128,7 @@ A **slot** is a named place the app shows art. Use the slot name exactly as the 
 | `map.fog.veil` | map | 2000×1400 | webp | yes | A thin veil over everything outside the town. Fades out at Dawn. |
 | `map.town` | map | 400×320 | webp | yes | Thornwick from above at map scale: 5–6 cottages with lit windows. Anchored bottom-centre at (500,655), 200 units wide. |
 | `map.tower` | map | 160×260 | webp | yes | The crooked tower at map scale. Anchored bottom-centre at (480,128), 50 units wide. |
-| `tower.cutaway` | tower | 640×800 | webp | no | Cut-away drawing of the four floors. Bottom to top: front door with the animated armour; living rooms (kitchen, herbs, books); winding stairs with Cinder perched; top room with gold light behind a door. No labels. |
+| `tower.cutaway` | tower | 640×800 | webp | no | Cut-away drawing of the four floors, standing on an island among black pools. Bottom to top: (1) the front door with the animated armour, and rough outer walls with good handholds; (2) Morwen's rooms, a cosy, lonely home with one cup, one plate, hanging herbs, books and a second-floor window; (3) winding stairs with Cinder perched on them; (4) the round top room, with gold light behind its door. There's no map room. No labels. |
 | `tower.fog` | tower | 640×800 | webp | yes | Mist hiding the tower until it's revealed (the app fades it out). |
 | `tower.glow` | tower | 640×800 | webp | yes | Glow of the top window only. Animated: `flicker`. |
 | `face.<id>.portrait` | faces | 1200×900 | webp | no | For `bram`, `snik`, `pip`, `cinder`, `morwen`. Head and shoulders on a dark green vignette (`#1a3229` centre). The face sits in the upper-middle third (it gets cropped to 4:3 and to a wide TV card). |
@@ -148,7 +148,7 @@ A **slot** is a named place the app shows art. Use the slot name exactly as the 
 | `item.hymn` | items | 1024×1024 | webp | yes | The Keeper's Hymn: a small rolled song sheet tied with gold ribbon. |
 | `monster.<key>.token` | monsters | 256×256 | webp | no | For `goblin`, `wolf`, `armour`, `whisper`, `morwen`. Circle-safe, used in the fight list. |
 | `monster.<key>.portrait` | monsters | 1600×900 | webp | no | Optional TV card when a fight starts. |
-| `act.<n>.backdrop` | acts | 1920×1080 | webp | no | `act.1.backdrop` the festival square with the lights going out. `act.2.backdrop` deep Mistwood. `act.3.backdrop` the Hollow Fen and tower. `act.4.backdrop` the top room: the Hearthlantern with a flame no bigger than a candle, no Whisper. `act.5.backdrop` dawn over the forest. Keep the centre 60% darker and calm: cards sit on top. |
+| `act.<n>.backdrop` | acts | 1920×1080 | webp | no | `act.1.backdrop` the festival square with the lights going out. `act.2.backdrop` deep Mistwood. `act.3.backdrop` the Hollow Fen and tower. `act.4.backdrop` the round top room, with the Hearthlantern in the middle and its flame shrunk to a candle. No Whisper, and no oversized shadow. `act.5.backdrop` dawn over the forest. Keep the centre 60% darker and calm: cards sit on top. |
 | `ending.<id>` | endings | 1920×1080 | webp | no | For `helped`, `fought`, `fell`, as described in `index.ts`. Keep the centre calm. |
 
 ### Priority 3: polish
