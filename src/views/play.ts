@@ -14,6 +14,8 @@ import { store } from '../lib/store';
 import { rollOptions, setSheetFold, type Sheet } from '../components/handbook';
 import type { Attack } from '../world/attacks';
 import { rollDamage, type DiceResult, type Mode } from '../lib/dice';
+import { hintHtml, hintDone } from '../components/hint';
+import { canInstall, promptInstall, isIos, isInstalled, onInstallChange } from '../lib/install';
 import '../styles/play.css';
 
 export type PTab = 'me' | 'table' | 'story' | 'book';
@@ -83,6 +85,7 @@ export function mountPlay(root: HTMLElement, c: Campaign, book: Book, dock: HTML
     </div>
     <div class="mecard" id="meAtk"><h3>Attacks and healing</h3><div class="meatk"></div><p class="hint"></p></div>
     <div class="merow"><button type="button" data-me="change">Change hero</button><label class="chk"><input type="checkbox" id="meSound"> Sound on my turn</label></div>
+    <div class="meinstall" hidden></div>
   </div>`;
   $('#heroes', root).before(meSec);
   $('.wrap', meSec).prepend($('.you', root));                           // "You are Maren Holt" heads the Me tab
@@ -179,6 +182,21 @@ export function mountPlay(root: HTMLElement, c: Campaign, book: Book, dock: HTML
   sound.checked = store.get('turnSound', false);
   sound.addEventListener('change', () => { store.set('turnSound', sound.checked); if (sound.checked) chime(); });
 
+  /* ---- "Add to Home Screen", offered once you hold a hero (not before you've seen what the app is) ---- */
+  const inst = $('.meinstall', meSec);
+  const drawInstall = () => {
+    const asked = store.get('installAsked', false), can = canInstall(), ios = isIos() && !isInstalled();
+    inst.hidden = asked || !(can || ios) || !mine();
+    if (inst.hidden) return;
+    inst.innerHTML = `<div><b>Keep your hero one tap away</b><span>${can ? 'Add this app to your Home Screen. It opens full screen and keeps working if the internet drops.' : 'Tap the Share button in Safari, then <b>Add to Home Screen</b>.'}</span></div>${can ? '<button type="button" class="pri" data-inst="go">Add</button>' : ''}<button type="button" data-inst="no">${can ? 'Not now' : 'Got it'}</button>`;
+  };
+  inst.addEventListener('click', async e => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-inst]'); if (!b) return;
+    if (b.dataset.inst === 'go') await promptInstall();
+    store.set('installAsked', true); drawInstall();
+  });
+  onInstallChange(drawInstall);
+
   /* ---- every skill and save, one tap away ---- */
   const openAll = () => {
     const o = options(), by = (k: string) => o.filter(x => x.key.startsWith(k));
@@ -230,12 +248,12 @@ export function mountPlay(root: HTMLElement, c: Campaign, book: Book, dock: HTML
     $$<HTMLElement>('button', ssub).forEach(x => x.classList.toggle('new', fresh.some(k => subOf(k) === x.dataset.sub)));
     const say = fresh.filter(k => !carded.has(k));
     newEl.hidden = !say.length;
-    if (say.length) newEl.innerHTML = `<div><span class="k">New</span><b>${say.map(k => esc(nameOf(k) || '')).join(', ')}</b></div><button type="button" class="psee" data-see>See ${say.length > 1 ? 'them' : 'it'}</button><button type="button" class="nx" aria-label="Close">&times;</button>`;
+    if (say.length) newEl.innerHTML = `<div><span class="k">New</span><b>${say.map(k => esc(nameOf(k) || '')).join(', ')}</b></div><button type="button" class="psee" data-see>See ${say.length > 1 ? 'them' : 'it'}</button><button type="button" class="nx" aria-label="Close">&times;</button>${hintHtml('new', 'Everything the party finds is kept under Story.')}`;
   };
   newEl.addEventListener('click', e => {
     const t = e.target as HTMLElement;
-    if (t.closest('[data-see]')) go('story', firstNew());
-    else if (t.closest('.nx')) { carded = new Set(fresh); drawNew(); }
+    if (t.closest('[data-see]')) { hintDone('new'); go('story', firstNew()); }
+    else if (t.closest('.nx')) { hintDone('new'); carded = new Set(fresh); drawNew(); }
   });
   const drawStory = (s: PublicState) => {
     const has: Record<Sub, boolean> = {
@@ -283,7 +301,7 @@ export function mountPlay(root: HTMLElement, c: Campaign, book: Book, dock: HTML
       const m = s.members[api.me];
       $('.pwho', bar).textContent = m ? m.hero : 'Choose your hero';
       $('.pact', bar).textContent = c.acts[s.act]?.short || '';
-      drawMe(); drawStory(s); paint();
+      drawMe(); drawStory(s); drawInstall(); paint();
     },
     setStatus(online, text) { $('.dotl', bar).classList.toggle('on', online); $('.pst', bar).textContent = online ? '' : text; bar.classList.toggle('off', !online); },
     rolled(r, label, extra) { show(String(r.total), label, r.how + (r.flair ? ` · ${r.flair}` : ''), extra || ''); },

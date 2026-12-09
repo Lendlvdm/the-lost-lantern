@@ -148,3 +148,10 @@ details.fold[open]>summary{margin-bottom:6px}
 .ssub button{position:relative}
 .ssub button.new::after{content:"";position:absolute;top:6px;right:8px;width:10px;height:10px;border-radius:50%;background:var(--ember);box-shadow:0 0 0 2px var(--bg)}
 @media(max-height:700px){.ht{min-height:96px;padding-top:6px}.ht .htp{width:44px;height:44px}body.playmode .band h2{font-size:24px}}
+.meinstall{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:10px 12px;border-radius:14px;border:1px solid var(--gold);background:#2b2410}
+.meinstall[hidden]{display:none}
+.meinstall div{flex:1 1 200px;display:grid;gap:2px;font-size:14px;line-height:1.35}
+.meinstall div>b{font-size:16px;color:var(--gold)}
+.meinstall button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:#13261f;color:var(--ink);font:700 15px "Alegreya Sans",sans-serif;cursor:pointer}
+.pnew{flex-wrap:wrap}
+.pnew .hint1{flex-basis:100%;margin:2px 0 0}

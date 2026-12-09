@@ -17,6 +17,8 @@ import { heroToken, applyArtVars, img } from '../components/art';
 import { runTour, firstVisit } from '../components/tour';
 import { DM as TOUR, VERSION } from './tours';
 import { guideHtml, updateGuide, toggleStep, currentStep } from './guide';
+import { hintHtml, hintDone } from '../components/hint';
+import { canInstall, promptInstall, onInstallChange, canShare, shareLink } from '../lib/install';
 import '../styles/cockpit.css';
 
 const KEYS: [string, string][] = [
@@ -65,6 +67,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
   </section>
 
   <section class="ckp" id="ckTable" data-p="table" role="tabpanel" aria-labelledby="ckt-table">
+    <div class="cbox setup" id="cSetup" hidden></div>
     <div class="cbox" id="cParty"><h3>The party</h3><div class="tparty"></div></div>
     <div class="cbox" id="cReq"><h3>Ask for a roll</h3>
       <div class="chips" id="reqPresets"></div>
@@ -119,6 +122,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
 
   <div id="ckMenu" class="helpmenu" popover>
     <button type="button" data-m="invite">Invite players and the TV</button>
+    <button type="button" data-m="install" hidden>Add to Home Screen</button>
     <a href="#/solo/${esc(c.id)}" target="_blank" rel="noopener">Player handbook</a>
     <a href="#/help" target="_blank" rel="noopener">User manual</a>
     <button type="button" data-m="tour">Show me around</button>
@@ -132,7 +136,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
 
   /* ---------------- views: two panes on a wide screen, bottom tabs on a narrow one ---------------- */
   const wide = matchMedia('(min-width: 1000px)');
-  let tab: Tab = 'guide', side: Exclude<Tab, 'guide'> = S.encounter.list.length ? 'fight' : 'table';
+  let tab: Tab = S.begun ? 'guide' : 'table', side: Exclude<Tab, 'guide'> = S.encounter.list.length ? 'fight' : 'table';
   const panels = $$<HTMLElement>('.ckp', ck), tabBtns = $$<HTMLButtonElement>('.cktabs [role=tab]', ck);
   const scrolls = new Map<HTMLElement, number>();
   const paintTabs = () => {
@@ -173,7 +177,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
   actSel.addEventListener('change', () => setAct(+actSel.value));
   const clearTv = () => { host.dm({ t: 'narrate-clear' }); host.dm({ t: 'spotlight', s: null }); if (S.ending) host.dm({ t: 'ending', id: null }); };
   $('.tvclear', ck).addEventListener('click', clearTv);
-  $('.ckbegin', ck).addEventListener('click', () => host.dm({ t: 'begin', on: true }));
+  $('.ckbegin', ck).addEventListener('click', () => { host.dm({ t: 'begin', on: true }); if (!wide.matches) showTab('guide'); });
   $('.tvnow', ck).addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-goto]'); if (b) showTab(b.dataset.goto as Tab); });
   const menu = $('#ckMenu', ck);
   if (!('popover' in HTMLElement.prototype)) { menu.hidden = true; $('.ckmore', bar).addEventListener('click', () => { menu.hidden = !menu.hidden; }); }
@@ -183,8 +187,22 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     if (b.dataset.m === 'tour') runTour('dm', TOUR, VERSION.dm);
     if (b.dataset.m === 'keys') openPalette('');
     if (b.dataset.m === 'invite') $<HTMLButtonElement>('.invite', bar).click();
+    if (b.dataset.m === 'install') void promptInstall();
     if (b.dataset.m === 'leave' && Object.values(S.members).some(m => m.online) && !confirm('Leave the table? Players stay connected only while this screen is open. Your game is saved.')) e.preventDefault();
   });
+
+  const instItem = $<HTMLElement>('[data-m="install"]', menu);
+  const drawInstItem = () => { instItem.hidden = !canInstall(); };
+  drawInstItem(); onInstallChange(drawInstItem);
+  /** Copy and Share buttons, wherever they are. */
+  const linkButtons = async (e: Event) => {
+    const t = e.target as HTMLElement;
+    const cp = t.closest<HTMLElement>('[data-copy]');
+    if (cp) { try { await navigator.clipboard.writeText(cp.dataset.copy!); cp.textContent = 'Copied'; } catch { cp.textContent = 'Copy failed'; } return; }
+    const sh = t.closest<HTMLElement>('[data-share]');
+    if (sh) await shareLink(c.title, sh.dataset.sharetext || '', sh.dataset.share!);
+  };
+  const shareBtn = (url: string, text: string) => canShare() ? `<button data-share="${esc(url)}" data-sharetext="${esc(text)}">Share</button>` : '';
 
   /* ---------------- invite dialog ---------------- */
   const dlg = document.createElement('dialog');
@@ -195,15 +213,12 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     dlg.innerHTML = `<form method="dialog"><button class="nx" aria-label="Close">&times;</button></form>
       <h2>Invite your table</h2>
       <div class="invgrid">
-        <div><h3>Players</h3><div class="qr">${qrSvg(pj)}</div><p>Scan with a phone camera, or open the app and enter the room code <b>${fmtCode(S.room)}</b>.</p><p class="url"><code>${esc(pj)}</code> <button data-copy="${esc(pj)}">Copy link</button></p></div>
+        <div><h3>Players</h3><div class="qr">${qrSvg(pj)}</div><p>Scan with a phone camera, or open the app and enter the room code <b>${fmtCode(S.room)}</b>.</p><p class="url"><code>${esc(pj)}</code> ${shareBtn(pj, `Join my table for ${c.title}: room ${fmtCode(S.room)}`)}<button data-copy="${esc(pj)}">Copy link</button></p></div>
         <div><h3>The TV</h3><div class="qr">${qrSvg(tv)}</div><p>Open this link on the TV's browser, a laptop plugged into the TV, or a cast tab. It shows the map and story but no secrets.</p><p class="url"><code>${esc(tv)}</code> <button data-copy="${esc(tv)}">Copy link</button> <a class="btn" href="${esc(tv)}" target="_blank" rel="noopener">Open TV here</a></p></div>
       </div>
       <p class="hnote">Same Wi-Fi works best. Devices connect directly to this one; a free public service only introduces them. Keep this screen open while you play: it is the table.</p>`;
   };
-  dlg.addEventListener('click', async e => {
-    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-copy]'); if (!b) return;
-    try { await navigator.clipboard.writeText(b.dataset.copy!); b.textContent = 'Copied'; } catch { b.textContent = 'Copy failed'; }
-  });
+  dlg.addEventListener('click', linkButtons);
   $('.invite', bar).addEventListener('click', () => { drawInvite(); dlg.showModal(); });
 
   /* ---------------- the guide (run sheet) ---------------- */
@@ -211,6 +226,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
 
   function mountGuide(el: HTMLElement, gd: DmGuide) {
     el.innerHTML = guideHtml(c, gd);
+    el.querySelector('.tabs')?.insertAdjacentHTML('beforebegin', hintHtml('guide', 'Work down the steps and tick each one when it\'s done. <b>Show on TV</b> puts a read-aloud on the big screen.'));
     const tabs = $$<HTMLButtonElement>('[role=tab]', el);
     const showAct = (i: number) => { guideTab = i; tabs.forEach((t, j) => { t.setAttribute('aria-selected', String(i === j)); t.tabIndex = i === j ? 0 : -1; $('#p' + (j + 1), el).hidden = i !== j; }); };
     tabs.forEach((t, i) => {
@@ -221,6 +237,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     showAct(Math.min(4, S.act - 1)); guideAct = S.act;
     el.addEventListener('click', e => {
       const t = (e.target as HTMLElement).closest<HTMLElement>('button'); if (!t || t.getAttribute('role') === 'tab') return;
+      if (t.dataset.tick || t.classList.contains('ontv')) { hintDone('guide'); el.querySelector('[data-hint="guide"]')?.remove(); }
       if (t.dataset.tick) { toggleStep(c, S, t.dataset.tick); updateGuide(el, c, gd, S); return; }
       if (t.dataset.tab) { showAct(+t.dataset.tab - 1); dmSec.scrollTo({ top: 0, behavior: 'smooth' }); return; }
       if (t.classList.contains('goact')) { host.dm({ t: 'act', act: +t.dataset.go! }); return; }
@@ -340,7 +357,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     if (editing(el)) return;                                    // don't wipe a number the DM is typing
     const P = S.pending || [];
     const dmg = P.filter(p => !p.save);
-    el.innerHTML = P.length ? `<div class="pend"><h4>Waiting for you</h4><ul>${P.map(p => p.save
+    el.innerHTML = P.length ? `<div class="pend"><h4>Waiting for you</h4>${hintHtml('apply', 'Nothing changes until you tap Apply. Change the number first if you need to.')}<ul>${P.map(p => p.save
       ? `<li data-pid="${p.id}"><span><b>${esc(p.targetName)}</b> makes a DC ${p.save.dc} ${ABN[p.save.ab]} save against ${esc(p.label)}: ${p.amount} damage if it fails${p.save.half ? ', half if it saves' : ''}.</span><button class="pri" data-psave>Roll the save</button><button data-pskip>Skip</button></li>`
       : `<li data-pid="${p.id}"${p.heal ? ' class="healp"' : ''}><span><b>${esc(p.targetName)}</b> ${p.heal ? 'heals' : 'takes'} <input type="number" inputmode="numeric" min="0" data-pamt value="${p.amount}" aria-label="Damage to ${esc(p.targetName)}"> from ${esc(p.label)}</span><button class="pri" data-papply>Apply</button><button data-pskip>Skip</button></li>`).join('')}</ul>${dmg.length > 1 ? '<button data-papplyall>Apply all</button>' : ''}</div>` : '';
   };
@@ -374,7 +391,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     host.dm({ t: 'enc-add', list: [{ id: newId(), name, kind: 'monster', init, hp, max: hp, ac }] });
   });
   $('#encStart', con).addEventListener('click', startFight);
-  $('#encNext', con).addEventListener('click', () => host.dm({ t: 'enc-next', dir: 1 }));
+  $('#encNext', con).addEventListener('click', () => { hintDone('fight'); host.dm({ t: 'enc-next', dir: 1 }); });
   $('#encPrev', con).addEventListener('click', () => host.dm({ t: 'enc-next', dir: -1 }));
   $('#encEnd', con).addEventListener('click', e => { if (armed(e.currentTarget as HTMLElement, 'End the fight', 'Tap again to end')) endFight(); });
   const endFight = () => { autoStart = false; host.dm({ t: 'enc-end' }); if (S.request?.fightInit) host.dm({ t: 'request-clear' }); showTab('table'); };
@@ -432,6 +449,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     }
     const li = b.closest<HTMLElement>('[data-pid]'); if (!li) return;
     const id = li.dataset.pid!, p = S.pending.find(x => x.id === id); if (!p) return;
+    hintDone('apply');
     if (b.dataset.pskip !== undefined) host.dm({ t: 'pending-skip', id });
     if (b.dataset.papply !== undefined) host.dm({ t: 'pending-apply', id, amount: amountOf(li) });
     if (b.dataset.psave !== undefined && p.save) { const r = rollDice(20, 'n', saveMod(p.target, p.save.ab)); host.dm({ t: 'pending-save', id, total: r.total, how: r.how }); }
@@ -512,7 +530,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     $('#encPresets', con).innerHTML = g.encounters.map((x, i) => `<button data-enc="${i}" class="${x.act === S.act ? 'here' : ''}">${esc(x.name)}</button>`).join('');
     const e = S.encounter;
     const waitInit = !e.on && e.list.length ? initWaiting() : [];
-    $('#encWait', con).innerHTML = !e.list.length || e.on ? '' : `<p class="encwait">${waitInit.length ? `Waiting for initiative from <b>${waitInit.map(m => esc(m.hero)).join(', ')}</b>. ${autoStart ? 'The fight starts when everyone has rolled, or tap Start now.' : 'Tap Start now when you\'re ready.'}` : 'Ready. Tap <b>Start now</b> to begin: highest initiative goes first.'}</p>`;
+    $('#encWait', con).innerHTML = !e.list.length ? '' : e.on ? hintHtml('fight', 'Players attack from their phones on their turn. For a monster, tap its attack, then who it attacks. Hits wait at the top for you to Apply.') : `<p class="encwait">${waitInit.length ? `Waiting for initiative from <b>${waitInit.map(m => esc(m.hero)).join(', ')}</b>. ${autoStart ? 'The fight starts when everyone has rolled, or tap Start now.' : 'Tap Start now when you\'re ready.'}` : 'Ready. Tap <b>Start now</b> to begin: highest initiative goes first.'}</p>`;
     $('#encList', con).innerHTML = e.list.length ? `<p class="hint">${e.on ? `Round ${e.round}. ` : ''}Players and the TV see monsters as Unhurt, Hurt, Bloodied or Down, never their numbers.</p><ol class="enc">${e.list.map((x, i) => `<li data-cid="${x.id}" class="${e.on && i === e.turn ? 'now' : ''} k-${x.kind}${x.hp <= 0 ? ' out' : ''}${x.hidden ? ' hid' : ''}">
         <input data-init="1" type="number" inputmode="numeric" value="${x.init}" aria-label="Initiative for ${esc(x.name)}">
         <span class="nm">${encPic(x)}${esc(x.name)}<small>AC ${acOf(x)}${x.kind !== 'hero' ? ' · ' + healthWord(x.hp, x.max) : ''}${e.on && i === e.turn ? turnUse() : ''}</small></span>
@@ -570,8 +588,39 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
   const drawParty = () => {
     const box = $('.tparty', con), ms = Object.values(S.members).sort((a, b) => a.hero.localeCompare(b.hero));
     if (box.querySelector('[data-armed]')) return;                // don't wipe a Remove that's waiting for its second tap
-    box.innerHTML = ms.length ? ms.map(partyHtml).join('') : '<p class="tempty">Nobody has joined yet. Tap <b>Invite</b> for the QR codes.</p>';
+    box.innerHTML = ms.length ? ms.map(partyHtml).join('') : `<p class="tempty">${S.begun ? 'Nobody has a hero yet. Tap <b>Invite</b> for the QR codes.' : 'Heroes appear here as players choose them.'}</p>`;
   };
+
+  /* ---------------- getting ready: a checklist that fills itself in, until the adventure begins ---------------- */
+  const setupEl = $('#cSetup', con);
+  let setupKey = '';
+  const drawSetup = () => {
+    setupEl.hidden = S.begun;
+    if (S.begun) { setupKey = ''; return; }
+    const peers = host.connected, tvs = peers.filter(p => p.role === 'tv').length, players = peers.filter(p => p.role === 'player');
+    const seated = Object.values(S.members), here = Math.max(players.length, seated.filter(m => m.online).length);
+    const pj = joinUrl(S.room, 'join', c.id), tvUrl = joinUrl(S.room, 'tv', c.id);
+    const key = JSON.stringify([S.room, tvs, players.map(p => p.name), seated.map(m => [m.hero, m.name])]);
+    if (key === setupKey) return;                                        // nothing new: leave "Copied" and the like alone
+    setupKey = key;
+    const step = (done: boolean, title: string, status: string, body = '') => `<li class="${done ? 'done' : ''}"><i aria-hidden="true">${done ? '✓' : ''}</i><div><b>${title}</b><span>${status}</span>${body}</div></li>`;
+    const names = players.map(p => esc(p.name || 'Someone')).join(', ');
+    setupEl.innerHTML = `<h3>Get the table ready</h3>
+      <ol class="setupl">
+        ${step(true, 'The table is open', `Room <b class="scode">${esc(fmtCode(S.room))}</b>. Keep this screen open while you play.`)}
+        ${step(tvs > 0, 'Put the TV on', tvs ? 'The TV is connected and showing the lobby.' : 'Not connected yet. You can play without one.',
+          tvs ? '' : `<div class="sgo"><div class="qr">${qrSvg(tvUrl)}</div><div><p>Scan this with the device that drives the TV, or open the link there.</p><div class="crow wrapr">${shareBtn(tvUrl, `The TV for ${c.title}`)}<button data-copy="${esc(tvUrl)}">Copy link</button><a class="btn" href="${esc(tvUrl)}" target="_blank" rel="noopener">Open TV here</a></div></div></div>`)}
+        ${step(here > 0, 'Players join', here ? `${here} here${names ? ': ' + names : ''}.` : 'Nobody yet.',
+          `<div class="sgo"><div class="qr">${qrSvg(pj)}</div><div><p>Players scan this with their phone camera${tvs ? ' (it is on the TV too)' : ''}, or open the app and type the room code.</p><div class="crow wrapr">${shareBtn(pj, `Join my table for ${c.title}: room ${fmtCode(S.room)}`)}<button data-copy="${esc(pj)}">Copy link</button></div></div></div>`)}
+        ${step(seated.length > 0 && seated.length >= here, 'Heroes are chosen', seated.length ? `${seated.length} of ${Math.max(here, seated.length)}: ${seated.map(m => `${esc(m.hero)}${m.name ? ` (${esc(m.name)})` : ''}`).join(', ')}.` : 'Each player picks one on their phone.')}
+      </ol>
+      <div class="crow"><button class="pri" id="setupBegin">${seated.length ? 'Begin the adventure' : 'Begin anyway'}</button></div>
+      <p class="hint">Begin takes the TV from the join code to the map. Latecomers can still join: <b>Invite</b> has the codes.</p>`;
+  };
+  setupEl.addEventListener('click', e => {
+    if ((e.target as HTMLElement).closest('#setupBegin')) { host.dm({ t: 'begin', on: true }); if (!wide.matches) showTab('guide'); return; }
+    void linkButtons(e);
+  });
 
   /* ---------------- "On the TV" strip: what the table is looking at, without looking up ---------------- */
   const drawTvNow = () => {
@@ -772,13 +821,14 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
       if (!S.request?.fightInit || !S.encounter.list.length) autoStart = false;
       else if (!initWaiting().length) { autoStart = false; queueMicrotask(() => { if (!host.state.encounter.on && host.state.encounter.list.length) startFight(); }); }
     }
+    drawSetup();
     if (!editing($('.tparty', con))) drawParty();
     $('.rolls', con).innerHTML = rollsHtml(S.rolls);
     drawConsole();
     drawTvNow();
     drawUndo();
     const gEl = dmSec.querySelector<HTMLElement>('.guide'); if (gEl && gEl.querySelector('.run')) updateGuide(gEl, c, g, S);
-    const online = Object.values(S.members).filter(m => m.online).length;
+    const online = Math.max(Object.values(S.members).filter(m => m.online).length, host.connected.filter(p => p.role === 'player').length);
     const tvs = host.connected.filter(p => p.role === 'tv').length;
     $('.tHere', bar).textContent = `${online} ${online === 1 ? 'player' : 'players'}${tvs ? ` · ${tvs} TV` : ''}`;
   };

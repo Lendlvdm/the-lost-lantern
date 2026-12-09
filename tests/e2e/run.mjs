@@ -64,14 +64,19 @@ try {
   // First visit: the tour starts on its own, steps forward, and Esc ends it for good
   await dm.waitForSelector('dialog.tour[open]', { timeout: 5000 });
   await dm.click('.tournext');
-  if (!/room code/i.test(await dm.textContent('#tourTitle'))) throw new Error('tour step 2 should be the room code');
+  if (!/Get the table ready/i.test(await dm.textContent('#tourTitle')) || !/2 of 3/.test(await dm.textContent('.tourk'))) throw new Error('the DM tour should be three cards, the second about getting ready');
+  if ((await dm.evaluate(() => scrollY + document.querySelector('#ckTable').scrollTop)) !== 0) throw new Error('a tour should never move the page');
   await dm.keyboard.press('Escape');
   await dm.waitForSelector('dialog.tour', { state: 'detached' });
   await dm.reload();
   await dm.waitForFunction(() => document.querySelector('.dmbar .dotl')?.classList.contains('on'), null, { timeout: 20000 });
   await dm.waitForTimeout(1200);
   if (await dm.$('dialog.tour')) throw new Error('tour came back after it was skipped');
-  ok('DM sees the first-visit tour once; Esc skips it');
+  ok('DM sees a three-card tour once, it never moves the page, and Esc skips it');
+  // Getting ready: the checklist starts with the table open and everything else to do
+  const setup = () => dm.$$eval('#cSetup .setupl li', l => l.map(li => (li.classList.contains('done') ? '✓ ' : '· ') + li.querySelector('b').textContent + ': ' + li.querySelector('span').textContent));
+  const setup0 = await setup();
+  if (setup0.length !== 4 || !/^✓ The table is open/.test(setup0[0]) || !setup0.slice(1).every(x => x.startsWith('· ')) || !(await dm.locator('#cSetup li:nth-child(2) .sgo .qr svg').isVisible())) throw new Error('setup checklist at the start: ' + setup0.join(' / '));
 
   // Fix the dice (crypto is where the app gets its randomness)
   const force = (p, n) => p.evaluate(n => {
@@ -135,10 +140,15 @@ try {
   if (lobby.mode !== 'lobby' || lobby.qr < 300 || lobby.code.replace('-', '') !== code || lobby.seats.length !== 2 || !lobby.seats.some(x => /Maren Holt\s*Sam/.test(x)) || lobby.free !== 3) throw new Error('TV lobby: ' + JSON.stringify(lobby));
   await tvAudit('lobby');
   if (!/The lobby · 2 heroes seated/.test(await dm.textContent('.tvnow'))) throw new Error('the DM\'s strip should say the TV is in the lobby');
-  await dm.locator('.ckbegin').click();
+  // The DM's checklist has ticked itself off: TV connected, two players here, two heroes chosen
+  await dm.waitForFunction(() => document.querySelectorAll('#cSetup .setupl li.done').length === 4);
+  const ready = await setup();
+  if (!/TV is connected/.test(ready[1]) || !/2 here: Sam, Alex/.test(ready[2]) || !/2 of 2: Maren Holt \(Sam\), Moss \(Alex\)/.test(ready[3])) throw new Error('setup checklist when ready: ' + ready.join(' / '));
+  if (await dm.locator('#cSetup li:nth-child(2) .sgo').isVisible() || !(await dm.locator('.ckbegin').isVisible())) throw new Error('the TV\'s QR code should go once it is connected, and Begin should be offered');
+  await dm.locator('#setupBegin').click();
   await tv.waitForFunction(() => document.querySelector('.tv').dataset.mode === 'stage' && document.querySelector('.tvmapbox').getBoundingClientRect().width > 400);
-  if (await dm.locator('.ckbegin').isVisible()) throw new Error('Begin should go once the adventure has begun');
-  ok('the TV starts as a lobby (large QR code, room code, Maren and Moss seated, three free seats); Begin takes it to the map');
+  if (await dm.locator('.ckbegin').isVisible() || await dm.locator('#cSetup').isVisible()) throw new Error('Begin and the checklist should go once the adventure has begun');
+  ok('the TV starts as a lobby (large QR code, room code, Maren and Moss seated, three free seats); the DM\'s checklist ticks itself off, and Begin takes the TV to the map');
   if (await tv.evaluate(() => getComputedStyle(document.querySelector('.tvspot')).display !== 'none')) throw new Error('the spotlight layer covers the TV map');
   ok('the TV map is not covered when nothing is in the spotlight');
 
@@ -209,6 +219,7 @@ try {
   // Roll request: DM asks, players roll from the card with their sheet bonus
   await dm.click('#reqPresets button:has-text("Sneak past the wolves")');
   await sam.waitForSelector('.preq:not([hidden])');
+  if (!/bonus is already added/.test(await sam.textContent('.preq .hint1'))) throw new Error('the first roll request should carry a one-line tip');
   const bonusText = await sam.textContent('.preq p');
   await shot(sam, 'player-request');
   await sam.click('.preq [data-roll]');
@@ -305,6 +316,10 @@ try {
   await dm.click('#encPending [data-papply]');
   await tv.waitForFunction(() => /Down/.test(document.querySelector('.tvenc')?.textContent || ''));
   ok('a player\'s attack is judged against the wolf\'s armour, the TV holds a beat for the natural 20, and the DM applies the damage');
+  // Tips show the first time only: Sam has now answered a roll request and attacked, the DM has ticked a step and applied damage
+  const tips = { samRoll: await sam.evaluate(() => localStorage.getItem('ll:hint:roll')), samTurn: await sam.evaluate(() => localStorage.getItem('ll:hint:turn')), dmGuide: await dm.locator('[data-hint="guide"]').count(), dmApply: await dm.evaluate(() => localStorage.getItem('ll:hint:apply')), samPanel: await sam.locator('.patk .hint1').count() };
+  if (tips.samRoll !== 'true' || tips.samTurn !== 'true' || tips.dmGuide !== 0 || tips.dmApply !== 'true' || tips.samPanel !== 0) throw new Error('tips should go once the thing has been done: ' + JSON.stringify(tips));
+  ok('one-line tips appear the first time (a roll request, your turn, damage to apply, the run sheet) and never again once it\'s done');
   // One action a turn: the Longsword is spent until her next turn
   await sam.waitForFunction(() => document.querySelector('.patk [data-asel="0"]')?.disabled && !document.querySelector('.patk [data-atgt]'));
   const rolled = await dm.$$eval('#encPending li', l => l.length);
@@ -775,6 +790,20 @@ try {
   await sam.reload();
   await sam.waitForSelector('.you:not([hidden]) .youc', { timeout: 25000 });
   ok('a player who reloads gets their hero back');
+  // Coming back through the start screen: the table is one tap away
+  const samHome = await sam.context().newPage();
+  await samHome.goto(base + '#/');
+  await samHome.waitForSelector('.hback');
+  const wb = await samHome.textContent('.hback'), wbHref = await samHome.getAttribute('.hback', 'href');
+  if (!/Welcome back, Sam/.test(wb) || !/Continue as Maren Holt/.test(wb) || !wbHref.includes(`/play/${code}/lost-lantern`) || await samHome.$('dialog.tour')) throw new Error('start screen for a returning player: ' + wb + ' -> ' + wbHref);
+  await samHome.close();
+  const dmHome = await dm.context().newPage();
+  await dmHome.goto(base + '#/');
+  await dmHome.waitForSelector('.hback.dm');
+  const wd = await dmHome.textContent('.hback.dm');
+  if (!/Your table is waiting/.test(wd) || !wd.includes(code.slice(0, 3)) || !/2 heroes/.test(wd)) throw new Error('start screen for a returning DM: ' + wd);
+  await dmHome.close();
+  ok('the start screen says "Welcome back, Sam: continue as Maren Holt", and offers the DM their table');
   // The DM reloads: game state survives, players reconnect
   await dm.reload();
   await dm.waitForFunction(() => document.querySelectorAll('.tparty .pm').length === 2, null, { timeout: 20000 });

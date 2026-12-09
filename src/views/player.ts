@@ -15,6 +15,7 @@ import { heroAttacks, ABN as ABILITY } from '../world/attacks';
 import { rollDice, rollDamage, type Mode } from '../lib/dice';
 import { canUse } from '../sync/state';
 import { mountPlay, type Play } from './play';
+import { hintHtml, hintDone } from '../components/hint';
 
 const STATUS: Record<ClientStatus, string> = {
   connecting: 'Joining the table…',
@@ -33,6 +34,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
   const seenKey = `hpRev:${room}`;
   let seenRev = store.get<number>(seenKey, 0);
   const answered = new Set<string>(store.get<string[]>('answered:' + room, []));
+  let savedHero = '';
 
   const sheetOf = (hero: string) => { const cl = classOf(heroByName(hero)); return cl ? { cl, s: getSheet(cl) } : null; };
   const mine = () => state?.members[me];
@@ -128,6 +130,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
            <div class="row tg"><span>${a.save ? 'Cast at' : 'Roll to hit'}:</span>${foes.map(t => `<button class="go" data-atgt="${t.id}">${esc(t.name)}</button>`).join('') || '<em>No monsters to aim at.</em>'}</div>`;
     }
     return `<div class="patk">
+      ${hintHtml('turn', 'Pick an attack, then tap who to aim at. You get one action and one bonus action each turn.')}
       ${budget}
       <div class="row">${atks.map((x, i) => `<button data-asel="${i}" aria-pressed="${i === atkSel}" ${canUse(sp, x) ? '' : 'disabled'}>${esc(x.label)}${x.cost === 'bonus' ? ' <small>bonus</small>' : ''}</button>`).join('')}</div>
       ${a.note ? `<p class="hint">${esc(a.note)}</p>` : ''}
@@ -172,6 +175,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
         atkMode = 'n';
       }
     } else return;
+    hintDone('turn');
     atkExtras.clear(); drawFight();
   });
 
@@ -220,9 +224,11 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
     const b = bonusFor(x ? x.s : null, rq.key);
     reqEl.hidden = false;
     reqEl.innerHTML = `<div class="k">The DM asks for a roll</div><h3>${esc(rq.label)}</h3><p>${b.label ? `${esc(b.label)}: d20 ${b.mod >= 0 ? '+' : '−'} ${Math.abs(b.mod)}` : 'd20'}${rq.dc !== null ? ` · you need ${rq.dc} or more` : ''}</p>
+      ${hintHtml('roll', 'Tap Roll: your bonus is already added. Only your first roll counts.')}
       <div class="preqb"><button class="go" data-roll>Roll d20 ${b.mod >= 0 ? '+' : '−'}${Math.abs(b.mod)}</button><button class="ghost" data-adv="a">Advantage</button><button class="ghost" data-adv="d">Disadvantage</button></div>`;
     reqEl.onclick = e => {
       const t = (e.target as HTMLElement).closest<HTMLElement>('button'); if (!t) return;
+      hintDone('roll');
       book.rollWith(20, b.mod, (t.dataset.adv as Mode) || 'n', rq.label, rq.id);
     };
   };
@@ -257,6 +263,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
         seenRev = m.hpRev; store.set(seenKey, seenRev);
       }
       if (m && !m.name && name) client.rename(name);
+      if (m && m.hero !== savedHero) { savedHero = m.hero; store.set('lastJoin', { room, campaign: c.id, name, role: 'player', hero: m.hero, col: (heroByName(m.hero) as any)?.col || '' }); }
       book.update(s);
       play?.update(s);
       const here = Object.values(s.members).filter(x => x.online).length;

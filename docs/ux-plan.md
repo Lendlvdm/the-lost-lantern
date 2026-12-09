@@ -151,7 +151,23 @@ What was built is described in the [user manual](user-manual.md#on-the-tv). The 
   natural 20 or a 1.
 - **Optional sound,** switched on by the DM: dice, a turn chime, and quiet ambience per act.
 
-## Phase 4: the first five minutes
+## Phase 4: the first five minutes (built)
+
+| Measure | Before | After |
+| --- | --- | --- |
+| First-visit tours | 15 (DM), 9 (player), 5 (start), 7 (handbook), 5 (TV) cards | 3 each |
+| A tour moving the page | scrolled to each control; left a player 22,000 px down | never scrolls |
+| Knowing the table is ready | open Invite, look at the TV, count phones | a checklist that ticks itself off, then Begin |
+| Explaining a roll request, a turn, damage to apply | a tour card, long before it happened | a one-line tip the first time it happens, gone once done |
+| Sending the invite from a phone | copy the link, switch apps, paste | the share sheet |
+| "Install the app" | a button on the start screen, before you've seen anything | offered on the Me tab once you hold a hero |
+| Coming back | a small "rejoin" link under the join form | the first thing on the start screen, by name and hero |
+
+What can't be checked here: the browser's install prompt and the phone's share sheet only exist on real
+devices. The test confirms the card appears when the browser offers to install; the share button is hidden
+where there is no share sheet.
+
+What was built is described in the [user manual](user-manual.md#setting-up-about-10-minutes). The list below is the original plan.
 
 - **A setup checklist for the DM** in place of the invite panel: TV connected, players joined (2 of 4),
   heroes chosen, then **Begin**.

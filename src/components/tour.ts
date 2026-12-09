@@ -74,7 +74,7 @@ export function runTour(id: string, all: Step[], version = 1): Promise<void> {
   };
   const follow = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(place); };
 
-  const show = async (n: number) => {
+  const show = (n: number) => {
     i = n; const s = steps[i], me = ++token;
     target = find(s.el);
     dlg.querySelector('.tourk')!.textContent = `${i + 1} of ${steps.length}`;
@@ -82,19 +82,12 @@ export function runTour(id: string, all: Step[], version = 1): Promise<void> {
     dlg.querySelector('#tourText')!.innerHTML = esc(s.text);
     back.hidden = i === 0;
     next.textContent = i === steps.length - 1 ? 'Done' : 'Next';
+    // A tour never moves the page: if the control isn't on screen right now, the card stands on its own.
     if (target) {
-      // Bring it into view if it's off screen or under a sticky bar. An instant jump: the ring glides to it instead.
       const r = target.getBoundingClientRect();
-      const under = [...document.querySelectorAll('.dmbar, .nav')].filter(e => !e.contains(target) && getComputedStyle(e).position === 'sticky');
-      const topLimit = Math.max(0, ...under.map(e => e.getBoundingClientRect().bottom));
-      if (r.top < topLimit + 4 || r.bottom > innerHeight - 4) {
-        const room = innerHeight - topLimit;
-        const y = r.height > room * 0.8 ? r.top - topLimit - 16 : r.top - topLimit - (room - r.height) / 2;
-        window.scrollTo({ top: scrollY + y, behavior: 'instant' as ScrollBehavior });
-        await new Promise(res => requestAnimationFrame(res));
-        if (me !== token) return;
-      }
+      if (r.bottom < 8 || r.top > innerHeight - 8 || r.right < 8 || r.left > innerWidth - 8) target = null;
     }
+    void me;
     place();
     next.focus();
   };

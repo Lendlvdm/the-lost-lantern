@@ -160,3 +160,21 @@ body.cockpit{overflow:hidden}
 .ckpal .keys{margin:8px 4px 2px;font-size:13px;color:var(--dim);display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center}
 @media(hover:none){.ckpal .keys{display:none}}
 .cktv .ckbegin{flex:none;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--gold);font:700 15px "Alegreya Sans",sans-serif;cursor:pointer}
+/* ---- getting ready ---- */
+.ck .setup{border-color:var(--gold)}
+.setupl{list-style:none;margin:0 0 4px;padding:0;display:grid;gap:10px}
+.setupl li{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;align-items:start}
+.setupl li>i{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;border:2px solid var(--line);font-style:normal;font-weight:700;color:#14302a}
+.setupl li.done>i{background:#a9cf5e;border-color:#a9cf5e}
+.setupl li>div{display:grid;gap:2px}
+.setupl li b{font-size:17px}
+.setupl li span{font-size:15px;color:var(--dim)}
+.setupl li span b{font-size:inherit;color:var(--ink)}
+.setupl .scode{font:22px/1 "IM Fell English",serif;color:var(--gold);letter-spacing:.06em}
+.sgo{display:grid;grid-template-columns:132px minmax(0,1fr);gap:12px;align-items:center;margin-top:6px;padding:10px;border-radius:12px;background:#0f211b;border:1px solid var(--line)}
+.sgo .qr svg{max-width:132px}
+.sgo p{margin:0;font-size:14px;color:var(--dim)}
+.sgo .crow{margin-top:8px}
+.setupl li.done .sgo{display:none}
+.setupl li.done:nth-child(3) .sgo{display:grid}
+@container (inline-size < 380px){.sgo{grid-template-columns:minmax(0,1fr)}}

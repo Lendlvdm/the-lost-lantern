@@ -18,9 +18,12 @@ You don't need an account and there's nothing to install, though you can install
 
 1. Open the app and tap **Run it as the DM** on the adventure you want.
 2. The bar at the top shows your **room code** (for example `KQ7-M3P`) and a status dot. Green means the table is open.
-3. Read the **guide** before your first game. It has the secret behind the story, and each act as a run sheet: the steps in order (see [The DM's guide](#the-dms-guide) below).
+3. **Get the table ready** lists what's left to do and ticks itself off as you go: the TV is connected, players have joined, heroes are chosen. It has the QR codes for the TV and for the players, with **Copy link** and, on a phone or tablet, **Share**. When you're ready, tap **Begin the adventure**.
+4. Read the **guide** before your first game. It has the secret behind the story, and each act as a run sheet: the steps in order (see [The DM's guide](#the-dms-guide) below).
 
 The room code stays the same if you reload, so players don't need a new one. To start fresh with a new code, use **New room code** in *This session* at the bottom of the **Table** view (tap it twice). Everyone then has to rejoin.
+
+Latecomers can join after you've begun: **Invite** in the top bar shows the codes again.
 
 ### 2. Put the TV on
 
@@ -229,14 +232,23 @@ Keep these at the table, as you would on paper:
 
 ## Installing the app
 
-- **Android or desktop Chrome/Edge:** tap **Install the app** on the start screen, or use the browser's menu.
-- **iPhone or iPad:** in Safari, tap Share, then **Add to Home Screen**.
+The app offers to add itself to your Home Screen once you're in a game, not before:
+
+- **Players:** after you've chosen a hero, a card at the bottom of the **Me** tab offers **Add** (Android, and Chrome or Edge on a computer). On an **iPhone or iPad** it tells you how: in Safari, tap Share, then **Add to Home Screen**.
+- **The DM:** **Add to Home Screen** is under **⋯** when the browser allows it.
+- You can always use the browser's own menu instead.
 
 Once installed, the app opens full screen and works without internet. Devices still need a network to talk to each other during a game.
 
-## Showing the tour again
+## Coming back
 
-The first time you open each screen, a short tour points out the main controls. To see it again, tap **? Help** and choose **Show me around**. Help is at the top of a player's screen and of the start screen, and at the bottom left of the TV. On the DM's screen it is under **⋯**. **Read the user manual** in the same menu opens this page.
+Open the app again and the start screen puts your table first: **Welcome back, Sam: continue as Maren Holt**, **Continue as the TV**, or, for the DM, **Your table is waiting** with the room code, the act and how many heroes there are. One tap takes you back in. *Join a different table* is underneath.
+
+## Tours and tips
+
+The first time you open a screen, a tour of three cards at most points out the essentials. It never scrolls the page. To see it again, tap **? Help** and choose **Show me around**. Help is at the top of a player's screen and of the start screen, and at the bottom right of the TV. On the DM's screen it is under **⋯**. **Read the user manual** in the same menu opens this page.
+
+Everything else is explained where it happens. The first time something comes up, a one-line **Tip** appears beside it: the first roll request, your first turn in a fight, the first thing the party finds, and for the DM the run sheet, the first fight and the first damage waiting to be applied. Once you've done the thing, the tip doesn't come back.
 
 ## When something goes wrong
 
