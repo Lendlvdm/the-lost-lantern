@@ -399,6 +399,40 @@ try {
   await dm.waitForFunction(() => document.querySelectorAll('.tparty .pm').length === 2 && ![...document.querySelectorAll('ol.enc li')].some(li => /^Ember/.test(li.querySelector('.nm')?.textContent || '')));
   await em.context().close();
 
+  // Scorching Ray: Ember rejoins and fires three rays from one action at the Pale Whisper.
+  // Dice fixed: each ray rolls 15 + 5 = 20 to hit (AC 13, not a critical) and 2d6 = 3 + 3 = 6.
+  const em2 = await join('Em', 'Ember');
+  await dm.click('#encHeroes');
+  const whisperHp = async () => (await fighterRow('The Pale Whisper').locator('.hp').textContent()).trim();
+  if (await whisperHp() !== '15/35') throw new Error('the Whisper should be at 15/35 after Moonbeam, is ' + await whisperHp());
+  for (let i = 0; i < 12 && !/^Ember/.test(await dm.textContent('ol.enc li.now .nm')); i++) await dm.click('#encNext');
+  await em2.waitForSelector('.pfight.mine .patk');
+  await em2.locator('.patk [data-asel]', { hasText: 'Scorching Ray' }).click();
+  const rays = () => dm.locator('#encPending li', { hasText: 'Scorching Ray (fire) from Ember' }).count();
+  const budget = () => em2.textContent('.patk .budget');
+  const disabled = name => em2.evaluate(n => [...document.querySelectorAll('.patk [data-asel]')].find(b => b.textContent.includes(n))?.disabled, name);
+  for (const [n, left] of [[1, '2 more Scorching Ray'], [2, '1 more Scorching Ray'], [3, 'Action: used']]) {
+    await force(em2, 14);
+    await em2.locator('.patk [data-atgt]', { hasText: 'The Pale Whisper' }).click();
+    await force(em2, null);
+    await dm.waitForFunction(k => [...document.querySelectorAll('#encPending li')].filter(li => /Scorching Ray \(fire\) from Ember/.test(li.textContent)).length === k, n);
+    await em2.waitForFunction(t => (document.querySelector('.patk .budget')?.textContent || '').includes(t), left);
+    if (!(await disabled('Fire Bolt'))) throw new Error('Fire Bolt should be greyed out once the rays have the action');
+    if ((await disabled('Scorching Ray')) !== (n === 3)) throw new Error(`after ray ${n}, Scorching Ray should be ${n === 3 ? 'greyed out' : 'available'}`);
+  }
+  await tv.waitForFunction(() => /Scorching Ray → The Pale Whisper/.test(document.querySelector('.tvroll')?.textContent || '') && /Hit!/.test(document.querySelector('.tvroll')?.textContent || ''));
+  const amounts = await dm.$$eval('#encPending li', l => l.filter(li => /Scorching Ray/.test(li.textContent)).map(li => li.querySelector('[data-pamt]').value));
+  if (amounts.join(',') !== '6,6,6' || await rays() !== 3) throw new Error('three rays of 6 should be queued, got ' + amounts);
+  if (await whisperHp() !== '15/35') throw new Error('the rays changed HP before the DM applied them');
+  await dm.click('#encPending [data-papplyall]');
+  await tv.waitForFunction(() => [...document.querySelectorAll('.tvenc li')].some(li => /Pale Whisper/.test(li.textContent) && /Down/.test(li.textContent)));
+  if (await whisperHp() !== '0/35') throw new Error('three rays of 6 should take the Whisper from 15 to 0');
+  ok('Scorching Ray: three rays from one action, each rolled to hit; a fourth is greyed out, and Apply all takes the Whisper from 15 to 0');
+  const em2Card = dm.locator('.tparty .pm', { hasText: 'Ember' });
+  await em2Card.locator('[data-dmkick]').click(); await em2Card.locator('[data-dmkick]').click();
+  await dm.waitForFunction(() => document.querySelectorAll('.tparty .pm').length === 2 && ![...document.querySelectorAll('ol.enc li')].some(li => /^Ember/.test(li.querySelector('.nm')?.textContent || '')));
+  await em2.context().close();
+
   // The DM puts the wolf's portrait on the TV; only the TV fetches it
   await dm.click('#encShow [data-monshow="wolf"]');
   await tv.waitForFunction(() => { const i = document.querySelector('.tvspot:not([hidden]) .spotcard.monster img'); return !!i && /dm\.monster\.wolf\.portrait/.test(i.src) && i.naturalWidth > 0; });
