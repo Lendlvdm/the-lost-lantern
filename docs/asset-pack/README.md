@@ -35,6 +35,8 @@ python3 -I scripts/asset-pack.py ingest incoming/lost-lantern-assets-4.zip
 
 Then run `npm test`, `npm run build` and `npm run test:e2e`.
 
+Once a pack is ingested, delete its zip from `incoming/`: everything the app needs is in `art/`, and `art/packs.json` records which pack each slot came from. Keep the zips (and their contact sheets, which show DM-only art) somewhere private if you want them.
+
 ## How the art is used
 
 | Art | Where it shows | When |
