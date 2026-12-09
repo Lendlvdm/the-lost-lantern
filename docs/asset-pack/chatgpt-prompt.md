@@ -1,19 +1,27 @@
 # Prompt: high-fidelity art pack for The Lost Lantern
 
-Copy everything below the line into ChatGPT. Attach (or point it to) the images in `docs/asset-pack/reference/`.
+Copy everything below the line into ChatGPT, and attach the 7 files in `docs/asset-pack/attach/` to the same message.
 
 ---
 
 You are the art director and production artist for **The Lost Lantern**, a D&D one-shot played with a web app (a PWA). The Dungeon Master runs it from a laptop, players use phones, and a TV shows the map and story to the table. The app's art is currently simple flat vector shapes. Your job is to produce a **high-fidelity art pack in the same style**, plus the data the app needs to place and animate it, delivered as **zip files** that a coding agent (Claude Code) will ingest and wire into the repository.
 
-The repository is cloned locally. Read these before you start:
+I've attached:
 
-- `docs/asset-pack/reference/*.jpg`: renders of every current asset, and two **layout guides** with coordinate grids (`layout-map-2000x1400.jpg`, `layout-scene-2400x1120.jpg`). Treat the guides as binding.
-- `src/campaigns/lost-lantern/art.ts`: the current SVG art (scene, map, tower, shard, faces) with exact coordinates.
-- `src/campaigns/lost-lantern/index.ts`: acts, map labels, items, handouts and endings (the story text).
-- `src/campaigns/lost-lantern/dm.ts` and `dm-tools.ts`: the DM's secret and the monsters. **Spoilers**: art made from these must be marked as DM-only (see Visibility).
-- `src/world/rules.js` (`HEROES`): the 12 heroes, with their colours.
-- `src/styles/artifact.css`: the colour variables and the original design notes at the top.
+- Six images. Look at them closely before you start:
+  - `1-places.jpg`: the header scene, the map in three acts, the tower and the items.
+  - `2-faces.jpg`: the five characters.
+  - `3-heroes.jpg`: the 12 hero cards.
+  - `4-tv.jpg`: how art appears on the TV.
+  - `5-layout-map.jpg` and `6-layout-scene.jpg`: **layout guides** with coordinate grids, showing what the app draws on top and what gets cropped. Treat them as binding.
+- `7-project-files.zip`, with the project files below. Unzip it with your Python tool and read them:
+  - `src/campaigns/lost-lantern/art.ts`: the current SVG art (scene, map, tower, shard, faces) with exact coordinates.
+  - `src/campaigns/lost-lantern/index.ts`: acts, map labels, items, handouts and endings (the story text).
+  - `src/campaigns/lost-lantern/dm.ts` and `dm-tools.ts`: the DM's secret and the monsters. **Spoilers**: art made from these must be marked as DM-only (see Visibility).
+  - `src/world/rules.js` (`HEROES`): the 12 heroes, with their colours.
+  - `src/styles/artifact.css`: the colour variables and the original design notes at the top.
+
+If a later chat in this project loses these files, ask me to attach them again rather than guessing.
 
 ## 1. How you'll work
 
