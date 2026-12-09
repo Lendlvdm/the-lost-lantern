@@ -376,7 +376,10 @@ export function applyDm(s: GameState, a: DmAction, now = Date.now()): GameState 
     case 'enc-add': {
       const have = new Set(s.encounter.list.map(c => c.id));
       const list = sortInit([...s.encounter.list, ...a.list.filter(c => !have.has(c.id))]);
-      return bump({ ...s, encounter: { ...s.encounter, list } });
+      // A late arrival slots into the order without taking the turn from whoever has it.
+      const cur = s.encounter.on ? s.encounter.list[s.encounter.turn]?.id : undefined;
+      const turn = cur ? Math.max(0, list.findIndex(x => x.id === cur)) : s.encounter.turn;
+      return bump({ ...s, encounter: { ...s.encounter, list, turn } });
     }
     case 'enc-start': return bump({ ...s, encounter: { ...s.encounter, on: true, round: 1, turn: 0, list: sortInit(s.encounter.list) } });
     case 'enc-end': return bump({ ...s, encounter: { on: false, round: 1, turn: 0, list: [] } });
@@ -404,7 +407,12 @@ export function applyDm(s: GameState, a: DmAction, now = Date.now()): GameState 
       let turn = s.encounter.turn; if (idx < turn) turn--; if (turn >= list.length) turn = 0;
       return bump({ ...s, encounter: { ...s.encounter, list, turn } });
     }
-    case 'enc-hide': return bump({ ...s, encounter: { ...s.encounter, list: s.encounter.list.map(x => x.id === a.id ? { ...x, hidden: a.hidden } : x) } });
+    case 'enc-hide': {
+      const c = s.encounter.list.find(x => x.id === a.id); if (!c) return s;
+      // Hiding a monster also takes its picture off the TV, if its turn put it there.
+      const shown = a.hidden && s.spotlight?.kind === 'monster' && s.spotlight.name === c.name;
+      return bump({ ...s, spotlight: shown ? null : s.spotlight, encounter: { ...s.encounter, list: s.encounter.list.map(x => x.id === a.id ? { ...x, hidden: a.hidden } : x) } });
+    }
     case 'chal': return bump({ ...s, challenge: { ...s.challenge, ...Object.fromEntries(Object.entries(a).filter(([k, v]) => k !== 't' && v !== undefined)) } });
     case 'ending': return bump({ ...s, ending: a.id, act: a.id ? 5 : s.act, narration: a.id ? null : s.narration, spotlight: a.id ? null : s.spotlight });
     case 'show-join': return bump({ ...s, showJoin: a.on });

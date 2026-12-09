@@ -492,7 +492,8 @@ try {
   for (let i = 0; i < 12 && !/Lurker/.test(await dm.textContent('ol.enc li.now .nm')); i++) await dm.click('#encNext');
   if (!/Lurker/.test(await dm.textContent('ol.enc li.now .nm'))) throw new Error('the turn should reach the hidden monster');
   await tv.waitForTimeout(700);
-  if (/Lurker/.test(await tv.textContent('.tvstage'))) throw new Error('the TV showed the hidden monster\'s turn');
+  const tvSees = await tv.textContent('.tvstage');
+  if (/Lurker/.test(tvSees)) throw new Error('the TV showed the hidden monster\'s turn: ' + tvSees.replace(/\s+/g, ' ').slice(0, 600));
   for (let i = 0; i < 12 && !/Maren Holt/.test(await dm.textContent('ol.enc li.now .nm')); i++) await dm.click('#encNext');
   await sam.waitForSelector('.pfight.mine .patk');
   await sam.locator('.patk [data-asel]', { hasText: 'Longsword' }).click();     // her phone remembers Second Wind from earlier

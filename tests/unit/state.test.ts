@@ -65,6 +65,27 @@ describe('game state', () => {
     expect(JSON.stringify(p)).not.toContain('Lurker');
   });
 
+  it('a late arrival does not take the turn, and hiding a monster takes its picture off the TV', () => {
+    let s = freshState('x', 'R');
+    s = applyDm(s, { t: 'enc-add', list: [
+      { id: 'a', name: 'A', kind: 'monster', init: 15, hp: 5, max: 5, ac: 10 },
+      { id: 'b', name: 'B', kind: 'monster', init: 5, hp: 5, max: 5, ac: 10 }
+    ] });
+    s = applyDm(s, { t: 'enc-start' });
+    s = applyDm(s, { t: 'enc-next' });
+    expect(s.encounter.list[s.encounter.turn].id).toBe('b');
+    s = applyDm(s, { t: 'enc-add', list: [{ id: 'z', name: 'Lurker', kind: 'monster', init: 10, hp: 9, max: 9, ac: 12 }] });
+    expect(s.encounter.list.map(x => x.id)).toEqual(['a', 'z', 'b']);
+    expect(s.encounter.list[s.encounter.turn].id).toBe('b');
+    s = applyDm(s, { t: 'spotlight', s: { kind: 'monster', id: 'z', name: 'Lurker' } });
+    s = applyDm(s, { t: 'narrate', title: 'T', text: 'kept' });
+    s = applyDm(s, { t: 'enc-hide', id: 'b', hidden: true });
+    expect(s.spotlight?.name).toBe('Lurker');
+    s = applyDm(s, { t: 'enc-hide', id: 'z', hidden: true });
+    expect(s.spotlight).toBeNull();
+    expect(JSON.stringify(publicView(s))).not.toContain('Lurker');
+  });
+
   it('keeps initiative order and the current turn through changes', () => {
     let s = freshState('x', 'R');
     s = applyDm(s, { t: 'enc-add', list: [
