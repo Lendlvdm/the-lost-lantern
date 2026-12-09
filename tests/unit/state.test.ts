@@ -121,3 +121,86 @@ describe('input from phones', () => {
     expect(Object.keys(s.members)).toEqual(['a']);
   });
 });
+
+describe('fight dice', () => {
+  const setup = () => {
+    let s = freshState('x', 'R');
+    s = applyIntent(s, 'p1', { t: 'claim', hero: 'Maren Holt', cls: 'Fighter', hp: 28, max: 28, temp: 3, ac: 18, cond: '', pp: 11 }, 0);
+    s = applyDm(s, { t: 'enc-add', list: [
+      { id: 'w1', name: 'Wolf 1', kind: 'monster', init: 12, hp: 11, max: 11, ac: 13, ref: 'mon:wolf' },
+      { id: 'w2', name: 'Wolf 2', kind: 'monster', init: 12, hp: 11, max: 11, ac: 13, ref: 'mon:wolf', hidden: true },
+      { id: 'h-p1', name: 'Maren Holt', kind: 'hero', init: 5, hp: 28, max: 28, ac: 18, ref: 'p1' }
+    ] });
+    return s;
+  };
+  const atk = (o: Partial<{ total: number; nat: number; dmg: number; crit: number; target: string }> = {}) =>
+    ({ t: 'attack' as const, rid: 'r1', name: 'Longsword', target: 'w1', total: 13, nat: 8, how: 'd20 rolled 8, plus 5', dmg: 7, crit: 12, type: 'slashing', ...o });
+
+  it('judges a hero attack against the monster\'s AC and queues the damage for the DM', () => {
+    const s0 = setup();
+    let s = applyIntent(s0, 'p1', atk(), 1);
+    expect(s.rolls[0]).toMatchObject({ id: 'r1', kind: 'attack', ok: true, label: 'Longsword → Wolf 1' });
+    expect(s.pending).toHaveLength(1);
+    expect(s.pending[0]).toMatchObject({ target: 'w1', amount: 7 });
+    expect(s.encounter.list.find(c => c.id === 'w1')!.hp).toBe(11);          // nothing changes until the DM applies
+    expect(applyIntent(s0, 'p1', atk({ total: 12 }), 1).pending).toHaveLength(0);                 // 12 < AC 13
+    expect(applyIntent(s0, 'p1', atk({ total: 30, nat: 1 }), 1).rolls[0].ok).toBe(false);          // a natural 1 misses
+    s = applyIntent(s0, 'p1', atk({ total: 5, nat: 20 }), 1);                                       // a natural 20 hits, critically
+    expect(s.rolls[0].flair).toBe('Critical hit!');
+    expect(s.pending[0].amount).toBe(12);
+    expect(applyIntent(s0, 'p1', atk({ target: 'w2' }), 1)).toBe(s0);                               // hidden monsters can't be targeted
+    expect(applyIntent(s0, 'zz', atk(), 1)).toBe(s0);                                               // only players with a hero
+    expect('pending' in publicView(s)).toBe(false);
+  });
+
+  it('applies or skips queued damage; a hero\'s temporary HP goes first and the sheet hears about it', () => {
+    let s = applyDm(setup(), { t: 'attack', attacker: 'w1', target: 'h-p1', name: 'Bite', total: 20, nat: 15, how: 'd20 rolled 15, plus 4', dmg: 5, crit: 9, type: 'piercing' });
+    expect(s.rolls[0]).toMatchObject({ who: 'Wolf 1', ok: true });
+    const rev = s.members.p1.hpRev;
+    s = applyDm(s, { t: 'pending-apply', id: s.pending[0].id });
+    expect(s.members.p1).toMatchObject({ hp: 26, temp: 0 });
+    expect(s.members.p1.hpRev).toBe(rev + 1);
+    expect(s.encounter.list.find(c => c.id === 'h-p1')!.hp).toBe(26);
+    expect(s.pending).toHaveLength(0);
+    s = applyIntent(s, 'p1', atk(), 2);
+    s = applyDm(s, { t: 'pending-apply', id: s.pending[0].id, amount: 4 });                        // the DM changed the number
+    expect(s.encounter.list.find(c => c.id === 'w1')!.hp).toBe(7);
+    s = applyIntent(s, 'p1', atk(), 3);
+    s = applyDm(s, { t: 'pending-skip', id: s.pending[0].id });
+    expect(s.encounter.list.find(c => c.id === 'w1')!.hp).toBe(7);
+    expect(s.pending).toHaveLength(0);
+  });
+
+  it('has the DM roll a monster\'s save against a hero\'s spell', () => {
+    const spell = { ...atk({ dmg: 10 }), name: 'Burning Hands', save: { ab: 1, dc: 13, half: true } };
+    let s = applyIntent(setup(), 'p1', spell, 1);
+    expect(s.pending[0].save).toMatchObject({ dc: 13, spell: 'Burning Hands' });
+    expect(applyDm(s, { t: 'pending-apply', id: s.pending[0].id })).toBe(s);                         // can't apply before the save
+    const saved = applyDm(s, { t: 'pending-save', id: s.pending[0].id, total: 15, how: 'd20 rolled 13, plus 2' });
+    expect(saved.rolls[0]).toMatchObject({ kind: 'save', ok: true, label: 'Dexterity save vs Burning Hands', who: 'Wolf 1' });
+    expect(saved.pending[0]).toMatchObject({ amount: 5 });
+    expect(saved.pending[0].save).toBeUndefined();
+    expect(applyDm(s, { t: 'pending-save', id: s.pending[0].id, total: 5, how: '' }).pending[0].amount).toBe(10);
+    s = applyIntent(setup(), 'p1', { ...spell, save: { ab: 1, dc: 13, half: false } }, 1);
+    expect(applyDm(s, { t: 'pending-save', id: s.pending[0].id, total: 15, how: '' }).pending).toHaveLength(0);
+  });
+
+  it('turns each answer to a save-against-damage request into queued damage, once per player', () => {
+    let s = applyDm(setup(), { t: 'request', label: 'Wave of Forgetting', key: 'save:4', dc: 13, showDC: true, to: ['p1'], effect: { dmg: 9, half: true, type: 'psychic', source: 'Wave of Forgetting from The Pale Whisper' } });
+    expect((publicView(s).request as Record<string, unknown>).effect).toBeUndefined();
+    const ans = (total: number) => ({ t: 'roll' as const, roll: { hero: 'Maren Holt', label: 'Wisdom save', how: '', total, die: 20, flair: '', reqId: s.request!.id } });
+    s = applyIntent(s, 'p1', ans(10), 1);
+    expect(s.pending).toHaveLength(1);
+    expect(s.pending[0]).toMatchObject({ target: 'h-p1', amount: 9 });
+    expect(applyIntent(s, 'p1', ans(20), 2).pending).toHaveLength(1);                                 // a second answer doesn't count
+  });
+
+  it('fills the fight\'s initiative from an initiative request, keeping the turn on whoever acts', () => {
+    let s = applyDm(setup(), { t: 'enc-start' });
+    const acting = s.encounter.list[s.encounter.turn].id;
+    s = applyDm(s, { t: 'request', label: 'Initiative', key: 'init', dc: 0, showDC: false, to: ['p1'], fightInit: true });
+    s = applyIntent(s, 'p1', { t: 'roll', roll: { hero: 'Maren Holt', label: 'Initiative', how: '', total: 18, die: 20, flair: '', reqId: s.request!.id } }, 1);
+    expect(s.encounter.list[0]).toMatchObject({ id: 'h-p1', init: 18 });
+    expect(s.encounter.list[s.encounter.turn].id).toBe(acting);
+  });
+});

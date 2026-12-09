@@ -18,7 +18,7 @@ export const DM: Step[] = [
   { el: '.dmbar .mini-acts', title: 'Move the party', text: 'Tap an act to move the lantern along the map and lift the mist on every screen. The DM guide turns to the same act.' },
   { el: '#cTv', title: 'Show things on the TV', text: 'Send read-aloud text to the TV, put a face, item, handout or the tower in the spotlight, and choose what players can see.' },
   { el: '#cReq', title: 'Ask for a roll', text: 'Pick a roll for this act or set your own and its DC. Each player gets a card with their bonus already added. Results show here with pass or fail.' },
-  { el: '#cFight', title: 'Run a fight', text: 'Add a fight sized for your party, add the heroes, then step through the turns. Players see the turn order on their phones and monsters\' health as words, never numbers. Show on the TV puts a monster\'s picture on the big screen.' },
+  { el: '#cFight', title: 'Run a fight', text: 'Add a fight sized for your party, add the heroes, then step through the turns. Players see the turn order on their phones and monsters\' health as words, never numbers. Monsters attack from here, players attack from their phones, and all damage waits for your Apply. Show on the TV puts a monster\'s picture on the big screen.' },
   { el: '#dm .guide .tabs', title: 'The DM\'s guide', text: 'The whole adventure act by act, with the secret behind it above. These tabs switch between acts, and Show on TV beside any read-aloud text puts it on the big screen.' },
   { el: '#cSess', title: 'Your game is saved', text: 'The game saves on this device as you play. Export a save to move it to another device, or restart the adventure.' },
   HELP
@@ -29,7 +29,7 @@ export const PLAYER: Step[] = [
   { el: '#table .tstat', title: 'Connected to the DM', text: 'Shows whether you\'re connected and who\'s at the table. The party\'s hit points and everyone\'s rolls appear in this section too.' },
   { el: '#heroes .heroGrid .hc', title: 'Choose your hero', text: 'Tap Claim this hero on the one you want to play. Nobody else can take it while it\'s yours.' },
   { el: '#classes .ctabs', title: 'Your character sheet', text: 'Your hero\'s tab in the class handbook is marked with a star. Change hit points and spell slots there; the DM and the TV see your hit points.' },
-  { el: '#dice .roller', title: 'Roll the dice', text: 'Choose what you\'re rolling for and the right bonus is added for you. Everyone sees the result on the TV.' },
+  { el: '#dice .roller', title: 'Roll the dice', text: 'Choose what you\'re rolling for and the right bonus is added for you. Everyone sees the result on the TV. In a fight, your attacks appear at the bottom on your turn.' },
   { title: 'When the DM asks for a roll', text: 'A card pops up at the bottom of your screen with your bonus worked out. Tap Roll and you\'re done.' },
   { el: '.ntab', title: 'Your notepad', text: 'Jot down names, clues and loot. Your notes stay on this phone.' },
   HELP

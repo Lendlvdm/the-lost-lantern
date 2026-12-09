@@ -11,6 +11,8 @@ import { wakeLock } from '../lib/wake';
 import { helpButton, firstVisit } from '../components/tour';
 import { PLAYER, SOLO } from './tours';
 import { img, heroToken } from '../components/art';
+import { heroAttacks, ABN as ABILITY } from '../world/attacks';
+import { rollDice, rollDamage, type Mode } from '../lib/dice';
 
 const STATUS: Record<ClientStatus, string> = {
   connecting: 'Joining the table…',
@@ -69,8 +71,60 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
   root.appendChild(dock);
   const reqEl = $('.preq', dock), narEl = $('.pnar', dock), fightEl = $('.pfight', dock);
 
+  /** Your attacks, worked out from your sheet, and the monsters you can see to aim them at. */
+  const myAttacks = (hero: string) => heroAttacks(hero, sheetOf(hero)?.s ?? null);
+  const attackPanel = (hero: string, list: NonNullable<typeof state>['encounter']['list']) => {
+    const atks = myAttacks(hero);
+    if (!atks.length) return `<div class="patk"><p class="hint">${esc(hero)} has no attack rolls. Use Roll the dice for spells and tricks, and the DM applies the result.</p></div>`;
+    if (atkSel >= atks.length) atkSel = 0;
+    const a = atks[atkSel];
+    const foes = list.filter(x => x.kind === 'monster' && x.status !== 'Down');
+    const res = lastAtk ? (() => {
+      const r = state?.rolls.find(x => x.id === lastAtk!.rid);
+      if (!r) return lastAtk!.text;
+      return `${esc(r.label)}: ${r.total}. ${r.ok ? `<b>${r.flair === 'Critical hit!' ? 'Critical hit!' : 'Hit!'}</b> ${r.flair === 'Critical hit!' ? lastAtk!.crit : lastAtk!.dmg} ${esc(lastAtk!.type || '')} damage when the DM applies it.` : '<b>Miss.</b>'}`;
+    })() : '';
+    return `<div class="patk">
+      <div class="row">${atks.map((x, i) => `<button data-asel="${i}" aria-pressed="${i === atkSel}">${esc(x.label)}</button>`).join('')}</div>
+      ${a.note ? `<p class="hint">${esc(a.note)}</p>` : ''}
+      ${a.extras?.length ? `<div class="row">${a.extras.map(x => `<button data-aext="${esc(x.name)}" aria-pressed="${atkExtras.has(x.name)}">+ ${esc(x.name)} ${x.dice ? esc(x.dice) : '+' + x.plus}</button>`).join('')}</div>` : ''}
+      ${a.save ? `<p class="hint">The target makes a DC ${a.dc} ${ABILITY[a.save.ab]} save${a.save.half ? ' (half damage if it saves)' : ''}. The DM rolls it.</p>` : `<div class="row amd">${([['n', 'Normal'], ['a', 'Advantage'], ['d', 'Disadvantage']] as [Mode, string][]).map(([m, l]) => `<button data-amode="${m}" aria-pressed="${atkMode === m}">${l}</button>`).join('')}</div>`}
+      <div class="row tg"><span>${a.save ? 'Cast at' : 'Roll to hit'}:</span>${foes.map(t => `<button class="go" data-atgt="${t.id}">${esc(t.name)}</button>`).join('') || '<em>No monsters to aim at.</em>'}</div>
+      ${res ? `<p class="res">${res}</p>` : ''}
+    </div>`;
+  };
+  fightEl.addEventListener('click', ev => {
+    const b = (ev.target as HTMLElement).closest<HTMLElement>('button'); if (!b || !client) return;
+    const hero = mine()?.hero || ''; if (!hero) return;
+    if (b.dataset.atkt !== undefined) { atkOpen = !atkOpen; drawFight(); return; }
+    if (b.dataset.asel) { atkSel = +b.dataset.asel; atkExtras.clear(); drawFight(); return; }
+    if (b.dataset.aext) { const n = b.dataset.aext; atkExtras.has(n) ? atkExtras.delete(n) : atkExtras.add(n); drawFight(); return; }
+    if (b.dataset.amode) { atkMode = b.dataset.amode as Mode; drawFight(); return; }
+    if (b.dataset.atgt) {
+      const a = myAttacks(hero)[atkSel]; if (!a) return;
+      const target = state?.encounter.list.find(x => x.id === b.dataset.atgt); if (!target) return;
+      const ex = (a.extras || []).filter(x => atkExtras.has(x.name));
+      const d = rollDamage([a.dice, ...ex.filter(x => x.dice).map(x => x.dice!)], a.dmgPlus + ex.reduce((t, x) => t + (x.plus || 0), 0));
+      const rid = 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      if (a.save) {
+        client.send({ t: 'attack', rid, name: a.name, target: target.id, total: 0, nat: 0, how: '', dmg: d.normal, crit: d.normal, type: a.type, save: { ab: a.save.ab, dc: a.dc, half: a.save.half } });
+        lastAtk = { rid, text: `${esc(a.name)} at ${esc(target.name)}: it makes a DC ${a.dc} ${ABILITY[a.save.ab]} save. ${d.normal} ${esc(a.type)} damage if it fails. The DM rolls the save.` };
+      } else {
+        const r = rollDice(20, atkMode, a.hit);
+        client.send({ t: 'attack', rid, name: a.name, target: target.id, total: r.total, nat: r.kept, how: r.how, dmg: d.normal, crit: d.crit, type: a.type });
+        lastAtk = { rid, text: `${esc(a.name)} at ${esc(target.name)}: ${r.total}…`, dmg: d.normal, crit: d.crit, type: a.type };
+        atkMode = 'n';
+      }
+      atkExtras.clear(); drawFight();
+    }
+  });
+
   /** The fight as the TV shows it: turn order, tokens, health words for monsters (never their numbers). */
   let fightTurn = '';
+  // The attack panel: open on your turn (or when you tap Attack), remembering your choices between redraws.
+  let atkOpen = false, atkSel = 0, atkMode: Mode = 'n', lastMine = false;
+  const atkExtras = new Set<string>();
+  let lastAtk: { rid: string; text: string; dmg?: number; crit?: number; type?: string } | null = null;
   const drawFight = () => {
     const e = state?.encounter;
     if (!e || !e.on || !e.list.length) { fightEl.hidden = true; fightTurn = ''; return; }
@@ -86,7 +140,9 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
     };
     fightEl.hidden = false;
     fightEl.classList.toggle('mine', myTurn);
-    fightEl.innerHTML = `<div class="k">${myTurn ? 'Your turn!' : `Fight · round ${e.round}${cur ? ` · ${esc(cur.name)}'s turn` : ''}`}</div><ol>${e.list.map((x, i) => `<li class="${i === e.turn ? 'now' : ''} k-${x.kind}${x.status === 'Down' ? ' out' : ''}${x.kind === 'hero' && x.name === myHero ? ' me' : ''}">${pic(x)}<span>${esc(x.name)}</span><em>${x.kind === 'hero' && x.max ? `${x.hp}/${x.max} HP` : esc(x.status)}</em></li>`).join('')}</ol>`;
+    if (myTurn !== lastMine) { atkOpen = myTurn; lastMine = myTurn; }
+    const meIn = !!myHero && e.list.some(x => x.kind === 'hero' && x.name === myHero && x.status !== 'Down');
+    fightEl.innerHTML = `<div class="fh"><div class="k">${myTurn ? 'Your turn!' : `Fight · round ${e.round}${cur ? ` · ${esc(cur.name)}'s turn` : ''}`}</div>${meIn ? `<button class="atkt" data-atkt aria-expanded="${atkOpen}">${atkOpen ? 'Close' : 'Attack'}</button>` : ''}</div><ol>${e.list.map((x, i) => `<li class="${i === e.turn ? 'now' : ''} k-${x.kind}${x.status === 'Down' ? ' out' : ''}${x.kind === 'hero' && x.name === myHero ? ' me' : ''}">${pic(x)}<span>${esc(x.name)}</span><em>${x.kind === 'hero' && x.max ? `${x.hp}/${x.max} HP` : esc(x.status)}</em></li>`).join('')}</ol>${meIn && atkOpen ? attackPanel(myHero, e.list) : ''}`;
     // Keep whoever's turn it is in view in the strip.
     const key = `${e.round}:${e.turn}`;
     if (key !== fightTurn) {

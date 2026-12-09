@@ -393,3 +393,33 @@ html.grain::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:
 .pfight li.now span,.pfight li.now.k-monster span{color:#1b1607}.pfight li.now em{color:#4a3a10}
 .pfight li.out{opacity:.45}.pfight li.out span{text-decoration:line-through}
 @media (prefers-reduced-motion:reduce){.pfight ol{scroll-behavior:auto}}
+
+/* ---------- Fight dice: attack buttons and the DM's damage queue; the phone's attack panel ---------- */
+ol.enc li .atkrow{grid-column:1/-1;order:9;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+ol.enc li .atkrow>button,.pick button{min-height:36px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:#13261f;color:var(--ink);font:700 14px "Alegreya Sans",sans-serif;cursor:pointer}
+ol.enc li .atkrow>button small,.pick button small{font-weight:400;color:var(--dim);margin-left:4px}
+ol.enc li .atkrow>button[aria-pressed="true"]{border-color:var(--ember);background:#3a1f10}
+.pick{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px;border:1px dashed #7a4a22;border-radius:10px;background:#1a120c}
+.pick>span:first-child{color:var(--dim);font-size:14px;margin-right:2px}
+.pick button.pri{background:var(--ember);border-color:var(--ember);color:#1b1607}.pick button.pri small{color:#3a1f10}
+.pick .amd{display:flex;gap:4px;margin-left:auto}.pick .amd button[aria-pressed="true"]{border-color:var(--gold);color:var(--gold);background:#1d2a14}
+.pick label.chk{white-space:nowrap;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 8px;border:1px solid var(--line);border-radius:8px}
+.pick .hint{flex-basis:100%;margin:0}
+.pend{border:2px solid var(--ember);border-radius:12px;background:#22170f;padding:10px 12px;margin:10px 0}
+.pend h4{margin:0 0 6px;color:var(--ember)}
+.pend ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.pend li{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pend li span{flex:1 1 260px}
+.pend input{width:64px;text-align:center;font:700 16px "Alegreya Sans",sans-serif;padding:4px;border-radius:8px;border:1px solid var(--line);background:#0b1a16;color:var(--ink)}
+.pend button{min-height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:#13261f;color:var(--ink);font:700 14px "Alegreya Sans",sans-serif;cursor:pointer}
+.pend button.pri{background:var(--gold);border-color:var(--gold);color:#1b1607}
+.pfight .fh{display:flex;align-items:center;gap:8px;margin-bottom:6px}.pfight .fh .k{margin:0 4px;flex:1}
+.pfight .atkt{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--ember);background:#3a1f10;color:#ffcfb0;font:700 14px "Alegreya Sans",sans-serif}
+.patk{margin-top:8px;padding-top:8px;border-top:1px solid #4a3220;display:grid;gap:7px}
+.patk .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.patk .row>span{color:var(--dim);font-size:14px}
+.patk button{min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#13261f;color:var(--ink);font:700 14px "Alegreya Sans",sans-serif}
+.patk button[aria-pressed="true"]{border-color:var(--gold);color:var(--gold);background:#1d2a14}
+.patk button.go{background:var(--ember);border-color:var(--ember);color:#1b1607}
+.patk .hint{margin:0;font-size:13px}
+.patk .res{margin:0;font-size:15px}.patk .res b{color:var(--gold)}

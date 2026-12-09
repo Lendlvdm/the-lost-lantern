@@ -165,6 +165,47 @@ try {
   ok('phones show the turn order with tokens and health words, never monster HP');
   await shot(sam, 'player-fight');
 
+  // Roll initiative: both phones get the card; their rolls set the heroes' places in the order
+  await dm.click('#encInitRoll');
+  for (const p of [sam, alex]) { await p.waitForSelector('.preq:not([hidden]) [data-roll]'); await p.click('.preq [data-roll]'); }
+  await dm.waitForFunction(() => [...document.querySelectorAll('ol.enc li.k-hero input[data-init]')].every(i => +i.value > 0));
+  ok('Roll initiative asks the heroes\' phones and fills their places in the fight');
+
+  // Fix the dice on a natural 20 (crypto is where the app gets its randomness)
+  const force = (p, n) => p.evaluate(n => {
+    if (!window.__orig) { window.__orig = crypto.getRandomValues.bind(crypto); crypto.getRandomValues = a => (window.__force != null && a instanceof Uint32Array && a.length === 1 ? (a[0] = window.__force, a) : window.__orig(a)); }
+    window.__force = n;
+  }, n);
+  // A player attacks from the phone: a natural 20 is a critical hit; the damage waits for the DM
+  await force(sam, 19);
+  if (!(await sam.$('.patk [data-atgt]'))) await sam.click('.pfight [data-atkt]');
+  await sam.click('.patk [data-atgt]');
+  await force(sam, null);
+  await tv.waitForFunction(() => /Longsword → Wolf 1/.test(document.querySelector('.tvroll')?.textContent || '') && /Hit!/.test(document.querySelector('.tvroll')?.textContent || ''));
+  await sam.waitForFunction(() => /Critical hit!/.test(document.querySelector('.patk .res')?.textContent || ''));
+  await dm.waitForSelector('#encPending li [data-papply]');
+  const owed = await dm.$eval('#encPending li [data-pamt]', i => +i.value);
+  if (owed !== 11) throw new Error('critical longsword should do 4+4+3 = 11, queued ' + owed);
+  if (!/^11\/11$/.test((await dm.textContent('ol.enc li.k-monster .hp')).trim())) throw new Error('damage applied before the DM said so');
+  await dm.click('#encPending [data-papply]');
+  await tv.waitForFunction(() => /Down/.test(document.querySelector('.tvenc')?.textContent || ''));
+  ok('a player\'s attack is judged against the wolf\'s armour; the DM applies the damage');
+
+  // A monster attacks from the DM's screen; the damage reaches the player's own sheet once applied
+  const hpOf = async () => +((await sam.textContent('.you .youc span')).match(/(\d+) \/ \d+ HP/) || [])[1];
+  const before = await hpOf();
+  await force(dm, 19);
+  await dm.click('ol.enc li.k-monster:not(.out) [data-atk="0"]');
+  await dm.click('ol.enc .pick [data-tgt^="h-"]');
+  await force(dm, null);
+  await dm.waitForSelector('#encPending li [data-papply]');
+  const target = await dm.textContent('#encPending li b');
+  await dm.click('#encPending [data-papply]');
+  if (target === 'Maren Holt') {
+    await sam.waitForFunction(b => { const m = (document.querySelector('.you .youc span')?.textContent || '').match(/(\d+) \/ \d+ HP/); return m && +m[1] < b; }, before);
+  }
+  ok(`a wolf bites ${target}; the DM applies it and the hero\'s HP drops`);
+
   // The DM puts the wolf's portrait on the TV; only the TV fetches it
   await dm.click('#encShow [data-monshow="wolf"]');
   await tv.waitForFunction(() => { const i = document.querySelector('.tvspot:not([hidden]) .spotcard.monster img'); return !!i && /dm\.monster\.wolf\.portrait/.test(i.src) && i.naturalWidth > 0; });

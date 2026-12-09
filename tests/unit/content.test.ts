@@ -58,3 +58,22 @@ describe('art packs', () => {
     expect(lostLantern.mapSvg).not.toMatch(/\shref="[^"]*map\.tower/);
   });
 });
+
+describe('hero attacks', () => {
+  it('work out the same to-hit as each hero card, from the default sheet', async () => {
+    const { heroAttacks, ATTACKS } = await import('../../src/world/attacks');
+    for (const h of HEROES) {
+      const atks = heroAttacks(h.n, defSheet(classOf(h)));
+      expect(atks.length, h.n).toBe((ATTACKS[h.n] || []).length);
+      for (const line of h.m as string[]) {
+        const m = line.match(/^([^:]+): \+(\d+) to hit/);
+        if (!m) continue;
+        const names = m[1].split(' or ').map(s => s.trim().toLowerCase());
+        const a = atks.find(x => names.includes(x.name.toLowerCase()));
+        expect(a, `${h.n}: ${m[1]}`).toBeTruthy();
+        expect(a!.hit, `${h.n}: ${m[1]}`).toBe(+m[2]);
+      }
+      for (const a of atks.filter(x => x.save)) expect(a.dc, `${h.n}: ${a.name}`).toBe(13);
+    }
+  });
+});

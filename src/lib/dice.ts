@@ -23,3 +23,18 @@ export function rollExpr(expr: string) {
   if (!m) return null;
   return rollDice(+m[2], 'n', m[3] ? +m[3] : 0, m[1] ? +m[1] : 1);
 }
+
+/**
+ * Damage for an attack: the dice (plus any extra dice), plus a flat bonus. Also rolls the extra dice a
+ * critical hit adds (every die again), so the caller has both totals and picks one once the hit is known.
+ */
+export function rollDamage(dice: string[], plus: number) {
+  const parse = (x: string) => { const m = x.replace(/\s+/g, '').match(/^(\d*)d(\d+)$/i); return m ? { n: m[1] ? +m[1] : 1, die: +m[2] } : null; };
+  const sets = dice.map(parse).filter(Boolean) as { n: number; die: number }[];
+  const rollSet = () => sets.map(s => Array.from({ length: s.n }, () => d(s.die)));
+  const a = rollSet(), b = rollSet();
+  const sum = (r: number[][]) => r.flat().reduce((t, x) => t + x, 0);
+  const normal = Math.max(0, sum(a) + plus), crit = Math.max(0, sum(a) + sum(b) + plus);
+  const expr = sets.map(s => `${s.n}d${s.die}`).join(' + ') + (plus ? (plus > 0 ? ` + ${plus}` : ` − ${-plus}`) : '');
+  return { normal, crit, expr, how: `${expr}: rolled ${a.flat().join(', ')}${plus ? (plus > 0 ? `, plus ${plus}` : `, minus ${-plus}`) : ''}` };
+}

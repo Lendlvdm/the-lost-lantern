@@ -60,7 +60,7 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
     el.className = 'tvroll' + nat;
     el.style.setProperty('--c', h?.col || '#3a4a44');
     const d20 = r.die === 20 && c.art['ui.d20'];
-    el.innerHTML = `<div class="who">${h ? heroBadge(c, h.n, IC[h.i]) : ''}<span>${esc(r.hero || r.who)}</span></div>${r.label ? `<div class="lbl2">${esc(r.label)}</div>` : ''}${d20 ? `<div class="d20 pop">${img({ a: d20, alt: '' })}<div class="big">${r.total}</div></div>` : `<div class="big pop">${r.total}</div>`}<div class="how">${esc(r.how)}</div>${r.flair ? `<div class="flair">${esc(r.flair)}</div>` : ''}${r.ok === true ? '<div class="pass">Success</div>' : r.ok === false ? '<div class="fail">Failure</div>' : ''}`;
+    el.innerHTML = `<div class="who">${h ? heroBadge(c, h.n, IC[h.i]) : ''}<span>${esc(r.hero || r.who)}</span></div>${r.label ? `<div class="lbl2">${esc(r.label)}</div>` : ''}${d20 ? `<div class="d20 pop">${img({ a: d20, alt: '' })}<div class="big">${r.total}</div></div>` : `<div class="big pop">${r.total}</div>`}<div class="how">${esc(r.how)}</div>${r.flair ? `<div class="flair">${esc(r.flair)}</div>` : ''}${r.ok === true ? `<div class="pass">${r.kind === 'attack' ? 'Hit!' : r.kind === 'save' ? 'Saved' : 'Success'}</div>` : r.ok === false ? `<div class="fail">${r.kind === 'attack' ? 'Miss' : r.kind === 'save' ? 'Failed' : 'Failure'}</div>` : ''}`;
     el.hidden = false;
     clearTimeout(rollT); rollT = setTimeout(() => { el.hidden = true; }, 5000);
   };

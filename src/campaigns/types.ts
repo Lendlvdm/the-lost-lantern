@@ -4,7 +4,14 @@ export interface Face { id: string; at: number; name: string; text: string; svg:
 export interface Item { id: string; kind: string; name: string; text: string; note?: string }
 export interface Handout { id: string; name: string; act: number; text: string }
 export interface Ending { id: string; name: string; text: string }
-export interface MonsterDef { name: string; ac: number; hp: number; init: number; block: string; scale?: Record<number, number> }
+/** A monster's attack: to hit and damage dice (e.g. "2d4+2"), or a save its targets make. */
+export interface MonsterAttack { name: string; hit?: number; dice: string; type: string; save?: { ab: number; dc: number; half: boolean }; note?: string }
+export interface MonsterDef {
+  name: string; ac: number; hp: number; init: number; block: string; scale?: Record<number, number>;
+  /** Ability scores (STR … CHA), for its saving throws. */
+  ab?: number[];
+  attacks?: MonsterAttack[];
+}
 export interface EncounterPreset { act: number; name: string; make: (players: number) => { key: string; count: number }[] }
 export interface RollPreset { act: number; label: string; key: string; dc: number }
 export interface DmGuide { secretHtml: string; panels: string[]; monsters: Record<string, MonsterDef>; encounters: EncounterPreset[]; rolls: RollPreset[]; /** DM-only art (monsters), by slot. */ art: ArtSet }
