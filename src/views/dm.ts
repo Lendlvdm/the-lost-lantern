@@ -2,9 +2,9 @@
 import { HEROES, SKILLS, ABN } from '../world/rules.js';
 import type { Campaign, DmGuide } from '../campaigns/types';
 import { Host } from '../sync/host';
-import { publicView, newId, healthWord, type Combatant, type GameState } from '../sync/state';
+import { publicView, newId, healthWord, spentNow, type Combatant, type GameState } from '../sync/state';
 import { $, $$, esc, num, armed, editing } from '../lib/dom';
-import { fmtCode } from '../lib/store';
+import { fmtCode, store } from '../lib/store';
 import { qrSvg, joinUrl } from '../lib/qr';
 import { buildBook, isRevealed } from './book';
 import { setSheetCampaign } from '../components/handbook';
@@ -101,7 +101,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
         <div class="crow wrapr"><button id="encHeroes">Add the heroes</button><button id="encInitRoll" title="Ask every hero in the fight to roll initiative on their phone">Roll initiative</button><input id="encName" placeholder="Monster name" style="width:150px"><input id="encHp" type="number" inputmode="numeric" placeholder="HP" style="width:70px"><input id="encAc" type="number" inputmode="numeric" placeholder="AC" style="width:70px"><input id="encInit" type="number" inputmode="numeric" placeholder="Init +" style="width:80px"><button id="encAdd">Add</button></div>
         <div id="encList"></div>
         <div class="chips" id="encShow"></div>
-        <div class="crow"><button class="pri" id="encStart">Start the fight</button><button id="encPrev">◀ Back</button><button class="pri" id="encNext">Next turn ▶</button><button id="encEnd">End the fight</button></div>
+        <div class="crow"><button class="pri" id="encStart">Start the fight</button><button id="encPrev">◀ Back</button><button class="pri" id="encNext">Next turn ▶</button><button id="encEnd">End the fight</button><button id="encExtra" title="Action Surge, Flurry of Blows, a reaction: one more action this turn">Give an extra action</button><label class="chk"><input type="checkbox" id="encTv"> TV follows the turn</label></div>
         <div id="encBlocks"></div>
       </div>
       <div class="cbox" id="cChal"><h3>Talk to Morwen</h3>
@@ -214,13 +214,16 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
   const atkRow = (x: Combatant) => {
     const md = monsterOf(x);
     if (x.kind === 'hero' || !md?.attacks?.length || x.hp <= 0) return '';
-    const list = md.attacks.map((a, j) => ({ a, j })).filter(({ a }) => !(x.kind === 'ally' && a.save));   // allies only make attack rolls
+    const list = md.attacks.map((a, j) => ({ a, j })).filter(({ a }) => x.kind === 'ally' ? !a.save : !a.heal);   // allies attack and heal; monsters attack
     const btns = list.map(({ a, j }) => `<button data-atk="${j}" aria-pressed="${pick?.cid === x.id && pick.ai === j}"${a.note ? ` title="${esc(a.note)}"` : ''}>${esc(a.name)} <small>${a.save ? `DC ${a.save.dc} ${ABN[a.save.ab].slice(0, 3)}` : `+${a.hit ?? 0}`} · ${esc(a.dice)}</small></button>`).join('');
     let pk = '';
     if (pick?.cid === x.id && md.attacks[pick.ai]) {
       const a = md.attacks[pick.ai];
       const foes = S.encounter.list.filter(t => t.id !== x.id && t.hp > 0 && (x.kind === 'ally' ? t.kind === 'monster' : t.kind !== 'monster'));
-      if (a.save) {
+      if (a.heal) {
+        const heroes = S.encounter.list.filter(t => t.kind === 'hero');
+        pk = `<div class="pick"><span>Heal:</span>${heroes.map(t => `<button class="pri" data-healt="${t.id}">${esc(t.name)} <small>${t.hp}/${t.max}</small></button>`).join('') || '<em>No heroes in the fight.</em>'}${a.note ? `<p class="hint">${esc(a.note)}</p>` : ''}</div>`;
+      } else if (a.save) {
         const heroes = foes.filter(t => t.kind === 'hero' && t.ref && S.members[t.ref]);
         pk = `<div class="pick"><span>Who's caught in it?</span>${heroes.map(t => `<label class="chk"><input type="checkbox" data-savet="${t.ref}" checked> ${esc(t.name)}</label>`).join('') || '<em>No heroes in the fight.</em>'}${heroes.length ? '<button class="pri" data-savego>Send the save to their phones</button>' : ''}${a.note ? `<p class="hint">${esc(a.note)}</p>` : ''}</div>`;
       } else {
@@ -230,6 +233,8 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     return `<div class="atkrow">${btns}${pk}</div>`;
   };
   const saveMod = (target: string, ab: number) => { const c = S.encounter.list.find(x => x.id === target); const md = c && monsterOf(c); return md?.ab ? Math.floor((md.ab[ab] - 10) / 2) : 0; };
+  /** "Action used · bonus action free" for whoever's turn it is. */
+  const turnUse = () => { const sp = spentNow(S); return ` · action ${sp.actions >= 1 + sp.extra ? 'used' : 'free'}${sp.extra ? ` (+${sp.extra} given)` : ''} · bonus action ${sp.bonus ? 'used' : 'free'}`; };
   const drawPending = () => {
     const el = $('#encPending', con);
     if (editing(el)) return;                                    // don't wipe a number the DM is typing
@@ -237,7 +242,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     const dmg = P.filter(p => !p.save);
     el.innerHTML = P.length ? `<div class="pend"><h4>Waiting for you</h4><ul>${P.map(p => p.save
       ? `<li data-pid="${p.id}"><span><b>${esc(p.targetName)}</b> makes a DC ${p.save.dc} ${ABN[p.save.ab]} save against ${esc(p.label)}: ${p.amount} damage if it fails${p.save.half ? ', half if it saves' : ''}.</span><button class="pri" data-psave>Roll the save</button><button data-pskip>Skip</button></li>`
-      : `<li data-pid="${p.id}"><span><b>${esc(p.targetName)}</b> takes <input type="number" inputmode="numeric" min="0" data-pamt value="${p.amount}" aria-label="Damage to ${esc(p.targetName)}"> from ${esc(p.label)}</span><button class="pri" data-papply>Apply</button><button data-pskip>Skip</button></li>`).join('')}</ul>${dmg.length > 1 ? '<button data-papplyall>Apply all</button>' : ''}</div>` : '';
+      : `<li data-pid="${p.id}"${p.heal ? ' class="healp"' : ''}><span><b>${esc(p.targetName)}</b> ${p.heal ? 'heals' : 'takes'} <input type="number" inputmode="numeric" min="0" data-pamt value="${p.amount}" aria-label="Damage to ${esc(p.targetName)}"> from ${esc(p.label)}</span><button class="pri" data-papply>Apply</button><button data-pskip>Skip</button></li>`).join('')}</ul>${dmg.length > 1 ? '<button data-papplyall>Apply all</button>' : ''}</div>` : '';
   };
   const encPic = (x: Combatant) => {
     const t = x.kind === 'hero' ? heroToken(c, x.name) : null;
@@ -284,6 +289,11 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
       host.dm({ t: 'attack', attacker: id, target: b.dataset.tgt, name: a.name, total: r.total, nat: r.kept, how: r.how, dmg: d.normal, crit: d.crit, type: a.type });
       pickMode = 'n'; return;
     }
+    if (b.dataset.healt && x && a?.heal) {
+      const { dice, plus } = splitDice(a.dice), d = rollDamage([dice], plus);
+      host.dm({ t: 'dm-heal', healer: id, target: b.dataset.healt, name: a.name, amount: d.normal, how: d.how });
+      pick = null; drawConsole(); return;
+    }
     if (b.dataset.savego !== undefined && x && a?.save) {
       const to = $$<HTMLInputElement>('[data-savet]', encList).filter(i => i.checked).map(i => i.dataset.savet!);
       if (!to.length) return;
@@ -306,6 +316,10 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     host.dm({ t: 'request', label: 'Initiative', key: 'init', dc: 0, showDC: false, to, fightInit: true });
     flash(e.currentTarget as HTMLElement, 'Asked');
   });
+  $('#encExtra', con).addEventListener('click', e => { if (!S.encounter.on) return; host.dm({ t: 'enc-extra' }); flash(e.currentTarget as HTMLElement, 'Given'); });
+  const tvFollow = $<HTMLInputElement>('#encTv', con);
+  tvFollow.checked = store.get('tvFollow', true);
+  tvFollow.addEventListener('change', () => { store.set('tvFollow', tvFollow.checked); lastTurn = null; draw(); });
   const pendEl = $('#encPending', con);
   pendEl.addEventListener('click', e => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (!b) return;
@@ -392,7 +406,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     const e = S.encounter;
     $('#encList', con).innerHTML = e.list.length ? `<p class="hint">${e.on ? `Round ${e.round}. ` : 'Not started. '}Highest initiative goes first. Players and the TV see monsters as Unhurt, Hurt, Bloodied or Down, never their numbers.</p><ol class="enc">${e.list.map((x, i) => `<li data-cid="${x.id}" class="${e.on && i === e.turn ? 'now' : ''} k-${x.kind}${x.hp <= 0 ? ' out' : ''}${x.hidden ? ' hid' : ''}">
         <input data-init="1" type="number" inputmode="numeric" value="${x.init}" aria-label="Initiative">
-        ${atkRow(x)}<span class="nm">${encPic(x)}${esc(x.name)}<small>AC ${x.ac}${x.kind !== 'hero' ? ' · ' + healthWord(x.hp, x.max) : ''}</small></span>
+        ${atkRow(x)}<span class="nm">${encPic(x)}${esc(x.name)}<small>AC ${x.ac}${x.kind !== 'hero' ? ' · ' + healthWord(x.hp, x.max) : ''}${e.on && i === e.turn ? turnUse() : ''}</small></span>
         <span class="hp"><b>${x.hp}</b>/${x.max}</span>
         <span class="ctl"><button data-d="-1" class="dmg">−</button><input class="amt" type="number" inputmode="numeric" value="${x.kind === 'hero' ? 5 : 5}" aria-label="Amount"><button data-d="1" class="heal">+</button>${x.kind !== 'hero' ? `<button data-hide="${x.hidden ? 0 : 1}" title="Hide from players">${x.hidden ? 'Reveal' : 'Hide'}</button>` : ''}<button data-rm>✕</button></span></li>`).join('')}</ol>` : '<p class="hint">Add a fight from the buttons above (sized for your party) or add monsters by hand, then add the heroes. Heroes\' initiative is taken from their latest Initiative roll.</p>';
     ($('#encStart', con) as HTMLButtonElement).hidden = e.on || !e.list.length;
@@ -411,8 +425,25 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
   };
   con.addEventListener('click', e => { const t = (e.target as HTMLElement).closest<HTMLElement>('[data-end=""]'); if (t) host.dm({ t: 'ending', id: null }); });
 
+  /** When the fight's turn moves, show that fighter on the TV (a hero's portrait, or a visible monster's picture). */
+  let lastTurn: string | null = null;
+  const followTurn = () => {
+    const e = S.encounter, cur = e.on ? e.list[e.turn] : undefined;
+    const key = cur ? `${e.round}:${e.turn}:${cur.id}` : '';
+    if (key === lastTurn) return;
+    const first = lastTurn === null; lastTurn = key;
+    if (first || !store.get('tvFollow', true)) return;          // a reload doesn't override what the DM put up
+    const turnPic = S.spotlight?.kind === 'hero' || S.spotlight?.kind === 'monster';
+    if (!cur) { if (turnPic) setTimeout(() => host.dm({ t: 'spotlight', s: null })); return; }
+    if (cur.hidden) return;                                    // a hidden monster stays a secret
+    const key2 = cur.ref?.startsWith('mon:') ? cur.ref.slice(4) : '';
+    const s = cur.kind === 'hero' ? { kind: 'hero' as const, id: cur.name }
+      : { kind: 'monster' as const, id: key2 || cur.id, name: cur.name, src: key2 ? portraitOf(key2)?.src : undefined };
+    setTimeout(() => host.dm({ t: 'spotlight', s }));
+  };
   const draw = () => {
     S = host.state;
+    followTurn();
     if (S.act !== guideAct) { guideAct = S.act; showGuideTab(Math.min(4, S.act - 1)); }
     book.update({ ...publicView(S), rolls: S.rolls });
     drawConsole();

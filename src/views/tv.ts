@@ -11,7 +11,7 @@ import { isRevealed, LANTERN } from './book';
 import { wakeLock } from '../lib/wake';
 import { helpButton, firstVisit } from '../components/tour';
 import { TV as TOUR } from './tours';
-import { sceneHtml, decorateSceneIn, applyArtVars, facePortrait, faceAvatar, itemPicture, handoutPage, towerInner, setTowerOpen, heroBadge, heroToken, img } from '../components/art';
+import { sceneHtml, decorateSceneIn, applyArtVars, facePortrait, faceAvatar, itemPicture, handoutPage, towerInner, setTowerOpen, heroBadge, heroToken, heroPortrait, img } from '../components/art';
 
 export function tvView(root: HTMLElement, c: Campaign, room: string) {
   document.body.classList.add('tvmode');
@@ -60,7 +60,7 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
     el.className = 'tvroll' + nat;
     el.style.setProperty('--c', h?.col || '#3a4a44');
     const d20 = r.die === 20 && c.art['ui.d20'];
-    el.innerHTML = `<div class="who">${h ? heroBadge(c, h.n, IC[h.i]) : ''}<span>${esc(r.hero || r.who)}</span></div>${r.label ? `<div class="lbl2">${esc(r.label)}</div>` : ''}${d20 ? `<div class="d20 pop">${img({ a: d20, alt: '' })}<div class="big">${r.total}</div></div>` : `<div class="big pop">${r.total}</div>`}<div class="how">${esc(r.how)}</div>${r.flair ? `<div class="flair">${esc(r.flair)}</div>` : ''}${r.ok === true ? `<div class="pass">${r.kind === 'attack' ? 'Hit!' : r.kind === 'save' ? 'Saved' : 'Success'}</div>` : r.ok === false ? `<div class="fail">${r.kind === 'attack' ? 'Miss' : r.kind === 'save' ? 'Failed' : 'Failure'}</div>` : ''}`;
+    el.innerHTML = `<div class="who">${h ? heroBadge(c, h.n, IC[h.i]) : ''}<span>${esc(r.hero || r.who)}</span></div>${r.label ? `<div class="lbl2">${esc(r.label)}</div>` : ''}${d20 ? `<div class="d20 pop">${img({ a: d20, alt: '' })}<div class="big">${r.total}</div></div>` : `<div class="big pop">${r.total}</div>`}<div class="how">${esc(r.how)}</div>${r.flair ? `<div class="flair">${esc(r.flair)}</div>` : ''}${r.kind === 'heal' ? '<div class="pass">Healing</div>' : ''}${r.ok === true ? `<div class="pass">${r.kind === 'attack' ? 'Hit!' : r.kind === 'save' ? 'Saved' : 'Success'}</div>` : r.ok === false ? `<div class="fail">${r.kind === 'attack' ? 'Miss' : r.kind === 'save' ? 'Failed' : 'Failure'}</div>` : ''}`;
     el.hidden = false;
     clearTimeout(rollT); rollT = setTimeout(() => { el.hidden = true; }, 5000);
   };
@@ -72,6 +72,11 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
       if (e) return `<div class="spotcard ending"><div class="k">The end</div><h2>${esc(e.name)}</h2><p>${esc(e.text)}</p><p class="rw"><b>Rewards:</b> ${esc(c.rewards)}</p></div>`;
     }
     if (!sp || sp.kind === 'map') return '';
+    if (sp.kind === 'hero') {
+      const h: any = heroByName(sp.id), m = Object.values(s.members).find(x => x.hero === sp.id), p = heroPortrait(c, sp.id);
+      const pct = m ? Math.max(0, Math.min(100, m.hp / Math.max(1, m.max) * 100)) : 0;
+      return `<div class="spotcard herocard" style="--c:${h?.col || '#3a4a44'}">${p ? img({ a: p, cls: 'hp1' }) : `<svg viewBox="0 0 24 24" aria-hidden="true">${h ? IC[h.i] : ''}</svg>`}<div><div class="k">${m?.name ? esc(m.name) + '\'s turn' : 'Their turn'}</div><h2>${esc(sp.id)}</h2>${h ? `<p>${esc(h.c)}</p>` : ''}${m ? `<div class="hpline"><div class="hpbar"><i style="width:${pct}%"></i></div><b>${m.hp}<small>/${m.max} HP</small></b></div>` : ''}</div></div>`;
+    }
     if (sp.kind === 'monster') return sp.src ? `<div class="spotcard monster"><img src="${esc(sp.src)}" alt="${esc(sp.name || '')}" width="1600" height="900" decoding="async"><h2>${esc(sp.name || '')}</h2></div>` : `<div class="spotcard monster"><h2>${esc(sp.name || '')}</h2></div>`;
     if (sp.kind === 'face') { const f = c.faces.find(x => x.id === sp.id); if (f) return `<div class="spotcard face">${facePortrait(c, f)}<div><h2>${esc(f.name)}</h2><p>${esc(f.text)}</p></div></div>`; }
     if (sp.kind === 'item') {
@@ -120,6 +125,7 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
     return x.art ? `<img class="ftok" src="${esc(x.art)}" alt="" width="256" height="256" decoding="async">` : '';
   };
 
+  let lastSpot = '';
   const draw = (s: PublicState) => {
     state = s;
     tvWait.hidden = true;
@@ -134,8 +140,8 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
     const bd = s.ending ? c.art['ending.' + s.ending] : c.art[`act.${s.act}.backdrop`];
     sp.classList.toggle('hasbd', !!bd); sp.classList.toggle('endbd', !!(s.ending && bd));
     if (bd) sp.style.setProperty('--bd', `url("${bd.src}")`); else sp.style.removeProperty('--bd');
-    if (html && sp.dataset.k !== html.length + (s.spotlight?.id || '') + (s.ending || '')) {
-      sp.innerHTML = html; sp.dataset.k = html.length + (s.spotlight?.id || '') + (s.ending || '');
+    if (html && html !== lastSpot) {
+      sp.innerHTML = html; lastSpot = html;
       setTowerOpen(sp, isRevealed(c, s, 'tower'));
     }
     drawKnown(s);

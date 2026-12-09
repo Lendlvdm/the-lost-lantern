@@ -5,7 +5,7 @@ export interface Item { id: string; kind: string; name: string; text: string; no
 export interface Handout { id: string; name: string; act: number; text: string }
 export interface Ending { id: string; name: string; text: string }
 /** A monster's attack: to hit and damage dice (e.g. "2d4+2"), or a save its targets make. */
-export interface MonsterAttack { name: string; hit?: number; dice: string; type: string; save?: { ab: number; dc: number; half: boolean }; note?: string }
+export interface MonsterAttack { name: string; hit?: number; dice: string; type: string; save?: { ab: number; dc: number; half: boolean }; note?: string; /** Healing a hero (allies only). */ heal?: boolean }
 export interface MonsterDef {
   name: string; ac: number; hp: number; init: number; block: string; scale?: Record<number, number>;
   /** Ability scores (STR … CHA), for its saving throws. */

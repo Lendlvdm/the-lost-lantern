@@ -152,9 +152,10 @@ try {
   if (wolves !== 2) throw new Error('expected 2 wolves for 2 players, got ' + wolves);
   ok('fight with 2 wolves (sized for 2 players) shows on TV without monster HP');
   await tv.waitForFunction(() => [...document.querySelectorAll('.tvenc img.ftok')].some(i => /dm\.monster\.wolf\.token/.test(i.src) && i.naturalWidth > 0));
-  if ((dmArt.tv || []).some(f => !/wolf\.token/.test(f))) throw new Error('the TV fetched other DM art: ' + dmArt.tv);
+  // The TV follows the turn, so it may show a wolf's picture as well as its token, but nothing else of the DM's art.
+  if ((dmArt.tv || []).some(f => !/wolf\.(token|portrait)/.test(f))) throw new Error('the TV fetched other DM art: ' + dmArt.tv);
   if ([...(dmArt.Sam || []), ...(dmArt.Alex || [])].some(f => !/wolf\.token/.test(f))) throw new Error('a phone fetched other DM art: ' + JSON.stringify(dmArt));
-  ok('the TV shows the wolves\' token once they are in the fight, and nothing else of the DM\'s art');
+  ok('the TV shows the wolves\' token (and picture, on their turn) once they are in the fight, and nothing else of the DM\'s art');
 
   // Phones show the turn order, with health words for monsters and no monster numbers
   await sam.waitForSelector('.pfight:not([hidden]) li.now');
@@ -176,6 +177,11 @@ try {
     if (!window.__orig) { window.__orig = crypto.getRandomValues.bind(crypto); crypto.getRandomValues = a => (window.__force != null && a instanceof Uint32Array && a.length === 1 ? (a[0] = window.__force, a) : window.__orig(a)); }
     window.__force = n;
   }, n);
+  // Move the turn to Maren: the TV follows the turn and shows her
+  for (let i = 0; i < 6 && !/Maren Holt/.test(await dm.textContent('ol.enc li.now .nm')); i++) await dm.click('#encNext');
+  await tv.waitForFunction(() => document.querySelector('.tvspot:not([hidden]) .spotcard.herocard h2')?.textContent === 'Maren Holt');
+  await sam.waitForSelector('.pfight.mine');
+  ok('on Maren\'s turn the TV shows her, and her phone says Your turn!');
   // A player attacks from the phone: a natural 20 is a critical hit; the damage waits for the DM
   await force(sam, 19);
   if (!(await sam.$('.patk [data-atgt]'))) await sam.click('.pfight [data-atkt]');
@@ -190,6 +196,13 @@ try {
   await dm.click('#encPending [data-papply]');
   await tv.waitForFunction(() => /Down/.test(document.querySelector('.tvenc')?.textContent || ''));
   ok('a player\'s attack is judged against the wolf\'s armour; the DM applies the damage');
+  // One action a turn: the Longsword is spent until her next turn
+  await sam.waitForFunction(() => document.querySelector('.patk [data-asel="0"]')?.disabled && !document.querySelector('.patk [data-atgt]'));
+  const rolled = await dm.$$eval('#encPending li', l => l.length);
+  await sam.evaluate(() => document.querySelector('.patk [data-asel="0"]')?.click());
+  await sam.waitForTimeout(400);
+  if (await dm.$$eval('#encPending li', l => l.length) !== rolled) throw new Error('a second attack in one turn got through');
+  ok('a player gets one attack with their action each turn');
 
   // A monster attacks from the DM's screen; the damage reaches the player's own sheet once applied
   const hpOf = async () => +((await sam.textContent('.you .youc span')).match(/(\d+) \/ \d+ HP/) || [])[1];
@@ -205,6 +218,15 @@ try {
     await sam.waitForFunction(b => { const m = (document.querySelector('.you .youc span')?.textContent || '').match(/(\d+) \/ \d+ HP/); return m && +m[1] < b; }, before);
   }
   ok(`a wolf bites ${target}; the DM applies it and the hero\'s HP drops`);
+
+  // Healing with her bonus action: Second Wind on herself, applied by the DM
+  const hurt = await hpOf();
+  await sam.click('.patk [data-asel="1"]');
+  await sam.click('.patk [data-ahealt]');
+  await dm.waitForSelector('#encPending li.healp [data-papply]');
+  await dm.click('#encPending li.healp [data-papply]');
+  await sam.waitForFunction(b => { const m = (document.querySelector('.you .youc span')?.textContent || '').match(/(\d+) \/ \d+ HP/); return m && +m[1] > b; }, hurt);
+  ok('Second Wind heals Maren once the DM applies it');
 
   // The DM puts the wolf's portrait on the TV; only the TV fetches it
   await dm.click('#encShow [data-monshow="wolf"]');

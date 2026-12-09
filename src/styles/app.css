@@ -423,3 +423,21 @@ ol.enc li .atkrow>button[aria-pressed="true"]{border-color:var(--ember);backgrou
 .patk button.go{background:var(--ember);border-color:var(--ember);color:#1b1607}
 .patk .hint{margin:0;font-size:13px}
 .patk .res{margin:0;font-size:15px}.patk .res b{color:var(--gold)}
+
+/* ---------- Turns: the TV's hero card; the phone's action budget and healing ---------- */
+.spotcard.herocard{grid-template-columns:minmax(0,.62fr) minmax(0,1fr);max-width:1200px}
+.spotcard.herocard img.hp1{display:block;width:100%;height:auto;max-height:74vh;object-fit:cover;object-position:50% 15%;border-radius:18px;box-shadow:0 0 0 4px var(--c),0 24px 70px rgba(0,0,0,.55)}
+.spotcard.herocard>svg{width:60%;justify-self:center;fill:none;stroke:#fff8e6;stroke-width:2;background:var(--c);border-radius:50%;padding:12%}
+.spotcard.herocard .k{font-size:clamp(18px,1.5vw,26px)}
+.spotcard.herocard .hpline{display:flex;align-items:center;gap:16px;margin-top:2vh}
+.spotcard.herocard .hpbar{flex:1;height:14px}
+.spotcard.herocard .hpline b{font:clamp(32px,3vw,54px) "IM Fell English",serif}.spotcard.herocard .hpline small{font-size:.5em;color:var(--dim)}
+.patk .budget{margin:0;display:flex;gap:10px;flex-wrap:wrap;font-size:13px}
+.patk .budget span{padding:2px 10px;border-radius:999px;border:1px solid #7a6a30;color:#f3dd8a}
+.patk .budget span.used{border-color:var(--line);color:var(--dim);text-decoration:line-through}
+.patk button:disabled{opacity:.4;cursor:not-allowed}
+.patk button small{font-weight:400;color:var(--dim);margin-left:4px}
+.patk button.go.heal{background:#7fb45a;border-color:#7fb45a}
+.patk label.amt{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--dim)}
+.patk label.amt input{width:72px;min-height:40px;text-align:center;font:700 16px "Alegreya Sans",sans-serif;border-radius:8px;border:1px solid var(--line);background:#0b1a16;color:var(--ink)}
+.pend li.healp b{color:#a9cf5e}

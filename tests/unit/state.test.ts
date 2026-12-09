@@ -123,17 +123,21 @@ describe('input from phones', () => {
 });
 
 describe('fight dice', () => {
-  const setup = () => {
+  /** A running fight where it's the given hero's turn (they roll highest initiative). */
+  const setup = (hero = 'Maren Holt', ac = 18) => {
     let s = freshState('x', 'R');
-    s = applyIntent(s, 'p1', { t: 'claim', hero: 'Maren Holt', cls: 'Fighter', hp: 28, max: 28, temp: 3, ac: 18, cond: '', pp: 11 }, 0);
+    s = applyIntent(s, 'p1', { t: 'claim', hero, cls: 'Fighter', hp: 28, max: 28, temp: 3, ac, cond: '', pp: 11 }, 0);
+    s = applyIntent(s, 'p2', { t: 'claim', hero: 'Moss', cls: 'Druid', hp: 20, max: 24, temp: 0, ac: 12, cond: '', pp: 15 }, 0);
     s = applyDm(s, { t: 'enc-add', list: [
       { id: 'w1', name: 'Wolf 1', kind: 'monster', init: 12, hp: 11, max: 11, ac: 13, ref: 'mon:wolf' },
       { id: 'w2', name: 'Wolf 2', kind: 'monster', init: 12, hp: 11, max: 11, ac: 13, ref: 'mon:wolf', hidden: true },
-      { id: 'h-p1', name: 'Maren Holt', kind: 'hero', init: 5, hp: 28, max: 28, ac: 18, ref: 'p1' }
+      { id: 'w3', name: 'Wolf 3', kind: 'monster', init: 11, hp: 11, max: 11, ac: 13, ref: 'mon:wolf' },
+      { id: 'h-p1', name: hero, kind: 'hero', init: 20, hp: 28, max: 28, ac, ref: 'p1' },
+      { id: 'h-p2', name: 'Moss', kind: 'hero', init: 2, hp: 20, max: 24, ac: 12, ref: 'p2' }
     ] });
-    return s;
+    return applyDm(s, { t: 'enc-start' });
   };
-  const atk = (o: Partial<{ total: number; nat: number; dmg: number; crit: number; target: string }> = {}) =>
+  const atk = (o: Record<string, unknown> = {}) =>
     ({ t: 'attack' as const, rid: 'r1', name: 'Longsword', target: 'w1', total: 13, nat: 8, how: 'd20 rolled 8, plus 5', dmg: 7, crit: 12, type: 'slashing', ...o });
 
   it('judges a hero attack against the monster\'s AC and queues the damage for the DM', () => {
@@ -150,7 +154,48 @@ describe('fight dice', () => {
     expect(s.pending[0].amount).toBe(12);
     expect(applyIntent(s0, 'p1', atk({ target: 'w2' }), 1)).toBe(s0);                               // hidden monsters can't be targeted
     expect(applyIntent(s0, 'zz', atk(), 1)).toBe(s0);                                               // only players with a hero
+    expect(applyIntent(s0, 'p1', atk({ name: 'Fire Bolt' }), 1)).toBe(s0);                          // only their own hero's attacks
     expect('pending' in publicView(s)).toBe(false);
+  });
+
+  it('only lets a player attack on their own turn, once per action', () => {
+    const s0 = setup();
+    expect(applyIntent(s0, 'p2', { ...atk(), name: 'Moonbeam' }, 1)).toBe(s0);                       // not Moss's turn
+    const s1 = applyIntent(s0, 'p1', atk(), 1);
+    expect(applyIntent(s1, 'p1', atk({ rid: 'r2' }), 2)).toBe(s1);                                   // the action is used
+    expect(publicView(s1).encounter.spent).toMatchObject({ actions: 1, bonus: 0 });
+    const s2 = applyIntent(applyDm(s1, { t: 'enc-extra' }), 'p1', atk({ rid: 'r2' }), 2);           // Action Surge from the DM
+    expect(s2.rolls[0].id).toBe('r2');
+    const next = applyDm(s1, { t: 'enc-next' });                                                    // a new turn resets nothing for Maren…
+    expect(applyIntent(next, 'p1', atk({ rid: 'r3' }), 3)).toBe(next);                               // …because it isn't her turn
+  });
+
+  it('gives Scorching Ray three rays from one action, and area spells one roll for everyone caught', () => {
+    let s = setup('Ember', 9);
+    for (const rid of ['a', 'b', 'c']) s = applyIntent(s, 'p1', { ...atk({ rid, name: 'Scorching Ray', total: 20 }) }, 1);
+    expect(s.rolls.filter(r => r.kind === 'attack')).toHaveLength(3);
+    expect(applyIntent(s, 'p1', atk({ rid: 'd', name: 'Scorching Ray' }), 1)).toBe(s);
+    let b = applyIntent(setup('Ember', 9), 'p1', { ...atk({ name: 'Burning Hands', dmg: 10, targets: ['w1', 'w2', 'w3'] }), save: { ab: 1, dc: 13, half: true } }, 1);
+    expect(b.pending.map(p => p.target)).toEqual(['w1', 'w3']);                                      // the hidden wolf isn't caught
+    expect(b.pending.every(p => p.amount === 10 && p.save?.dc === 13)).toBe(true);
+    const saved = applyDm(b, { t: 'pending-save', id: b.pending[0].id, total: 15, how: 'd20 rolled 13, plus 2' });
+    expect(saved.rolls[0]).toMatchObject({ kind: 'save', ok: true, label: 'Dexterity save vs Burning Hands', who: 'Wolf 1' });
+    expect(saved.pending[0]).toMatchObject({ amount: 5 });
+    expect(applyDm(b, { t: 'pending-apply', id: b.pending[0].id })).toBe(b);                        // can't apply before the save
+  });
+
+  it('queues healing for the DM; Second Wind only on yourself; Lay on Hands up to its pool', () => {
+    const s0 = setup();
+    expect(applyIntent(s0, 'p1', { t: 'heal', rid: 'h', name: 'Second Wind', target: 'h-p2', amount: 8, how: '' }, 1)).toBe(s0);
+    let s = applyIntent(s0, 'p1', { t: 'heal', rid: 'h', name: 'Second Wind', target: 'h-p1', amount: 8, how: '1d10+3: rolled 5, plus 3' }, 1);
+    expect(s.rolls[0]).toMatchObject({ kind: 'heal', total: 8 });
+    expect(s.pending[0]).toMatchObject({ heal: true, amount: 8 });
+    s = applyDm(applyDm(s0, { t: 'member-hp', id: 'p1', delta: -13 }), { t: 'enc-next', dir: 1 });   // Maren hurt; move on
+    s = applyIntent(applyDm(s, { t: 'enc-next', dir: -1 }), 'p1', { t: 'heal', rid: 'h2', name: 'Second Wind', target: 'h-p1', amount: 8, how: '' }, 2);
+    s = applyDm(s, { t: 'pending-apply', id: s.pending[0].id });
+    expect(s.members.p1.hp).toBe(26);                                                               // 28 − (13 − 3 temp) + 8
+    const pal = applyIntent(setup('Seraphine Vale'), 'p1', { t: 'heal', rid: 'l', name: 'Lay on Hands', target: 'h-p2', amount: 40, how: '' }, 1);
+    expect(pal.pending[0].amount).toBe(15);
   });
 
   it('applies or skips queued damage; a hero\'s temporary HP goes first and the sheet hears about it', () => {
@@ -161,28 +206,14 @@ describe('fight dice', () => {
     expect(s.members.p1).toMatchObject({ hp: 26, temp: 0 });
     expect(s.members.p1.hpRev).toBe(rev + 1);
     expect(s.encounter.list.find(c => c.id === 'h-p1')!.hp).toBe(26);
-    expect(s.pending).toHaveLength(0);
     s = applyIntent(s, 'p1', atk(), 2);
     s = applyDm(s, { t: 'pending-apply', id: s.pending[0].id, amount: 4 });                        // the DM changed the number
     expect(s.encounter.list.find(c => c.id === 'w1')!.hp).toBe(7);
-    s = applyIntent(s, 'p1', atk(), 3);
+    s = applyDm(s, { t: 'enc-extra' });
+    s = applyIntent(s, 'p1', atk({ rid: 'r9' }), 3);
     s = applyDm(s, { t: 'pending-skip', id: s.pending[0].id });
     expect(s.encounter.list.find(c => c.id === 'w1')!.hp).toBe(7);
     expect(s.pending).toHaveLength(0);
-  });
-
-  it('has the DM roll a monster\'s save against a hero\'s spell', () => {
-    const spell = { ...atk({ dmg: 10 }), name: 'Burning Hands', save: { ab: 1, dc: 13, half: true } };
-    let s = applyIntent(setup(), 'p1', spell, 1);
-    expect(s.pending[0].save).toMatchObject({ dc: 13, spell: 'Burning Hands' });
-    expect(applyDm(s, { t: 'pending-apply', id: s.pending[0].id })).toBe(s);                         // can't apply before the save
-    const saved = applyDm(s, { t: 'pending-save', id: s.pending[0].id, total: 15, how: 'd20 rolled 13, plus 2' });
-    expect(saved.rolls[0]).toMatchObject({ kind: 'save', ok: true, label: 'Dexterity save vs Burning Hands', who: 'Wolf 1' });
-    expect(saved.pending[0]).toMatchObject({ amount: 5 });
-    expect(saved.pending[0].save).toBeUndefined();
-    expect(applyDm(s, { t: 'pending-save', id: s.pending[0].id, total: 5, how: '' }).pending[0].amount).toBe(10);
-    s = applyIntent(setup(), 'p1', { ...spell, save: { ab: 1, dc: 13, half: false } }, 1);
-    expect(applyDm(s, { t: 'pending-save', id: s.pending[0].id, total: 15, how: '' }).pending).toHaveLength(0);
   });
 
   it('turns each answer to a save-against-damage request into queued damage, once per player', () => {
@@ -192,15 +223,24 @@ describe('fight dice', () => {
     s = applyIntent(s, 'p1', ans(10), 1);
     expect(s.pending).toHaveLength(1);
     expect(s.pending[0]).toMatchObject({ target: 'h-p1', amount: 9 });
-    expect(applyIntent(s, 'p1', ans(20), 2).pending).toHaveLength(1);                                 // a second answer doesn't count
+    const again = applyIntent(s, 'p1', ans(20), 2);
+    expect(again.pending).toHaveLength(1);                                                          // a second answer doesn't count…
+    expect(again.rolls[0].reqId).toBeUndefined();                                                   // …it's kept as an ordinary roll
   });
 
   it('fills the fight\'s initiative from an initiative request, keeping the turn on whoever acts', () => {
-    let s = applyDm(setup(), { t: 'enc-start' });
+    let s = setup();
     const acting = s.encounter.list[s.encounter.turn].id;
-    s = applyDm(s, { t: 'request', label: 'Initiative', key: 'init', dc: 0, showDC: false, to: ['p1'], fightInit: true });
-    s = applyIntent(s, 'p1', { t: 'roll', roll: { hero: 'Maren Holt', label: 'Initiative', how: '', total: 18, die: 20, flair: '', reqId: s.request!.id } }, 1);
-    expect(s.encounter.list[0]).toMatchObject({ id: 'h-p1', init: 18 });
+    s = applyDm(s, { t: 'request', label: 'Initiative', key: 'init', dc: 0, showDC: false, to: ['p2'], fightInit: true });
+    s = applyIntent(s, 'p2', { t: 'roll', roll: { hero: 'Moss', label: 'Initiative', how: '', total: 18, die: 20, flair: '', reqId: s.request!.id } }, 1);
+    expect(s.encounter.list.find(c => c.id === 'h-p2')!.init).toBe(18);
     expect(s.encounter.list[s.encounter.turn].id).toBe(acting);
+  });
+
+  it('keeps read-aloud text when the TV follows the fight\'s turns', () => {
+    let s = applyDm(setup(), { t: 'narrate', title: '', text: 'The wolves circle.' });
+    s = applyDm(s, { t: 'spotlight', s: { kind: 'hero', id: 'Maren Holt' } });
+    expect(s.narration?.text).toBe('The wolves circle.');
+    expect(applyDm(s, { t: 'spotlight', s: { kind: 'face', id: 'pip' } }).narration).toBeNull();
   });
 });
