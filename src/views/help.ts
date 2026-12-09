@@ -12,9 +12,11 @@ export function helpView(root: HTMLElement) {
     <nav class="mtoc" aria-label="Contents"><h2>Contents</h2><ol>${toc.map(t => `<li><a href="#${t.id}" data-to="${t.id}">${t.text}</a></li>`).join('')}</ol></nav>
     <article class="mbody">${body}</article>
   </div>`;
-  // In-page links use ids, not the router's #/ hashes.
-  root.querySelectorAll<HTMLAnchorElement>('[data-to]').forEach(a => a.addEventListener('click', e => {
+  // In-page links (the contents and links in the text) scroll to a heading's id; the router's #/ hashes stay as they are.
+  root.addEventListener('click', e => {
+    const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[data-to], .mbody a[href^="#"]:not([href^="#/"])');
+    if (!a) return;
     e.preventDefault();
-    document.getElementById(a.dataset.to!)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }));
+    document.getElementById(a.dataset.to || a.getAttribute('href')!.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
 }

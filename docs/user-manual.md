@@ -50,11 +50,7 @@ Everything you do in the **Console** appears on the TV and the phones straight a
 - **Spotlight:** show a face, an item, a handout (like Morwen's diary) or the tower on the TV. Tap **The map** to go back. The TV then lists everything the party has seen beside the map, with the last thing you showed at the top.
 - **What players can see:** faces, items and handouts unlock with the act. Tap one to reveal it early or hide it again.
 - **Ask for a roll:** pick a ready-made roll for this act, or choose what to roll and the DC. Players get a card on their phone with their bonus already worked out. Results appear in the console with a pass or fail. Tick *Tell players the DC* if you want them to know the target.
-- **Fight:** tap a fight preset (sized for your party), then **Add the heroes**, **Roll initiative** (each hero rolls on their phone and lands in the right place) and **Start the fight**. Use **Next turn** to move through initiative, and **−** and **+** to change hit points. **Hide** keeps a monster off the TV until it appears. Under the list, **Show on the TV** puts a monster's picture on the big screen (tap **Back to the map** afterwards). Stat blocks, with each monster's picture, are underneath.
-- **Attacks:** each monster shows its attacks (for example *Bite +4 · 2d4+2*). Tap one, choose normal, advantage or disadvantage, and tap the hero it attacks: the app rolls against that hero's Armour Class. Attacks the heroes save against, like the Whisper's Wave of Forgetting, go to the heroes' phones as a save card instead. Players' attacks are judged against the monster's Armour Class, which they never see.
-- **Waiting for you:** damage from any attack or failed (or half-saved) save, and healing, waits at the top of the Fight box until you tap **Apply**. You can change the number first, **Skip** it, or **Apply all**. When a hero's spell makes a monster save, tap **Roll the save** there.
-- **Turns:** players can attack and heal only on their own turn: one action and one bonus action, as in D&D (Scorching Ray's three rays come from one action). **Give an extra action** lets the current hero act again, for Action Surge, Flurry of Blows or a reaction. Only a player's first answer to a roll you ask for counts. Rolling again shows up as an ordinary roll.
-- **TV follows the turn:** while it's ticked, the TV shows whoever's turn it is: the hero's portrait and hit points, or the monster's picture. Hidden monsters stay hidden. Untick it to choose what the TV shows yourself.
+- **Fights:** run from the **Fight** box. See [Fights](#fights) below.
 - **Talk to Morwen:** mark successes and failures for the big conversation in Act IV.
 - **Ending:** choose the ending that matches what happened. It appears on every screen. **Hide the ending** takes it off again.
 - **Quick dice:** roll anything, like `2d6+2`. Tick *Secret* to keep the result to yourself.
@@ -65,13 +61,90 @@ Everything you do in the **Console** appears on the TV and the phones straight a
 - **Your hero:** the ★ tab in the Class handbook is your character sheet. Change hit points there and the DM and TV see it.
 - **Rolling:** in **Roll the dice**, choose what you're rolling for under *Roll for* and the right bonus is filled in. Then tap **Roll**. Everyone sees your roll in *Table rolls* and on the TV.
 - **When the DM asks for a roll,** a card appears at the bottom of your screen. Tap **Roll**, or choose *Advantage* or *Disadvantage* first.
-- **In a fight,** a strip at the bottom shows the turn order: who's acting now, everyone's picture, monsters' health as words and the heroes' hit points. It turns gold and says **Your turn!** when it's yours.
-- **Attacking and healing:** on your turn the strip opens your hero's attacks and healing, worked out from your character sheet. You get one action and one bonus action a turn; used ones are greyed out. Healing (Healing Word, Second Wind, Lay on Hands) works the same way: pick who to heal, and the DM applies it. Pick an attack, tick extras like Sneak Attack or Divine Smite if they apply, choose advantage or disadvantage, and tap the monster you're aiming at. You see whether it hit and how much damage it will do; the DM applies it. Spells the monster saves against work the same way, and the DM rolls the save.
+- **In a fight,** a strip at the bottom of your screen shows the turn order, and on your turn it opens your attacks and healing. See [Fights](#fights) below.
 - **Story text** from the DM also appears as a card. You can close it.
 - **Notes:** the **Notes** tab on the right edge is your notepad. It's saved on your phone.
 - **Changing hero:** in *Choose your hero*, tap **Your hero (tap to release)**, then claim another.
 
 If your phone sleeps or you reload, the app reconnects and gives you your hero back.
+
+## Fights
+
+Fights are run from the **Fight** box in the DM's console. Players attack and heal from their phones, the DM rolls for the monsters, and the TV shows the fight to the table. Every hit, failed save and heal waits for the DM to **Apply** it, so the DM always has the last word.
+
+### Running a fight, step by step (DM)
+
+1. **Pick a fight.** Tap a preset, such as *The silver-eyed wolves*. Presets are sized for the number of players at the table, and the ones for the current act are highlighted. You can also add your own monster with a name, HP, AC and initiative bonus.
+2. **Add the heroes.** Everyone who's claimed a hero joins the list.
+3. **Roll initiative.** Each hero gets a card on their phone with their initiative bonus added. As they roll, they move to the right place in the order. Monsters roll their own when they're added. You can also type any initiative into the box at the start of a row.
+4. **Start the fight.** The highest initiative goes first.
+5. **Take turns:** tap **Next turn ▶** to move on, or **◀ Back** to step back. The current fighter is highlighted on every screen.
+6. **On a monster's turn,** tap one of its attacks (for example *Bite +4 · 2d4+2*), choose *Normal*, *Advantage* or *Disadvantage*, and tap the hero it attacks. The app rolls against that hero's Armour Class and shows *Hit!* or *Miss* on the TV. The note under an attack reminds you of extras, such as *Two Slams a turn* or the wolf's knock-prone save.
+7. **For an attack the heroes save against,** like the Pale Whisper's *Wave of Forgetting*, tick who's caught in it and tap **Send the save to their phones**. Each hero gets a save card with the DC and their bonus. The damage is rolled once, and every hero who fails takes it all; those who save take half (or none, depending on the attack).
+8. **Apply the damage** (see *Waiting for you* below).
+9. **End the fight** when it's over (tap it twice). The list clears everywhere.
+
+Other controls on each row:
+
+- **−** and **+** with the number between them change hit points by hand.
+- **Hide** keeps a monster off the TV and phones until it appears; **Reveal** brings it back. A hidden monster's turn doesn't show on the TV.
+- **✕** removes a fighter.
+- Under the list, **Show on the TV** puts a monster's picture on the big screen; **Back to the map** takes it down.
+- The **stat blocks** at the bottom have the full stats and picture of each kind of monster in the fight.
+
+### Waiting for you (DM)
+
+Damage and healing don't change anyone's hit points until you say so. They wait at the top of the Fight box:
+
+- *Wolf 1 takes **11** from Longsword (slashing) from Maren Holt, critical hit* — **Apply** or **Skip**.
+- *Moss heals **7** from Healing Word from Brother Odo* — healing rows are green.
+- *Wolf 2 makes a DC 13 Dexterity save against Burning Hands…* — tap **Roll the save**. The app rolls with the monster's own ability score, shows *Saved* or *Failed* on the TV, and turns the row into the right amount of damage (full, half or none).
+
+You can change a number before you apply it: for example, halve it for a resistance (the Pale Whisper resists cold and necrotic until the Hymn is sung), double it for a vulnerability (it's vulnerable to radiant), or fudge it for the story. **Apply all** applies every damage and healing row at once. Damage to a hero comes off their temporary hit points first, and their phone's character sheet updates straight away.
+
+### Turns and actions
+
+- Players can attack and heal **only on their own turn**.
+- Each turn they get **one action and one bonus action**, as in D&D. A spent one is crossed out on their phone, and its attacks are greyed out. On the DM's screen, the current fighter's row says whether the action and bonus action are used.
+- **Scorching Ray** fires three rays from one action: each ray is its own attack roll.
+- **Area spells** like Burning Hands catch several monsters with one damage roll; each monster makes its own save.
+- **Give an extra action** (DM) lets the current hero act again: use it for Action Surge, Flurry of Blows, a reaction such as an opportunity attack, or anything else you allow.
+- Only a player's **first answer** to a roll the DM asks for counts. Rolling again shows up as an ordinary roll and changes nothing.
+
+The monsters aren't limited: the DM rolls their attacks as often as the stat block allows.
+
+### On your phone (players)
+
+When the fight starts, a strip at the bottom of your screen shows everyone in turn order with their picture: monsters' health as words, heroes' hit points as numbers. The current fighter is highlighted. On your turn it turns gold, says **Your turn!**, and opens your hero's attacks and healing. **Close** hides them; **Attack** opens them again.
+
+Everything is worked out from your character sheet, so if you change an ability score or your proficiency bonus, the numbers follow.
+
+1. **Pick an attack or heal.** Each one shows its numbers, for example *Longsword +5 · 1d8+3* or *Healing Word · heals 1d4+6*. Bonus-action ones are marked *bonus*.
+2. **Tick any extras** that apply this time: Rage, Sneak Attack, Hunter's Mark, Divine Smite or Hex. Their damage is added. (The app doesn't stop you using Sneak Attack twice in a turn or Divine Smite without a spell slot: that's up to you and the DM.)
+3. **Choose** *Normal*, *Advantage* or *Disadvantage*.
+4. **Tap the monster** you're aiming at. You see your roll and whether it hit, and the damage it will do once the DM applies it. You never see a monster's Armour Class.
+
+- **Spells a monster saves against** (Sacred Flame, Vicious Mockery, Moonbeam) show the save and DC. The DM rolls the monster's save.
+- **Burning Hands:** tap every monster caught in the cone, then **Cast**.
+- **Healing:** tap who to heal. A downed hero can be healed. **Second Wind** only works on yourself. **Lay on Hands:** type how many hit points (up to 15) first.
+- **A save card** appears when the DM's monster uses something you save against. Tap **Roll**; your bonus is already added.
+
+### On the TV
+
+- **Fight! Round 1** in the right-hand column lists the fighters in turn order with their pictures. Monsters show health words, never numbers.
+- **TV follows the turn** (a switch in the DM's Fight box, ticked unless the DM turns it off) puts whoever's turn it is on the big screen: a hero's portrait with their hit points, or a monster's picture. The DM's read-aloud text stays on screen.
+- Every roll pops up for a few seconds: *Hit!* or *Miss* for attacks, *Saved* or *Failed* for monster saves, *Healing* for heals. A natural 20 glows gold.
+
+### What the app doesn't track
+
+Keep these at the table, as you would on paper:
+
+- uses per rest or per day (Second Wind, Action Surge, Lay on Hands' 15-point pool, Rage, Bardic Inspiration);
+- spell slots, including the ones Divine Smite spends;
+- once-a-turn extras like Sneak Attack;
+- conditions such as prone, and how long effects like Moonbeam or Hex last;
+- the Pale Whisper's recharge;
+- resistances and vulnerabilities (change the number before you **Apply**).
 
 ## Saving, moving and starting over
 
@@ -98,6 +171,9 @@ The first time you open each screen, a short tour points out the main controls. 
 - **A phone on mobile data can't connect but Wi-Fi phones can:** move it onto the same Wi-Fi. Some mobile networks block direct connections between devices.
 - **A player claimed the wrong hero:** they tap it again to release it. The DM can also **Remove** them, and they can join again.
 - **The TV is showing old text:** tap **Clear the TV** on the DM screen.
+- **A player can't attack:** it has to be their turn, and their action (or bonus action) mustn't be used yet. The DM can tap **Give an extra action**.
+- **A hit didn't change anyone's hit points:** it's waiting for the DM in *Waiting for you* at the top of the Fight box.
+- **A phone's attacks don't do anything after an update:** every device needs the new version. Tap **Update** on the message at the bottom of each screen.
 - **The app looks out of date:** when a new version is ready, a message appears at the bottom with an **Update** button.
 
 ## Privacy
