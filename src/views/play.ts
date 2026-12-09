@@ -1,0 +1,292 @@
+/**
+ * Play mode: a player's phone during a game. The handbook's sections sit behind four bottom tabs
+ * (Me, Table, Story, Book) so everything used while playing is on one screen: your hero, hit points,
+ * the rolls you make most, and your attacks. The phone buzzes when it's your turn or the DM asks for a roll,
+ * and says so when the party finds something new.
+ */
+import { SKILLS, ABN } from '../world/rules.js';
+import type { Campaign } from '../campaigns/types';
+import type { PublicState } from '../sync/state';
+import type { Book } from './book';
+import { isRevealed } from './book';
+import { $, $$, esc } from '../lib/dom';
+import { store } from '../lib/store';
+import { rollOptions, setSheetFold, type Sheet } from '../components/handbook';
+import type { Attack } from '../world/attacks';
+import { rollDamage, type DiceResult, type Mode } from '../lib/dice';
+import '../styles/play.css';
+
+export type PTab = 'me' | 'table' | 'story' | 'book';
+type Sub = 'map' | 'things' | 'faces' | 'tower';
+const TABS: [PTab, string, string][] = [
+  ['me', 'Me', '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>'],
+  ['table', 'Table', '<circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M2 20c.5-4 3-6 6-6s5.5 2 6 6M12 15c1-1 2.5-1 4-1 3 0 5.5 2 6 6"/>'],
+  ['story', 'Story', '<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/>'],
+  ['book', 'Book', '<path d="M4 4h7a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4z"/><path d="M20 4h-5a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h5z"/>']
+];
+const SUBS: [Sub, string][] = [['map', 'Map'], ['things', 'What you carry'], ['faces', 'Faces'], ['tower', 'The tower']];
+const sgn = (n: number) => (n >= 0 ? '+' : '−') + Math.abs(n);
+
+export interface PlayApi {
+  me: string; room: string;
+  state(): PublicState | null;
+  sheet(hero: string): { cl: any; s: Sheet } | null;
+  attacks(hero: string): Attack[];
+  /** Change my hit points on my sheet and tell the table. */
+  setHp(hp: number): void;
+  /** Send a roll that wasn't made with a d20 and a bonus (damage, for instance). */
+  sendRoll(label: string, how: string, total: number, die: number): void;
+}
+export interface Play {
+  bar: HTMLElement;
+  go(tab: PTab, sub?: Sub): void;
+  update(s: PublicState): void;
+  setStatus(online: boolean, text: string): void;
+  /** Show a roll made on this phone, whichever tab is open. */
+  rolled(r: DiceResult, label: string, extra?: string): void;
+  /** Buzz (and chime, if the player switched sound on). */
+  alert(kind: 'turn' | 'ask'): void;
+}
+
+export function mountPlay(root: HTMLElement, c: Campaign, book: Book, dock: HTMLElement, api: PlayApi): Play {
+  const body = document.body;
+  body.classList.add('playmode');
+  setSheetFold(true); book.handbook.refresh();
+  const main = book.main;
+
+  /* ---- top bar and bottom tabs ---- */
+  const bar = document.createElement('header');
+  bar.className = 'pbar';
+  bar.innerHTML = `<i class="dotl" aria-hidden="true"></i><b class="pwho">Joining the table…</b><span class="pact"></span><span class="pst" role="status"></span><button type="button" class="pnotes">Notes</button>`;
+  const tabs = document.createElement('div');
+  tabs.className = 'ptabs'; tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', 'Views');
+  tabs.innerHTML = TABS.map(([t, l, i]) => `<button type="button" role="tab" id="pt-${t}" data-ptab="${t}" aria-selected="${t === 'me'}"><svg viewBox="0 0 24 24" aria-hidden="true">${i}</svg><span>${l}</span><i class="badge" hidden></i></button>`).join('');
+  root.append(bar, tabs);
+  $('.pnotes', bar).addEventListener('click', () => $('.ntab', root).click());
+
+  /* ---- the handbook's sections, sorted into tabs ---- */
+  const tag = (sel: string, tab: PTab, sub?: Sub) => { const el = $(sel, root); if (el) { el.dataset.tab = tab; if (sub) el.dataset.sub = sub; } };
+  tag('#heroes', 'me'); tag('#table', 'table');
+  tag('#map', 'story', 'map'); tag('#gear', 'story', 'things'); tag('#faces', 'story', 'faces'); tag('#towerSec', 'story', 'tower');
+  tag('#classes', 'book'); tag('#dice', 'book'); tag('.foot', 'book');
+  $('#gear .wrap', root).append($('.handouts', root));                 // handouts are things you carry, not faces
+  const meSec = document.createElement('section');
+  meSec.className = 'band pme'; meSec.id = 'playMe'; meSec.dataset.tab = 'me';
+  meSec.innerHTML = `<div class="wrap">
+    <div class="mehp" hidden>
+      <div class="hpbar"><i></i></div>
+      <div class="mehprow"><button type="button" data-hp="-5" class="dmg" aria-label="Lose 5 hit points">−5</button><button type="button" data-hp="-1" class="dmg" aria-label="Lose 1 hit point">−1</button><output class="mehpv" aria-live="polite"></output><button type="button" data-hp="1" class="heal" aria-label="Gain 1 hit point">+1</button><button type="button" data-hp="5" class="heal" aria-label="Gain 5 hit points">+5</button></div>
+    </div>
+    <div class="mecard" id="meRoll"><div class="mehead"><h3>Roll</h3>
+      <div class="memode" role="group" aria-label="Roll two dice and keep one">${([['a', 'Advantage'], ['d', 'Disadvantage']] as [Mode, string][]).map(([m, l]) => `<button type="button" data-mm="${m}" aria-pressed="false">${l}</button>`).join('')}</div></div>
+      <div class="mechips"></div>
+    </div>
+    <div class="mecard" id="meAtk"><h3>Attacks and healing</h3><div class="meatk"></div><p class="hint"></p></div>
+    <div class="merow"><button type="button" data-me="change">Change hero</button><label class="chk"><input type="checkbox" id="meSound"> Sound on my turn</label></div>
+  </div>`;
+  $('#heroes', root).before(meSec);
+  $('.wrap', meSec).prepend($('.you', root));                           // "You are Maren Holt" heads the Me tab
+  const back = document.createElement('button');
+  back.type = 'button'; back.className = 'pickback'; back.textContent = '← Back to my hero';
+  $('#heroes .wrap', root).prepend(back);
+  const ssub = document.createElement('div');
+  ssub.className = 'ssub'; ssub.dataset.tab = 'story'; ssub.setAttribute('role', 'group'); ssub.setAttribute('aria-label', 'Story');
+  $('#map', root).before(ssub);
+  const allDlg = document.createElement('dialog');
+  allDlg.className = 'rolldlg'; allDlg.setAttribute('aria-labelledby', 'rollDlgT'); allDlg.setAttribute('closedby', 'any');
+  root.appendChild(allDlg);
+
+  /* ---- floating cards: your last roll, and things the party has just found ---- */
+  const resEl = document.createElement('div'); resEl.className = 'pres'; resEl.hidden = true; resEl.setAttribute('aria-live', 'polite');
+  const newEl = document.createElement('div'); newEl.className = 'pnew'; newEl.hidden = true;
+  dock.prepend(newEl, resEl);
+
+  /* ---- tabs ---- */
+  let tab: PTab = 'me', sub: Sub = 'map', picking = false;
+  const scrolls: Partial<Record<PTab, number>> = {};
+  const paint = () => {
+    body.dataset.ptab = tab; body.dataset.ssub = sub;
+    $$<HTMLButtonElement>('[role=tab]', tabs).forEach(b => { const on = b.dataset.ptab === tab; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
+    $$<HTMLButtonElement>('button', ssub).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.sub === sub)));
+    if (tab === 'story') seeSub();
+  };
+  const go = (t: PTab, s?: Sub) => {
+    scrolls[tab] = scrollY;
+    const same = t === tab && (!s || s === sub);
+    tab = t; if (s) sub = s;
+    if (t === 'me') setPicking(false);
+    if (t === 'story') { carded = new Set(fresh); if (!s) { const first = firstNew(); if (first) sub = first; } }
+    paint();
+    scrollTo(0, same || s ? 0 : scrolls[t] || 0);
+  };
+  tabs.addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-ptab]'); if (b) go(b.dataset.ptab as PTab); });
+  tabs.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const bs = $$<HTMLButtonElement>('[role=tab]', tabs), i = bs.findIndex(b => b.dataset.ptab === tab), k = (i + (e.key === 'ArrowRight' ? 1 : bs.length - 1)) % bs.length;
+    go(bs[k].dataset.ptab as PTab); bs[k].focus();
+  });
+  ssub.addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-sub]'); if (b) go('story', b.dataset.sub as Sub); });
+  const setPicking = (on: boolean) => { picking = on; body.classList.toggle('picking', on); };
+  back.addEventListener('click', () => { setPicking(false); scrollTo(0, 0); });
+
+  /* ---- Me: hit points, quick rolls, attacks ---- */
+  let mode: Mode = 'n';
+  const mine = () => api.state()?.members[api.me];
+  const setMode = (m: Mode) => { mode = m; $$('.memode button', meSec).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mm === m))); };
+  const quick = (key: string, label: string, mod: number) => { book.rollWith(20, mod, mode, label); setMode('n'); };
+  const options = () => { const m = mine(), x = m && api.sheet(m.hero); return x ? rollOptions(x.s) : []; };
+  /** The rolls a hero is good at: initiative, the saves and skills they're proficient in. Everything else is one tap further. */
+  const favourites = (s: Sheet) => rollOptions(s).filter(o => {
+    const [kind, arg] = o.key.split(':');
+    return kind === 'init' || (kind === 'save' && !!s.sv[+arg]) || (kind === 'skill' && (s.sk[arg] || 0) > 0);
+  });
+  const chip = (o: { key: string; label: string; mod: number }) => `<button type="button" data-rk="${esc(o.key)}"><span>${esc(o.label.replace(' saving throw', ' save'))}</span><b>${sgn(o.mod)}</b></button>`;
+  let meKey = '';
+  const drawMe = () => {
+    const m = mine(), x = m && api.sheet(m.hero);
+    body.classList.toggle('hashero', !!m);
+    if (!m || !x) { $('.mehp', meSec).hidden = true; return; }
+    const s = x.s, hp = Number(s.hp) || 0, max = Math.max(1, Number(s.max) || 1);
+    $('.mehp', meSec).hidden = false;
+    $<HTMLElement>('.mehp .hpbar i', meSec).style.width = Math.max(0, Math.min(100, hp / max * 100)) + '%';
+    $('.mehpv', meSec).innerHTML = `<span><b>${hp}</b>/${max}</span><small>${s.temp ? `+${s.temp} temporary · ` : ''}hit points</small>`;
+    const e = api.state()?.encounter, atks = api.attacks(m.hero);
+    const key = JSON.stringify([m.hero, s.ab, s.prof, s.sk, s.sv, s.init, !!e?.on]);
+    if (key === meKey) return;                                        // nothing that changes the buttons
+    meKey = key;
+    $('.mechips', meSec).innerHTML = favourites(s).map(chip).join('') + '<button type="button" class="more" data-more>More: every skill, save and die</button>';
+    $('.meatk', meSec).innerHTML = atks.map((a, i) => `<button type="button" data-atk="${i}"${e?.on ? ' disabled' : ''}><b>${esc(a.name)}</b><span>${esc(a.label.replace(a.name, '').replace(/^[ ·]+/, ''))}${a.cost === 'bonus' ? ' · bonus action' : ''}</span></button>`).join('') || '<p class="hint">No attack rolls: use your spells and tricks from the full sheet.</p>';
+    $('#meAtk .hint', meSec).textContent = !atks.length ? '' : e?.on ? 'In a fight these open at the bottom of the screen on your turn.' : 'Tap one to roll it. In a fight they open at the bottom of the screen on your turn.';
+  };
+  meSec.addEventListener('click', e => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button'); if (!b || b.disabled) return;
+    const m = mine(), x = m && api.sheet(m.hero);
+    if (b.dataset.mm) { setMode(mode === b.dataset.mm ? 'n' : b.dataset.mm as Mode); return; }
+    if (b.dataset.me === 'change') { setPicking(true); scrollTo(0, 0); return; }
+    if (!m || !x) return;
+    if (b.dataset.hp) { api.setHp(Math.max(0, Math.min(Number(x.s.max) || 1, (Number(x.s.hp) || 0) + +b.dataset.hp))); return; }
+    if (b.dataset.rk) { const o = options().find(o => o.key === b.dataset.rk); if (o) quick(o.key, o.label, o.mod); return; }
+    if (b.dataset.more !== undefined) { openAll(); return; }
+    if (b.dataset.atk) {
+      const a = api.attacks(m.hero)[+b.dataset.atk]; if (!a) return;
+      const d = rollDamage([a.dice], a.dmgPlus);
+      if (a.heal) { const amt = a.heal.pool ? a.heal.pool : d.normal; api.sendRoll(a.name, a.heal.pool ? `up to ${a.heal.pool}` : d.how, amt, 20); show(String(amt), a.name, a.heal.pool ? `A pool of ${a.heal.pool} hit points to share out.` : `${d.how}: heals ${amt}.`); }
+      else if (a.save) { api.sendRoll(`${a.name} damage`, d.how, d.normal, 20); show(String(d.normal), `${a.name} damage`, `The target makes a DC ${a.dc} ${ABN[a.save.ab]} save${a.save.half ? ': half if it saves' : ': none if it saves'}.`); }
+      else { const r = book.rollWith(20, a.hit, mode, `${a.name} to hit`); setMode('n'); lastExtra = r.kept === 20 ? `Critical hit! ${d.crit} ${a.type} damage.` : `If it hits: ${d.normal} ${a.type} damage.`; drawRes(); }
+    }
+  });
+  const sound = $<HTMLInputElement>('#meSound', meSec);
+  sound.checked = store.get('turnSound', false);
+  sound.addEventListener('change', () => { store.set('turnSound', sound.checked); if (sound.checked) chime(); });
+
+  /* ---- every skill and save, one tap away ---- */
+  const openAll = () => {
+    const o = options(), by = (k: string) => o.filter(x => x.key.startsWith(k));
+    const group = (t: string, list: typeof o) => `<h3>${t}</h3><div class="mechips">${list.map(chip).join('')}</div>`;
+    allDlg.innerHTML = `<form method="dialog"><button class="nx" aria-label="Close">&times;</button></form><h2 id="rollDlgT">Roll for…</h2>
+      <p class="hint">${mode === 'a' ? 'Rolling with advantage.' : mode === 'd' ? 'Rolling with disadvantage.' : 'Tap one to roll it with your bonus.'}</p>
+      ${group('Skills', by('skill'))}${group('Saving throws', by('save'))}${group('Other', by('init'))}
+      <h3>Just a die</h3><div class="medice">${[20, 12, 10, 8, 6, 4].map(d => `<button type="button" data-die="${d}">d${d}</button>`).join('')}</div>`;
+    allDlg.showModal();
+  };
+  allDlg.addEventListener('click', e => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-rk], [data-die]'); if (!b) return;
+    allDlg.close();
+    if (b.dataset.die) { book.rollWith(+b.dataset.die, 0, +b.dataset.die === 20 ? mode : 'n', `d${b.dataset.die}`); setMode('n'); return; }
+    const o = options().find(o => o.key === b.dataset.rk);
+    if (o) quick(o.key, o.label, o.mod);
+  });
+  void SKILLS;
+
+  /* ---- your last roll, shown on whatever tab you're on ---- */
+  let resT = 0 as unknown as ReturnType<typeof setTimeout>, lastRes: { big: string; label: string; how: string } | null = null, lastExtra = '';
+  const drawRes = () => {
+    if (!lastRes) { resEl.hidden = true; return; }
+    resEl.hidden = false;
+    resEl.innerHTML = `<b class="rbig">${esc(lastRes.big)}</b><div><span>${esc(lastRes.label || 'You rolled')}</span><small>${esc(lastRes.how)}</small>${lastExtra ? `<em>${esc(lastExtra)}</em>` : ''}</div><button type="button" class="nx" aria-label="Close">&times;</button>`;
+    clearTimeout(resT); resT = setTimeout(() => { lastRes = null; drawRes(); }, 7000);
+  };
+  const show = (big: string, label: string, how: string, extra = '') => { lastRes = { big, label, how }; lastExtra = extra; drawRes(); };
+  resEl.addEventListener('click', e => { if ((e.target as HTMLElement).closest('.nx')) { lastRes = null; drawRes(); } });
+
+  /* ---- "New": what the party has found since you last looked ---- */
+  const seenKey = `seen:${api.room}`;
+  let seen: Set<string> | null = (() => { const a = store.get<string[] | null>(seenKey, null); return a ? new Set(a) : null; })();
+  /** `fresh`: found but not looked at yet (the badge and the dots). `carded`: already announced, so the card stays away. */
+  let fresh: string[] = [], carded = new Set<string>();
+  const keys = () => [...c.faces.map(f => 'face:' + f.id), ...c.items.map(i => 'item:' + i.id), ...c.handouts.map(h => 'handout:' + h.id), 'tower'];
+  const nameOf = (k: string) => { const [kind, id] = k.split(':'); return kind === 'face' ? c.faces.find(f => f.id === id)?.name : kind === 'item' ? c.items.find(i => i.id === id)?.name : kind === 'handout' ? c.handouts.find(h => h.id === id)?.name : 'The crooked tower'; };
+  const subOf = (k: string): Sub => k.startsWith('face') ? 'faces' : k === 'tower' ? 'tower' : 'things';
+  /** Where "See it" goes: something you were given first, then a place, then a face. */
+  const firstNew = (): Sub | undefined => (['things', 'tower', 'faces'] as Sub[]).find(x => fresh.some(k => subOf(k) === x));
+  const saveSeen = () => store.set(seenKey, [...(seen || [])]);
+  /** Looking at a part of the story marks what's new there as seen. */
+  const seeSub = () => {
+    const here = fresh.filter(k => subOf(k) === sub); if (!here.length) return;
+    here.forEach(k => seen!.add(k)); fresh = fresh.filter(k => subOf(k) !== sub); saveSeen(); drawNew();
+  };
+  const drawNew = () => {
+    const b = $('#pt-story .badge', tabs); b.hidden = !fresh.length; b.textContent = fresh.length ? String(fresh.length) : '';
+    $$<HTMLElement>('button', ssub).forEach(x => x.classList.toggle('new', fresh.some(k => subOf(k) === x.dataset.sub)));
+    const say = fresh.filter(k => !carded.has(k));
+    newEl.hidden = !say.length;
+    if (say.length) newEl.innerHTML = `<div><span class="k">New</span><b>${say.map(k => esc(nameOf(k) || '')).join(', ')}</b></div><button type="button" class="psee" data-see>See ${say.length > 1 ? 'them' : 'it'}</button><button type="button" class="nx" aria-label="Close">&times;</button>`;
+  };
+  newEl.addEventListener('click', e => {
+    const t = e.target as HTMLElement;
+    if (t.closest('[data-see]')) go('story', firstNew());
+    else if (t.closest('.nx')) { carded = new Set(fresh); drawNew(); }
+  });
+  const drawStory = (s: PublicState) => {
+    const has: Record<Sub, boolean> = {
+      map: true,
+      things: c.items.some(i => isRevealed(c, s, 'item:' + i.id)) || c.handouts.some(h => isRevealed(c, s, 'handout:' + h.id)),
+      faces: c.faces.some(f => isRevealed(c, s, 'face:' + f.id)),
+      tower: isRevealed(c, s, 'tower')
+    };
+    if (!has[sub]) sub = 'map';
+    ssub.innerHTML = SUBS.filter(([k]) => has[k]).map(([k, l]) => `<button type="button" data-sub="${k}" aria-pressed="${k === sub}">${l}</button>`).join('');
+    const now = keys().filter(k => isRevealed(c, s, k));
+    if (!seen) { seen = new Set(now); saveSeen(); }                   // first time at this table: nothing is "new" yet
+    const add = now.filter(k => !seen!.has(k) && !fresh.includes(k));
+    if (add.length) {
+      fresh.push(...add);
+      if (tab === 'story') { add.forEach(k => carded.add(k)); seeSub(); } else navigator.vibrate?.(60);
+    }
+    fresh = fresh.filter(k => now.includes(k));
+    drawNew();
+  };
+
+  /* ---- buzz and chime ---- */
+  let audio: AudioContext | null = null;
+  addEventListener('pointerdown', () => { if (store.get('turnSound', false) && !audio) try { audio = new AudioContext(); } catch { /* no sound on this device */ } }, { passive: true });
+  function chime() {
+    try {
+      audio = audio || new AudioContext();
+      const t = audio.currentTime;
+      [660, 880].forEach((f, i) => {
+        const o = audio!.createOscillator(), g = audio!.createGain();
+        o.type = 'sine'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t + i * 0.16); g.gain.exponentialRampToValueAtTime(0.25, t + i * 0.16 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.16 + 0.3);
+        o.connect(g).connect(audio!.destination); o.start(t + i * 0.16); o.stop(t + i * 0.16 + 0.32);
+      });
+    } catch { /* no sound on this device */ }
+  }
+
+  // Keep the bottom of the page reachable while cards float over it (a fight, a roll request).
+  new ResizeObserver(() => body.style.setProperty('--dockh', Math.round(dock.getBoundingClientRect().height) + 'px')).observe(dock);
+
+  paint();
+  return {
+    bar, go,
+    update(s) {
+      const m = s.members[api.me];
+      $('.pwho', bar).textContent = m ? m.hero : 'Choose your hero';
+      $('.pact', bar).textContent = c.acts[s.act]?.short || '';
+      drawMe(); drawStory(s); paint();
+    },
+    setStatus(online, text) { $('.dotl', bar).classList.toggle('on', online); $('.pst', bar).textContent = online ? '' : text; bar.classList.toggle('off', !online); },
+    rolled(r, label, extra) { show(String(r.total), label, r.how + (r.flair ? ` · ${r.flair}` : ''), extra || ''); },
+    alert(kind) { navigator.vibrate?.(kind === 'turn' ? [160, 80, 160] : 120); if (kind === 'turn' && store.get('turnSound', false)) chime(); }
+  };
+}

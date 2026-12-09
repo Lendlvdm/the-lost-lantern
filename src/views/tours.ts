@@ -4,7 +4,7 @@ import type { Step } from '../components/tour';
 const HELP: Step = { el: '.helpbtn', title: 'Help is always here', text: 'Tap Help for the user manual, or to see this tour again.' };
 
 /** Each screen's tour version. Raise it when cards are added (and mark them `since`), so returning visitors see what's new. */
-export const VERSION = { home: 1, dm: 4, player: 2, solo: 1, tv: 2 };
+export const VERSION = { home: 1, dm: 4, player: 3, solo: 1, tv: 2 };
 
 export const HOME: Step[] = [
   { title: 'Welcome to Tales of Thornwick', text: 'Short D&D adventures for your table. The Dungeon Master runs the story from a laptop, each player keeps their hero on their phone, and a TV shows the map to everyone.' },
@@ -28,15 +28,11 @@ export const DM: Step[] = [
 ];
 
 export const PLAYER: Step[] = [
-  { title: 'Welcome to the table', text: 'This phone holds your hero: your character sheet, your dice, and whatever the DM shows you.' },
-  { el: '#table .tstat', title: 'Connected to the DM', text: 'Shows whether you\'re connected and who\'s at the table. The party\'s hit points and everyone\'s rolls appear in this section too.' },
-  { el: '#heroes .heroGrid .hc', title: 'Choose your hero', text: 'Tap Claim this hero on the one you want to play. Nobody else can take it while it\'s yours.' },
-  { el: '#classes .ctabs', title: 'Your character sheet', text: 'Your hero\'s tab in the class handbook is marked with a star. Change hit points and spell slots there; the DM and the TV see your hit points.' },
-  { el: '#dice .roller', title: 'Roll the dice', text: 'Choose what you\'re rolling for and the right bonus is added for you. Everyone sees the result on the TV.' },
-  { title: 'When the DM asks for a roll', text: 'A card pops up at the bottom of your screen with your bonus worked out. Tap Roll and you\'re done. Only your first roll counts.' },
-  { title: 'Fights', text: 'When a fight starts, a strip at the bottom shows the turn order. On your turn it turns gold and opens your attacks and healing, worked out from your sheet: one action and one bonus action a turn. Tap a monster to roll; the DM applies the damage.', since: 2 },
-  { el: '.ntab', title: 'Your notepad', text: 'Jot down names, clues and loot. Your notes stay on this phone.' },
-  HELP
+  { title: 'Welcome to the table', text: 'This phone holds your hero: hit points, dice, and whatever the DM shows you.' },
+  { el: '.heroGrid .ht', title: 'Choose your hero', text: 'Tap a hero to read about them, then tap Play this hero. Nobody else can take one that\'s yours.', optional: true, since: 3 },
+  { el: '.ptabs', title: 'Four places', text: 'Me is your hero: hit points, the rolls you\'re best at, and your attacks. Table is the party and everyone\'s rolls. Story is the map and what you\'ve found. Book is your full sheet and the rules.', since: 3 },
+  { title: 'When it\'s your move', text: 'When the DM asks for a roll, or it\'s your turn in a fight, a card opens at the bottom with your bonus worked out, and the phone buzzes. New finds are announced the same way.', since: 3 },
+  { ...HELP, text: 'Tap ? for the user manual, or to see this tour again. Notes is your own notepad.' }
 ];
 
 export const SOLO: Step[] = [

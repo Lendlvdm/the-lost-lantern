@@ -34,12 +34,11 @@ The TV only shows what players may see. Monsters appear as *Unhurt*, *Hurt*, *Bl
 
 ### 3. Players join
 
-1. Each player scans the QR code on the TV, or the one under **Players** in **Invite players**. They can also open the app and type the room code.
+1. Each player scans the QR code on the TV, or the one under **Players** in **Invite**. They can also open the app and type the room code.
 2. They enter their name and tap **Join as a player**.
-3. In **Choose your hero**, they tap **Claim this hero** on the one they want. Nobody can claim a hero that's already taken.
-4. Their hero's character sheet opens in the **Class handbook**, marked **★ Your hero**. Changes to it (hit points, spell slots, notes) are saved on their phone.
+3. All twelve heroes are on the first screen. They tap one to read about it, then **Play this hero**. A hero someone else has taken shows that player's name.
 
-New players can use the filters (*Easy to play*, *Medium*, *Tricky*) to pick a hero.
+That's three taps from the join screen to holding a hero. Each hero is marked *Easy*, *Medium* or *Tricky* to play, to help new players pick.
 
 ## Running the game (DM)
 
@@ -103,15 +102,32 @@ Tap the circle beside a step when it's done. It folds away, and the next step is
 
 ## Playing (players)
 
-- **Your hero:** the ★ tab in the Class handbook is your character sheet. Change hit points there and the DM and TV see it.
-- **Rolling:** in **Roll the dice**, choose what you're rolling for under *Roll for* and the right bonus is filled in. Then tap **Roll**. Everyone sees your roll in *Table rolls* and on the TV.
-- **When the DM asks for a roll,** a card appears at the bottom of your screen. Tap **Roll**, or choose *Advantage* or *Disadvantage* first.
-- **In a fight,** a strip at the bottom of your screen shows the turn order, and on your turn it opens your attacks and healing. See [Fights](#fights) below.
-- **Story text** from the DM also appears as a card. You can close it.
-- **Notes:** the **Notes** tab on the right edge is your notepad. It's saved on your phone.
-- **Changing hero:** in *Choose your hero*, tap **Your hero (tap to release)**, then claim another.
+Your phone has four tabs along the bottom.
 
-If your phone sleeps or you reload, the app reconnects and gives you your hero back.
+**Me** is your hero, on one screen:
+
+- **Hit points** with **−5 −1 +1 +5**. The DM and the TV see them change.
+- **Roll:** the rolls your hero is best at (initiative, and the saves and skills you're proficient in), each with its bonus. Tap one and it's rolled. Tap **Advantage** or **Disadvantage** first if the DM says so. **More** has every skill, every save and plain dice.
+- **Attacks and healing:** tap one to roll it outside a fight. In a fight they open at the bottom of the screen on your turn.
+- **My sheet** opens your full character sheet in the Book tab. **Change hero** takes you back to the heroes.
+- **Sound on my turn** adds a chime to the buzz.
+
+Whatever you roll shows in a card at the bottom of your screen, in *Table rolls*, and on the TV.
+
+**Table** is the party's hit points and everyone's rolls. **Story** is the map, what you carry, the faces you've met and the tower, each added as the party finds it. **Book** is your full character sheet (spell slots, conditions, rests), the class handbook and the rules.
+
+Cards open at the bottom of the screen, whichever tab you're on:
+
+- **The DM asks for a roll:** tap **Roll**, or choose *Advantage* or *Disadvantage*. Your bonus is already added. The phone buzzes.
+- **It's your turn in a fight:** the strip turns gold, opens your attacks and the phone buzzes. See [Fights](#fights) below.
+- **New:** when the party finds something (Old Bram's gifts, a new face, the tower), a card names it. **See it** opens it in Story. A number on the Story tab and a dot on its sections show what you haven't looked at yet.
+- **Story text** the DM reads out. You can close it.
+
+**Notes** at the top is your notepad. It's saved on your phone. The dot beside your hero's name is green while you're connected; if the connection drops, the top bar says so and the phone reconnects on its own.
+
+If your phone sleeps or you reload, the app gives you your hero back.
+
+*Phones that can't buzz:* iPhones don't let web apps vibrate, so switch on **Sound on my turn** there.
 
 ## Fights
 
@@ -160,7 +176,7 @@ The monsters aren't limited: the DM rolls their attacks as often as the stat blo
 
 ### On your phone (players)
 
-When the fight starts, a strip at the bottom of your screen shows everyone in turn order with their picture: monsters' health as words, heroes' hit points as numbers. The current fighter is highlighted. On your turn it turns gold, says **Your turn!**, and opens your hero's attacks and healing. **Close** hides them; **Attack** opens them again.
+When the fight starts, a strip at the bottom of your screen shows everyone in turn order with their picture: monsters' health as words, heroes' hit points as numbers. The current fighter is highlighted. On your turn it turns gold, says **Your turn!**, opens your hero's attacks and healing, and the phone buzzes. **Close** hides them; **Attack** opens them again.
 
 Everything is worked out from your character sheet, so if you change an ability score or your proficiency bonus, the numbers follow.
 
@@ -207,14 +223,14 @@ Once installed, the app opens full screen and works without internet. Devices st
 
 ## Showing the tour again
 
-The first time you open each screen, a short tour points out the main controls. To see it again, tap **? Help** and choose **Show me around**. Help is in the menu (the left-hand column on a laptop, the top bar on a phone), at the top of the start screen, and at the bottom left of the TV. On the DM's screen it is under **⋯**. **Read the user manual** in the same menu opens this page.
+The first time you open each screen, a short tour points out the main controls. To see it again, tap **? Help** and choose **Show me around**. Help is at the top of a player's screen and of the start screen, and at the bottom left of the TV. On the DM's screen it is under **⋯**. **Read the user manual** in the same menu opens this page.
 
 ## When something goes wrong
 
 - **A phone or the TV says "Looking for the DM's table":** check the room code, and that the DM screen is open and its dot is green. Phones keep trying on their own.
 - **It says "Reconnecting to the DM":** the DM's device has slept or lost its connection. Wake it up, and everyone reconnects on their own.
 - **A phone on mobile data can't connect but Wi-Fi phones can:** move it onto the same Wi-Fi. Some mobile networks block direct connections between devices.
-- **A player claimed the wrong hero:** they tap it again to release it. The DM can also **Remove** them, and they can join again.
+- **A player picked the wrong hero:** on the Me tab they tap **Change hero** and pick another. The DM can also **Remove** them, and they can join again.
 - **The TV is showing old text:** tap **Clear the TV** on the DM screen.
 - **A player can't attack:** it has to be their turn, and their action (or bonus action) mustn't be used yet. The DM can tap **Give an extra action**.
 - **A hit didn't change anyone's hit points:** it's waiting for the DM in *Waiting for you* at the top of the Fight view.

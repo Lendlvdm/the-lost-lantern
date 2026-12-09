@@ -1,0 +1,150 @@
+/* Play mode: a player's phone at the table. Four bottom tabs over the handbook's sections. */
+html:has(body.playmode){scroll-padding:64px 0 84px}
+body.playmode .nav,body.playmode .ntab,body.playmode #top{display:none}
+body.playmode .main{margin:0;padding:calc(52px + env(safe-area-inset-top,0px)) 0 calc(70px + env(safe-area-inset-bottom,0px) + var(--dockh,0px))}
+body.playmode .main>[data-tab]{display:none}
+body.playmode[data-ptab=me] .main>[data-tab=me],body.playmode[data-ptab=table] .main>[data-tab=table],body.playmode[data-ptab=story] .main>[data-tab=story],body.playmode[data-ptab=book] .main>[data-tab=book]{display:block}
+body.playmode[data-ptab=story][data-ssub=map] .main>[data-sub]:not([data-sub=map]),
+body.playmode[data-ptab=story][data-ssub=things] .main>[data-sub]:not([data-sub=things]),
+body.playmode[data-ptab=story][data-ssub=faces] .main>[data-sub]:not([data-sub=faces]),
+body.playmode[data-ptab=story][data-ssub=tower] .main>[data-sub]:not([data-sub=tower]){display:none}
+/* Me is either your hero or the picker, never both */
+body.playmode.hashero:not(.picking) #heroes,body.playmode:not(.hashero) #playMe,body.playmode.picking #playMe{display:none!important}
+body.playmode:not(.picking) .pickback{display:none}
+body.playmode .band{padding:14px max(12px,env(safe-area-inset-right,0px)) 18px max(12px,env(safe-area-inset-left,0px));background:var(--bg)!important}
+body.playmode .wrap{max-width:760px}
+body.playmode .band h2{font-size:28px}
+body.playmode .lede{font-size:15px;margin-top:4px}
+body.playmode .pdock{left:50%;bottom:calc(68px + env(safe-area-inset-bottom,0px))}
+body.playmode .foot{padding-bottom:24px}
+
+/* ---- top bar ---- */
+.pbar{position:fixed;inset:0 0 auto;z-index:36;display:flex;align-items:center;gap:8px;min-height:52px;padding:4px max(10px,env(safe-area-inset-right,0px)) 4px max(12px,env(safe-area-inset-left,0px));padding-top:max(4px,env(safe-area-inset-top,0px));background:rgba(10,22,19,.97);border-bottom:1px solid var(--line)}
+.pbar .dotl{flex:none}
+.pbar .pwho{font:20px/1.1 "IM Fell English",serif;color:var(--gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pbar .pact{flex:none;font-size:14px;color:var(--dim);white-space:nowrap}
+.pbar .pst{flex:1;font-size:14px;font-weight:700;color:var(--ember);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pbar.off{border-bottom-color:var(--ember)}
+.pbar.off .pact{display:none}
+.pbar .pnotes,.pbar .helpbtn{flex:none;min-width:44px;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#13261f;color:var(--ink);font:700 14px "Alegreya Sans",sans-serif;cursor:pointer}
+.pbar .helpbtn .hl{display:none}
+
+/* ---- bottom tabs ---- */
+.ptabs{position:fixed;inset:auto 0 0;z-index:36;display:grid;grid-template-columns:repeat(4,1fr);background:#0a1613;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+.ptabs button{position:relative;display:grid;justify-items:center;align-content:center;gap:2px;min-height:58px;border:0;background:transparent;color:var(--dim);font:700 13px "Alegreya Sans",sans-serif;cursor:pointer}
+.ptabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ptabs button[aria-selected=true]{color:var(--gold)}
+.ptabs button[aria-selected=true]::after{content:"";position:absolute;inset:0 22% auto;border-block-start:3px solid var(--gold)}
+.ptabs .badge{position:absolute;top:6px;left:calc(50% + 8px);min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--ember);color:#1b1607;font:700 13px/20px "Alegreya Sans",sans-serif;font-style:normal;text-align:center}
+
+/* ---- choose your hero: every hero on one screen ---- */
+body.playmode #heroes .lede,body.playmode #heroes .hnote{display:none}
+/* each tile already says how easy the hero is to play, so the filter row gives its space to the heroes */
+body.playmode #heroes .filt{display:none}
+body.playmode .heroGrid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin-top:10px}
+.ht{position:relative;display:grid;justify-items:center;align-content:start;gap:1px;min-height:112px;padding:8px 4px 6px;border-radius:14px;border:1px solid var(--line);background:linear-gradient(color-mix(in srgb,var(--c) 55%,transparent),var(--panel) 62%);color:var(--ink);text-align:center;cursor:pointer}
+.ht .htp{width:56px;height:56px;border-radius:50%;object-fit:cover;margin-bottom:3px}
+.ht svg.htp{fill:none;stroke:#fff8e6;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;background:rgba(0,0,0,.25);padding:11px}
+.ht b{font:16px/1.1 "IM Fell English",serif}
+.ht span{font-size:12px;color:var(--dim);line-height:1.2}
+.ht em{position:absolute;top:4px;right:4px;max-width:calc(100% - 8px);padding:1px 7px;border-radius:9px;background:#0a1613;border:1px solid var(--line);font:700 11px/1.4 "Alegreya Sans",sans-serif;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ht.taken{opacity:.55}
+.ht.mine{opacity:1;border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+.ht.mine em{background:var(--gold);border-color:var(--gold);color:#1b1607}
+.pickback{min-height:44px;margin-bottom:8px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:#13261f;color:var(--ink);font:700 15px "Alegreya Sans",sans-serif;cursor:pointer}
+.herodlg,.rolldlg{width:min(440px,calc(100vw - 16px));max-height:calc(100dvh - 16px);padding:0;border:1px solid var(--gold);border-radius:16px;background:var(--panel);color:var(--ink);overflow-y:auto}
+.herodlg:modal,.rolldlg:modal{overscroll-behavior:contain}
+.herodlg::backdrop,.rolldlg::backdrop{background:rgba(0,0,0,.72);overflow:hidden;overscroll-behavior:contain}
+.herodlg .nx,.rolldlg .nx{position:absolute;right:6px;top:6px;z-index:2;width:44px;height:44px;border:0;border-radius:50%;background:rgba(10,22,19,.75);color:#fff8e6;font-size:26px;cursor:pointer}
+.herodlg .hc{border:0;border-radius:0}
+.herodlg .hcp{aspect-ratio:16/9}
+.herodlg .hc .top{padding:10px 14px;grid-template-columns:44px minmax(0,1fr);gap:10px}
+.herodlg .hc .top svg{width:44px;height:44px;padding:8px}
+.herodlg .hc .body{padding:10px 14px 12px;gap:8px}
+.herodlg .hc ul{font-size:14px}
+.herodlg .hc .hook{font-size:14px}
+.herodlg .claim{position:sticky;bottom:10px;min-height:52px;font-size:18px;background:var(--gold);color:#1b1607;box-shadow:0 0 0 10px var(--panel)}
+.herodlg .claim:disabled{background:#2a3a33;border-color:var(--line);color:var(--dim)}
+.rolldlg{padding:14px}
+.rolldlg h2{font-size:26px;color:var(--gold);margin:0}
+.rolldlg h3{font:700 15px "Alegreya Sans",sans-serif;color:var(--gold);margin:12px 0 6px}
+
+/* ---- Me ---- */
+.pme .wrap{display:grid;gap:8px}
+body.playmode .youc{grid-template-columns:48px minmax(0,1fr) auto;gap:10px;padding:8px 10px}
+body.playmode .youc img.tok,body.playmode .youc svg{width:48px;height:48px}
+body.playmode .youc b{font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.playmode .youc span{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.playmode .youc .btn{grid-column:auto;min-height:44px;padding:0 10px;font-size:14px}
+.mehp{display:grid;gap:6px}
+.mehprow{display:grid;grid-template-columns:52px 52px minmax(0,1fr) 52px 52px;gap:6px}
+.mehprow button{min-height:48px;border-radius:10px;border:1px solid var(--line);background:#13261f;font:700 17px "Alegreya Sans",sans-serif;cursor:pointer}
+.mehprow .dmg{color:var(--ember);border-color:#5a2f1a}
+.mehprow .heal{color:#a9cf5e;border-color:#3f5a2a}
+.mehpv{display:grid;justify-items:center;align-content:center;border-radius:10px;background:#0b1a16;border:1px solid var(--line);color:var(--dim);line-height:1}
+.mehpv b{font:26px/1 "IM Fell English",serif;color:var(--ink)}
+.mehpv small{display:block;font-size:11px;margin-top:2px}
+.mecard{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px 12px}
+.mecard h3{font-size:19px;color:var(--gold);margin:0 0 8px}
+.mehead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.mehead h3{margin:0}
+.memode{display:flex;gap:6px}
+.memode button{padding:0 10px}
+.memode button,.medice button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:#0f211b;color:var(--ink);font:700 14px "Alegreya Sans",sans-serif;cursor:pointer}
+.memode button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#1b1607}
+.mechips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.mechips button{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:46px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#13261f;color:var(--ink);font:700 15px "Alegreya Sans",sans-serif;text-align:left;cursor:pointer}
+.mechips button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mechips button b{flex:none;color:var(--gold);font-size:17px}
+.mechips .more{grid-column:1/-1;justify-content:center;color:var(--gold);border-style:dashed}
+.medice{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:8px}
+.meatk{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px}
+.meatk button{display:grid;gap:1px;min-height:52px;padding:6px 12px;border-radius:10px;border:1px solid #5a2f1a;background:#22170f;color:var(--ink);text-align:left;font:700 16px "Alegreya Sans",sans-serif;cursor:pointer}
+.meatk button span{font-weight:400;font-size:14px;color:var(--dim)}
+.meatk button:disabled{opacity:.6;cursor:default}
+.mecard .hint{margin:8px 0 0;font-size:13px}
+.merow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.merow button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:#13261f;color:var(--ink);font:700 15px "Alegreya Sans",sans-serif;cursor:pointer}
+
+/* ---- floating cards ---- */
+.pres,.pnew{pointer-events:auto;display:flex;align-items:center;gap:12px;padding:8px 8px 8px 14px;border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,.6);animation:rise .3s ease-out}
+.pres{background:#0b1a16;border:2px solid var(--line)}
+.pres .rbig{flex:none;min-width:54px;text-align:center;font:46px/1 "IM Fell English",serif;color:var(--gold)}
+.pres div{flex:1;display:grid;gap:1px;line-height:1.25}
+.pres span{font-weight:700}
+.pres small{font-size:13px;color:var(--dim)}
+.pres em{font-style:normal;font-weight:700;font-size:14px;color:var(--ember)}
+.pnew{background:#2b2410;border:2px solid var(--gold)}
+.pnew div{flex:1;display:grid;line-height:1.25}
+.pnew b{font-size:17px}
+.pnew .psee{flex:none;min-height:44px;padding:0 14px;border-radius:10px;border:0;background:var(--gold);color:#1b1607;font:700 15px "Alegreya Sans",sans-serif;cursor:pointer}
+.pres .nx,.pnew .nx{flex:none;width:44px;height:44px;border:0;background:transparent;color:var(--ink);font-size:24px;cursor:pointer}
+@media(prefers-reduced-motion:reduce){.pres,.pnew{animation:none}}
+
+/* ---- Story ---- */
+.ssub{position:sticky;top:calc(52px + env(safe-area-inset-top,0px));z-index:5;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:8px max(12px,env(safe-area-inset-left,0px));background:var(--bg);border-bottom:1px solid var(--line)}
+.ssub button{flex:none;min-height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--line);background:#0f211b;color:var(--ink);font:700 15px "Alegreya Sans",sans-serif;cursor:pointer}
+.ssub button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#1b1607}
+body.playmode .face.locked{display:none}
+body.playmode .faces{grid-template-columns:minmax(0,1fr);gap:10px;margin-top:12px}
+body.playmode .face{display:grid;grid-template-columns:112px minmax(0,1fr);align-items:stretch}
+body.playmode .face .fart{aspect-ratio:auto;height:100%;min-height:112px}
+body.playmode .face div{padding:10px 12px}
+body.playmode .face h3{font-size:20px;margin-bottom:2px}
+body.playmode .mapgrid,body.playmode .towergrid{margin-top:12px;gap:12px}
+body.playmode #gear .handouts{margin-top:12px}
+
+/* ---- touch sizes for what was built for a mouse ---- */
+body.playmode .patk button,body.playmode .pfight .atkt{min-height:44px}
+body.playmode .patk input{min-height:44px}
+body.playmode .cpanel input,body.playmode .cpanel .srow,body.playmode .cpanel summary{min-height:44px}
+body.playmode .cpanel .pip{width:44px;height:44px}
+body.playmode .foot a{display:inline-flex;align-items:center;min-height:44px}
+body.playmode details.fold{border:1px solid var(--line);border-radius:12px;padding:0 12px;margin:10px 0}
+body.playmode details.fold>summary{display:flex;align-items:center;min-height:48px}
+body.playmode details.fold>summary h4{margin:0}
+details.fold>summary{cursor:pointer}
+details.fold[open]>summary{margin-bottom:6px}
+.ssub button{position:relative}
+.ssub button.new::after{content:"";position:absolute;top:6px;right:8px;width:10px;height:10px;border-radius:50%;background:var(--ember);box-shadow:0 0 0 2px var(--bg)}
+@media(max-height:700px){.ht{min-height:96px;padding-top:6px}.ht .htp{width:44px;height:44px}body.playmode .band h2{font-size:24px}}

@@ -31,6 +31,8 @@ async function device(name, viewport, { tours = false } = {}) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1 });
   // The first-visit tours are modal; mark them seen unless this device is testing them.
   if (!tours) await ctx.addInitScript(() => { for (const t of ['home', 'dm', 'player', 'solo', 'tv']) localStorage.setItem('ll:tour:' + t, '99'); });
+  // Phones buzz on your turn and when the DM asks for a roll: record it (headless browsers have no motor).
+  await ctx.addInitScript(() => { window.__buzz = []; navigator.vibrate = p => { window.__buzz.push(p); return true; }; });
   const page = await ctx.newPage();
   page.on('pageerror', e => errors.push(`[${name}] ${e.message}`));
   page.on('request', r => { if (/\/assets\/dm\./.test(r.url())) (dmArt[name] = dmArt[name] || []).push(r.url().split('/').pop()); });
@@ -71,6 +73,11 @@ try {
   if (await dm.$('dialog.tour')) throw new Error('tour came back after it was skipped');
   ok('DM sees the first-visit tour once; Esc skips it');
 
+  // Fix the dice (crypto is where the app gets its randomness)
+  const force = (p, n) => p.evaluate(n => {
+    if (!window.__orig) { window.__orig = crypto.getRandomValues.bind(crypto); crypto.getRandomValues = a => (window.__force != null && a instanceof Uint32Array && a.length === 1 ? (a[0] = window.__force, a) : window.__orig(a)); }
+    window.__force = n;
+  }, n);
   // Players join by link, enter a name, claim heroes
   const join = async (name, hero) => {
     const p = await device(name, { width: 400, height: 860 });
@@ -78,17 +85,29 @@ try {
     await p.fill('input[name=name]', name);
     await p.click('button.pri');
     await p.waitForFunction(() => /Connected/.test(document.querySelector('.tStatus')?.textContent || ''), null, { timeout: 25000 });
-    await p.click(`.claim[data-n="${hero}"]`);
+    // Play mode: every hero is on the first screen; tap one for its card, then Play this hero.
+    await p.waitForSelector('.ht');
+    const fits = await p.evaluate(() => scrollY === 0 && [...document.querySelectorAll('.ht')].length === 12 && [...document.querySelectorAll('.ht')].every(t => { const r = t.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight - 58; }));
+    if (!fits) throw new Error('all twelve heroes should fit on the first screen without scrolling');
+    await p.click(`.ht[data-hero="${hero}"]`);
+    if (!(await p.evaluate(() => { const r = document.querySelector('.herodlg[open] .claim').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }))) throw new Error('Play this hero should be on screen without scrolling');
+    await p.click('.herodlg .claim');
     await p.waitForSelector('.you:not([hidden]) .youc', { timeout: 10000 });
     return p;
   };
   const sam = await join('Sam', 'Maren Holt');
   const alex = await join('Alex', 'Moss');
-  ok('two players joined and claimed Maren Holt and Moss');
+  ok('two players joined and each picked a hero in three taps (Join, the hero, Play this hero) with no scrolling');
   await dm.waitForFunction(() => document.querySelectorAll('.tparty .pm').length === 2);
   ok('DM sees both heroes in the party');
   // Someone else's hero can't be claimed
-  if (!(await alex.isDisabled('.claim[data-n="Maren Holt"]'))) throw new Error('Maren should be locked for Alex');
+  await alex.click('[data-me="change"]');
+  if (!/Sam/.test(await alex.textContent('.ht[data-hero="Maren Holt"].taken'))) throw new Error('Maren\'s tile should say Sam has her');
+  await alex.click('.ht[data-hero="Maren Holt"]');
+  if (!(await alex.isDisabled('.herodlg .claim'))) throw new Error('Maren should be locked for Alex');
+  await alex.keyboard.press('Escape');
+  await alex.click('.pickback');
+  await alex.waitForSelector('#playMe .mehp');
   ok('a claimed hero is locked for other players');
 
   // TV joins
@@ -105,9 +124,19 @@ try {
   await tv.waitForFunction(() => /Mistwood/.test(document.querySelector('.tvact h2')?.textContent || ''));
   ok('Act II reaches the player and the TV');
   // Items unlock in Act II; Pip is revealed
+  await sam.waitForSelector('.pnew:not([hidden])');
+  const news = await sam.textContent('.pnew');
+  if (!/Pip/.test(news) || !/Ember Shard/.test(news) || (await sam.textContent('#pt-story .badge')) !== '3') throw new Error('the phone should announce Pip, the Ember Shard and the Hymn: ' + news);
+  if ((await sam.evaluate(() => window.__buzz.length)) < 1) throw new Error('the phone should buzz when something new is found');
+  await sam.click('.pnew [data-see]');
   await sam.waitForSelector('.gear .item');
-  if (await sam.$('.face[data-face="pip"].locked')) throw new Error('Pip should be revealed in Act II');
-  ok('Act II unlocks the Ember Shard and Pip on phones');
+  await sam.waitForSelector('.pnew', { state: 'hidden' });
+  if (!(await sam.locator('.ssub [data-sub="faces"].new').count()) || (await sam.textContent('#pt-story .badge')) !== '1') throw new Error('Faces should still be marked new until it is opened');
+  await sam.click('.ssub [data-sub="faces"]');
+  await sam.waitForSelector('.face[data-face="pip"]:not(.locked)');
+  if (await sam.locator('#pt-story .badge').isVisible()) throw new Error('nothing should be marked new once it has been looked at');
+  await sam.click('#pt-me');
+  ok('Act II unlocks the Ember Shard and Pip: the phone says "New", See them opens What you carry, and Faces stays marked until it is opened');
 
   // Read-aloud text from the DM guide to the TV
   await dm.click('#p2 .ontv');
@@ -133,6 +162,25 @@ try {
   if (!/Into the Mistwood/.test(await dm.textContent('.tvnow'))) throw new Error('the On the TV strip should name the read-aloud: ' + await dm.textContent('.tvnow'));
   ok('the cockpit shows the current step beside the party with no page scrolling, and "On the TV" names the read-aloud');
   await shot(tv, 'tv-narration');
+
+  // The Me tab: a hero's own rolls are one tap, with the bonus from the sheet, and hit points are right there
+  const meFits = await sam.evaluate(() => {
+    const r = document.querySelector('#meAtk').getBoundingClientRect();
+    const small = [...document.querySelectorAll('button, a[href], input, select, summary')].filter(el => { const b = el.getBoundingClientRect(); return b.width > 0 && b.height > 0 && !(el.matches('input[type=checkbox]') && el.closest('label')) && (b.width < 43.5 || b.height < 43.5); });
+    return { atkInView: r.top < innerHeight - 58, chips: [...document.querySelectorAll('#meRoll [data-rk]')].map(b => b.textContent), small: small.length, wide: document.documentElement.scrollWidth - innerWidth };
+  });
+  if (!meFits.atkInView || meFits.small || meFits.wide > 0 || !meFits.chips.some(c => /Athletics\+5/.test(c)) || !meFits.chips.some(c => /Initiative\+2/.test(c))) throw new Error('Me tab: ' + JSON.stringify(meFits));
+  await force(sam, 9);
+  await sam.click('#meRoll [data-rk="skill:Athletics"]');
+  await force(sam, null);
+  await sam.waitForFunction(() => /15/.test(document.querySelector('.pres .rbig')?.textContent || '') && /Athletics/.test(document.querySelector('.pres')?.textContent || ''));
+  await view('table');
+  await dm.waitForFunction(() => [...document.querySelectorAll('.rolls li')].some(li => /Maren Holt/.test(li.textContent) && /Athletics/.test(li.textContent) && li.querySelector('.rt')?.textContent === '15'));
+  await sam.click('.mehprow [data-hp="-1"]');
+  await dm.waitForFunction(() => [...document.querySelectorAll('.tparty .pm')].some(x => /Maren/.test(x.textContent) && x.querySelector('.hpb b')?.textContent === '27'));
+  await sam.click('.mehprow [data-hp="1"]');
+  await dm.waitForFunction(() => [...document.querySelectorAll('.tparty .pm')].some(x => /Maren/.test(x.textContent) && x.querySelector('.hpb b')?.textContent === '28'));
+  ok('the Me tab has hit points, the hero\'s best rolls and attacks on one screen: Athletics rolls d20 + 5 = 15 in one tap, and -1 / +1 reach the DM');
 
   // Roll request: DM asks, players roll from the card with their sheet bonus
   await dm.click('#reqPresets button:has-text("Sneak past the wolves")');
@@ -206,16 +254,12 @@ try {
   if (!/running/.test(await dm.textContent('#p2 [data-setup]'))) throw new Error('the step\'s button should say the fight is running');
   ok('the initiative rolls fill the heroes\' places in the fight, and the request closes by itself');
 
-  // Fix the dice on a natural 20 (crypto is where the app gets its randomness)
-  const force = (p, n) => p.evaluate(n => {
-    if (!window.__orig) { window.__orig = crypto.getRandomValues.bind(crypto); crypto.getRandomValues = a => (window.__force != null && a instanceof Uint32Array && a.length === 1 ? (a[0] = window.__force, a) : window.__orig(a)); }
-    window.__force = n;
-  }, n);
   // Move the turn to Maren: the TV follows the turn and shows her
   for (let i = 0; i < 6 && !/Maren Holt/.test(await dm.textContent('ol.enc li.now .nm')); i++) await dm.click('#encNext');
   await tv.waitForFunction(() => document.querySelector('.tvspot:not([hidden]) .spotcard.herocard h2')?.textContent === 'Maren Holt');
   await sam.waitForSelector('.pfight.mine');
-  ok('on Maren\'s turn the TV shows her, and her phone says Your turn!');
+  if (!(await sam.evaluate(() => window.__buzz.some(p => Array.isArray(p) && p.length === 3)))) throw new Error('the phone should buzz when it is your turn');
+  ok('on Maren\'s turn the TV shows her, and her phone buzzes and says Your turn!');
   // A player attacks from the phone: a natural 20 is a critical hit; the damage waits for the DM
   await force(sam, 19);
   if (!(await sam.$('.patk [data-atgt]'))) await sam.click('.pfight [data-atkt]');
@@ -642,10 +686,12 @@ try {
   await dm.keyboard.type('tower');
   if ((await dm.textContent('.ckpal [role=option][aria-selected=true] span')) !== 'Show the tower') throw new Error('search for "tower" should offer Show the tower first');
   await dm.keyboard.press('Enter');
-  await tv.waitForFunction(() => getComputedStyle(document.querySelector('.tvspot')).display !== 'none');
-  await dm.waitForFunction(() => /The tower/.test(document.querySelector('.tvnow').textContent));
+  // On a failure here, say what each screen was showing
+  const towerState = async what => new Error(`${what}: DM strip "${await dm.textContent('.tvnow')}", search open ${await dm.locator('dialog.ckpal[open]').count()}, TV spotlight ${await tv.evaluate(() => getComputedStyle(document.querySelector('.tvspot')).display + ' "' + document.querySelector('.tvspot').textContent.trim().slice(0, 60) + '"')}`);
+  await dm.waitForFunction(() => /The tower/.test(document.querySelector('.tvnow').textContent), null, { timeout: 8000 }).catch(async () => { throw await towerState('the strip should say The tower'); });
+  await tv.waitForFunction(() => getComputedStyle(document.querySelector('.tvspot')).display !== 'none' && !document.querySelector('.tvspot .herocard, .tvspot .monster'), null, { timeout: 8000 }).catch(async () => { throw await towerState('the TV should show the tower'); });
   await dm.locator('.tvclear').click();
-  await tv.waitForFunction(() => getComputedStyle(document.querySelector('.tvspot')).display === 'none');
+  await tv.waitForFunction(() => getComputedStyle(document.querySelector('.tvspot')).display === 'none', null, { timeout: 8000 }).catch(async () => { throw await towerState('Clear the TV should take the tower off'); });
   ok('"/" opens search: "tower" + Enter puts the tower on the TV, the strip says so, and Clear the TV takes it off');
   await dm.setViewportSize({ width: 390, height: 844 });
   const phone = () => dm.evaluate(() => {
@@ -666,6 +712,7 @@ try {
   await dm.click('.dmbar .mini-acts button[data-a="3"]');
   await dm.click('#spotChips button:has-text("Morwen\'s diary")');
   await tv.waitForFunction(() => /two places at supper/.test(document.querySelector('.tvspot')?.textContent || ''));
+  await sam.click('#pt-story'); await sam.click('.ssub [data-sub="things"]');
   await sam.waitForSelector('.handouts .handout');
   ok('Morwen\'s diary is shown on the TV and unlocked on phones');
   await shot(tv, 'tv-handout');

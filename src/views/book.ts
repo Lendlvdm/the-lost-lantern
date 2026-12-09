@@ -23,6 +23,8 @@ export interface BookOpts {
   onAct?(a: number): void;                    // DM only
   onPartyEdit?(field: 'hp' | 'cond', value: string | number): void;
   extraNav?: { href: string; label: string; icon: string }[];
+  /** Play mode (a player at a table): the hero picker is a grid of small tiles that open a card. */
+  play?: boolean;
 }
 export interface Book {
   root: HTMLElement; main: HTMLElement; handbook: Handbook; map: MapView;
@@ -31,6 +33,8 @@ export interface Book {
   insertAfter(sectionId: string, el: HTMLElement): void;
   setRollFor(key: string, label: string, reqId?: string): void;
   rollNow(): void;
+  /** Roll straight away, without touching the dice section's controls. */
+  rollWith(die: number, mod: number, mode: Mode, label: string, reqId?: string): DiceResult;
 }
 
 const NAV = [
@@ -222,25 +226,51 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
     if (m.id === o.me) return { taken: true, dis: false, label: 'Your hero (tap to release)' };
     return { taken: true, dis: true, label: 'Played by ' + (m.name || 'another player') };
   };
-  const drawHeroes = () => {
-    $('.heroGrid', root).innerHTML = HEROES.filter((h: any) => c.heroes.includes(h.n) && (filt === 'all' || h.d === filt)).map((h: any) => {
-      const ci = claimInfo(h.n), t = ci.taken;
-      return `<article class="hc${t ? ' taken' : ''}" style="--c:${h.col}">
-        ${heroPortrait(c, h.n) ? img({ a: heroPortrait(c, h.n)!, cls: 'hcp', lazy: true }) : ''}<div class="top"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[h.i]}</svg><div><h3>${esc(h.n)}</h3><div class="cls">${esc(h.c)}</div></div></div>
+  const cardHtml = (h: any) => {
+    const ci = claimInfo(h.n), t = ci.taken;
+    return `<article class="hc${t ? ' taken' : ''}" style="--c:${h.col}">
+        ${heroPortrait(c, h.n) ? img({ a: heroPortrait(c, h.n)!, cls: 'hcp', lazy: !o.play }) : ''}<div class="top"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[h.i]}</svg><div><h3>${esc(h.n)}</h3><div class="cls">${esc(h.c)}</div></div></div>
         <div class="body">
           <div><span class="pill">${h.d}</span><span style="font-size:15px">${esc(h.role)}</span></div>
           <div class="stats"><div><b>${h.ac}</b>Armour</div><div><b>${h.hp}</b>Hit points</div><div><b>${h.atk}</b>To hit</div></div>
           <ul>${h.m.map((x: string) => `<li>${esc(x)}</li>`).join('')}</ul>
           <p class="hook">${esc(h.h)}</p>
-          <button class="claim" data-n="${esc(h.n)}" aria-pressed="${t}"${ci.dis ? ' disabled' : ''}>${esc(ci.label)}</button>
+          <button class="claim" data-n="${esc(h.n)}" aria-pressed="${t}"${ci.dis ? ' disabled' : ''}>${esc(o.play && !t ? 'Play this hero' : ci.label)}</button>
         </div></article>`;
-    }).join('');
+  };
+  /** Play mode: one small tile per hero (they all fit on a phone); tapping one opens its card. */
+  const tileHtml = (h: any) => {
+    const m = owner(h.n), mine = !!m && m.id === o.me, tok = heroToken(c, h.n);
+    return `<button class="ht${m ? ' taken' : ''}${mine ? ' mine' : ''}" data-hero="${esc(h.n)}" style="--c:${h.col}" aria-label="${esc(h.n)}, ${esc(h.c)}, ${h.d} to play${m ? (mine ? ', your hero' : ', played by ' + esc(m.name || 'another player')) : ''}">
+      ${tok ? img({ a: tok, cls: 'htp', alt: '' }) : `<svg class="htp" viewBox="0 0 24 24" aria-hidden="true">${IC[h.i]}</svg>`}
+      <b>${esc(h.n)}</b><span>${esc(String(h.c).split(' ').slice(-1)[0])} · ${h.d}</span>${m ? `<em>${mine ? 'You' : esc(m.name || 'Taken')}</em>` : ''}</button>`;
+  };
+  const heroDlg = document.createElement('dialog');
+  heroDlg.className = 'herodlg'; heroDlg.setAttribute('aria-label', 'Hero'); heroDlg.setAttribute('closedby', 'any');
+  if (o.play) root.appendChild(heroDlg);
+  let dlgHero = '';
+  const drawHeroDlg = () => {
+    const h: any = HEROES.find((x: any) => x.n === dlgHero); if (!h) return;
+    heroDlg.innerHTML = `<form method="dialog"><button class="nx" aria-label="Close">&times;</button></form>${cardHtml(h)}`;
+  };
+  const drawHeroes = () => {
+    const list = HEROES.filter((h: any) => c.heroes.includes(h.n) && (filt === 'all' || h.d === filt));
+    $('.heroGrid', root).innerHTML = list.map(o.play ? tileHtml : cardHtml).join('');
+    if (heroDlg.open) drawHeroDlg();
+  };
+  const claim = (n: string) => {
+    if (o.role === 'solo') { if (solo[n]) Reflect.deleteProperty(solo, n); else solo[n] = 1; store.set('soloClaims:' + c.id, solo); drawHeroes(); }
+    o.onClaim(n);
   };
   $('.heroGrid', root).addEventListener('click', e => {
+    const t = (e.target as HTMLElement).closest<HTMLElement>('.ht');
+    if (t) { dlgHero = t.dataset.hero!; drawHeroDlg(); heroDlg.showModal(); return; }
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('.claim'); if (!b || b.disabled) return;
-    const n = b.dataset.n!;
-    if (o.role === 'solo') { if (solo[n]) delete solo[n]; else solo[n] = 1; store.set('soloClaims:' + c.id, solo); drawHeroes(); }
-    o.onClaim(n);
+    claim(b.dataset.n!);
+  });
+  heroDlg.addEventListener('click', e => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('.claim'); if (!b || b.disabled) return;
+    heroDlg.close(); claim(b.dataset.n!);
   });
   $$('.filt button', root).forEach(b => b.addEventListener('click', () => {
     filt = b.dataset.f!; $$('.filt button', root).forEach(x => x.setAttribute('aria-pressed', String(x === b))); drawHeroes();
@@ -283,7 +313,7 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
     if (o.role !== 'player' || !m) { you.hidden = true; return; }
     const h: any = heroByName(m.hero);
     you.hidden = false;
-    you.innerHTML = `<div class="youc" style="--c:${h?.col || '#333'}">${heroBadge(c, m.hero, h ? IC[h.i] : '')}<div><b>You are ${esc(m.hero)}</b><span>${esc(h?.c || '')} · ${m.hp} / ${m.max} HP · AC ${m.ac}</span></div><a class="btn" href="#classes" data-sheet="${esc(m.cls)}">Open my sheet</a></div>`;
+    you.innerHTML = `<div class="youc" style="--c:${h?.col || '#333'}">${heroBadge(c, m.hero, h ? IC[h.i] : '')}<div><b>You are ${esc(m.hero)}</b><span>${esc(h?.c || '')} · ${m.hp} / ${m.max} HP · AC ${m.ac}</span></div><a class="btn" href="#classes" data-sheet="${esc(m.cls)}">${o.play ? 'My sheet' : 'Open my sheet'}</a></div>`;
   };
   $('.you', root).addEventListener('click', e => {
     const a = (e.target as HTMLElement).closest<HTMLElement>('[data-sheet]'); if (!a) return;
@@ -347,15 +377,18 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
     label = sel.value ? opt.textContent!.replace(/ \([+-]\d+\)$/, '') : '';
     if (sel.value) { ($('#mod', root) as HTMLInputElement).value = opt.dataset.mod!; die = 20; $$('.dz button', root).forEach(x => x.setAttribute('aria-pressed', String(x.dataset.d === '20'))); }
   });
+  const showRoll = (r: DiceResult, d: number, lbl: string) => {
+    const big = $('.big', root);
+    big.textContent = String(r.total); big.classList.remove('pop'); void big.offsetWidth; big.classList.add('pop');
+    $('.how', root).textContent = (lbl ? lbl + ': ' : '') + r.how;
+    $('.flair', root).textContent = r.flair;
+    if (d === 20) ladder(r.total);
+    if (!state) { localRolls.unshift({ id: String(Date.now()), who: 'You', hero: '', label: lbl, how: r.how, total: r.total, die: d, flair: r.flair, at: Date.now() }); localRolls.length = Math.min(localRolls.length, 12); drawRolls(); }
+  };
   const doRoll = () => {
     let m = parseInt(($('#mod', root) as HTMLInputElement).value, 10); if (isNaN(m)) m = 0;
     const r = rollDice(die, mode, m);
-    const big = $('.big', root);
-    big.textContent = String(r.total); big.classList.remove('pop'); void big.offsetWidth; big.classList.add('pop');
-    $('.how', root).textContent = (label ? label + ': ' : '') + r.how;
-    $('.flair', root).textContent = r.flair;
-    ladder(r.total);
-    if (!state) { localRolls.unshift({ id: String(Date.now()), who: 'You', hero: '', label, how: r.how, total: r.total, die, flair: r.flair, at: Date.now() }); localRolls.length = Math.min(localRolls.length, 12); drawRolls(); }
+    showRoll(r, die, label);
     o.onRoll(r, label, reqId);
     reqId = undefined;
   };
@@ -418,7 +451,8 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
       sel.dispatchEvent(new Event('change'));
       label = l; reqId = rid;
     },
-    rollNow: doRoll
+    rollNow: doRoll,
+    rollWith(d, m, md, lbl, rid) { const r = rollDice(d, md, m); showRoll(r, d, lbl); o.onRoll(r, lbl, rid); return r; }
   };
 }
 

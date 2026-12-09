@@ -87,7 +87,26 @@ The DM sets the pace for the whole table, so this is where time is lost first.
 - **Bigger fight controls.** Damage and healing as large −5 / −1 / +1 / +5 buttons and a number pad, not a
   small box between two small buttons.
 
-## Phase 2: play mode on the phone
+## Phase 2: play mode on the phone (built)
+
+Measured on a 390×844 phone, the same way as the table at the top:
+
+| Measure | Before | After |
+| --- | --- | --- |
+| Player page length | 29 screens | Me 1.0, Table 1.1, Story 1.0 to 1.2 per section, Book 7.4 |
+| "Choose your hero" | 9,200 px | one screen: all twelve heroes, no scrolling |
+| Taps from the join screen to holding a hero | a long scroll, then 1 | 3 (Join, the hero, Play this hero), no scrolling |
+| A roll with the right bonus | scroll to the dice, pick from a list, Roll | 1 tap on the Me tab |
+| Buttons under 44 px | 39 of 113 | 0 on every tab |
+| Alert for your turn or a roll request | visual only | the phone buzzes; a chime can be switched on |
+| Something new found | appeared silently, far down the page | a "New" card, a number on the Story tab |
+| First-visit tour | 9 cards | 5 cards |
+
+The Book tab is still long (7.4 screens for one class, down from 10.7 by folding the backstory and the level
+table). It is the reading tab, and nothing needed during play lives only there. iPhones can't vibrate from a
+web app, so there the chime is the alert.
+
+What was built is described in the [user manual](user-manual.md#playing-players). The list below is the original plan.
 
 - **Four bottom tabs:** **Me · Table · Story · Book.**
   - **Me:** your hero on one screen: hit points, armour, attacks, and skills you tap to roll.
@@ -157,3 +176,6 @@ done once, in Phase 1.
 - **Removing a player on their own turn** (when they were last in the order) left the turn pointing past
   the end of the list, so the next monster added took the turn. This was the root of the failure above.
   Fixed during Phase 1, with a unit test.
+- **"TV follows the turn" ran on a timer.** A browser can hold timers back (a tab in the background), so a
+  turn picture could arrive late and replace what the DM had just put on the TV by hand. It now applies
+  straight away. Found during Phase 2 by an intermittent end-to-end failure.

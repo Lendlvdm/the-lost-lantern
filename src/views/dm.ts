@@ -540,12 +540,14 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     const first = lastTurn === null; lastTurn = key;
     if (first || !store.get('tvFollow', true)) return;          // a reload doesn't override what the DM put up
     const turnPic = S.spotlight?.kind === 'hero' || S.spotlight?.kind === 'monster';
-    if (!cur) { if (turnPic) setTimeout(() => host.dm({ t: 'spotlight', s: null })); return; }
+    if (!cur) { if (turnPic) queueMicrotask(() => host.dm({ t: 'spotlight', s: null })); return; }
     if (cur.hidden) return;                                    // a hidden monster stays a secret
     const key2 = cur.ref?.startsWith('mon:') ? cur.ref.slice(4) : '';
     const s = cur.kind === 'hero' ? { kind: 'hero' as const, id: cur.name }
       : { kind: 'monster' as const, id: key2 || cur.id, name: cur.name, src: key2 ? portraitOf(key2)?.src : undefined };
-    setTimeout(() => host.dm({ t: 'spotlight', s }));
+    // Straight after this redraw, not on a timer: a browser may hold timers back (a tab in the background), and a late
+    // turn picture would then replace whatever the DM has put on the TV by hand in the meantime.
+    queueMicrotask(() => host.dm({ t: 'spotlight', s }));
   };
   /* ---------------- the party (Table view) ---------------- */
   const partyHtml = (p: Member) => {
@@ -616,6 +618,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
   $('.tclose', toast).addEventListener('click', hideToast);
   const drawUndo = () => {
     const u = host.undoable;
+    if (!u && document.activeElement === undoBtn) undoBtn.blur();      // a disabled button would swallow the keyboard shortcuts
     undoBtn.disabled = !u;
     undoBtn.title = u ? `Undo: ${u.label} (Z)` : 'Nothing to undo';
     const key = u ? `${u.after.rev}` : '';
@@ -754,7 +757,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     // Everyone asked has rolled initiative: the fight starts by itself.
     if (autoStart && !S.encounter.on) {
       if (!S.request?.fightInit || !S.encounter.list.length) autoStart = false;
-      else if (!initWaiting().length) { autoStart = false; setTimeout(() => { if (!host.state.encounter.on && host.state.encounter.list.length) startFight(); }); }
+      else if (!initWaiting().length) { autoStart = false; queueMicrotask(() => { if (!host.state.encounter.on && host.state.encounter.list.length) startFight(); }); }
     }
     if (!editing($('.tparty', con))) drawParty();
     $('.rolls', con).innerHTML = rollsHtml(S.rolls);

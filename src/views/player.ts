@@ -14,6 +14,7 @@ import { img, heroToken } from '../components/art';
 import { heroAttacks, ABN as ABILITY } from '../world/attacks';
 import { rollDice, rollDamage, type Mode } from '../lib/dice';
 import { canUse } from '../sync/state';
+import { mountPlay, type Play } from './play';
 
 const STATUS: Record<ClientStatus, string> = {
   connecting: 'Joining the table…',
@@ -43,7 +44,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
   };
 
   const book = buildBook(root, {
-    role: room ? 'player' : 'solo', campaign: c, me,
+    role: room ? 'player' : 'solo', campaign: c, me, play: !!room,
     onClaim(hero) {
       if (!client) { const x = sheetOf(hero); book.handbook.setMine(store.get<Record<string, 1>>('soloClaims:' + c.id, {})[hero] && x ? x.cl.k : ''); return; }
       const m = mine();
@@ -55,15 +56,18 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
     onSheet(cls) { if (mine()?.cls === cls) sendMe(); },
     onRoll(r, label, reqId) {
       client?.send({ t: 'roll', roll: { label, how: r.how, total: r.total, die: r.die, flair: r.flair, hero: '', reqId } });
+      play?.rolled(r, label);
       if (reqId) { answered.add(reqId); store.set('answered:' + room, [...answered].slice(-20)); drawRequest(); drawNarration(); }
     },
-    onPartyEdit(field, value) {
-      const m = mine(); if (!m) return;
-      const x = sheetOf(m.hero); if (!x) return;
-      if (field === 'hp') x.s.hp = Number(value); else x.s.cond = String(value);
-      putSheet(x.cl, x.s); book.handbook.refresh(); sendMe();
-    }
+    onPartyEdit(field, value) { editMine(field, value); }
   });
+  function editMine(field: 'hp' | 'cond', value: string | number) {
+    const m = mine(); if (!m) return;
+    const x = sheetOf(m.hero); if (!x) return;
+    if (field === 'hp') x.s.hp = Number(value); else x.s.cond = String(value);
+    putSheet(x.cl, x.s); book.handbook.refresh(); sendMe();
+    play?.update(state!);
+  }
 
   /* ---- floating cards: roll requests, narration, connection ---- */
   const dock = document.createElement('div');
@@ -71,6 +75,21 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
   dock.innerHTML = `<div class="pfight" hidden aria-live="polite"></div><div class="preq" hidden></div><div class="pnar" hidden></div>`;
   root.appendChild(dock);
   const reqEl = $('.preq', dock), narEl = $('.pnar', dock), fightEl = $('.pfight', dock);
+
+  /* ---- play mode: four tabs with your hero on one screen (only at a table; the handbook on its own stays a book) ---- */
+  const play: Play | null = room ? mountPlay(root, c, book, dock, {
+    me, room,
+    state: () => state,
+    sheet: sheetOf,
+    attacks: hero => heroAttacks(hero, sheetOf(hero)?.s ?? null),
+    setHp: hp => editMine('hp', hp),
+    sendRoll: (label, how, total, die) => client?.send({ t: 'roll', roll: { label, how, total, die, flair: '', hero: '' } })
+  }) : null;
+  if (play) $('.you', root).addEventListener('click', e => {
+    if (!(e.target as HTMLElement).closest('[data-sheet]')) return;
+    play.go('book');
+    requestAnimationFrame(() => root.querySelector('.cpanel .sheet')?.scrollIntoView({ block: 'start' }));
+  });
 
   /** Your attacks, worked out from your sheet, and the monsters you can see to aim them at. */
   const myAttacks = (hero: string) => heroAttacks(hero, sheetOf(hero)?.s ?? null);
@@ -177,7 +196,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
     };
     fightEl.hidden = false;
     fightEl.classList.toggle('mine', myTurn);
-    if (myTurn !== lastMine) { atkOpen = myTurn; lastMine = myTurn; }
+    if (myTurn !== lastMine) { atkOpen = myTurn; lastMine = myTurn; if (myTurn) play?.alert('turn'); }
     const meIn = !!myHero && e.list.some(x => x.kind === 'hero' && x.name === myHero && x.status !== 'Down');
     fightEl.innerHTML = `<div class="fh"><div class="k">${myTurn ? 'Your turn!' : `Fight · round ${e.round}${cur ? ` · ${esc(cur.name)}'s turn` : ''}`}</div>${meIn ? `<button class="atkt" data-atkt aria-expanded="${atkOpen}">${atkOpen ? 'Close' : 'Attack'}</button>` : ''}</div><ol>${e.list.map((x, i) => `<li class="${i === e.turn ? 'now' : ''} k-${x.kind}${x.status === 'Down' ? ' out' : ''}${x.kind === 'hero' && x.name === myHero ? ' me' : ''}">${pic(x)}<span>${esc(x.name)}</span><em>${x.kind === 'hero' && x.max ? `${x.hp}/${x.max} HP` : esc(x.status)}</em></li>`).join('')}</ol>${meIn && atkOpen ? attackPanel(myHero, e.list, myTurn) : ''}`;
     // Keep whoever's turn it is in view in the strip.
@@ -191,10 +210,12 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
   const showNar = () => store.get('phoneNarration', true);
   let closedNar = store.get<string>('closedNar:' + room, '');
 
+  let askedId = '';
   const drawRequest = () => {
     const rq = state?.request, m = mine();
     const forMe = rq && m && (rq.to === 'all' || rq.to.includes(me)) && !answered.has(rq.id);
     if (!forMe) { reqEl.hidden = true; return; }
+    if (rq.id !== askedId) { askedId = rq.id; play?.alert('ask'); }
     const x = sheetOf(m.hero);
     const b = bonusFor(x ? x.s : null, rq.key);
     reqEl.hidden = false;
@@ -202,12 +223,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
       <div class="preqb"><button class="go" data-roll>Roll d20 ${b.mod >= 0 ? '+' : '−'}${Math.abs(b.mod)}</button><button class="ghost" data-adv="a">Advantage</button><button class="ghost" data-adv="d">Disadvantage</button></div>`;
     reqEl.onclick = e => {
       const t = (e.target as HTMLElement).closest<HTMLElement>('button'); if (!t) return;
-      book.setRollFor(rq.key, rq.label, rq.id);
-      const modeBtn = root.querySelector<HTMLElement>(`.md button[data-m="${t.dataset.adv || 'n'}"]`); modeBtn?.click();
-      ($('#mod', root) as HTMLInputElement).value = String(b.mod);
-      book.rollNow();
-      root.querySelector<HTMLElement>('.md button[data-m="n"]')?.click();
-      document.getElementById('dice')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      book.rollWith(20, b.mod, (t.dataset.adv as Mode) || 'n', rq.label, rq.id);
     };
   };
   const drawNarration = () => {
@@ -229,6 +245,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
       book.setStatus(`${st === 'offline' && !client.everOnline ? 'Looking for the DM\'s table…' : STATUS[st]} · room ${code}`, client.via === 'local' ? 'Same device' : '', name ? `Playing as ${name}.` : '');
       if (st === 'kicked') { reqEl.hidden = true; narEl.hidden = false; narEl.innerHTML = `<div class="k">Removed</div><p>The DM removed you from this table. <a href="#/join/${esc(room!)}">Join again</a></p>`; }
       root.classList.toggle('offline', st !== 'online');
+      play?.setStatus(st === 'online', st === 'offline' && !client.everOnline ? 'Looking for the DM\'s table…' : STATUS[st]);
     });
     client.onState(s => {
       state = s;
@@ -241,6 +258,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
       }
       if (m && !m.name && name) client.rename(name);
       book.update(s);
+      play?.update(s);
       const here = Object.values(s.members).filter(x => x.online).length;
       root.querySelector('.tHere')!.textContent = `${here} ${here === 1 ? 'hero' : 'heroes'} at the table`;
       drawFight(); drawRequest(); drawNarration();
@@ -253,7 +271,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
     if (first) { const x = sheetOf(first); if (x) book.handbook.setMine(x.cl.k); }
   }
   const tid = room ? 'player' : 'solo', steps = room ? PLAYER : SOLO;
-  helpButton($('.nav', root), tid, steps, { newTab: !!room, version: room ? VERSION.player : VERSION.solo });
+  helpButton(play ? play.bar : $('.nav', root), tid, steps, { newTab: !!room, version: room ? VERSION.player : VERSION.solo });
   firstVisit(tid, steps, 700, room ? VERSION.player : VERSION.solo);
   return () => { client?.stop(); wakeLock(false); };
 }
