@@ -228,6 +228,49 @@ try {
   await sam.waitForFunction(b => { const m = (document.querySelector('.you .youc span')?.textContent || '').match(/(\d+) \/ \d+ HP/); return m && +m[1] > b; }, hurt);
   ok('Second Wind heals Maren once the DM applies it');
 
+  // A save attack from a monster: the Pale Whisper's Wave of Forgetting goes to both heroes' phones.
+  // Dice fixed: the damage is 2d8 = 4 + 4 = 8; Maren rolls a 1 (fails), Moss a 20 (saves, half = 4).
+  const hpText = p => p.textContent('.you .youc span').then(t => +(t.match(/(\d+) \/ \d+ HP/) || [])[1]);
+  await dm.click('#encPresets button:has-text("The Pale Whisper")');
+  const whisper = dm.locator('ol.enc li', { hasText: 'The Pale Whisper' });
+  await whisper.waitFor();
+  await whisper.locator('[data-atk="1"]').click();                       // Wave of Forgetting
+  if ((await dm.$$('ol.enc .pick [data-savet]:checked')).length !== 2) throw new Error('both heroes should be caught by default');
+  await force(dm, 19);
+  await dm.click('ol.enc .pick [data-savego]');
+  await force(dm, null);
+  const [samHp, alexHp] = [await hpText(sam), await hpText(alex)];
+  for (const [p, n] of [[sam, 0], [alex, 19]]) {
+    await p.waitForFunction(() => /Wave of Forgetting/.test(document.querySelector('.preq:not([hidden])')?.textContent || ''));
+    if (!/13 or more/.test(await p.textContent('.preq'))) throw new Error('the save card should show DC 13');
+    await force(p, n); await p.click('.preq [data-roll]'); await force(p, null);
+  }
+  await dm.waitForFunction(() => document.querySelectorAll('#encPending li [data-papply]').length >= 2);
+  const queued = await dm.$$eval('#encPending li', l => l.map(li => `${li.querySelector('b')?.textContent}:${li.querySelector('[data-pamt]')?.value}:${/failed/.test(li.textContent) ? 'failed' : /half/.test(li.textContent) ? 'half' : '?'}`));
+  if (!queued.includes('Maren Holt:8:failed') || !queued.includes('Moss:4:half')) throw new Error('save damage queued wrong: ' + queued.join(', '));
+  await dm.click('#encPending [data-papplyall]');
+  await sam.waitForFunction(b => +((document.querySelector('.you .youc span')?.textContent || '').match(/(\d+) \/ \d+ HP/) || [])[1] === b - 8, samHp);
+  await alex.waitForFunction(b => +((document.querySelector('.you .youc span')?.textContent || '').match(/(\d+) \/ \d+ HP/) || [])[1] === b - 4, alexHp);
+  ok('the Whisper\'s Wave of Forgetting: Maren fails her save and takes 8, Moss saves and takes 4');
+
+  // A save attack from a hero: Moss casts Moonbeam on the Whisper on her turn; the DM rolls the Whisper's save.
+  // Dice fixed: Moonbeam does 2d10 = 10 + 10 = 20; the Whisper rolls a 1 (+2 Constitution) and fails.
+  for (let i = 0; i < 8 && !/Moss/.test(await dm.textContent('ol.enc li.now .nm')); i++) await dm.click('#encNext');
+  await alex.waitForSelector('.pfight.mine .patk');
+  await force(alex, 19);
+  await alex.locator('.patk [data-atgt]', { hasText: 'The Pale Whisper' }).click();
+  await force(alex, null);
+  await dm.waitForSelector('#encPending li [data-psave]');
+  if (!/DC 13 Constitution save against Moonbeam/.test(await dm.textContent('#encPending'))) throw new Error('Moonbeam should ask for a DC 13 Constitution save');
+  await force(dm, 0);
+  await dm.click('#encPending [data-psave]');
+  await force(dm, null);
+  await tv.waitForFunction(() => /Constitution save vs Moonbeam/.test(document.querySelector('.tvroll')?.textContent || '') && /Failed/.test(document.querySelector('.tvroll')?.textContent || ''));
+  await dm.waitForFunction(() => [...document.querySelectorAll('#encPending li')].some(li => /Pale Whisper/.test(li.textContent) && li.querySelector('[data-pamt]')?.value === '20'));
+  await dm.locator('#encPending li', { hasText: 'The Pale Whisper' }).locator('[data-papply]').click();
+  await dm.waitForFunction(() => /^15\/35$/.test([...document.querySelectorAll('ol.enc li')].find(li => /Pale Whisper/.test(li.textContent))?.querySelector('.hp')?.textContent.trim() || ''));
+  ok('Moss\'s Moonbeam: the DM rolls the Whisper\'s save, it fails, and takes the full 20 once applied');
+
   // The DM puts the wolf's portrait on the TV; only the TV fetches it
   await dm.click('#encShow [data-monshow="wolf"]');
   await tv.waitForFunction(() => { const i = document.querySelector('.tvspot:not([hidden]) .spotcard.monster img'); return !!i && /dm\.monster\.wolf\.portrait/.test(i.src) && i.naturalWidth > 0; });
