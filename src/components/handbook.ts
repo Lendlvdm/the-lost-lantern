@@ -12,6 +12,9 @@ let CAMPAIGN = 'lost-lantern';
 const skey = (k: string) => `sheet:${CAMPAIGN}:${k}`;
 
 export const setSheetCampaign = (id: string) => { CAMPAIGN = id; for (const k in SHEETS) delete SHEETS[k]; };
+/** A picture for a class sheet's header (the hero's token), or '' for the class icon. Set by the page. */
+let sheetPicture: (cls: any) => string = () => '';
+export const setSheetPicture = (f: (cls: any) => string) => { sheetPicture = f; };
 export const classByKey = (k: string) => CL.find((c: any) => c.k === k) || null;
 export function getSheet(c: any): Sheet {
   if (!SHEETS[c.k]) {
@@ -63,7 +66,7 @@ function updSubs(root: HTMLElement, st: Sheet) {
 }
 
 function renderClass(c: any, mine: boolean) {
-  const head = `<div class="ch" style="--c:${c.col}"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[c.i]}</svg><div><h3>${c.k}${c.alt ? ` <span>(the ${c.alt})</span>` : ''}</h3><p>${esc(c.who)} · level 3 · ${esc(c.sub)}</p></div></div>`;
+  const head = `<div class="ch" style="--c:${c.col}">${sheetPicture(c) || `<svg viewBox="0 0 24 24" aria-hidden="true">${IC[c.i]}</svg>`}<div><h3>${c.k}${c.alt ? ` <span>(the ${c.alt})</span>` : ''}</h3><p>${esc(c.who)} · level 3 · ${esc(c.sub)}</p></div></div>`;
   const facts = `<div class="facts"><div><b>Hit die</b>${c.hd}</div><div><b>Saving throws</b>${esc(c.save)}</div><div><b>Armour</b>${esc(c.arm)}</div><div><b>Weapons</b>${esc(c.wpn)}</div></div>`;
   const st = getSheet(c);
   const pips = (kind: string, i: number, max: number, used: number) => Array.from({ length: max }, (_, k) => `<button class="pip${k < used ? ' used' : ''}" data-p="${kind}:${i}:${k}" aria-label="${kind} ${k + 1} of ${max}${k < used ? ', used' : ''}"></button>`).join('');

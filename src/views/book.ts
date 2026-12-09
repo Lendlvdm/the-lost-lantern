@@ -9,7 +9,8 @@ import { $, $$, esc, num, armed, editing } from '../lib/dom';
 import { store } from '../lib/store';
 import { rollDice, type DiceResult, type Mode } from '../lib/dice';
 import { mountMap, type MapView } from '../components/map';
-import { mountHandbook, getSheet, rollOptions, type Handbook } from '../components/handbook';
+import { mountHandbook, getSheet, rollOptions, setSheetPicture, type Handbook } from '../components/handbook';
+import { sceneHtml, decorateSceneIn, faceFigure, itemPicture, handoutPage, towerInner, setTowerOpen, hydrate, heroBadge, heroPortrait, heroToken, applyArtVars, img } from '../components/art';
 
 export type BookRole = 'dm' | 'player' | 'solo';
 export interface BookOpts {
@@ -72,7 +73,7 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
 </aside>
 <div class="main">
 <header class="hero" id="top">
-  ${c.sceneSvg.replace('<svg ', '<svg class="scene" ')}
+  ${sceneHtml(c)}
   <div class="t"><h1>${esc(c.title)}</h1><p>${esc(c.tagline)}</p></div>
 </header>
 
@@ -142,7 +143,7 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
   <div class="wrap">
     <h2>Faces in the mist</h2>
     <p class="lede">People and creatures you'll meet. More appear as your journey goes on.</p>
-    <div class="faces">${c.faces.map(f => `<article class="face locked" data-face="${f.id}">${f.svg}<div><h3>${esc(f.name)}</h3><p>${esc(f.text)}</p></div></article>`).join('')}</div>
+    <div class="faces">${c.faces.map(f => `<article class="face locked" data-face="${f.id}">${faceFigure(c, f)}<div><h3>${esc(f.name)}</h3><p>${esc(f.text)}</p></div></article>`).join('')}</div>
     <div class="handouts"></div>
   </div>
 </section>
@@ -152,7 +153,7 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
     <h2>The crooked tower</h2>
     <p class="lede">What Pip remembers of the tower in the Hollow Fen. The mist will clear once you arrive.</p>
     <div class="towergrid">
-      <div class="tw">${c.towerSvg}</div>
+      <div class="tw">${towerInner(c, false)}</div>
       <div><ol class="floors">${c.floors.map(f => `<li><b>${f.n}</b><div>${esc(f.t)}<span>${esc(f.d)}</span></div></li>`).join('')}</ol><p class="tmsg"></p></div>
     </div>
   </div>
@@ -194,7 +195,8 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
   let act = 0;
 
   /* ---- art ---- */
-  c.decorateScene($('#top', root));
+  decorateSceneIn(c, $('#top', root));
+  applyArtVars(c);
   const map = mountMap($('.mapbox', root), c);
 
   /* ---- gear ---- */
@@ -203,8 +205,8 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
     $('.gear', root).innerHTML = shown.length ? c.items.map(it => {
       const on = shown.includes(it);
       if (!on) return '';
-      if (it.id === 'shard') return `<div class="item">${c.shardSvg}<div><div class="k">${esc(it.kind)}</div><h3>${esc(it.name)}</h3><p>${esc(it.text)}</p></div></div>`;
-      return `<div class="scroll"><h3>${esc(it.name)}</h3><blockquote>${it.text}</blockquote>${it.note ? `<p class="k">${esc(it.note)}</p>` : ''}</div>`;
+      if (it.id === 'shard') return `<div class="item">${itemPicture(c, 'shard')}<div><div class="k">${esc(it.kind)}</div><h3>${esc(it.name)}</h3><p>${esc(it.text)}</p></div></div>`;
+      return `<div class="scroll">${c.art['item.' + it.id] ? `<div class="scrollpic">${itemPicture(c, it.id)}</div>` : ''}<h3>${esc(it.name)}</h3><blockquote>${it.text}</blockquote>${it.note ? `<p class="k">${esc(it.note)}</p>` : ''}</div>`;
     }).join('') : `<p class="tempty">Nothing yet. Old Bram will have something for you before you leave the village.</p>`;
   };
 
@@ -224,7 +226,7 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
     $('.heroGrid', root).innerHTML = HEROES.filter((h: any) => c.heroes.includes(h.n) && (filt === 'all' || h.d === filt)).map((h: any) => {
       const ci = claimInfo(h.n), t = ci.taken;
       return `<article class="hc${t ? ' taken' : ''}" style="--c:${h.col}">
-        <div class="top"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[h.i]}</svg><div><h3>${esc(h.n)}</h3><div class="cls">${esc(h.c)}</div></div></div>
+        ${heroPortrait(c, h.n) ? img({ a: heroPortrait(c, h.n)!, cls: 'hcp', lazy: true }) : ''}<div class="top"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[h.i]}</svg><div><h3>${esc(h.n)}</h3><div class="cls">${esc(h.c)}</div></div></div>
         <div class="body">
           <div><span class="pill">${h.d}</span><span style="font-size:15px">${esc(h.role)}</span></div>
           <div class="stats"><div><b>${h.ac}</b>Armour</div><div><b>${h.hp}</b>Hit points</div><div><b>${h.atk}</b>To hit</div></div>
@@ -245,6 +247,11 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
   }));
 
   /* ---- handbook ---- */
+  setSheetPicture(cl => {
+    const h: any = HEROES.find((x: any) => String(cl.who).startsWith(x.n));
+    const t = h && heroToken(c, h.n);
+    return t ? img({ a: t, cls: 'tok', alt: '' }) : '';
+  });
   const handbook = mountHandbook($('.ctabs', root), $('.cpanel', root), cls => { o.onSheet(cls); fillRollFor(); });
 
   /* ---- party + rolls ---- */
@@ -254,7 +261,7 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
     const ms = state ? Object.values(state.members) : [];
     if (!ms.length) { box.innerHTML = `<p class="tempty">${state ? 'Nobody has claimed a hero yet. Pick one in Choose your hero.' : 'Join a table to see the party here.'}</p>`; return; }
     ms.sort((a, b) => (a.id === o.me ? -1 : b.id === o.me ? 1 : a.hero.localeCompare(b.hero)));
-    box.innerHTML = ms.map(p => partyCard(p, p.id === o.me && o.role === 'player', dm)).join('');
+    box.innerHTML = ms.map(p => partyCard(p, p.id === o.me && o.role === 'player', dm, c)).join('');
   };
   const pBox = $('.tparty', root);
   pBox.addEventListener('input', e => {
@@ -276,7 +283,7 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
     if (o.role !== 'player' || !m) { you.hidden = true; return; }
     const h: any = heroByName(m.hero);
     you.hidden = false;
-    you.innerHTML = `<div class="youc" style="--c:${h?.col || '#333'}"><svg viewBox="0 0 24 24" aria-hidden="true">${h ? IC[h.i] : ''}</svg><div><b>You are ${esc(m.hero)}</b><span>${esc(h?.c || '')} · ${m.hp} / ${m.max} HP · AC ${m.ac}</span></div><a class="btn" href="#classes" data-sheet="${esc(m.cls)}">Open my sheet</a></div>`;
+    you.innerHTML = `<div class="youc" style="--c:${h?.col || '#333'}">${heroBadge(c, m.hero, h ? IC[h.i] : '')}<div><b>You are ${esc(m.hero)}</b><span>${esc(h?.c || '')} · ${m.hp} / ${m.max} HP · AC ${m.ac}</span></div><a class="btn" href="#classes" data-sheet="${esc(m.cls)}">Open my sheet</a></div>`;
   };
   $('.you', root).addEventListener('click', e => {
     const a = (e.target as HTMLElement).closest<HTMLElement>('[data-sheet]'); if (!a) return;
@@ -303,13 +310,13 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
 
   /* ---- faces, tower, handouts ---- */
   const drawReveals = () => {
-    $$('.face', root).forEach(f => f.classList.toggle('locked', !isRevealed(c, state, 'face:' + f.dataset.face)));
+    $$('.face', root).forEach(f => { const on = isRevealed(c, state, 'face:' + f.dataset.face); f.classList.toggle('locked', !on); if (on) hydrate(f); });
     const open = isRevealed(c, state, 'tower');
-    ($('#towerFog', root) as unknown as SVGGElement).style.opacity = open ? '0' : '1';
+    setTowerOpen($('#towerSec', root), open);
     $('#towerSec', root).classList.toggle('locked-t', !open);
     $('.tmsg', root).textContent = open ? '' : 'Still hidden by mist. You will reach the tower in Act III.';
     const hs = c.handouts.filter(h => isRevealed(c, state, 'handout:' + h.id));
-    $('.handouts', root).innerHTML = hs.map(h => `<div class="scroll handout"><h3>${esc(h.name)}</h3><blockquote>${h.text}</blockquote></div>`).join('');
+    $('.handouts', root).innerHTML = hs.map(h => handoutPage(c, h, 'handout') ?? `<div class="scroll handout"><h3>${esc(h.name)}</h3><blockquote>${h.text}</blockquote></div>`).join('');
     drawGear();
   };
   const applyAct = (a: number) => { if (a !== act) { act = a; setActUi(a); } drawReveals(); };
@@ -415,12 +422,12 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
   };
 }
 
-export function partyCard(p: Member, editable: boolean, dm: boolean) {
+export function partyCard(p: Member, editable: boolean, dm: boolean, c?: Campaign) {
   const hp = Number(p.hp) || 0, mx = Math.max(1, Number(p.max) || 1);
   const pct = Math.max(0, Math.min(100, hp / mx * 100));
   const h: any = heroByName(p.hero);
   const down = hp <= 0;
-  return `<article class="pm${editable ? ' me' : ''}${down ? ' down' : ''}" data-id="${esc(p.id)}"><div class="pmh"><i class="dotl${p.online ? ' on' : ''}" title="${p.online ? 'Here now' : 'Away'}"></i><div><b>${esc(p.hero || '')}</b><span>${esc(h ? h.c : '')} · ${esc(editable ? 'You' : (p.name || 'A player'))}</span></div><span class="pac">AC ${esc(String(Number(p.ac) || 0))}</span></div>
+  return `<article class="pm${editable ? ' me' : ''}${down ? ' down' : ''}" data-id="${esc(p.id)}"><div class="pmh${c && heroToken(c, p.hero) ? ' withtok' : ''}"><i class="dotl${p.online ? ' on' : ''}" title="${p.online ? 'Here now' : 'Away'}"></i>${c && heroToken(c, p.hero) ? img({ a: heroToken(c, p.hero)!, cls: 'tok', alt: '' }) : ''}<div><b>${esc(p.hero || '')}</b><span>${esc(h ? h.c : '')} · ${esc(editable ? 'You' : (p.name || 'A player'))}</span></div><span class="pac">AC ${esc(String(Number(p.ac) || 0))}</span></div>
     <div class="hpbar"><i style="width:${pct}%"></i></div>
     ${editable ? `<div class="pmed"><label>HP <input type="number" inputmode="numeric" data-pm="hp" value="${hp}"></label><span>/ ${mx}</span><button data-pmx="-1">−1</button><button data-pmx="-5">−5</button><button data-pmx="1">+1</button><button data-pmx="5">+5</button></div>
     <label class="pmc">Conditions <input type="text" data-pm="cond" value="${esc(p.cond || '')}" placeholder="e.g. poisoned"></label>`

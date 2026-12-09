@@ -19,6 +19,8 @@ export interface Roll {
 export interface Combatant {
   id: string; name: string; kind: 'hero' | 'monster' | 'ally'; init: number;
   hp: number; max: number; ac: number; ref?: string; hidden?: boolean; note?: string;
+  /** Picture URL for this combatant (a monster token from the DM's art), same-origin path only. */
+  art?: string;
 }
 export interface RollRequest {
   id: string; label: string; key: string; dc: number; showDC: boolean; to: 'all' | string[]; at: number;
@@ -42,7 +44,7 @@ export interface GameState {
 }
 
 /** What players and the TV receive: no monster HP, no hidden monsters, no secret rolls, no hidden DCs. */
-export interface PublicCombatant { id: string; name: string; kind: Combatant['kind']; init: number; status: string; ref?: string; hp?: number; max?: number }
+export interface PublicCombatant { id: string; name: string; kind: Combatant['kind']; init: number; status: string; ref?: string; hp?: number; max?: number; art?: string }
 export type PublicState = Omit<GameState, 'encounter' | 'rolls' | 'request'> & {
   encounter: { on: boolean; round: number; turn: number; list: PublicCombatant[] };
   rolls: Roll[];
@@ -254,6 +256,7 @@ export function publicView(s: GameState): PublicState {
       list: visible.map(c => ({
         id: c.id, name: c.name, kind: c.kind, init: c.init, ref: c.ref,
         status: healthWord(c.hp, c.max),
+        ...(c.art && /^\/[\w./-]+$/.test(c.art) ? { art: c.art } : {}),
         ...(c.kind === 'hero' ? { hp: c.hp, max: c.max } : {})
       }))
     },

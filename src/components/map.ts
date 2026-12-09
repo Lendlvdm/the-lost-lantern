@@ -35,6 +35,8 @@ export function mountMap(box: HTMLElement, c: Campaign): MapView {
       const A = c.acts[a]; if (!A) return;
       const first = act === 0; if (a === act) return; act = a;
       box.querySelectorAll<SVGGElement>('.mz').forEach(g => g.style.opacity = a >= +g.dataset.c! ? '0' : '1');
+      // Painted pieces that are spoilers until their act (the tower) only get their picture then.
+      box.querySelectorAll<SVGImageElement>('image[data-at]').forEach(i => { if (a >= +i.dataset.at! && i.dataset.href) { i.setAttribute('href', i.dataset.href); delete i.dataset.href; } });
       box.querySelectorAll<HTMLElement>('.lbl').forEach(l => l.classList.toggle('off', a < c.labels[+l.dataset.l!].a));
       q('.townGlow')?.setAttribute('opacity', a >= 5 ? '.95' : '.25');
       instant || first ? place(A.p) : moveTo(A.p);

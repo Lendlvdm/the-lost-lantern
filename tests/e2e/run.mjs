@@ -23,6 +23,8 @@ await waitPort(PEER); await waitPort(PORT);
 const base = `http://127.0.0.1:${PORT}/?peer=http://127.0.0.1:${PEER}/ll`;
 const browser = await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
 const errors = [];
+// DM-only art (assets/dm.*) requested by each device, to prove players and the TV never get it early.
+const dmArt = {};
 let step = 0;
 const ok = (msg) => console.log(`  ✓ ${++step}. ${msg}`);
 async function device(name, viewport, { tours = false } = {}) {
@@ -31,6 +33,7 @@ async function device(name, viewport, { tours = false } = {}) {
   if (!tours) await ctx.addInitScript(() => { for (const t of ['home', 'dm', 'player', 'solo', 'tv']) localStorage.setItem('ll:tour:' + t, '1'); });
   const page = await ctx.newPage();
   page.on('pageerror', e => errors.push(`[${name}] ${e.message}`));
+  page.on('request', r => { if (/\/assets\/dm\./.test(r.url())) (dmArt[name] = dmArt[name] || []).push(r.url().split('/').pop()); });
   page.on('console', m => { if (m.type() === 'error' && !/favicon|ERR_|peerjs|WebSocket|Failed to load resource/i.test(m.text())) errors.push(`[${name}] ${m.text()}`); });
   return page;
 }
@@ -129,6 +132,15 @@ try {
   await tv.waitForFunction(() => [...document.querySelectorAll('.tvp')].some(x => /Maren/.test(x.textContent) && /26/.test(x.textContent)));
   ok('player healing on the sheet reaches the DM and the TV');
 
+  // Painted art: nobody but the DM has fetched DM-only art yet, and no image is broken anywhere
+  if (dmArt.tv || dmArt.Sam || dmArt.Alex) throw new Error('DM art reached a player or the TV before any fight: ' + JSON.stringify(dmArt));
+  for (const [n, p] of [['TV', tv], ['Sam', sam], ['DM', dm]]) {
+    const bad = await p.evaluate(() => [...document.images].filter(i => i.getAttribute('src') && i.complete && i.naturalWidth === 0).map(i => i.getAttribute('src')));
+    if (bad.length) throw new Error(n + ' has broken images: ' + bad.join(', '));
+  }
+  if (!(await tv.$('.tvwait .sceneart, .tvmapbox image[href*="map.base"]'))) throw new Error('the TV is not using the painted art');
+  ok('painted art loads everywhere; no DM-only art on phones or the TV');
+
   // Fight: wolves sized for 2 players, heroes added, start
   await dm.click('#encPresets button:has-text("silver-eyed wolves")');
   await dm.click('#encHeroes');
@@ -139,6 +151,10 @@ try {
   const wolves = await dm.$$eval('ol.enc li.k-monster', l => l.length);
   if (wolves !== 2) throw new Error('expected 2 wolves for 2 players, got ' + wolves);
   ok('fight with 2 wolves (sized for 2 players) shows on TV without monster HP');
+  await tv.waitForFunction(() => [...document.querySelectorAll('.tvenc img.ftok')].some(i => /dm\.monster\.wolf\.token/.test(i.src) && i.naturalWidth > 0));
+  if ((dmArt.tv || []).some(f => !/wolf\.token/.test(f))) throw new Error('the TV fetched other DM art: ' + dmArt.tv);
+  if (dmArt.Sam || dmArt.Alex) throw new Error('a phone fetched DM art: ' + JSON.stringify(dmArt));
+  ok('the TV shows the wolves\' token once they are in the fight, and nothing else of the DM\'s art');
   await dm.click('ol.enc li.k-monster [data-d="-1"]');
   await tv.waitForFunction(() => /Hurt|Bloodied|Down/.test(document.querySelector('.tvenc')?.textContent || ''));
   ok('wounding a wolf shows as a health word on the TV');

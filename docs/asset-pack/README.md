@@ -16,14 +16,37 @@ How richer art gets made outside the repo and brought in.
 
 ## Bringing a pack in
 
-Give the zip to Claude Code, either by attaching it to the chat or by committing it to a branch under `incoming/`. Then ask it to ingest the pack. It will:
+Give the zip to Claude Code, either by attaching it to the chat or by committing it under `incoming/`. Then ask it to ingest the pack. Or do it yourself (needs Python 3 with Pillow):
 
-- check the manifest (sizes, hashes, budgets, valid slots, spoiler levels) and report anything wrong before touching the app;
-- copy the files into the campaign's assets;
-- wire each slot in place of the current vector art, keeping the vector version as the fallback for any slot a pack doesn't fill;
-- add the animations described in the manifest (all off for people who prefer reduced motion);
-- keep `dm` art out of what phones and the TV load;
-- extend the offline cache to the new image types and check the bundle size;
-- run the tests and show you screenshots of every screen before anything goes live.
+```bash
+python3 -I scripts/asset-pack.py check incoming/lost-lantern-assets-4.zip
+```
 
-Packs can arrive one at a time and in any order.
+```bash
+python3 -I scripts/asset-pack.py ingest incoming/lost-lantern-assets-4.zip
+```
+
+`check` reads the pack as data only and reports anything wrong: unknown slots, wrong sizes or transparency, hashes that don't match, files over budget, unsafe SVG, and monster art not marked DM-only. `ingest` refuses a pack that fails the check. Otherwise it:
+
+- copies each file to `src/campaigns/<campaign>/art/<slot>.<ext>`. DM-only art goes to `art/dm/dm.<slot>.<ext>`;
+- records every slot in `art/packs.json` (a later pack replaces the same slot from an earlier one);
+- regenerates `art-pack.ts` (public and on-reveal art) and `art-pack-dm.ts` (DM-only art, imported only by the DM's code);
+- regenerates the app icons from `app.icon`.
+
+Then run `npm test`, `npm run build` and `npm run test:e2e`.
+
+## How the art is used
+
+| Art | Where it shows | When |
+| --- | --- | --- |
+| `scene.*` | Header of the handbook pages, TV waiting screen | Always. The mist drifts, the glow flickers, layers move with scroll (parallax). |
+| `map.*` | The map on every screen and the TV | Base, town and fog always. Each fog fades at its act. The tower picture only loads from Act III. |
+| `face.*` | Faces in the mist, TV spotlight, TV "The party has seen" | The silhouette while locked; the portrait loads only once revealed. Cinder blinks. |
+| `item.*`, `paper.*`, `handout.*` | What you carry, handouts, TV spotlight | Once revealed. |
+| `tower.*` | The crooked tower section, TV spotlight | Fog shows until revealed; the cut-away loads then. |
+| `hero.*` | Hero cards, party lists, the "You are" banner, class sheet header, TV party and rolls, fight lists | Always. |
+| `monster.*` (DM-only) | DM: fight list and stat blocks. TV: the token of each monster in a visible fight | The DM's device only, until a monster is in a fight the DM hasn't hidden. Never precached on phones or the TV. |
+| `act.*`, `ending.*` | Behind TV spotlights; endings on the TV and phones | The current act, or the chosen ending. |
+| `ui.*`, `app.icon` | d20 behind TV d20 rolls, faint paper grain everywhere, app icons | Always. |
+
+Every animation stops for people who ask their device for reduced motion. Any slot without art keeps the original vector art.

@@ -10,6 +10,7 @@ import { getSheet, putSheet, passive, bonusFor, setSheetCampaign } from '../comp
 import { wakeLock } from '../lib/wake';
 import { helpButton, firstVisit } from '../components/tour';
 import { PLAYER, SOLO } from './tours';
+import { img } from '../components/art';
 
 const STATUS: Record<ClientStatus, string> = {
   connecting: 'Joining the table…',
@@ -96,7 +97,8 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
     if (!showNar() || !id || id === closedNar) { narEl.hidden = true; return; }
     narEl.hidden = false;
     narEl.classList.toggle('mini', !reqEl.hidden);
-    narEl.innerHTML = `<button class="nx" aria-label="Close">&times;</button><div class="k">${end ? 'The end' : 'The DM reads'}</div>${end ? `<h3>${esc(end.name)}</h3>` : n!.title ? `<h3>${esc(n!.title)}</h3>` : ''}<p>${end ? esc(end.text) + `<br><br><b>Rewards:</b> ${esc(c.rewards)}` : esc(n!.text)}</p>`;
+    const endArt = end ? c.art['ending.' + end.id] : undefined;
+    narEl.innerHTML = `<button class="nx" aria-label="Close">&times;</button>${endArt && !narEl.classList.contains('mini') ? img({ a: endArt, cls: 'endpic' }) : ''}<div class="k">${end ? 'The end' : 'The DM reads'}</div>${end ? `<h3>${esc(end.name)}</h3>` : n!.title ? `<h3>${esc(n!.title)}</h3>` : ''}<p>${end ? esc(end.text) + `<br><br><b>Rewards:</b> ${esc(c.rewards)}` : esc(n!.text)}</p>`;
     $('.nx', narEl).onclick = () => { closedNar = id; store.set('closedNar:' + room, id); narEl.hidden = true; };
   };
 

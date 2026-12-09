@@ -7,7 +7,21 @@ export interface Ending { id: string; name: string; text: string }
 export interface MonsterDef { name: string; ac: number; hp: number; init: number; block: string; scale?: Record<number, number> }
 export interface EncounterPreset { act: number; name: string; make: (players: number) => { key: string; count: number }[] }
 export interface RollPreset { act: number; label: string; key: string; dc: number }
-export interface DmGuide { secretHtml: string; panels: string[]; monsters: Record<string, MonsterDef>; encounters: EncounterPreset[]; rolls: RollPreset[] }
+export interface DmGuide { secretHtml: string; panels: string[]; monsters: Record<string, MonsterDef>; encounters: EncounterPreset[]; rolls: RollPreset[]; /** DM-only art (monsters), by slot. */ art: ArtSet }
+
+/** One painted asset from an art pack (see docs/asset-pack/). Coordinates are in the slot's frame units. */
+export interface ArtAsset {
+  src: string; w: number; h: number; alt: string;
+  /** public: always; on-reveal: only once the DM reveals it; dm: never in player or TV code. */
+  vis: 'public' | 'on-reveal' | 'dm';
+  z?: number;
+  frame?: { w: number; h: number };
+  anchor?: { x: number; y: number; origin: 'bottom-center' | 'center' | 'top-left'; w: number };
+  anim?: { preset: 'drift' | 'flicker' | 'pulse' | 'float' | 'sway' | 'parallax' | 'blink'; [k: string]: unknown };
+  textBox?: { x: number; y: number; w: number; h: number };
+}
+/** Art by slot name (e.g. "face.bram.portrait"). A missing slot means the vector art stays. */
+export type ArtSet = Partial<Record<string, ArtAsset>>;
 
 export interface Campaign {
   id: string; title: string; world: string; tagline: string; blurb: string;
@@ -22,6 +36,8 @@ export interface Campaign {
   items: Item[]; handouts: Handout[]; endings: Ending[]; rewards: string;
   defaultReveal(key: string, act: number): boolean;
   dmGuide: () => Promise<DmGuide>;
+  /** Painted art from art packs, by slot (public and on-reveal only). */
+  art: ArtSet;
 }
 
 export interface CampaignCard { id: string; title: string; world: string; blurb: string; status: 'ready' | 'soon'; order: number; follows?: string }

@@ -3,7 +3,8 @@
  * Everything here is safe for players to see. DM spoilers are in ./dm.ts (loaded only by the DM view).
  */
 import { sceneSvg, mapSvg, towerSvg, shardSvg, faces, floors } from './art';
-import type { Campaign } from '../types';
+import type { ArtAsset, Campaign } from '../types';
+import { art } from './art-pack';
 
 const ACTS = [
   null,
@@ -57,6 +58,43 @@ function decorateMap(root: ParentNode) {
   q('#cloud').innerHTML = patch(500, 380, 1000, 300, 26, 2) + patch(500, 110, 1000, 200, 20, 3) + patch(500, 360, 1100, 700, 12, 5);
 }
 
+/* ---------- the painted map (art packs), built round the same road, token and compass ---------- */
+const part = (re: RegExp) => mapSvg.match(re)?.[0] ?? '';
+const ROAD = part(/<path id="road"[^>]*\/>\s*<path id="trail"[^>]*\/>/);
+const TOKEN = part(/<g id="tok">[\s\S]*?<\/g>/);
+const COMPASS = part(/<g transform="translate\(905 615\)"[\s\S]*?<\/g>/);
+const NORTH = (y: number) => `<text x="905" y="${y}" text-anchor="middle" fill="#ffc94a" font-family="IM Fell English, serif" font-size="24">N</text>`;
+const mapArt = ['map.base', 'map.fog.forest', 'map.fog.fen', 'map.fog.veil', 'map.town', 'map.tower'].every(s => art[s]);
+
+function artMapSvg() {
+  const A = art as Record<string, ArtAsset>;
+  const placed = (slot: string, extra = '') => {
+    const a = A[slot]; const an = a.anchor!;
+    const w = an.w, h = w * a.h / a.w;
+    const x = an.origin === 'top-left' ? an.x : an.x - w / 2, y = an.origin === 'bottom-center' ? an.y - h : an.origin === 'center' ? an.y - h / 2 : an.y;
+    return `<image ${extra || `href="${a.src}"`} x="${x}" y="${y}" width="${w}" height="${h}"/>`;
+  };
+  // Each fog is drawn a little oversized so its slow drift never shows an edge. data-c is the act that clears it.
+  const fog = (slot: string, clears: number) => {
+    const a = A[slot]; const an = a.anim as { durationMs?: number; distance?: number; direction?: string } | undefined;
+    const style = an ? ` style="--dur:${an.durationMs}ms;--dx:${(an.direction === 'right' ? 1 : -1) * (an.distance ?? 0)}px"` : '';
+    return `<g class="mz" data-c="${clears}"><image class="fogimg" href="${a.src}" x="-24" y="-17" width="1048" height="734" preserveAspectRatio="none"${style}/></g>`;
+  };
+  const tok = A['map.token'] ? `<g id="tok"><image href="${A['map.token'].src}" x="-15" y="-15" width="30" height="30"/></g>` : TOKEN;
+  const compass = A['map.compass'] ? `<image href="${A['map.compass'].src}" x="845" y="545" width="120" height="140" opacity=".9"/>${NORTH(538)}` : COMPASS + NORTH(560);
+  return `<svg viewBox="0 0 1000 700" aria-label="Map from Thornwick through the Mistwood to the Hollow Fen">
+    <image href="${A['map.base'].src}" width="1000" height="700" preserveAspectRatio="none"/>
+    <circle class="townGlow" cx="500" cy="615" r="90" fill="url(#glowM)" opacity=".25"/>
+    ${placed('map.town')}
+    ${placed('map.tower', `data-href="${A['map.tower'].src}" data-at="3"`)}
+    ${ROAD}
+    ${fog('map.fog.forest', 2)}${fog('map.fog.fen', 3)}${fog('map.fog.veil', 5)}
+    <circle id="tokGlow" r="46" fill="url(#glowM)"/>
+    ${tok}
+    ${compass}
+  </svg>`;
+}
+
 export const lostLantern: Campaign = {
   id: 'lost-lantern',
   title: 'The Lost Lantern',
@@ -66,8 +104,11 @@ export const lostLantern: Campaign = {
   players: '3 to 5', length: 'About 2 hours', level: 3,
   acts: ACTS as Campaign['acts'],
   labels: LABELS,
-  sceneSvg, mapSvg, towerSvg, shardSvg, faces, floors,
-  decorateScene, decorateMap,
+  sceneSvg, towerSvg, shardSvg, faces, floors,
+  mapSvg: mapArt ? artMapSvg() : mapSvg,
+  decorateScene,
+  decorateMap: mapArt ? () => {} : decorateMap,
+  art,
   heroes: ['Maren Holt', 'Grug Ashfoot', 'Tess Quickfingers', 'Faelin Ashwood', 'Brother Odo', 'Seraphine Vale', 'Pemberton Fizzlewick', 'Ember', 'Wren Blackthorn', 'Lark Merriweather', 'Moss', 'Sister Juniper'],
   items: [
     { id: 'shard', kind: 'Wondrous item', name: 'Ember Shard', text: 'A chip of the Hearthlantern\'s glass. It glows like a torch, and the Grey Mist can\'t hurt or confuse anyone within 10 feet of it. Don\'t drop it.' },

@@ -25,7 +25,15 @@ export default defineConfig({
         ]
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,webp,woff,woff2}'],
+        // DM-only art (assets/dm.*) is never precached on players' phones or the TV.
+        // The DM's device caches it as the DM screen fetches it, so it still works offline there.
+        globIgnores: ['**/assets/dm.*'],
+        runtimeCaching: [{
+          urlPattern: ({ url }) => url.pathname.startsWith('/assets/dm.'),
+          handler: 'CacheFirst',
+          options: { cacheName: 'dm-art', expiration: { maxEntries: 60 } }
+        }],
         navigateFallback: '/index.html',
         cleanupOutdatedCaches: true
       }

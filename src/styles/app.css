@@ -284,3 +284,90 @@ body.tvmode{overflow:hidden}
 .kn .av.ic svg{width:58%;height:58%;fill:none;stroke:var(--gold);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .kn.new{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold),0 0 22px rgba(255,201,74,.3)}
 .kn.new .av{border-color:var(--gold)}
+
+/* ---------- Painted art from art packs (src/components/art.ts). Vector art stays where a slot is empty. ---------- */
+/* The night scene: layers share one 1200×560 stage that covers its box, anchored bottom-centre like the SVG. */
+.sceneart{position:absolute;inset:0;overflow:clip;container-type:size}
+.sceneart .stage{position:absolute;left:50%;bottom:0;width:max(100cqw,calc(100cqh * 1200 / 560));aspect-ratio:1200/560;transform:translateX(-50%)}
+.sceneart .layer{position:absolute;inset:0;overflow:clip}
+.sceneart img{position:absolute;left:0;bottom:0;width:100%;height:100%;display:block;max-width:none}
+.sceneart img.wide{width:150%}
+/* Scroll parallax: decorative, so only where scroll-driven animations exist (no fallback script). */
+@supports ((animation-timeline: view()) and (animation-range: entry)){
+  .hero{view-timeline:--hero}
+  .hero .sceneart .layer{animation:art-parallax linear both;animation-timeline:--hero;animation-range:exit 0% exit 100%}
+  @keyframes art-parallax{to{transform:translateY(calc((1 - var(--depth,0)) * 14%))}}
+}
+/* Animation presets from the pack manifests. artifact.css switches every animation off for reduced motion. */
+[data-anim="flicker"]{animation:art-flicker var(--dur,3s) ease-in-out infinite;transform-origin:50% 50%}
+@keyframes art-flicker{0%,100%{opacity:1;transform:scale(1)}23%{opacity:calc(1 - var(--int,.15))}51%{opacity:calc(1 - var(--int,.15) / 3);transform:scale(1.012)}74%{opacity:calc(1 - var(--int,.15) * .8)}}
+[data-anim="pulse"]{animation:art-pulse var(--dur,2.7s) ease-in-out infinite;transform-origin:50% 50%}
+@keyframes art-pulse{50%{transform:scale(var(--scale,1.06));opacity:.82}}
+[data-anim="drift-wrap"]{animation:art-drift-wrap var(--dur,60s) linear infinite}
+@keyframes art-drift-wrap{to{transform:translateX(var(--dx,-33.333%))}}
+[data-anim="drift"],.fogimg{animation:art-drift var(--dur,60s) ease-in-out infinite alternate}
+@keyframes art-drift{to{transform:translateX(var(--dx,-12px))}}
+[data-anim="blink"]{opacity:0;animation:art-blink var(--dur,6s) step-end infinite}
+@keyframes art-blink{0%{opacity:0}96%{opacity:1}98.6%{opacity:0}}
+
+/* Pictures waiting to be revealed have no src yet: show nothing (not even alt text) until then. */
+img[data-src]{visibility:hidden}
+/* Faces: the silhouette shows until the DM reveals the face; the portrait only loads then. */
+.face .fart{position:relative;aspect-ratio:4/3;background:#1a3229;overflow:hidden;padding:0}
+.fart img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.face .fart .silimg{opacity:0;transition:opacity .4s}
+.face.locked .fart .silimg{opacity:1}
+.face.locked .fart .por,.face.locked .fart .blink{display:none}
+.spotcard .fart{position:relative;width:100%;aspect-ratio:4/3;max-height:70vh;border-radius:18px;overflow:hidden;background:#1a3229}
+.kn .av img{width:100%;height:100%;object-fit:cover;display:block}
+.kn .av.pic{background:#13261f}.kn .av.pic img{object-fit:contain;padding:3px}
+
+/* Items and papers */
+.itemart{position:relative;width:120px;aspect-ratio:1}
+.itemart img{position:absolute;inset:0;width:100%;height:100%;display:block}
+.spotcard.item .itemart{width:min(380px,100%);justify-self:center}
+.scrollpic{float:right;width:84px;margin:-10px -8px 4px 12px}.scrollpic .itemart{width:100%}
+.spotscroll .scrollpic{width:clamp(110px,10vw,180px)}
+.has-parchment .scroll{background:var(--art-parchment) 0 0/512px repeat #e9d9a6}
+.handpage{position:relative;width:100%;container-type:inline-size;border-radius:6px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.handpage .bg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.handpage .tx{position:absolute;display:flex;flex-direction:column;justify-content:center;color:#2a2112;overflow:auto}
+.handpage h3{color:#5a3d0e;font:clamp(16px,4.2cqi,46px)/1.1 "IM Fell English",Georgia,serif;margin:0 0 .45em}
+.handpage blockquote{margin:0;font:italic clamp(12px,3cqi,34px)/1.4 "IM Fell English",Georgia,serif}
+.spotpage{max-width:min(1150px,92%)}
+
+/* The tower: fog over the cut-away until it's revealed */
+.towerart{position:absolute;inset:0;border-radius:12px;overflow:hidden;background:#152c25}
+.towerart img,.towerart .towerfog{position:absolute;inset:0;width:100%;height:100%;display:block}
+.towerart .towerfog{transition:opacity 1.4s}
+.towerart.open .towerfog{opacity:0}
+.towerart .towerfog.plain{background:#b9c4bf;opacity:.92}
+
+/* Heroes */
+.hcp{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;object-position:50% 14%;background:var(--c)}
+img.tok{display:block;border-radius:50%;object-fit:cover;flex:none}
+.youc img.tok{width:56px;height:56px}
+.ch img.tok{width:64px;height:64px}
+.tvp img.tok{width:40px;height:40px}
+.tvroll .who img.tok{width:44px;height:44px}
+.pmh.withtok{grid-template-columns:12px 40px minmax(0,1fr) auto}
+.pmh img.tok{width:40px;height:40px}
+
+/* Fights: hero and monster tokens (monster tokens are DM art, sent only for monsters in a visible fight) */
+.ftok{display:inline-block;width:28px;height:28px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px;flex:none}
+.tvenc li span{display:flex;align-items:center;min-width:0}
+.tvenc .ftok{width:clamp(24px,1.8vw,34px);height:clamp(24px,1.8vw,34px)}
+.sbpic{display:block;width:100%;max-width:560px;height:auto;border-radius:10px;margin:10px 0}
+
+/* TV: the d20 behind a d20 roll, and backdrops behind spotlights */
+.tvroll .d20{position:relative;width:clamp(150px,14vw,250px);margin:4px auto}
+.tvroll .d20 img{display:block;width:100%;height:auto}
+.tvroll .d20 .big{position:absolute;left:0;right:0;top:56%;transform:translateY(-50%);font-size:clamp(54px,5.6vw,104px);line-height:1;color:#fff8e6;text-shadow:0 2px 12px rgba(0,0,0,.6)}
+.tvspot.hasbd{background:linear-gradient(rgba(8,19,15,.66),rgba(8,19,15,.84)),var(--bd) center/cover}
+.tvspot.endbd{background:linear-gradient(rgba(8,19,15,.25),rgba(8,19,15,.6)),var(--bd) center/cover}
+.tvspot.endbd .spotcard.ending{background:rgba(10,22,19,.8);border:1px solid var(--line);border-radius:22px;padding:3vh 3vw}
+.pnar .endpic{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:10px;margin:2px 0 10px}
+
+/* Paper grain over everything, very faint; off for people who ask for more contrast */
+html.grain::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:2147483000;background:var(--art-grain) 0 0/256px repeat;opacity:.5}
+@media (prefers-contrast:more){html.grain::after{display:none}}

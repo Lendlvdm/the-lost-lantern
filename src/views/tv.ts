@@ -11,6 +11,7 @@ import { isRevealed, LANTERN } from './book';
 import { wakeLock } from '../lib/wake';
 import { helpButton, firstVisit } from '../components/tour';
 import { TV as TOUR } from './tours';
+import { sceneHtml, decorateSceneIn, applyArtVars, facePortrait, faceAvatar, itemPicture, handoutPage, towerInner, setTowerOpen, heroBadge, heroToken, img } from '../components/art';
 
 export function tvView(root: HTMLElement, c: Campaign, room: string) {
   document.body.classList.add('tvmode');
@@ -22,7 +23,7 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
     <div class="tvnar" hidden></div>
     <div class="tvroll" hidden aria-live="polite"></div>
     <div class="tvwait">
-      ${c.sceneSvg.replace('<svg ', '<svg class="scene" ')}
+      ${sceneHtml(c)}
       <div class="t"><h1>${esc(c.title)}</h1><p>${esc(c.tagline)}</p><p class="tvst">Waiting for the Dungeon Master…</p></div>
     </div>
   </div>
@@ -39,7 +40,8 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
   <div class="tvconn"></div>
 </div>`;
   const tvWait = $('.tvwait', root);
-  c.decorateScene(tvWait);
+  decorateSceneIn(c, tvWait);
+  applyArtVars(c);
   const map = mountMap($('.tvmapbox', root), c);
   map.el.insertAdjacentHTML('beforeend', '<div class="tvknown" hidden aria-label="What the party has seen"></div>');
   map.setAct(1, true);
@@ -57,7 +59,8 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
     const nat = r.die === 20 && /rolled 20\b|kept 20\b/.test(r.how) ? ' nat20' : r.die === 20 && /rolled 1\b|kept 1\b/.test(r.how) ? ' nat1' : '';
     el.className = 'tvroll' + nat;
     el.style.setProperty('--c', h?.col || '#3a4a44');
-    el.innerHTML = `<div class="who">${h ? `<svg viewBox="0 0 24 24" aria-hidden="true">${IC[h.i]}</svg>` : ''}<span>${esc(r.hero || r.who)}</span></div>${r.label ? `<div class="lbl2">${esc(r.label)}</div>` : ''}<div class="big pop">${r.total}</div><div class="how">${esc(r.how)}</div>${r.flair ? `<div class="flair">${esc(r.flair)}</div>` : ''}${r.ok === true ? '<div class="pass">Success</div>' : r.ok === false ? '<div class="fail">Failure</div>' : ''}`;
+    const d20 = r.die === 20 && c.art['ui.d20'];
+    el.innerHTML = `<div class="who">${h ? heroBadge(c, h.n, IC[h.i]) : ''}<span>${esc(r.hero || r.who)}</span></div>${r.label ? `<div class="lbl2">${esc(r.label)}</div>` : ''}${d20 ? `<div class="d20 pop">${img({ a: d20, alt: '' })}<div class="big">${r.total}</div></div>` : `<div class="big pop">${r.total}</div>`}<div class="how">${esc(r.how)}</div>${r.flair ? `<div class="flair">${esc(r.flair)}</div>` : ''}${r.ok === true ? '<div class="pass">Success</div>' : r.ok === false ? '<div class="fail">Failure</div>' : ''}`;
     el.hidden = false;
     clearTimeout(rollT); rollT = setTimeout(() => { el.hidden = true; }, 5000);
   };
@@ -69,14 +72,14 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
       if (e) return `<div class="spotcard ending"><div class="k">The end</div><h2>${esc(e.name)}</h2><p>${esc(e.text)}</p><p class="rw"><b>Rewards:</b> ${esc(c.rewards)}</p></div>`;
     }
     if (!sp || sp.kind === 'map') return '';
-    if (sp.kind === 'face') { const f = c.faces.find(x => x.id === sp.id); if (f) return `<div class="spotcard face">${f.svg}<div><h2>${esc(f.name)}</h2><p>${esc(f.text)}</p></div></div>`; }
+    if (sp.kind === 'face') { const f = c.faces.find(x => x.id === sp.id); if (f) return `<div class="spotcard face">${facePortrait(c, f)}<div><h2>${esc(f.name)}</h2><p>${esc(f.text)}</p></div></div>`; }
     if (sp.kind === 'item') {
       const it = c.items.find(x => x.id === sp.id);
-      if (it?.id === 'shard') return `<div class="spotcard item">${c.shardSvg}<div><div class="k">${esc(it.kind)}</div><h2>${esc(it.name)}</h2><p>${esc(it.text)}</p></div></div>`;
-      if (it) return `<div class="scroll spotscroll"><h3>${esc(it.name)}</h3><blockquote>${it.text}</blockquote>${it.note ? `<p class="k">${esc(it.note)}</p>` : ''}</div>`;
+      if (it?.id === 'shard') return `<div class="spotcard item">${itemPicture(c, 'shard')}<div><div class="k">${esc(it.kind)}</div><h2>${esc(it.name)}</h2><p>${esc(it.text)}</p></div></div>`;
+      if (it) return `<div class="scroll spotscroll">${c.art['item.' + it.id] ? `<div class="scrollpic">${itemPicture(c, it.id)}</div>` : ''}<h3>${esc(it.name)}</h3><blockquote>${it.text}</blockquote>${it.note ? `<p class="k">${esc(it.note)}</p>` : ''}</div>`;
     }
-    if (sp.kind === 'handout') { const h = c.handouts.find(x => x.id === sp.id); if (h) return `<div class="scroll spotscroll"><h3>${esc(h.name)}</h3><blockquote>${h.text}</blockquote></div>`; }
-    if (sp.kind === 'tower') return `<div class="spotcard tower"><div class="tw">${c.towerSvg}</div><ol class="floors">${c.floors.map(f => `<li><b>${f.n}</b><div>${esc(f.t)}<span>${esc(f.d)}</span></div></li>`).join('')}</ol></div>`;
+    if (sp.kind === 'handout') { const h = c.handouts.find(x => x.id === sp.id); if (h) return handoutPage(c, h, 'spotpage') ?? `<div class="scroll spotscroll"><h3>${esc(h.name)}</h3><blockquote>${h.text}</blockquote></div>`; }
+    if (sp.kind === 'tower') return `<div class="spotcard tower"><div class="tw">${towerInner(c, isRevealed(c, s, 'tower'))}</div><ol class="floors">${c.floors.map(f => `<li><b>${f.n}</b><div>${esc(f.t)}<span>${esc(f.d)}</span></div></li>`).join('')}</ol></div>`;
     return '';
   };
 
@@ -89,8 +92,8 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
   let lastSeen = '';
   const known = (s: PublicState) => {
     const list: { key: string; name: string; av: string }[] = [];
-    c.faces.forEach(f => list.push({ key: 'face:' + f.id, name: f.name, av: `<span class="av">${f.svg.replace(/viewBox="[^"]*"/, 'viewBox="52 32 96 96"')}</span>` }));
-    c.items.forEach(it => list.push({ key: 'item:' + it.id, name: it.name, av: it.id === 'shard' ? `<span class="av">${c.shardSvg}</span>` : ICON(/song/i.test(it.kind) ? NOTE : SCROLL) }));
+    c.faces.forEach(f => list.push({ key: 'face:' + f.id, name: f.name, av: `<span class="av">${faceAvatar(c, f)}</span>` }));
+    c.items.forEach(it => list.push({ key: 'item:' + it.id, name: it.name, av: c.art['item.' + it.id] ? `<span class="av pic">${img({ a: c.art['item.' + it.id]!, alt: '' })}</span>` : it.id === 'shard' ? `<span class="av">${c.shardSvg}</span>` : ICON(/song/i.test(it.kind) ? NOTE : SCROLL) }));
     c.handouts.forEach(h => list.push({ key: 'handout:' + h.id, name: h.name, av: ICON(SCROLL) }));
     list.push({ key: 'tower', name: 'The crooked tower', av: ICON(TOWER) });
     const seen = list.filter(x => isRevealed(c, s, x.key));
@@ -109,6 +112,13 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
     if (el.dataset.k !== html) { el.innerHTML = html; el.dataset.k = html; }
   };
 
+  /** A fighter's picture: heroes from the campaign's art, monsters only from the URL the DM put in the fight. */
+  const fighterPic = (x: PublicState['encounter']['list'][number]) => {
+    const t = x.kind === 'hero' ? heroToken(c, x.name) : null;
+    if (t) return img({ a: t, cls: 'ftok', alt: '' });
+    return x.art ? `<img class="ftok" src="${esc(x.art)}" alt="" width="256" height="256" decoding="async">` : '';
+  };
+
   const draw = (s: PublicState) => {
     state = s;
     tvWait.hidden = true;
@@ -119,9 +129,13 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
     const sp = $('.tvspot', root);
     const html = spotHtml(s);
     sp.hidden = !html;
+    // Behind a spotlight: the ending's picture, or the current act's backdrop.
+    const bd = s.ending ? c.art['ending.' + s.ending] : c.art[`act.${s.act}.backdrop`];
+    sp.classList.toggle('hasbd', !!bd); sp.classList.toggle('endbd', !!(s.ending && bd));
+    if (bd) sp.style.setProperty('--bd', `url("${bd.src}")`); else sp.style.removeProperty('--bd');
     if (html && sp.dataset.k !== html.length + (s.spotlight?.id || '') + (s.ending || '')) {
       sp.innerHTML = html; sp.dataset.k = html.length + (s.spotlight?.id || '') + (s.ending || '');
-      const tf = sp.querySelector<SVGGElement>('#towerFog'); if (tf) tf.style.opacity = isRevealed(c, s, 'tower') ? '0' : '1';
+      setTowerOpen(sp, isRevealed(c, s, 'tower'));
     }
     drawKnown(s);
     // narration
@@ -138,7 +152,7 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
     const ms = Object.values(s.members).sort((a, b) => a.hero.localeCompare(b.hero));
     $('.tvparty', root).innerHTML = ms.length ? ms.map(m => {
       const h: any = heroByName(m.hero), pct = Math.max(0, Math.min(100, m.hp / Math.max(1, m.max) * 100));
-      return `<div class="tvp${m.hp <= 0 ? ' down' : ''}${m.online ? '' : ' away'}" style="--c:${h?.col || '#333'}"><svg viewBox="0 0 24 24" aria-hidden="true">${h ? IC[h.i] : ''}</svg><div><b>${esc(m.hero)}</b><span>${esc(m.name || '')}${m.cond ? ' · ' + esc(m.cond) : ''}</span><div class="hpbar"><i style="width:${pct}%"></i></div></div><em>${m.hp}<small>/${m.max}</small></em></div>`;
+      return `<div class="tvp${m.hp <= 0 ? ' down' : ''}${m.online ? '' : ' away'}" style="--c:${h?.col || '#333'}">${heroBadge(c, m.hero, h ? IC[h.i] : '')}<div><b>${esc(m.hero)}</b><span>${esc(m.name || '')}${m.cond ? ' · ' + esc(m.cond) : ''}</span><div class="hpbar"><i style="width:${pct}%"></i></div></div><em>${m.hp}<small>/${m.max}</small></em></div>`;
     }).join('') : '<p class="tempty">Heroes appear here as players claim them on their phones.</p>';
     // rolls
     $('.tvrolls', root).innerHTML = s.rolls.slice(0, 5).map(r => `<li><b class="rt">${r.total}</b><div><span>${esc(r.hero || r.who)}</span>${r.label ? ' · ' + esc(r.label) : ''}${r.flair ? ` <em>${esc(r.flair)}</em>` : ''}${r.ok === true ? ' <strong class="pass">✓</strong>' : r.ok === false ? ' <strong class="fail">✗</strong>' : ''}</div></li>`).join('') || '<li class="tempty">No rolls yet.</li>';
@@ -148,7 +162,7 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
     // encounter
     const enc = $('.tvenc', root);
     enc.hidden = !s.encounter.on || !s.encounter.list.length;
-    if (!enc.hidden) enc.innerHTML = `<div class="k">Fight! Round ${s.encounter.round}</div><ol>${s.encounter.list.map((x, i) => `<li class="${i === s.encounter.turn ? 'now' : ''} k-${x.kind}${x.status === 'Down' ? ' out' : ''}"><b>${x.init}</b><span>${esc(x.name)}</span><em>${x.kind === 'hero' && x.max ? `${x.hp}/${x.max}` : esc(x.status)}</em></li>`).join('')}</ol>`;
+    if (!enc.hidden) enc.innerHTML = `<div class="k">Fight! Round ${s.encounter.round}</div><ol>${s.encounter.list.map((x, i) => `<li class="${i === s.encounter.turn ? 'now' : ''} k-${x.kind}${x.status === 'Down' ? ' out' : ''}"><b>${x.init}</b><span>${fighterPic(x)}${esc(x.name)}</span><em>${x.kind === 'hero' && x.max ? `${x.hp}/${x.max}` : esc(x.status)}</em></li>`).join('')}</ol>`;
     // skill challenge
     const ch = $('.tvchal', root);
     ch.hidden = !s.challenge.on;

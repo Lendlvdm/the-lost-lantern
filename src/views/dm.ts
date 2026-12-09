@@ -10,6 +10,7 @@ import { buildBook, isRevealed } from './book';
 import { setSheetCampaign } from '../components/handbook';
 import { wakeLock } from '../lib/wake';
 import { rollExpr } from '../lib/dice';
+import { heroToken, img } from '../components/art';
 import { helpButton, firstVisit } from '../components/tour';
 import { DM as TOUR } from './tours';
 
@@ -198,6 +199,14 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
   /* ---------------- fight ---------------- */
   const playersN = () => Math.max(1, Object.keys(S.members).length);
   const lastInit = (hero: string) => S.rolls.find(r => r.hero === hero && /initiative/i.test(r.label) && Date.now() - r.at < 15 * 60000)?.total;
+  /** DM-only art: the token for a monster key, and its portrait for the stat block. */
+  const tokenOf = (key: string) => g.art[`monster.${key}.token`]?.src;
+  const portraitOf = (key: string) => g.art[`monster.${key}.portrait`];
+  const encPic = (x: Combatant) => {
+    const t = x.kind === 'hero' ? heroToken(c, x.name) : null;
+    return t ? img({ a: t, cls: 'ftok', alt: '' }) : x.art ? `<img class="ftok" src="${esc(x.art)}" alt="" width="256" height="256" decoding="async">` : '';
+  };
+
   function addPreset(i: number) {
     const p = g.encounters[i]; const n = playersN();
     const list: Combatant[] = [];
@@ -207,8 +216,8 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
       const roll = (k: number) => 1 + Math.floor(Math.random() * 20) + m.init + k * 0;
       if (key === 'wolf' || key === 'goblin') {
         const init = roll(0); // a pack acts together
-        for (let k = 0; k < count; k++) list.push({ id: newId(), name: count > 1 ? `${m.name} ${k + 1}` : m.name, kind: 'monster', init, hp, max: hp, ac: m.ac, ref: 'mon:' + key });
-      } else for (let k = 0; k < count; k++) list.push({ id: newId(), name: m.name, kind: key === 'morwen' && S.challenge.s >= S.challenge.need ? 'ally' : 'monster', init: roll(k), hp, max: hp, ac: m.ac, ref: 'mon:' + key });
+        for (let k = 0; k < count; k++) list.push({ id: newId(), name: count > 1 ? `${m.name} ${k + 1}` : m.name, kind: 'monster', init, hp, max: hp, ac: m.ac, ref: 'mon:' + key, art: tokenOf(key) });
+      } else for (let k = 0; k < count; k++) list.push({ id: newId(), name: m.name, kind: key === 'morwen' && S.challenge.s >= S.challenge.need ? 'ally' : 'monster', init: roll(k), hp, max: hp, ac: m.ac, ref: 'mon:' + key, art: tokenOf(key) });
     }
     host.dm({ t: 'enc-add', list });
   }
@@ -307,14 +316,14 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     const e = S.encounter;
     $('#encList', con).innerHTML = e.list.length ? `<p class="hint">${e.on ? `Round ${e.round}. ` : 'Not started. '}Highest initiative goes first. Players and the TV see monsters as Unhurt, Hurt, Bloodied or Down, never their numbers.</p><ol class="enc">${e.list.map((x, i) => `<li data-cid="${x.id}" class="${e.on && i === e.turn ? 'now' : ''} k-${x.kind}${x.hp <= 0 ? ' out' : ''}${x.hidden ? ' hid' : ''}">
         <input data-init="1" type="number" inputmode="numeric" value="${x.init}" aria-label="Initiative">
-        <span class="nm">${esc(x.name)}<small>AC ${x.ac}${x.kind !== 'hero' ? ' · ' + healthWord(x.hp, x.max) : ''}</small></span>
+        <span class="nm">${encPic(x)}${esc(x.name)}<small>AC ${x.ac}${x.kind !== 'hero' ? ' · ' + healthWord(x.hp, x.max) : ''}</small></span>
         <span class="hp"><b>${x.hp}</b>/${x.max}</span>
         <span class="ctl"><button data-d="-1" class="dmg">−</button><input class="amt" type="number" inputmode="numeric" value="${x.kind === 'hero' ? 5 : 5}" aria-label="Amount"><button data-d="1" class="heal">+</button>${x.kind !== 'hero' ? `<button data-hide="${x.hidden ? 0 : 1}" title="Hide from players">${x.hidden ? 'Reveal' : 'Hide'}</button>` : ''}<button data-rm>✕</button></span></li>`).join('')}</ol>` : '<p class="hint">Add a fight from the buttons above (sized for your party) or add monsters by hand, then add the heroes. Heroes\' initiative is taken from their latest Initiative roll.</p>';
     ($('#encStart', con) as HTMLButtonElement).hidden = e.on || !e.list.length;
     ($('#encNext', con) as HTMLButtonElement).hidden = ($('#encPrev', con) as HTMLButtonElement).hidden = ($('#encEnd', con) as HTMLButtonElement).hidden = !e.list.length;
     const keys = [...new Set(e.list.map(x => x.ref).filter(r => r?.startsWith('mon:')).map(r => r!.slice(4)))];
     const open = new Set($$<HTMLDetailsElement>('#encBlocks details', con).filter(d => d.open).map(d => d.dataset.k));
-    $('#encBlocks', con).innerHTML = keys.map(k => `<details data-k="${k}"${open.has(k) ? ' open' : ''}><summary>${esc(g.monsters[k].name)} stat block</summary><div class="sb">${g.monsters[k].block}</div></details>`).join('');
+    $('#encBlocks', con).innerHTML = keys.map(k => `<details data-k="${k}"${open.has(k) ? ' open' : ''}><summary>${esc(g.monsters[k].name)} stat block</summary>${portraitOf(k) ? img({ a: portraitOf(k)!, cls: 'sbpic', lazy: true }) : ''}<div class="sb">${g.monsters[k].block}</div></details>`).join('');
     // challenge
     const ch = S.challenge;
     $('#chOn', con).textContent = ch.on ? 'Hide from the TV' : 'Show on the TV';
@@ -342,6 +351,8 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
   draw();
   host.start();
   wakeLock(true);
+  // Keep the DM's own art for offline play: the service worker caches it as it's fetched.
+  setTimeout(() => Object.values(g.art).forEach(a => a && fetch(a.src, { priority: 'low' } as RequestInit).catch(() => {})), 4000);
   helpButton($('.nav', root), 'dm', TOUR, { newTab: true });
   firstVisit('dm', TOUR, 900);
   void HEROES;

@@ -1,0 +1,145 @@
+/**
+ * Painted art from art packs (docs/asset-pack/), with the campaign's vector art as the fallback.
+ * Every helper returns HTML for one spot in the app. If the slot isn't filled, it returns the vector version.
+ *
+ * Visibility: `public` art can show at any time. `on-reveal` art is written with data-src and only gets
+ * its src once the DM has revealed it (see hydrate). `dm` art isn't in this module's reach at all: it
+ * lives in art-pack-dm.ts, which only DM code imports.
+ */
+import type { ArtAsset, Campaign } from '../campaigns/types';
+import { esc } from '../lib/dom';
+
+type Img = { a: ArtAsset; cls?: string; alt?: string; lazy?: boolean; defer?: boolean; attrs?: string };
+
+/** CSS custom properties for an asset's animation preset (the CSS in app.css reads them). */
+function animVars(a: ArtAsset): string {
+  const an = a.anim; if (!an) return '';
+  const v: string[] = [];
+  const n = (k: string) => typeof an[k] === 'number' ? an[k] as number : undefined;
+  if (n('durationMs')) v.push(`--dur:${n('durationMs')}ms`);
+  if (n('everyMs')) v.push(`--dur:${n('everyMs')}ms`);
+  if (n('intensity') !== undefined) v.push(`--int:${n('intensity')}`);
+  if (n('scale')) v.push(`--scale:${n('scale')}`);
+  if (n('depth') !== undefined) v.push(`--depth:${n('depth')}`);
+  if (an.preset === 'drift' && n('distance')) {
+    const dir = an.direction === 'right' ? 1 : -1;
+    if (an.wrap && a.frame) {
+      // A seamless strip: move by one repeat, as a share of the strip's own width, then loop.
+      const unitsWide = a.w / (a.h / a.frame.h);
+      v.push(`--dx:${(dir * 100 * n('distance')! / unitsWide).toFixed(4)}%`);
+    } else v.push(`--dx:${dir * n('distance')!}px`);
+  }
+  return v.join(';');
+}
+
+export function img({ a, cls = '', alt, lazy, defer, attrs = '' }: Img) {
+  const preset = a.anim && a.anim.preset !== 'parallax' ? ` data-anim="${a.anim.preset}${a.anim.preset === 'drift' && a.anim.wrap ? '-wrap' : ''}"` : '';
+  const style = animVars(a);
+  return `<img class="${cls}" ${defer ? 'data-src' : 'src'}="${a.src}" width="${a.w}" height="${a.h}" alt="${esc(alt ?? a.alt)}" decoding="async"${lazy ? ' loading="lazy"' : ''}${preset}${style ? ` style="${style}"` : ''}${attrs}>`;
+}
+
+/** Give deferred (on-reveal) images inside `root` their real src. */
+export function hydrate(root: ParentNode) {
+  root.querySelectorAll<HTMLImageElement>('img[data-src]').forEach(i => { i.src = i.dataset.src!; i.removeAttribute('data-src'); });
+}
+
+export const heroSlug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+/* ---------------- the night scene (page header, TV waiting screen) ---------------- */
+
+export const sceneIsArt = (c: Campaign) => !!(c.art['scene.sky'] && c.art['scene.village']);
+
+export function sceneHtml(c: Campaign, cls = 'scene') {
+  if (!sceneIsArt(c)) return c.sceneSvg.replace('<svg ', `<svg class="${cls}" `);
+  const A = c.art;
+  const villageDepth = (A['scene.village']?.anim?.depth as number | undefined) ?? 0.6;
+  const order = ['scene.sky', 'scene.far', 'scene.glow', 'scene.village', 'scene.mist', 'scene.front'];
+  const layers = order.filter(s => A[s]).map(s => {
+    const a = A[s]!;
+    // The glow belongs to the lantern, so it moves with the village; the mist sits between village and front.
+    const depth = s === 'scene.glow' ? villageDepth : s === 'scene.mist' ? 0.8 : (a.anim?.depth as number | undefined) ?? 0;
+    return `<div class="layer" style="--depth:${depth};z-index:${a.z ?? 0}">${img({ a, alt: '', cls: s === 'scene.mist' ? 'wide' : '', attrs: s === 'scene.village' ? ' fetchpriority="high"' : '' })}</div>`;
+  }).join('');
+  return `<div class="${cls} sceneart" aria-hidden="true"><div class="stage">${layers}</div></div>`;
+}
+
+/** The vector scene is drawn partly by code; the painted one isn't. */
+export function decorateSceneIn(c: Campaign, root: ParentNode) { if (!sceneIsArt(c)) c.decorateScene(root); }
+
+/* ---------------- faces ---------------- */
+
+/** A face card's picture. Before the face is revealed only the silhouette has a src. */
+export function faceFigure(c: Campaign, f: Campaign['faces'][number]) {
+  const por = c.art[`face.${f.id}.portrait`];
+  if (!por) return f.svg;
+  const sil = c.art[`face.${f.id}.silhouette`], blink = c.art[`face.${f.id}.blink`];
+  return `<div class="fart">${sil ? img({ a: sil, cls: 'silimg', alt: '' }) : ''}${img({ a: por, cls: 'por', defer: true })}${blink ? img({ a: blink, cls: 'blink', alt: '', defer: true }) : ''}</div>`;
+}
+
+/** The big picture for a revealed face (TV spotlight). */
+export function facePortrait(c: Campaign, f: Campaign['faces'][number]) {
+  const por = c.art[`face.${f.id}.portrait`];
+  if (!por) return f.svg;
+  const blink = c.art[`face.${f.id}.blink`];
+  return `<div class="fart">${img({ a: por, cls: 'por' })}${blink ? img({ a: blink, cls: 'blink', alt: '' }) : ''}</div>`;
+}
+
+/** A small round picture of a revealed face. */
+export function faceAvatar(c: Campaign, f: Campaign['faces'][number]) {
+  const a = c.art[`face.${f.id}.avatar`];
+  return a ? img({ a, alt: '' }) : f.svg.replace(/viewBox="[^"]*"/, 'viewBox="52 32 96 96"');
+}
+
+/* ---------------- items, papers, tower ---------------- */
+
+export function itemPicture(c: Campaign, id: string, fallback = '') {
+  const a = c.art[`item.${id}`];
+  if (!a) return id === 'shard' ? c.shardSvg : fallback;
+  const glow = c.art[`item.${id}.glow`];
+  return `<div class="itemart">${glow ? img({ a: glow, cls: 'glow', alt: '' }) : ''}${img({ a, cls: 'itempic' })}</div>`;
+}
+
+/** A handout on its own painted page, with the text in the page's blank area; null if there's no art. */
+export function handoutPage(c: Campaign, h: { id: string; name: string; text: string }, cls = '') {
+  const a = c.art[`handout.${h.id}`];
+  if (!a) return null;
+  const tb = a.textBox || { x: 10, y: 10, w: 80, h: 80 };
+  return `<div class="handpage ${cls}" style="aspect-ratio:${a.w}/${a.h}">${img({ a, cls: 'bg' })}<div class="tx" style="left:${tb.x}%;top:${tb.y}%;width:${tb.w}%;height:${tb.h}%"><h3>${esc(h.name)}</h3><blockquote>${h.text}</blockquote></div></div>`;
+}
+
+/** The inside of a `.tw` box: the cut-away tower. The painted tower only loads once revealed. */
+export function towerInner(c: Campaign, open: boolean) {
+  const cut = c.art['tower.cutaway'];
+  if (!cut) return c.towerSvg;
+  const glow = c.art['tower.glow'], fog = c.art['tower.fog'];
+  return `<div class="towerart">${img({ a: cut, cls: 'cut', defer: !open })}${glow ? img({ a: glow, cls: 'glow', alt: '', defer: !open }) : ''}${fog ? img({ a: fog, cls: 'towerfog', alt: '' }) : '<div class="towerfog plain"></div>'}</div>`;
+}
+
+/** Show or hide the tower's fog, whichever art is in use. */
+export function setTowerOpen(root: ParentNode, open: boolean) {
+  const vec = root.querySelector<SVGGElement>('#towerFog');
+  if (vec) vec.style.opacity = open ? '0' : '1';
+  const art = root.querySelector<HTMLElement>('.towerart');
+  if (art) { art.classList.toggle('open', open); if (open) hydrate(art); }
+}
+
+/* ---------------- heroes ---------------- */
+
+export const heroToken = (c: Campaign, name: string) => c.art[`hero.${heroSlug(name)}.token`];
+export const heroPortrait = (c: Campaign, name: string) => c.art[`hero.${heroSlug(name)}.portrait`];
+
+/** A round hero picture, or the class icon (a 24×24 stroke icon) if there's no token. */
+export function heroBadge(c: Campaign, name: string, icon: string, cls = '') {
+  const t = heroToken(c, name);
+  return t ? img({ a: t, cls: `tok ${cls}`, alt: '' }) : `<svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>`;
+}
+
+/* ---------------- whole-page touches ---------------- */
+
+/** Parchment and paper grain, as CSS variables the stylesheet picks up. */
+export function applyArtVars(c: Campaign) {
+  const s = document.documentElement.style;
+  const p = c.art['paper.parchment'], g = c.art['ui.grain'];
+  if (p) { s.setProperty('--art-parchment', `url("${p.src}")`); document.documentElement.classList.add('has-parchment'); }
+  if (g) { s.setProperty('--art-grain', `url("${g.src}")`); document.documentElement.classList.add('grain'); }
+}
