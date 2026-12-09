@@ -12,7 +12,7 @@ import { homeView, joinView } from './views/home';
 
 const app = document.getElementById('app')!;
 
-/** #/ · #/dm/<campaign> · #/join/<code>/<campaign> · #/play/<code>/<campaign> · #/tv/<code>/<campaign> · #/solo/<campaign> */
+/** #/ · #/help · #/dm/<campaign> · #/join/<code>/<campaign> · #/play/<code>/<campaign> · #/tv/<code>/<campaign> · #/solo/<campaign> */
 async function route() {
   const [, view = '', a = '', b = ''] = location.hash.split('/');
   document.body.className = '';
@@ -40,6 +40,10 @@ async function route() {
       const { tvView } = await import('./views/tv');
       document.title = `${c.title} · TV`;
       tvView(app, c, code);
+    } else if (view === 'help') {
+      const { helpView } = await import('./views/help');
+      document.title = 'User manual · Tales of Thornwick';
+      helpView(app);
     } else if (view === 'solo') {
       const c = await loadCampaign(a || DEFAULT_CAMPAIGN);
       const { playerView } = await import('./views/player');

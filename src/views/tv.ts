@@ -9,6 +9,8 @@ import { qrSvg, joinUrl } from '../lib/qr';
 import { mountMap } from '../components/map';
 import { isRevealed, LANTERN } from './book';
 import { wakeLock } from '../lib/wake';
+import { helpButton, firstVisit } from '../components/tour';
+import { TV as TOUR } from './tours';
 
 export function tvView(root: HTMLElement, c: Campaign, room: string) {
   document.body.classList.add('tvmode');
@@ -139,6 +141,8 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
   client.onState(draw);
   client.start();
   wakeLock(true);
+  helpButton($('.tv', root), 'tv', TOUR, { newTab: true, cls: 'tvhelp' });
+  firstVisit('tv', TOUR, 1200);
   void state;
   return () => { client.stop(); wakeLock(false); document.body.classList.remove('tvmode'); };
 }

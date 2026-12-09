@@ -25,8 +25,10 @@ const browser = await chromium.launch({ args: ['--disable-features=WebRtcHideLoc
 const errors = [];
 let step = 0;
 const ok = (msg) => console.log(`  ✓ ${++step}. ${msg}`);
-async function device(name, viewport) {
+async function device(name, viewport, { tours = false } = {}) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1 });
+  // The first-visit tours are modal; mark them seen unless this device is testing them.
+  if (!tours) await ctx.addInitScript(() => { for (const t of ['home', 'dm', 'player', 'solo', 'tv']) localStorage.setItem('ll:tour:' + t, '1'); });
   const page = await ctx.newPage();
   page.on('pageerror', e => errors.push(`[${name}] ${e.message}`));
   page.on('console', m => { if (m.type() === 'error' && !/favicon|ERR_|peerjs|WebSocket|Failed to load resource/i.test(m.text())) errors.push(`[${name}] ${m.text()}`); });
@@ -36,11 +38,23 @@ const shot = (p, n) => p.screenshot({ path: SHOTS + n + '.png' });
 
 try {
   // DM opens the table
-  const dm = await device('dm', { width: 1400, height: 900 });
+  const dm = await device('dm', { width: 1400, height: 900 }, { tours: true });
   await dm.goto(base + '#/dm/lost-lantern');
   await dm.waitForFunction(() => document.querySelector('.dmbar .dotl')?.classList.contains('on'), null, { timeout: 20000 });
   const code = (await dm.textContent('.dmbar .code')).replace('-', '');
   ok(`DM table open, room ${code}`);
+
+  // First visit: the tour starts on its own, steps forward, and Esc ends it for good
+  await dm.waitForSelector('dialog.tour[open]', { timeout: 5000 });
+  await dm.click('.tournext');
+  if (!/room code/i.test(await dm.textContent('#tourTitle'))) throw new Error('tour step 2 should be the room code');
+  await dm.keyboard.press('Escape');
+  await dm.waitForSelector('dialog.tour', { state: 'detached' });
+  await dm.reload();
+  await dm.waitForFunction(() => document.querySelector('.dmbar .dotl')?.classList.contains('on'), null, { timeout: 20000 });
+  await dm.waitForTimeout(1200);
+  if (await dm.$('dialog.tour')) throw new Error('tour came back after it was skipped');
+  ok('DM sees the first-visit tour once; Esc skips it');
 
   // Players join by link, enter a name, claim heroes
   const join = async (name, hero) => {
@@ -67,6 +81,8 @@ try {
   await tv.goto(`${base}#/tv/${code}/lost-lantern`);
   await tv.waitForFunction(() => document.querySelectorAll('.tvp').length === 2, null, { timeout: 25000 });
   ok('TV shows the party');
+  if (await tv.evaluate(() => getComputedStyle(document.querySelector('.tvspot')).display !== 'none')) throw new Error('the spotlight layer covers the TV map');
+  ok('the TV map is not covered when nothing is in the spotlight');
 
   // DM moves to Act II: map moves on every device
   await dm.click('.dmbar .mini-acts button[data-a="2"]');

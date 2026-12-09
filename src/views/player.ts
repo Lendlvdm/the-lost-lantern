@@ -8,6 +8,8 @@ import { store, deviceId, fmtCode } from '../lib/store';
 import { buildBook } from './book';
 import { getSheet, putSheet, passive, bonusFor, setSheetCampaign } from '../components/handbook';
 import { wakeLock } from '../lib/wake';
+import { helpButton, firstVisit } from '../components/tour';
+import { PLAYER, SOLO } from './tours';
 
 const STATUS: Record<ClientStatus, string> = {
   connecting: 'Joining the table…',
@@ -128,5 +130,8 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
     const first = Object.keys(store.get<Record<string, 1>>('soloClaims:' + c.id, {}))[0];
     if (first) { const x = sheetOf(first); if (x) book.handbook.setMine(x.cl.k); }
   }
+  const tid = room ? 'player' : 'solo', steps = room ? PLAYER : SOLO;
+  helpButton($('.nav', root), tid, steps, { newTab: !!room });
+  firstVisit(tid, steps);
   return () => { client?.stop(); wakeLock(false); };
 }

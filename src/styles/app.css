@@ -1,3 +1,4 @@
+[hidden]{display:none!important}
 /* App additions in the artifact's visual language: fen green, mist, lantern gold, ember for danger. */
 .tRole{color:var(--dim);margin-top:10px}
 a{color:var(--gold)}
@@ -221,3 +222,54 @@ body.tvmode{overflow:hidden}
 @media(max-width:900px){.nav li{flex:none}}
 .pnar.mini{max-height:5.2em;overflow:hidden}
 .pnar.mini p{font-size:16px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+/* ---------- Help button and menu ---------- */
+.helpbtn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:#13261f;color:var(--dim);font:700 15px "Alegreya Sans",sans-serif;cursor:pointer;anchor-name:--help}
+.helpbtn .q{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--gold);color:var(--gold);font:700 15px/1 "Alegreya Sans",sans-serif}
+.helpbtn:hover,.helpbtn:focus-visible{color:var(--ink);border-color:var(--gold)}
+.nav .helpbtn{margin-top:10px;width:100%}
+@media(max-width:900px){.nav .helpbtn{margin:0;width:auto;flex:none;padding:0 10px}.nav .helpbtn .hl{display:none}}
+.hhead .helpbtn{margin-left:auto;align-self:flex-start;flex:none}
+.tvhelp{position:fixed;left:64px;bottom:12px;z-index:9;min-height:44px;padding:0 10px;background:rgba(10,22,19,.7);opacity:.5}
+.tvhelp .hl{display:none}.tvhelp:hover,.tvhelp:focus-visible{opacity:1}
+.helpmenu{padding:6px;border:1px solid var(--gold);border-radius:12px;background:var(--panel);color:var(--ink);box-shadow:0 12px 36px rgba(0,0,0,.5);min-width:220px}
+.helpmenu:popover-open{display:grid;gap:4px}
+.helpmenu button,.helpmenu a{display:flex;align-items:center;min-height:44px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:var(--ink);font:700 16px "Alegreya Sans",sans-serif;text-decoration:none;text-align:left;cursor:pointer}
+.helpmenu button:hover,.helpmenu a:hover,.helpmenu button:focus-visible,.helpmenu a:focus-visible{background:#1d3a30;color:var(--gold)}
+@supports (position-area: block-end){
+  .helpmenu{inset:auto;margin:6px 0;position-anchor:--help;position-area:block-end span-inline-end;position-try-fallbacks:flip-block,flip-inline,flip-block flip-inline}
+}
+
+/* ---------- First-visit tour ---------- */
+.tour{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;color:var(--ink);overflow:hidden}
+.tour::backdrop{background:transparent}
+.tourhole{position:fixed;border-radius:12px;box-shadow:0 0 0 200vmax rgba(4,10,8,.74);outline:2px solid var(--gold);outline-offset:2px;transition:left .25s ease,top .25s ease,width .25s ease,height .25s ease;pointer-events:none}
+.tour.nohole .tourhole{left:50%!important;top:50%!important;width:0!important;height:0!important;outline:0}
+.tourcard{position:fixed;left:50%;top:50%;width:min(380px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;background:var(--panel);border:1px solid var(--gold);border-radius:14px;padding:16px 18px;box-shadow:0 16px 48px rgba(0,0,0,.55);transition:left .25s ease,top .25s ease}
+.tourk{font-size:13px;font-weight:700;color:var(--dim);letter-spacing:.04em}
+.tourcard h2{font:26px/1.15 "IM Fell English",Georgia,serif;color:var(--gold);margin:4px 0 8px}
+.tourcard p{margin:0 0 14px;font-size:17px;line-height:1.45}
+.tourb{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.tourb .sp{flex:1}
+.tourb button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:#13261f;color:var(--ink);font:700 15px "Alegreya Sans",sans-serif;cursor:pointer}
+.tourb button.pri{background:var(--gold);border-color:var(--gold);color:#1b1607}
+.tourb .tourskip{border-color:transparent;background:transparent;color:var(--dim);padding:0 6px}
+.tourb .tourskip:hover{color:var(--ink)}
+.tvmode .tourcard{width:min(460px,calc(100vw - 24px))}.tvmode .tourcard p{font-size:20px}
+
+/* ---------- User manual ---------- */
+.manual{max-width:860px}
+.manual .mback{margin:-10px 0 20px}
+.mtoc{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 18px;margin-bottom:28px}
+.mtoc h2{font-size:22px;margin:0 0 6px;color:var(--gold)}
+.mtoc ol{margin:0;padding-left:22px;columns:2;column-gap:28px}
+.mtoc li{margin:3px 0;break-inside:avoid}
+@media(max-width:600px){.mtoc ol{columns:1}}
+.mtoc a,.mbody a{color:var(--gold)}
+.mbody h2{font:32px/1.15 "IM Fell English",Georgia,serif;color:var(--gold);margin:36px 0 10px;padding-top:12px;border-top:1px solid var(--line);scroll-margin-top:16px}
+.mbody h3{font:23px/1.2 "IM Fell English",Georgia,serif;color:var(--ink);margin:22px 0 8px;scroll-margin-top:16px}
+.mbody p,.mbody li{font-size:18px;line-height:1.55;color:var(--ink)}
+.mbody p{margin:0 0 12px}
+.mbody ul,.mbody ol{margin:0 0 14px;padding-left:24px}
+.mbody li{margin:4px 0}
+.mbody b{color:var(--gold)}
+.mbody code{background:#0a1613;border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:.9em}

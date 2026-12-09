@@ -10,6 +10,8 @@ import { buildBook, isRevealed } from './book';
 import { setSheetCampaign } from '../components/handbook';
 import { wakeLock } from '../lib/wake';
 import { rollExpr } from '../lib/dice';
+import { helpButton, firstVisit } from '../components/tour';
+import { DM as TOUR } from './tours';
 
 const ICON_CONSOLE = '<path d="M4 5h16v10H4z"/><path d="M8 19h8M12 15v4"/>';
 const ICON_DM = '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>';
@@ -340,6 +342,8 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
   draw();
   host.start();
   wakeLock(true);
+  helpButton($('.nav', root), 'dm', TOUR, { newTab: true });
+  firstVisit('dm', TOUR, 900);
   void HEROES;
   return () => { host.stop(); wakeLock(false); document.body.classList.remove('dmmode'); };
 }

@@ -3,6 +3,8 @@ import { CAMPAIGNS } from '../campaigns';
 import { $, esc } from '../lib/dom';
 import { store, fmtCode, cleanCode } from '../lib/store';
 import { LANTERN } from './book';
+import { helpButton, firstVisit } from '../components/tour';
+import { HOME as TOUR } from './tours';
 
 export function homeView(root: HTMLElement) {
   const last = store.get<{ room: string; campaign: string; name: string; role: string } | null>('lastJoin', null);
@@ -21,7 +23,7 @@ export function homeView(root: HTMLElement) {
         ${c.status === 'ready' ? `<div class="crow wrapr"><a class="btn pri" href="#/dm/${c.id}">Run it as the DM</a><a class="btn" href="#/solo/${c.id}">Read the handbook</a></div>` : '<p class="hint">Coming soon.</p>'}</section>`).join('')}
       <section class="hmore"><h2>More tales</h2><p>Each adventure in Thornwick stands on its own, with its own map, heroes and DM guide. New ones appear here as they are written; heroes and notes from earlier tales stay on your device.</p></section>
     </div>
-    <footer class="hfoot"><button class="install" hidden>Install the app</button><span>Everything is saved on this device. Works offline once installed.</span></footer>
+    <footer class="hfoot"><button class="install" hidden>Install the app</button><span>Everything is saved on this device. Works offline once installed.</span><a href="#/help">User manual</a></footer>
   </div>`;
   const f = $<HTMLFormElement>('.joinf', root);
   f.addEventListener('submit', e => {
@@ -36,6 +38,8 @@ export function homeView(root: HTMLElement) {
   });
   (f.elements.namedItem('code') as HTMLInputElement).addEventListener('input', e => (e.target as HTMLInputElement).setCustomValidity(''));
   setupInstall($('.install', root));
+  helpButton($('.hhead', root), 'home', TOUR);
+  firstVisit('home', TOUR);
 }
 
 let deferred: any = null;
