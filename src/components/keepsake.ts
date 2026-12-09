@@ -1,0 +1,120 @@
+/**
+ * The keepsake: a picture of how the adventure ended, to save or share. The ending, the heroes and who played
+ * them, and the table's best moments, drawn on a canvas on this device. Nothing is uploaded anywhere: Share
+ * hands the picture to the phone's own share sheet, Save downloads it.
+ */
+import type { Campaign } from '../campaigns/types';
+import type { PublicState } from '../sync/state';
+import { esc } from '../lib/dom';
+import { heroToken } from './art';
+
+type S = Pick<PublicState, 'ending' | 'members' | 'recap' | 'room'>;
+const W = 1080, H = 1350;
+
+/** The same story in words, for devices that can't share a picture. */
+export function keepsakeText(c: Campaign, s: S) {
+  const e = c.endings.find(x => x.id === s.ending), r = s.recap, ms = Object.values(s.members);
+  const best = bestMoment(s);
+  return [
+    `${c.title}${e ? `: ${e.name}` : ''}`,
+    ms.length ? `Heroes: ${ms.map(m => `${m.hero}${m.name ? ` (${m.name})` : ''}`).join(', ')}` : '',
+    `${r.rolls} ${r.rolls === 1 ? 'roll' : 'rolls'}, ${r.nat20} natural ${r.nat20 === 1 ? '20' : '20s'}, ${r.nat1} natural ${r.nat1 === 1 ? '1' : '1s'}, ${r.fights} ${r.fights === 1 ? 'fight' : 'fights'}`,
+    best
+  ].filter(Boolean).join('\n');
+}
+const bestMoment = (s: S) => {
+  const r = s.recap, last20 = [...r.moments].reverse().find(m => m.nat === 20);
+  if (last20) return `Best moment: ${last20.hero}'s natural 20${last20.label ? ` on ${last20.label}` : ''}`;
+  return r.top ? `Best roll: ${r.top.hero}, ${r.top.total}${r.top.label ? ` on ${r.top.label}` : ''}` : '';
+};
+
+const load = (src: string) => new Promise<HTMLImageElement | null>(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
+function wrap(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxW: number, lh: number, maxLines = 99) {
+  const words = text.split(/\s+/); let line = '', n = 0;
+  for (let i = 0; i < words.length; i++) {
+    const t = line ? line + ' ' + words[i] : words[i];
+    if (ctx.measureText(t).width > maxW && line) {
+      if (++n >= maxLines) { ctx.fillText(line.replace(/[\s,.;:]+$/, '') + '…', x, y); return y + lh; }
+      ctx.fillText(line, x, y); y += lh; line = words[i];
+    } else line = t;
+  }
+  if (line) { ctx.fillText(line, x, y); y += lh; }
+  return y;
+}
+
+/** Draw the keepsake. Resolves to a PNG. */
+export async function drawKeepsake(c: Campaign, s: S): Promise<Blob | null> {
+  await (document as any).fonts?.ready;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d'); if (!g) return null;
+  const e = c.endings.find(x => x.id === s.ending), ms = Object.values(s.members).sort((a, b) => a.hero.localeCompare(b.hero)), r = s.recap;
+  const serif = '"IM Fell English", Georgia, serif', sans = '"Alegreya Sans", system-ui, sans-serif';
+  // ground
+  const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#15291f'); bg.addColorStop(1, '#0a1613');
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  // the ending's picture across the top, fading into the card
+  const art = e && c.art['ending.' + e.id] ? await load(c.art['ending.' + e.id]!.src) : null;
+  let y = 90;
+  if (art) {
+    const h = Math.round(W * art.height / art.width), top = Math.min(h, 560);
+    g.drawImage(art, 0, 0, art.width, art.height * top / h, 0, 0, W, top);
+    const fade = g.createLinearGradient(0, top - 260, 0, top); fade.addColorStop(0, 'rgba(18,36,28,0)'); fade.addColorStop(1, '#13261f');
+    g.fillStyle = fade; g.fillRect(0, top - 260, W, 262);
+    y = top + 10;
+  }
+  g.textBaseline = 'alphabetic'; g.textAlign = 'center';
+  g.fillStyle = '#ffc94a'; g.font = `700 30px ${sans}`;
+  g.fillText('TALES OF THORNWICK', W / 2, y); y += 78;
+  g.font = `84px ${serif}`; g.fillText(c.title, W / 2, y); y += 62;
+  if (e) { g.fillStyle = '#fff8e6'; g.font = `48px ${serif}`; g.fillText(e.name, W / 2, y); y += 52; }
+  if (e) { g.fillStyle = '#cfd8d4'; g.font = `italic 32px ${serif}`; y = wrap(g, e.text, W / 2, y, W - 180, 42, 3) + 14; }
+  // the heroes: tokens in a row, names under them
+  if (ms.length) {
+    const n = Math.min(ms.length, 6), size = n > 4 ? 130 : 150, gap = n > 1 ? Math.min(90, (W - 120 - n * size) / (n - 1)) : 0, x0 = (W - (n * size + (n - 1) * gap)) / 2;
+    const toks = await Promise.all(ms.slice(0, n).map(m => { const t = heroToken(c, m.hero); return t ? load(t.src) : Promise.resolve(null); }));
+    ms.slice(0, n).forEach((m, i) => {
+      const x = x0 + i * (size + gap), cx = x + size / 2, cy = y + size / 2;
+      g.save(); g.beginPath(); g.arc(cx, cy, size / 2, 0, Math.PI * 2); g.closePath(); g.fillStyle = '#1b3329'; g.fill(); g.clip();
+      if (toks[i]) g.drawImage(toks[i]!, x, y, size, size);
+      g.restore();
+      g.strokeStyle = '#ffc94a'; g.lineWidth = 4; g.beginPath(); g.arc(cx, cy, size / 2, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = '#fff8e6'; g.font = `${n > 4 ? 26 : 30}px ${serif}`; const below = wrap(g, m.hero, cx, y + size + 38, size + Math.max(gap, 40) - 8, 30, 2);
+      if (m.name) { g.fillStyle = '#b3c2ba'; g.font = `24px ${sans}`; g.fillText(m.name, cx, below + 4); }
+    });
+    y += size + 130;
+  }
+  // the tally
+  g.fillStyle = '#ffc94a'; g.font = `700 34px ${sans}`;
+  g.fillText(`${r.rolls} ${r.rolls === 1 ? 'roll' : 'rolls'}  ·  ${r.nat20} natural ${r.nat20 === 1 ? '20' : '20s'}  ·  ${r.nat1} natural ${r.nat1 === 1 ? '1' : '1s'}  ·  ${r.fights} ${r.fights === 1 ? 'fight' : 'fights'}`, W / 2, Math.min(y, H - 190));
+  const best = bestMoment(s);
+  if (best) { g.fillStyle = '#fff8e6'; g.font = `34px ${serif}`; wrap(g, best, W / 2, Math.min(y, H - 190) + 56, W - 160, 42, 2); }
+  g.fillStyle = '#7f9188'; g.font = `24px ${sans}`;
+  g.fillText(new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }), W / 2, H - 46);
+  return new Promise(res => cv.toBlob(b => res(b), 'image/png'));
+}
+
+/** Open the keepsake: the picture, with Share, Save and Copy. */
+export async function openKeepsake(root: HTMLElement, c: Campaign, s: S) {
+  const dlg = document.createElement('dialog');
+  dlg.className = 'keepdlg'; dlg.setAttribute('aria-labelledby', 'keepT'); dlg.setAttribute('closedby', 'any');
+  dlg.innerHTML = `<form method="dialog"><button class="nx" aria-label="Close">&times;</button></form><h2 id="keepT">A keepsake</h2><p class="hint">Making the picture…</p>`;
+  root.appendChild(dlg);
+  dlg.addEventListener('close', () => { if (url) URL.revokeObjectURL(url); dlg.remove(); });
+  dlg.showModal();
+  let url = '';
+  const blob = await drawKeepsake(c, s), text = keepsakeText(c, s), name = `${c.id}-keepsake.png`;
+  if (!dlg.isConnected) return;
+  if (blob) url = URL.createObjectURL(blob);
+  const file = blob ? new File([blob], name, { type: 'image/png' }) : null;
+  const canFile = !!file && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] });
+  const canText = typeof navigator.share === 'function';
+  dlg.innerHTML = `<form method="dialog"><button class="nx" aria-label="Close">&times;</button></form><h2 id="keepT">A keepsake</h2>
+    ${url ? `<img class="keeppic" src="${url}" width="${W}" height="${H}" alt="${esc(text.replace(/\n/g, '. '))}">` : `<pre class="keeptxt">${esc(text)}</pre>`}
+    <div class="crow wrapr">${canFile || canText ? '<button type="button" class="pri" data-k="share">Share</button>' : ''}${url ? `<a class="btn${canFile || canText ? '' : ' pri'}" href="${url}" download="${esc(name)}">Save the picture</a>` : ''}<button type="button" data-k="copy">Copy as text</button></div>
+    <p class="hint">Made on this device. Nothing is sent anywhere unless you share it.</p>`;
+  dlg.addEventListener('click', async ev => {
+    const b = (ev.target as HTMLElement).closest<HTMLElement>('[data-k]'); if (!b) return;
+    if (b.dataset.k === 'copy') { try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch { b.textContent = 'Copy failed'; } }
+    if (b.dataset.k === 'share') { try { await navigator.share(canFile ? { files: [file!], title: c.title, text } : { title: c.title, text }); } catch { /* cancelled */ } }
+  });
+}

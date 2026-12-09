@@ -7,6 +7,7 @@ import { helpButton, firstVisit } from '../components/tour';
 import { HOME as TOUR, VERSION } from './tours';
 import type { GameState } from '../sync/state';
 import '../lib/install';
+import { textSizeControl } from '../lib/textsize';
 
 export function homeView(root: HTMLElement) {
   const last = store.get<{ room: string; campaign: string; name: string; role: string; hero?: string; col?: string } | null>('lastJoin', null);
@@ -53,6 +54,7 @@ export function homeView(root: HTMLElement) {
     location.hash = `#/${as}/${code}`;
   });
   (f.elements.namedItem('code') as HTMLInputElement).addEventListener('input', e => (e.target as HTMLInputElement).setCustomValidity(''));
+  $('.hfoot', root).prepend(textSizeControl());
   helpButton($('.hhead', root), 'home', TOUR, { version: VERSION.home });
   if (!back.length) firstVisit('home', TOUR, 700, VERSION.home);       // someone coming back doesn't need showing round
 }

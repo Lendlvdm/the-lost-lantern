@@ -2,13 +2,14 @@
 // talking over WebRTC through a local PeerJS broker. Run: npm run build && npm run test:e2e
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
 const PORT = 4173, PEER = 9000;
 const SHOTS = new URL('./shots/', import.meta.url).pathname;
 mkdirSync(SHOTS, { recursive: true });
+const AXE = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 const procs = [];
 const run = (cmd, args) => { const p = spawn(cmd, args, { stdio: 'pipe', detached: true }); procs.push(p); return p; };
 const waitPort = async (port) => { for (let i = 0; i < 100; i++) { try { await fetch(`http://127.0.0.1:${port}/`); return; } catch { await new Promise(r => setTimeout(r, 200)); } } throw new Error('port ' + port + ' never opened'); };
@@ -16,6 +17,7 @@ const waitPort = async (port) => { for (let i = 0; i < 100; i++) { try { await f
 const cleanup = () => procs.forEach(p => { try { process.kill(-p.pid); } catch { /* already gone */ } });
 process.on('exit', cleanup);
 
+process.env.E2E_PEER = `http://127.0.0.1:${PEER}`;   // vite preview adds this, and only this, to the live site's Content-Security-Policy
 run('node', [new URL('./peer-server.mjs', import.meta.url).pathname, String(PEER), '127.0.0.1']);
 run('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1']);
 await waitPort(PEER); await waitPort(PORT);
@@ -35,6 +37,7 @@ async function device(name, viewport, { tours = false } = {}) {
   await ctx.addInitScript(() => { window.__buzz = []; navigator.vibrate = p => { window.__buzz.push(p); return true; }; });
   const page = await ctx.newPage();
   page.on('pageerror', e => errors.push(`[${name}] ${e.message}`));
+  await ctx.addInitScript(() => addEventListener('securitypolicyviolation', e => console.error(`CSP blocked ${e.violatedDirective}: ${e.blockedURI || 'inline'} (${e.sourceFile || ''}:${e.lineNumber || ''})`)));
   page.on('request', r => { if (/\/assets\/dm\./.test(r.url())) (dmArt[name] = dmArt[name] || []).push(r.url().split('/').pop()); });
   page.on('console', m => { if (m.type() === 'error' && !/favicon|ERR_|peerjs|WebSocket|Failed to load resource/i.test(m.text())) errors.push(`[${name}] ${m.text()}`); });
   return page;
@@ -216,6 +219,15 @@ try {
   await dm.waitForFunction(() => [...document.querySelectorAll('.tparty .pm')].some(x => /Maren/.test(x.textContent) && x.querySelector('.hpb b')?.textContent === '28'));
   ok('the Me tab has hit points, the hero\'s best rolls and attacks on one screen: Athletics rolls d20 + 5 = 15 in one tap, and -1 / +1 reach the DM');
 
+  // Text size: Larger scales the whole screen without anything falling off it
+  await sam.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  await sam.click('.tsize [data-tz="1.3"]');
+  const big = await sam.evaluate(() => { const r = document.querySelector('.ptabs').getBoundingClientRect(), h = document.querySelector('.mehpv b').getBoundingClientRect().height; return { zoom: getComputedStyle(document.querySelector('#app')).zoom, wide: Math.round(document.documentElement.scrollWidth - innerWidth), tabs: r.left >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1, h: Math.round(h) }; });
+  await sam.click('.tsize [data-tz="1"]');
+  const normalH = await sam.evaluate(() => { scrollTo(0, 0); return Math.round(document.querySelector('.mehpv b').getBoundingClientRect().height); });
+  if (big.zoom !== '1.3' || big.wide > 0 || !big.tabs || big.h <= normalH) throw new Error('text size Larger: ' + JSON.stringify({ big, normalH }));
+  ok('the text-size setting makes everything 30% larger on a phone with nothing wider than the screen and the tabs still in place');
+
   // Roll request: DM asks, players roll from the card with their sheet bonus
   await dm.click('#reqPresets button:has-text("Sneak past the wolves")');
   await sam.waitForSelector('.preq:not([hidden])');
@@ -256,7 +268,11 @@ try {
     if (bad.length) throw new Error(n + ' has broken images: ' + bad.join(', '));
   }
   if (!(await tv.$('.tvwait .sceneart, .tvmapbox image[href*="map.base"]'))) throw new Error('the TV is not using the painted art');
-  ok('painted art loads everywhere; no DM-only art on phones or the TV');
+  const keptBy = p => p.evaluate(async () => { const out = { pre: 0, prePics: 0, art: 0, dm: 0 }; for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) { const u = new URL(r.url).pathname; if (/precache/.test(k)) { out.pre++; if (/\.(webp|png)$/.test(u) && u.startsWith('/assets/')) out.prePics++; } else { out.art++; if (u.startsWith('/assets/dm.')) out.dm++; } } return out; });
+  await sam.waitForFunction(async () => (await caches.keys()).some(k => k === 'art'), null, { timeout: 30000 });
+  const kSam = await keptBy(sam), kDm = await keptBy(dm);
+  if (kSam.prePics || kDm.prePics || kSam.dm || kSam.pre < 20 || kSam.art < 5) throw new Error('what devices keep for offline: ' + JSON.stringify({ kSam, kDm }));
+  ok('painted art loads everywhere; no DM-only art on phones or the TV; the up-front download has no pictures in it, and each device keeps its own');
 
   // Fight: one tap on the step adds the wolves (sized for 2 players) and the heroes, opens the Fight view and the stat
   // block, and asks for initiative. It starts by itself once both phones have rolled.
@@ -301,6 +317,12 @@ try {
   ok('on Maren\'s turn the TV shows her, and her phone buzzes and says Your turn!');
   await tv.waitForTimeout(700);
   await tvAudit('a hero\'s turn in a fight');
+  for (const [who, p] of [['the DM\'s screen', dm], ['a player\'s phone', sam], ['the TV', tv]]) {
+    await p.evaluate(AXE);
+    const bad = await p.evaluate(async () => (await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } })).violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => `${v.id} ×${v.nodes.length} (${v.nodes[0].target.join(' ').slice(0, 60)})`));
+    if (bad.length) throw new Error(`accessibility on ${who}: ${bad.join('; ')}`);
+  }
+  ok('no serious accessibility problems (contrast, names, labels, focus) on the DM\'s screen, a phone or the TV in the middle of a fight');
   // A player attacks from the phone: a natural 20 is a critical hit; the damage waits for the DM
   await force(sam, 19);
   if (!(await sam.$('.patk [data-atgt]'))) await sam.click('.pfight [data-atkt]');
@@ -773,7 +795,18 @@ try {
   await tv.waitForFunction(() => /carries the lantern home/.test(document.querySelector('.tvspot')?.textContent || ''));
   await tv.waitForTimeout(700);
   await tvAudit('the ending');
+  if (!/rolls · \d+ natural/.test(await tv.textContent('.spotcard.ending .tally'))) throw new Error('the TV\'s ending should carry the table\'s tally');
   ok('ending shown on the TV');
+  // The keepsake: a picture of how it ended, made on the phone
+  await sam.click('#pt-me');
+  await sam.waitForSelector('.pnar [data-keep]');
+  await sam.click('.pnar [data-keep]');
+  await sam.waitForSelector('.keeppic');
+  const keep = await sam.evaluate(async () => { const i = document.querySelector('.keeppic'); await i.decode(); return { w: i.naturalWidth, h: i.naturalHeight, alt: i.alt, save: document.querySelector('.keepdlg a[download]')?.getAttribute('download') }; });
+  if (keep.w !== 1080 || keep.h !== 1350 || !/Morwen helped/.test(keep.alt) || !/Maren Holt \(Sam\)/.test(keep.alt) || !/natural 20/.test(keep.alt) || keep.save !== 'lost-lantern-keepsake.png') throw new Error('keepsake: ' + JSON.stringify(keep));
+  await sam.keyboard.press('Escape');
+  if (!(await dm.locator('#endChips [data-keep]').count())) throw new Error('the DM should be offered the keepsake too');
+  ok(`the keepsake is a 1080×1350 picture of the ending, the heroes and their players, and the table's tally ("${keep.alt.split('. ').slice(2, 3)}")`);
   // Sound is the DM's switch; the TV needs one tap before a browser lets it play
   await dm.click('#tvSound');
   await tv.waitForSelector('.tvsnd:not([hidden])');

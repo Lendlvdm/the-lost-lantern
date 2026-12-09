@@ -1,7 +1,7 @@
 /* The DM cockpit: a screen of its own. Guide beside the live table on a wide screen; four bottom tabs on a narrow one. */
 body.cockpit{overflow:hidden}
 .sronly{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.ck{display:grid;height:100vh;height:100dvh;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"bar" "tv" "panel" "tabs";background:#0c1916}
+.ck{position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"bar" "tv" "panel" "tabs";background:#0c1916}
 .ck kbd,.ckpal kbd{font:700 12px/1 "Alegreya Sans",sans-serif;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:3px 5px;color:var(--dim);background:#0b1a16}
 
 /* ---- top bar: one line at every width ---- */
@@ -118,7 +118,7 @@ body.cockpit{overflow:hidden}
 }
 
 /* ---- undo reminder (a manual popover: it doesn't close when you tap elsewhere) ---- */
-.cktoast{position:fixed;inset:auto auto calc(74px + env(safe-area-inset-bottom,0px)) 50%;translate:-50% 0;margin:0;max-width:min(520px,calc(100vw - 20px));align-items:center;gap:10px;padding:8px 8px 8px 16px;border:1px solid var(--gold);border-radius:14px;background:var(--panel);color:var(--ink);box-shadow:0 12px 36px rgba(0,0,0,.55);font-size:16px}
+.cktoast{position:fixed;inset:auto auto calc(74px + env(safe-area-inset-bottom,0px)) 50%;translate:-50% 0;margin:0;max-width:min(520px,calc(100vw / var(--tz,1) - 20px));align-items:center;gap:10px;padding:8px 8px 8px 16px;border:1px solid var(--gold);border-radius:14px;background:var(--panel);color:var(--ink);box-shadow:0 12px 36px rgba(0,0,0,.55);font-size:16px}
 .cktoast:is(:popover-open){display:flex}
 @supports not selector(:popover-open){.cktoast{display:none;z-index:70}.cktoast.show{display:flex}}
 .cktoast .msg{flex:1;overflow-wrap:anywhere}
@@ -134,7 +134,7 @@ body.cockpit{overflow:hidden}
 /* ---- dialogs: number pad and search ---- */
 .hpad:modal,.ckpal:modal,.invitedlg:modal{overscroll-behavior:contain}
 .hpad::backdrop,.ckpal::backdrop,.invitedlg::backdrop{background:rgba(0,0,0,.7);overflow:hidden;overscroll-behavior:contain}
-.hpad{width:min(340px,calc(100vw - 20px));padding:16px;border:1px solid var(--gold);border-radius:16px;background:var(--panel);color:var(--ink)}
+.hpad{width:min(340px,calc(100vw / var(--tz,1) - 20px));padding:16px;border:1px solid var(--gold);border-radius:16px;background:var(--panel);color:var(--ink)}
 .hpad h2{font-size:26px;color:var(--gold);margin:0}
 .hpad .hpnow{margin:0;color:var(--dim);font-size:15px}
 .hpad .hpv{display:block;margin:8px 0;padding:6px 12px;border-radius:10px;background:#0b1a16;border:1px solid var(--line);font:44px/1.1 "IM Fell English",serif;text-align:right}
@@ -148,7 +148,7 @@ body.cockpit{overflow:hidden}
 .hpad form button{min-height:44px;font-size:15px;background:transparent}
 .hpad .hint{display:none}
 @media(hover:hover) and (pointer:fine){.hpad .hint{display:block}}
-.ckpal{margin-top:max(12px,10vh);width:min(640px,calc(100vw - 20px));max-height:calc(100dvh - 24px);padding:10px;border:1px solid var(--gold);border-radius:16px;background:var(--panel);color:var(--ink)}
+.ckpal{margin-top:max(12px,10vh);width:min(640px,calc(100vw / var(--tz,1) - 20px));max-height:calc(100dvh / var(--tz,1) - 24px);padding:10px;border:1px solid var(--gold);border-radius:16px;background:var(--panel);color:var(--ink)}
 .ckpal:modal{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
 .ckpal input{width:100%;min-height:52px;font-size:19px}
 .ckpal ul{list-style:none;margin:8px 0 0;padding:0;overflow-y:auto;max-height:min(52vh,460px)}
@@ -178,3 +178,8 @@ body.cockpit{overflow:hidden}
 .setupl li.done .sgo{display:none}
 .setupl li.done:nth-child(3) .sgo{display:grid}
 @container (inline-size < 380px){.sgo{grid-template-columns:minmax(0,1fr)}}
+/* ---- the table's own connection ---- */
+.ck .ckbar.off{flex-wrap:wrap}
+.ck .ckbar.off .dotl{background:var(--ember);box-shadow:0 0 0 3px rgba(255,138,61,.25)}
+.ckwarn{order:9;flex-basis:100%;margin:0;padding:6px 10px;border-radius:8px;background:#3a1f10;border:1px solid var(--ember);color:#ffd9bd;font-size:14px;line-height:1.35}
+.ckwarn[hidden]{display:none}

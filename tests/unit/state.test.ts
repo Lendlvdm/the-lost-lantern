@@ -202,6 +202,31 @@ describe('game state', () => {
     expect(restore(fresh, 'x', 'R').begun).toBe(false);
   });
 
+  it('keeps a tally for the keepsake: rolls, natural 20s and 1s, the best roll, fights', () => {
+    let s = claim(claim(freshState('x', 'R'), 'a', 'Maren Holt', 'Sam'), 'b', 'Moss', 'Alex');
+    const roll = (id: string, hero: string, how: string, total: number, label = 'Stealth') => { s = applyIntent(s, id, { t: 'roll', roll: { hero, label, how, total, die: 20, flair: '' } }, 1); };
+    roll('a', 'Maren Holt', 'd20 rolled 20, plus 2', 22);
+    roll('b', 'Moss', 'd20 rolled 1, plus 4', 5);
+    roll('b', 'Moss', 'd20 rolled 12, plus 4', 16, 'Perception');
+    roll('a', 'Maren Holt', '2d20 kept 20, plus 5', 25, 'Longsword to hit');
+    // The DM's own rolls don't count, secret or not, and a damage die isn't a "best roll".
+    s = applyDm(s, { t: 'dm-roll', roll: { who: 'DM', hero: 'DM', label: '', how: 'd20 rolled 20', total: 20, die: 20, flair: '', secret: true } });
+    s = applyDm(s, { t: 'dm-roll', roll: { who: 'DM', hero: 'DM', label: '', how: 'd20 rolled 20', total: 20, die: 20, flair: '' } });
+    s = applyIntent(s, 'a', { t: 'roll', roll: { hero: 'Maren Holt', label: 'd8', how: 'd8 rolled 8', total: 8, die: 8, flair: '' } }, 1);
+    s = applyDm(s, { t: 'enc-add', list: [{ id: 'w', name: 'Wolf', kind: 'monster', init: 12, hp: 11, max: 11, ac: 13 }] });
+    s = applyDm(s, { t: 'enc-start' });
+    expect(s.recap.rolls).toBe(5);
+    expect(s.recap.nat20).toBe(2);
+    expect(s.recap.nat1).toBe(1);
+    expect(s.recap.fights).toBe(1);
+    expect(s.recap.top).toEqual({ hero: 'Maren Holt', label: 'Longsword to hit', total: 25 });
+    expect(s.recap.moments.map(m => `${m.hero}:${m.nat}`)).toEqual(['Maren Holt:20', 'Moss:1', 'Maren Holt:20']);
+    expect(publicView(s).recap.nat20).toBe(2);
+    // An older save without a tally gets an empty one.
+    const old = JSON.parse(JSON.stringify(s)); delete old.recap;
+    expect(restore(old, 'x', 'R').recap.rolls).toBe(0);
+  });
+
   it('keeps initiative order and the current turn through changes', () => {
     let s = freshState('x', 'R');
     s = applyDm(s, { t: 'enc-add', list: [

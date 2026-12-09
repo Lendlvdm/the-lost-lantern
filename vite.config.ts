@@ -1,9 +1,20 @@
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { readFileSync } from 'node:fs';
+
+// `vite preview` serves the build with the same security headers as the live site (vercel.json), so the
+// end-to-end suite runs under the real Content-Security-Policy. The suite's signalling server is plain http on
+// this machine, which the live policy rightly refuses, so it is allowed here and only here.
+const headers: Record<string, string> = Object.fromEntries(
+  (JSON.parse(readFileSync(new URL('./vercel.json', import.meta.url), 'utf8')).headers as { source: string; headers: { key: string; value: string }[] }[])
+    .filter(h => h.source === '/(.*)').flatMap(h => h.headers.map(x => [x.key, x.value])));
+const localPeer = process.env.E2E_PEER;
+if (localPeer) headers['Content-Security-Policy'] = headers['Content-Security-Policy'].replace("connect-src 'self'", `connect-src 'self' ${localPeer} ${localPeer.replace(/^http/, 'ws')}`);
 
 export default defineConfig({
   build: { target: 'es2022', sourcemap: true },
   server: { host: true },
+  preview: { headers },
   plugins: [
     VitePWA({
       registerType: 'prompt',
@@ -25,14 +36,21 @@ export default defineConfig({
         ]
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,webp,woff,woff2}'],
-        // DM-only art (assets/dm.*) is never precached on players' phones or the TV.
-        // The DM's device caches it as the DM screen fetches it, so it still works offline there.
+        // Every device downloads the app itself up front (code, styles, fonts, icons). Pictures are not in that
+        // download: each device fetches the ones its own screen uses (see warmArt in components/art.ts) and the
+        // service worker keeps them, so a DM's laptop doesn't carry the TV's backdrops and a phone doesn't carry
+        // twelve hero portraits. DM-only art (assets/dm.*) is only ever fetched by the DM's screen.
+        globPatterns: ['**/*.{js,css,html,svg,woff2}', 'icons/*.png'],
         globIgnores: ['**/assets/dm.*'],
+        clientsClaim: true,                // keep pictures from the very first visit, not only after a reload
         runtimeCaching: [{
           urlPattern: ({ url }) => url.pathname.startsWith('/assets/dm.'),
           handler: 'CacheFirst',
           options: { cacheName: 'dm-art', expiration: { maxEntries: 60 } }
+        }, {
+          urlPattern: ({ url }) => url.pathname.startsWith('/assets/') && /\.(webp|png|woff)$/.test(url.pathname),
+          handler: 'CacheFirst',
+          options: { cacheName: 'art', expiration: { maxEntries: 300 } }
         }],
         navigateFallback: '/index.html',
         cleanupOutdatedCaches: true

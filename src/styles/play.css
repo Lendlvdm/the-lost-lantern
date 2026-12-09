@@ -1,7 +1,7 @@
 /* Play mode: a player's phone at the table. Four bottom tabs over the handbook's sections. */
 html:has(body.playmode){scroll-padding:64px 0 84px}
 body.playmode .nav,body.playmode .ntab,body.playmode #top{display:none}
-body.playmode .main{margin:0;padding:calc(52px + env(safe-area-inset-top,0px)) 0 calc(70px + env(safe-area-inset-bottom,0px) + var(--dockh,0px))}
+body.playmode .main{margin:0;padding:calc(var(--barh,52px) + env(safe-area-inset-top,0px)) 0 calc(70px + env(safe-area-inset-bottom,0px) + var(--dockh,0px))}
 body.playmode .main>[data-tab]{display:none}
 body.playmode[data-ptab=me] .main>[data-tab=me],body.playmode[data-ptab=table] .main>[data-tab=table],body.playmode[data-ptab=story] .main>[data-tab=story],body.playmode[data-ptab=book] .main>[data-tab=book]{display:block}
 body.playmode[data-ptab=story][data-ssub=map] .main>[data-sub]:not([data-sub=map]),
@@ -52,7 +52,7 @@ body.playmode .heroGrid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr)
 .ht.mine{opacity:1;border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
 .ht.mine em{background:var(--gold);border-color:var(--gold);color:#1b1607}
 .pickback{min-height:44px;margin-bottom:8px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:#13261f;color:var(--ink);font:700 15px "Alegreya Sans",sans-serif;cursor:pointer}
-.herodlg,.rolldlg{width:min(440px,calc(100vw - 16px));max-height:calc(100dvh - 16px);padding:0;border:1px solid var(--gold);border-radius:16px;background:var(--panel);color:var(--ink);overflow-y:auto}
+.herodlg,.rolldlg{width:min(440px,calc(100vw / var(--tz,1) - 16px));max-height:calc(100dvh / var(--tz,1) - 16px);padding:0;border:1px solid var(--gold);border-radius:16px;background:var(--panel);color:var(--ink);overflow-y:auto}
 .herodlg:modal,.rolldlg:modal{overscroll-behavior:contain}
 .herodlg::backdrop,.rolldlg::backdrop{background:rgba(0,0,0,.72);overflow:hidden;overscroll-behavior:contain}
 .herodlg .nx,.rolldlg .nx{position:absolute;right:6px;top:6px;z-index:2;width:44px;height:44px;border:0;border-radius:50%;background:rgba(10,22,19,.75);color:#fff8e6;font-size:26px;cursor:pointer}
@@ -155,3 +155,6 @@ details.fold[open]>summary{margin-bottom:6px}
 .meinstall button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:#13261f;color:var(--ink);font:700 15px "Alegreya Sans",sans-serif;cursor:pointer}
 .pnew{flex-wrap:wrap}
 .pnew .hint1{flex-basis:100%;margin:2px 0 0}
+.pbar{flex-wrap:wrap}
+.pbar .pwhy{order:9;flex-basis:100%;margin:0 0 4px;padding:6px 10px;border-radius:8px;background:#3a1f10;border:1px solid var(--ember);color:#ffd9bd;font-size:14px;line-height:1.35}
+.pbar .pwhy[hidden]{display:none}

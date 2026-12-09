@@ -18,7 +18,7 @@ import { isRevealed, LANTERN } from './book';
 import { wakeLock } from '../lib/wake';
 import { helpButton, firstVisit } from '../components/tour';
 import { TV as TOUR, VERSION } from './tours';
-import { sceneHtml, decorateSceneIn, applyArtVars, facePortrait, faceAvatar, itemPicture, handoutPage, towerInner, setTowerOpen, heroBadge, heroToken, heroPortrait, img } from '../components/art';
+import { sceneHtml, decorateSceneIn, applyArtVars, facePortrait, faceAvatar, itemPicture, handoutPage, towerInner, setTowerOpen, heroBadge, heroToken, heroPortrait, img, warmArt } from '../components/art';
 import { tvSound } from './tvsound';
 import '../styles/tv.css';
 
@@ -111,7 +111,7 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
     const sp = s.spotlight;
     if (s.ending) {
       const e = c.endings.find(x => x.id === s.ending);
-      if (e) return `<div class="spotcard ending"><div class="k">The end</div><h2>${esc(e.name)}</h2><p>${esc(e.text)}</p><p class="rw"><b>Rewards:</b> ${esc(c.rewards)}</p></div>`;
+      if (e) return `<div class="spotcard ending"><div class="k">The end</div><h2>${esc(e.name)}</h2><p>${esc(e.text)}</p><p class="rw"><b>Rewards:</b> ${esc(c.rewards)}</p><p class="rw tally">${s.recap.rolls} rolls · ${s.recap.nat20} natural ${s.recap.nat20 === 1 ? '20' : '20s'} · ${s.recap.nat1} natural ${s.recap.nat1 === 1 ? '1' : '1s'} · ${s.recap.fights} ${s.recap.fights === 1 ? 'fight' : 'fights'}</p></div>`;
     }
     if (!sp || sp.kind === 'map') return '';
     if (sp.kind === 'hero') {
@@ -282,15 +282,16 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
   $('.tvact h2', root).textContent = 'Waiting for the DM';
   const client = new Client(room, 'tv', 'TV');
   const conn = $('.tvconn', root);
-  const ST: Record<ClientStatus, string> = { connecting: 'Connecting…', online: '', offline: 'Reconnecting to the DM…', 'no-host': 'Waiting for the DM to open the table…', kicked: 'Removed by the DM' };
+  const ST: Record<ClientStatus, string> = { connecting: 'Connecting…', online: '', offline: 'Lost touch with the DM\'s screen. This reconnects by itself when they wake it.', 'no-host': 'Waiting for the DM to open the table…', kicked: 'Removed by the DM' };
   client.onStatus(st => {
-    const txt = st === 'offline' && !client.everOnline ? 'Looking for the DM\'s table…' : ST[st];
+    const txt = !navigator.onLine ? 'The TV is offline. Check its Wi-Fi.' : st === 'offline' && !client.everOnline ? 'Looking for the DM\'s table…' : ST[st];
     conn.textContent = txt; conn.hidden = !txt;
     if (!latest) $('.tvst', root).textContent = st === 'no-host' ? `Waiting for the Dungeon Master to open room ${fmtCode(room)}…` : 'Connecting…';
   });
   client.onState(draw);
   client.start();
   wakeLock(true);
+  warmArt(c, 'tv');
   helpButton(tv, 'tv', TOUR, { newTab: true, cls: 'tvhelp', version: VERSION.tv });
   firstVisit('tv', TOUR, 1200, VERSION.tv);
   return () => { client.stop(); sound.stop(); wakeLock(false); removeEventListener('pointerdown', unlock); removeEventListener('keydown', unlock); document.body.classList.remove('tvmode'); };

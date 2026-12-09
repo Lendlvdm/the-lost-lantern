@@ -143,3 +143,24 @@ export function applyArtVars(c: Campaign) {
   if (p) { s.setProperty('--art-parchment', `url("${p.src}")`); document.documentElement.classList.add('has-parchment'); }
   if (g) { s.setProperty('--art-grain', `url("${g.src}")`); document.documentElement.classList.add('grain'); }
 }
+
+/**
+ * Fetch the pictures this kind of screen can ever show, quietly, soon after it opens, so the service worker has
+ * them when the internet isn't there. Each screen takes only its own: a phone at the table never shows the TV's
+ * backdrops, the big d20 or the title scene, and opens hero portraits one at a time; the DM's screen shows tokens
+ * and little else. Pictures the party hasn't found yet are fetched but not shown (as before, when every device
+ * downloaded everything).
+ */
+export function warmArt(c: Campaign, role: 'player' | 'tv' | 'solo' | 'dm') {
+  const skip: RegExp[] = role === 'player' ? [/^act\.\d\.backdrop$/, /^ui\.d20$/, /^scene\./, /^hero\..*\.portrait$/]
+    : role === 'solo' ? [/^act\.\d\.backdrop$/, /^ui\.d20$/, /^ending\./]
+    : role === 'dm' ? [/^(?!hero\..*\.token$)/] : [];
+  const urls = Object.entries(c.art).filter(([k, a]) => a && !skip.some(r => r.test(k))).map(([, a]) => a!.src).filter(u => !u.startsWith('data:'));   // tiny ones are already inside the code
+  const go = () => urls.forEach(u => fetch(u, { priority: 'low' } as RequestInit).catch(() => { /* offline: next time */ }));
+  const idle = () => { if ('requestIdleCallback' in window) requestIdleCallback(go, { timeout: 8000 }); else setTimeout(go, 4000); };
+  // Wait until the service worker is in charge of this page, or the pictures wouldn't be kept (on a first visit it
+  // takes a few seconds). If there is none, or it never takes over, fetch anyway: the browser's own cache still helps.
+  const sw = navigator.serviceWorker;
+  if (!sw || sw.controller) idle();
+  else { let done = false; const once = () => { if (!done) { done = true; idle(); } }; sw.addEventListener('controllerchange', once, { once: true }); setTimeout(once, 12000); }
+}

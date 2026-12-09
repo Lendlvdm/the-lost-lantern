@@ -44,6 +44,10 @@ export interface Pending {
 }
 /** What the fighter whose turn it is has used up this turn. Only counts for the turn in `key`. */
 export interface Spent { key: string; actions: number; actionName: string; actionRolls: number; bonus: number; extra: number }
+/** A roll worth remembering: a hero's natural 20 or natural 1. */
+export interface Moment { hero: string; who: string; label: string; total: number; nat: 20 | 1 }
+export interface Recap { rolls: number; nat20: number; nat1: number; fights: number; moments: Moment[]; top: { hero: string; label: string; total: number } | null }
+const freshRecap = (): Recap => ({ rolls: 0, nat20: 0, nat1: 0, fights: 0, moments: [], top: null });
 export interface Narration { id: string; title: string; text: string; at: number }
 export interface Spotlight {
   kind: 'face' | 'item' | 'handout' | 'ending' | 'map' | 'tower' | 'monster' | 'hero'; id: string;
@@ -68,6 +72,8 @@ export interface GameState {
   begun: boolean;
   /** The DM has switched sound on for the TV (dice, a turn chime, quiet ambience). */
   tvSound: boolean;
+  /** A running tally for the keepsake at the end: how much was rolled, and the moments worth remembering. */
+  recap: Recap;
   /** DM-only: damage from attacks, waiting for the DM's Apply. Never sent to players or the TV. */
   pending: Pending[];
 }
@@ -143,7 +149,7 @@ export function freshState(campaign: string, room: string): GameState {
     members: {}, rolls: [], request: null,
     encounter: { on: false, round: 1, turn: 0, list: [] },
     challenge: { on: false, s: 0, f: 0, label: 'Talk to Morwen', need: 2 },
-    ending: null, showJoin: true, begun: false, tvSound: false, pending: []
+    ending: null, showJoin: true, begun: false, tvSound: false, recap: freshRecap(), pending: []
   };
 }
 
@@ -152,16 +158,40 @@ export function restore(saved: Partial<GameState> | null, campaign: string, room
   const base = freshState(campaign, room);
   if (!saved || saved.v !== 1 || saved.campaign !== campaign) return base;
   const s = { ...base, ...saved, encounter: { ...base.encounter, ...saved.encounter }, challenge: { ...base.challenge, ...saved.challenge } } as GameState;
+  s.recap = { ...freshRecap(), ...(saved.recap || {}) };
   // A game saved before the lobby existed: it has begun if anything has happened in it.
   if (saved.begun === undefined) s.begun = s.act > 1 || !!s.narration || !!s.spotlight || !!s.ending || s.encounter.on || s.rolls.length > 0;
   for (const m of Object.values(s.members)) m.online = false;
   return s;
 }
 
+/** A natural 20 or 1 on a d20, read from how the roll describes itself ("d20 rolled 20, plus 5", "kept 1"). */
+export const natOf = (r: Roll): 20 | 1 | 0 => r.die !== 20 ? 0 : /(rolled|kept) 20\b/.test(r.how) ? 20 : /(rolled|kept) 1\b/.test(r.how) ? 1 : 0;
+/** Count the rolls an action added (heroes' only, never the DM's secret ones) towards the keepsake. */
+function tally(prev: GameState, next: GameState): GameState {
+  if (next === prev || next.rolls === prev.rolls || !next.rolls.length) return next;
+  const known = new Set(prev.rolls.map(r => r.id)), heroes = new Set(Object.values(next.members).map(m => m.hero));
+  const fresh = next.rolls.filter(r => !known.has(r.id) && !r.secret && r.hero && heroes.has(r.hero));
+  if (!fresh.length) return next;
+  const rc: Recap = { ...next.recap, moments: next.recap.moments.slice() };
+  for (const r of fresh.reverse()) {
+    rc.rolls++;
+    const nat = natOf(r);
+    if (nat === 20) rc.nat20++; else if (nat === 1) rc.nat1++;
+    if (nat) rc.moments.push({ hero: r.hero, who: r.who, label: r.label, total: r.total, nat });
+    if (r.die === 20 && r.kind !== 'heal' && (!rc.top || r.total > rc.top.total)) rc.top = { hero: r.hero, label: r.label, total: r.total };
+  }
+  rc.moments = rc.moments.slice(-24);
+  return { ...next, recap: rc };
+}
+
 const sortInit = (list: Combatant[]) => list.slice().sort((a, b) => b.init - a.init || (a.kind === 'monster' ? 1 : -1) - (b.kind === 'monster' ? 1 : -1));
 
 /** Apply something a connected player or TV asked for. `from` is their device id. Never throws. */
 export function applyIntent(s: GameState, from: string, i: Intent, now = Date.now(), heroes?: string[]): GameState {
+  return tally(s, applyIntentInner(s, from, i, now, heroes));
+}
+function applyIntentInner(s: GameState, from: string, i: Intent, now = Date.now(), heroes?: string[]): GameState {
   const m = s.members[from];
   switch (i.t) {
     case 'hello':
@@ -308,7 +338,8 @@ const ABILITY = ['Strength', 'Dexterity', 'Constitution', 'Intelligence', 'Wisdo
 
 /** Apply something the DM did on their own device. The first thing shown or started also takes the TV out of the lobby. */
 export function applyDm(s: GameState, a: DmAction, now = Date.now()): GameState {
-  const n = applyDmInner(s, a, now);
+  let n = tally(s, applyDmInner(s, a, now));
+  if (a.t === 'enc-start' && n !== s) n = { ...n, recap: { ...n.recap, fights: n.recap.fights + 1 } };
   const starts = a.t === 'narrate' || a.t === 'act' || a.t === 'enc-start' || a.t === 'request' || (a.t === 'spotlight' && !!a.s) || (a.t === 'ending' && !!a.id);
   return n !== s && !n.begun && starts ? { ...n, begun: true } : n;
 }

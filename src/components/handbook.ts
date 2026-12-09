@@ -56,7 +56,7 @@ export function rollOptions(s: Sheet) {
 const subsHtml = (c: any, st: Sheet) => `<div class="subs"><div class="subh"><h4>Saving throws and skills</h4><label>Proficiency bonus <input type="number" inputmode="numeric" min="2" max="6" data-f="prof" value="${st.prof}"></label></div>
   <div class="subg">${ABN.map((an: string, i: number) => `<div class="sgrp"><div class="sab"><b>${an}</b><span id="sabm${i}">${MOD(st.ab[i])}</span></div>
     <button class="srow" data-sv="${i}" aria-pressed="${!!st.sv[i]}"><i class="dot${st.sv[i] ? ' p1' : ''}"></i><span>Saving throw</span><b id="sv${i}">${sgn(svB(st, i))}</b></button>
-    ${SKILLS.filter((x: any) => x[1] === i).map(([n]: [string, number]) => { const lv = st.sk[n] || 0; return `<button class="srow" data-sk="${n}" aria-label="${n}: ${['not proficient', 'proficient', 'expertise'][lv]}"><i class="dot p${lv}"></i><span>${n}</span><b id="sk-${n.replace(/ /g, '')}">${sgn(skB(st, n, i))}</b></button>`; }).join('')}
+    ${SKILLS.filter((x: any) => x[1] === i).map(([n]: [string, number]) => { const lv = st.sk[n] || 0; return `<button class="srow" data-sk="${n}" aria-label="${n} ${sgn(skB(st, n, i))}, ${['not proficient', 'proficient', 'expertise'][lv]}"><i class="dot p${lv}"></i><span>${n}</span><b id="sk-${n.replace(/ /g, '')}">${sgn(skB(st, n, i))}</b></button>`; }).join('')}
   </div>`).join('')}</div>
   <div class="spass"><span>Passive Perception</span><b id="passP">${10 + skB(st, 'Perception', 4)}</b><span>Passive Insight</span><b id="passI">${10 + skB(st, 'Insight', 4)}</b></div>
   <p class="saved">Tap a skill to cycle: not proficient, proficient (filled), expertise (double ring, double bonus).${c.k === 'Rogue' ? ' Thieves\' tools: +7 (expertise).' : ''}</p></div>`;

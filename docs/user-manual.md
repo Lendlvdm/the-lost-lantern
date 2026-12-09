@@ -80,7 +80,9 @@ The strip under the top bar always says what the table is looking at: the map, a
 - **What players can see:** faces, items and handouts unlock with the act. Tap one to reveal it early or hide it again.
 - **Sound on the TV** and **Back to the lobby** (see [On the TV](#on-the-tv)).
 - **Talk to Morwen:** mark successes and failures for the big conversation in Act IV.
-- **Ending:** choose the ending that matches what happened. It appears on every screen. **Hide the ending** takes it off again.
+- **Ending:** choose the ending that matches what happened. It appears on every screen. **Hide the ending** takes it off again. **Make a keepsake** makes a picture of it to share (players get the same button on their ending card).
+
+**If the DM's device loses the internet,** a line under the top bar says so. Devices already at the table may keep playing, but nobody can join or rejoin until it's back. It reconnects by itself.
 
 ### Undo
 
@@ -115,6 +117,7 @@ Your phone has four tabs along the bottom.
 - **Attacks and healing:** tap one to roll it outside a fight. In a fight they open at the bottom of the screen on your turn.
 - **My sheet** opens your full character sheet in the Book tab. **Change hero** takes you back to the heroes.
 - **Sound on my turn** adds a chime to the buzz.
+- **Text size:** three sizes, **A A A**. It makes everything on your phone larger. The DM has the same setting under **⋯**, and it's at the bottom of the start screen.
 
 Whatever you roll shows in a card at the bottom of your screen, in *Table rolls*, and on the TV.
 
@@ -127,7 +130,11 @@ Cards open at the bottom of the screen, whichever tab you're on:
 - **New:** when the party finds something (Old Bram's gifts, a new face, the tower), a card names it. **See it** opens it in Story. A number on the Story tab and a dot on its sections show what you haven't looked at yet.
 - **Story text** the DM reads out. You can close it.
 
-**Notes** at the top is your notepad. It's saved on your phone. The dot beside your hero's name is green while you're connected; if the connection drops, the top bar says so and the phone reconnects on its own.
+**Notes** at the top is your notepad. It's saved on your phone.
+
+**Connection.** The dot beside your hero's name is green while you're connected. If the connection drops, the top bar says what has happened on whichever tab you're on: the DM's screen is asleep or closed, the room isn't open yet, or your phone is offline. Your hero is safe, and the phone reconnects on its own.
+
+**At the end,** the ending card has **Make a keepsake**: a picture of how it ended, with the heroes, who played them, and the table's tally (rolls, natural 20s and 1s, fights). **Share** sends it with your phone's share sheet, **Save the picture** downloads it. It's made on your phone; nothing is uploaded.
 
 If your phone sleeps or you reload, the app gives you your hero back.
 
@@ -240,6 +247,8 @@ The app offers to add itself to your Home Screen once you're in a game, not befo
 
 Once installed, the app opens full screen and works without internet. Devices still need a network to talk to each other during a game.
 
+Each device downloads the app itself the first time (about 1.3 MB) and then, quietly, only the pictures its own screen uses: a DM's device keeps about 1.8 MB in all, a phone about 3.5 MB, the TV about 4.8 MB. Give a device a few seconds online before taking it somewhere without internet.
+
 ## Coming back
 
 Open the app again and the start screen puts your table first: **Welcome back, Sam: continue as Maren Holt**, **Continue as the TV**, or, for the DM, **Your table is waiting** with the room code, the act and how many heroes there are. One tap takes you back in. *Join a different table* is underneath.
@@ -252,8 +261,9 @@ Everything else is explained where it happens. The first time something comes up
 
 ## When something goes wrong
 
-- **A phone or the TV says "Looking for the DM's table":** check the room code, and that the DM screen is open and its dot is green. Phones keep trying on their own.
-- **It says "Reconnecting to the DM":** the DM's device has slept or lost its connection. Wake it up, and everyone reconnects on their own.
+- **A phone or the TV says "Looking for the DM's table" or that it can't find the room:** check the room code, and that the DM screen is open and its dot is green. Phones keep trying on their own.
+- **It says it has "lost touch with the DM's screen":** the DM's device has slept, closed the app or lost its connection. Wake it up, and everyone reconnects on their own.
+- **The text is too small:** use **Text size** (Me tab, the DM's **⋯** menu, or the start screen). The browser's own zoom works too.
 - **A phone on mobile data can't connect but Wi-Fi phones can:** move it onto the same Wi-Fi. Some mobile networks block direct connections between devices.
 - **A player picked the wrong hero:** on the Me tab they tap **Change hero** and pick another. The DM can also **Remove** them, and they can join again.
 - **The TV is showing old text:** tap **Clear the TV** on the DM screen.
@@ -268,4 +278,6 @@ Everything else is explained where it happens. The first time something comes up
 
 ## Privacy
 
-There are no accounts and no tracking. Game data goes straight between the devices at your table. A free public service introduces the devices to each other, but it doesn't see the game. Everything is saved only in the browsers you use.
+There are no accounts and no tracking. Game data goes straight between the devices at your table. A free public service introduces the devices to each other, but it doesn't see the game. Everything is saved only in the browsers you use. The keepsake picture is made on your own device and goes nowhere unless you share it.
+
+The site tells browsers to run only its own code, to refuse being embedded in another site, and not to use the camera, microphone or location.

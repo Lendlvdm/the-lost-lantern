@@ -16,6 +16,7 @@ import type { Attack } from '../world/attacks';
 import { rollDamage, type DiceResult, type Mode } from '../lib/dice';
 import { hintHtml, hintDone } from '../components/hint';
 import { canInstall, promptInstall, isIos, isInstalled, onInstallChange } from '../lib/install';
+import { textSizeControl } from '../lib/textsize';
 import '../styles/play.css';
 
 export type PTab = 'me' | 'table' | 'story' | 'book';
@@ -43,7 +44,8 @@ export interface Play {
   bar: HTMLElement;
   go(tab: PTab, sub?: Sub): void;
   update(s: PublicState): void;
-  setStatus(online: boolean, text: string): void;
+  /** `text` is the short status for the top bar; `why` says what has happened and what to do, in a line under it. */
+  setStatus(online: boolean, text: string, why?: string): void;
   /** Show a roll made on this phone, whichever tab is open. */
   rolled(r: DiceResult, label: string, extra?: string): void;
   /** Buzz (and chime, if the player switched sound on). */
@@ -59,7 +61,7 @@ export function mountPlay(root: HTMLElement, c: Campaign, book: Book, dock: HTML
   /* ---- top bar and bottom tabs ---- */
   const bar = document.createElement('header');
   bar.className = 'pbar';
-  bar.innerHTML = `<i class="dotl" aria-hidden="true"></i><b class="pwho">Joining the table…</b><span class="pact"></span><span class="pst" role="status"></span><button type="button" class="pnotes">Notes</button>`;
+  bar.innerHTML = `<i class="dotl" aria-hidden="true"></i><b class="pwho">Joining the table…</b><span class="pact"></span><span class="pst" role="status"></span><button type="button" class="pnotes">Notes</button><p class="pwhy" hidden></p>`;
   const tabs = document.createElement('div');
   tabs.className = 'ptabs'; tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', 'Views');
   tabs.innerHTML = TABS.map(([t, l, i]) => `<button type="button" role="tab" id="pt-${t}" data-ptab="${t}" aria-selected="${t === 'me'}"><svg viewBox="0 0 24 24" aria-hidden="true">${i}</svg><span>${l}</span><i class="badge" hidden></i></button>`).join('');
@@ -88,6 +90,7 @@ export function mountPlay(root: HTMLElement, c: Campaign, book: Book, dock: HTML
     <div class="meinstall" hidden></div>
   </div>`;
   $('#heroes', root).before(meSec);
+  $('.merow', meSec).after(textSizeControl());
   $('.wrap', meSec).prepend($('.you', root));                           // "You are Maren Holt" heads the Me tab
   const back = document.createElement('button');
   back.type = 'button'; back.className = 'pickback'; back.textContent = '← Back to my hero';
@@ -294,6 +297,8 @@ export function mountPlay(root: HTMLElement, c: Campaign, book: Book, dock: HTML
   // Keep the bottom of the page reachable while cards float over it (a fight, a roll request).
   new ResizeObserver(() => body.style.setProperty('--dockh', Math.round(dock.getBoundingClientRect().height) + 'px')).observe(dock);
 
+  let whyT = 0 as unknown as ReturnType<typeof setTimeout>;
+  new ResizeObserver(() => body.style.setProperty('--barh', Math.round(bar.getBoundingClientRect().height) + 'px')).observe(bar);
   paint();
   return {
     bar, go,
@@ -303,7 +308,14 @@ export function mountPlay(root: HTMLElement, c: Campaign, book: Book, dock: HTML
       $('.pact', bar).textContent = c.acts[s.act]?.short || '';
       drawMe(); drawStory(s); drawInstall(); paint();
     },
-    setStatus(online, text) { $('.dotl', bar).classList.toggle('on', online); $('.pst', bar).textContent = online ? '' : text; bar.classList.toggle('off', !online); },
+    setStatus(online, text, why = '') {
+      $('.dotl', bar).classList.toggle('on', online); $('.pst', bar).textContent = online ? '' : text; bar.classList.toggle('off', !online);
+      // The explanation waits a moment, so a quick reconnect doesn't flash a warning.
+      clearTimeout(whyT);
+      const el = $('.pwhy', bar);
+      if (online || !why) { el.hidden = true; return; }
+      whyT = setTimeout(() => { el.textContent = why; el.hidden = false; }, 1500);
+    },
     rolled(r, label, extra) { show(String(r.total), label, r.how + (r.flair ? ` · ${r.flair}` : ''), extra || ''); },
     alert(kind) { navigator.vibrate?.(kind === 'turn' ? [160, 80, 160] : 120); if (kind === 'turn' && store.get('turnSound', false)) chime(); }
   };

@@ -10,7 +10,7 @@ import { getSheet, putSheet, passive, bonusFor, setSheetCampaign } from '../comp
 import { wakeLock } from '../lib/wake';
 import { helpButton, firstVisit } from '../components/tour';
 import { PLAYER, SOLO, VERSION } from './tours';
-import { img, heroToken } from '../components/art';
+import { img, heroToken, warmArt } from '../components/art';
 import { heroAttacks, ABN as ABILITY } from '../world/attacks';
 import { rollDice, rollDamage, type Mode } from '../lib/dice';
 import { canUse } from '../sync/state';
@@ -202,7 +202,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
     fightEl.classList.toggle('mine', myTurn);
     if (myTurn !== lastMine) { atkOpen = myTurn; lastMine = myTurn; if (myTurn) play?.alert('turn'); }
     const meIn = !!myHero && e.list.some(x => x.kind === 'hero' && x.name === myHero && x.status !== 'Down');
-    fightEl.innerHTML = `<div class="fh"><div class="k">${myTurn ? 'Your turn!' : `Fight · round ${e.round}${cur ? ` · ${esc(cur.name)}'s turn` : ''}`}</div>${meIn ? `<button class="atkt" data-atkt aria-expanded="${atkOpen}">${atkOpen ? 'Close' : 'Attack'}</button>` : ''}</div><ol>${e.list.map((x, i) => `<li class="${i === e.turn ? 'now' : ''} k-${x.kind}${x.status === 'Down' ? ' out' : ''}${x.kind === 'hero' && x.name === myHero ? ' me' : ''}">${pic(x)}<span>${esc(x.name)}</span><em>${x.kind === 'hero' && x.max ? `${x.hp}/${x.max} HP` : esc(x.status)}</em></li>`).join('')}</ol>${meIn && atkOpen ? attackPanel(myHero, e.list, myTurn) : ''}`;
+    fightEl.innerHTML = `<div class="fh"><div class="k">${myTurn ? 'Your turn!' : `Fight · round ${e.round}${cur ? ` · ${esc(cur.name)}'s turn` : ''}`}</div>${meIn ? `<button class="atkt" data-atkt aria-expanded="${atkOpen}">${atkOpen ? 'Close' : 'Attack'}</button>` : ''}</div><ol tabindex="0" aria-label="Turn order">${e.list.map((x, i) => `<li class="${i === e.turn ? 'now' : ''} k-${x.kind}${x.status === 'Down' ? ' out' : ''}${x.kind === 'hero' && x.name === myHero ? ' me' : ''}">${pic(x)}<span>${esc(x.name)}</span><em>${x.kind === 'hero' && x.max ? `${x.hp}/${x.max} HP` : esc(x.status)}</em></li>`).join('')}</ol>${meIn && atkOpen ? attackPanel(myHero, e.list, myTurn) : ''}`;
     // Keep whoever's turn it is in view in the strip.
     const key = `${e.round}:${e.turn}`;
     if (key !== fightTurn) {
@@ -238,9 +238,10 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
     const id = end ? 'end:' + end.id : n?.id || '';
     if (!showNar() || !id || id === closedNar) { narEl.hidden = true; return; }
     narEl.hidden = false;
-    narEl.classList.toggle('mini', !reqEl.hidden || !fightEl.hidden);
+    narEl.classList.toggle('mini', !end && (!reqEl.hidden || !fightEl.hidden));   // the ending is never tucked away
     const endArt = end ? c.art['ending.' + end.id] : undefined;
-    narEl.innerHTML = `<button class="nx" aria-label="Close">&times;</button>${endArt && !narEl.classList.contains('mini') ? img({ a: endArt, cls: 'endpic' }) : ''}<div class="k">${end ? 'The end' : 'The DM reads'}</div>${end ? `<h3>${esc(end.name)}</h3>` : n!.title ? `<h3>${esc(n!.title)}</h3>` : ''}<p>${end ? esc(end.text) + `<br><br><b>Rewards:</b> ${esc(c.rewards)}` : esc(n!.text)}</p>`;
+    narEl.innerHTML = `<button class="nx" aria-label="Close">&times;</button>${endArt && !narEl.classList.contains('mini') ? img({ a: endArt, cls: 'endpic' }) : ''}<div class="k">${end ? 'The end' : 'The DM reads'}</div>${end ? `<h3>${esc(end.name)}</h3>` : n!.title ? `<h3>${esc(n!.title)}</h3>` : ''}<p>${end ? esc(end.text) + `<br><br><b>Rewards:</b> ${esc(c.rewards)}` : esc(n!.text)}</p>${end && !narEl.classList.contains('mini') ? '<button type="button" class="keepbtn" data-keep>Make a keepsake</button>' : ''}`;
+    narEl.querySelector('[data-keep]')?.addEventListener('click', async () => { const { openKeepsake } = await import('../components/keepsake'); if (state) void openKeepsake(root, c, state); });
     $('.nx', narEl).onclick = () => { closedNar = id; store.set('closedNar:' + room, id); narEl.hidden = true; };
   };
 
@@ -251,7 +252,11 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
       book.setStatus(`${st === 'offline' && !client.everOnline ? 'Looking for the DM\'s table…' : STATUS[st]} · room ${code}`, client.via === 'local' ? 'Same device' : '', name ? `Playing as ${name}.` : '');
       if (st === 'kicked') { reqEl.hidden = true; narEl.hidden = false; narEl.innerHTML = `<div class="k">Removed</div><p>The DM removed you from this table. <a href="#/join/${esc(room!)}">Join again</a></p>`; }
       root.classList.toggle('offline', st !== 'online');
-      play?.setStatus(st === 'online', st === 'offline' && !client.everOnline ? 'Looking for the DM\'s table…' : STATUS[st]);
+      const why = !navigator.onLine ? 'This phone is offline. Check the Wi-Fi.'
+        : st === 'no-host' ? `The DM hasn't opened room ${code} yet. Check the code with them: this connects by itself when they do.`
+        : st === 'offline' && client.everOnline ? 'Lost touch with the DM\'s screen: it may be asleep or closed. Your hero is safe, and this reconnects by itself.'
+        : st === 'offline' ? `Can't find room ${code}. Check the code with the DM.` : '';
+      play?.setStatus(st === 'online', st === 'offline' && !client.everOnline ? 'Looking for the DM\'s table…' : STATUS[st], why);
     });
     client.onState(s => {
       state = s;
@@ -277,6 +282,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
     const first = Object.keys(store.get<Record<string, 1>>('soloClaims:' + c.id, {}))[0];
     if (first) { const x = sheetOf(first); if (x) book.handbook.setMine(x.cl.k); }
   }
+  warmArt(c, room ? 'player' : 'solo');
   const tid = room ? 'player' : 'solo', steps = room ? PLAYER : SOLO;
   helpButton(play ? play.bar : $('.nav', root), tid, steps, { newTab: !!room, version: room ? VERSION.player : VERSION.solo });
   firstVisit(tid, steps, 700, room ? VERSION.player : VERSION.solo);

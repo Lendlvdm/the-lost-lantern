@@ -9,8 +9,10 @@ import { registerSW } from 'virtual:pwa-register';
 import { loadCampaign, DEFAULT_CAMPAIGN } from './campaigns';
 import { cleanCode, store } from './lib/store';
 import { homeView, joinView } from './views/home';
+import { applyTextSize } from './lib/textsize';
 
 const app = document.getElementById('app')!;
+applyTextSize();
 
 /** #/ · #/help · #/dm/<campaign> · #/join/<code>/<campaign> · #/play/<code>/<campaign> · #/tv/<code>/<campaign> · #/solo/<campaign> */
 async function route() {

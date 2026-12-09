@@ -178,7 +178,33 @@ What was built is described in the [user manual](user-manual.md#setting-up-about
 - **Coming back:** the home page already has a small "rejoin room" link. Make it the main button:
   "Welcome back, Sam. Continue as Maren Holt?"
 
-## Phase 5: trust and polish
+## Phase 5: trust and polish (built)
+
+| Measure | Before | After |
+| --- | --- | --- |
+| Download kept on each device | 5.1 MB on every device | start screen 1.3 MB, DM 1.8 MB, phone 3.5 MB, TV 4.8 MB |
+| Serious accessibility problems (axe, WCAG 2.2 AA) | 70 across twenty screens | 0; the end-to-end test checks the DM's screen, a phone and the TV |
+| Text size | the browser's zoom only | Normal, Large, Larger on every screen but the TV |
+| Lost connection | a small label in one section | said on whatever screen you're on, with what happened and what to do |
+| Security headers | HSTS only | a content security policy and five more; the end-to-end suite runs under the same policy |
+| The end of the adventure | the ending text | a keepsake picture to save or share |
+
+The 70 were three kinds of thing: the closed notepad was still reachable by keyboard, 53 buttons had a spoken
+name that didn't contain what they showed, and a few texts were too faint (class names on some hero colours,
+locked tower floors). One more turned up in the test: the turn-order strip couldn't be scrolled by keyboard.
+
+Not done, and why:
+
+- **Following the phone's own text-size setting.** That needs every size in the styles to be relative, and they
+  are in pixels. The in-app setting scales the whole screen instead.
+- **"Only draw what's on screen" for the long handbook.** Play mode and the DM's screen already draw one view
+  at a time. The handbook on its own is still one long page. Skipping its off-screen sections was not tried:
+  it risks the menu jumping to the wrong place, for little gain on a page that is for reading.
+- **A stricter script policy (nonces, Trusted Types).** The site is static and builds its pages from text, so
+  the policy allows the site's own scripts and inline styles. That is weaker than the strictest form.
+- **A security review.** The policy was checked by running every test under it, not by a reviewer.
+
+What was built is described in the [user manual](user-manual.md). The list below is the original plan.
 
 - **Connection you can see from anywhere:** "Reconnecting to the DM…" exists today, but only as a small
   label in one section. Show it as a banner on whatever screen you're on, with a clear state if the DM's

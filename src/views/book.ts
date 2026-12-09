@@ -69,7 +69,7 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
   <div class="where">The party is at<b class="navAct">Act I</b></div>
 </nav>
 <button class="ntab" aria-expanded="false" aria-controls="npad"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>Notes</button>
-<aside class="npad" id="npad" aria-label="Notepad" aria-hidden="true">
+<aside class="npad" id="npad" aria-label="Notepad" inert>
   <div class="nhead"><h2>Notepad</h2><button class="nx" aria-label="Close notepad">&times;</button></div>
   <label for="notes" style="position:absolute;left:-9999px">Your notes</label>
   <textarea id="notes" placeholder="${dm ? 'Initiative, who said what, things to remember...' : 'Names, clues, loot, who owes who gold...'}"></textarea>
@@ -241,7 +241,7 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
   /** Play mode: one small tile per hero (they all fit on a phone); tapping one opens its card. */
   const tileHtml = (h: any) => {
     const m = owner(h.n), mine = !!m && m.id === o.me, tok = heroToken(c, h.n);
-    return `<button class="ht${m ? ' taken' : ''}${mine ? ' mine' : ''}" data-hero="${esc(h.n)}" style="--c:${h.col}" aria-label="${esc(h.n)}, ${esc(h.c)}, ${h.d} to play${m ? (mine ? ', your hero' : ', played by ' + esc(m.name || 'another player')) : ''}">
+    return `<button class="ht${m ? ' taken' : ''}${mine ? ' mine' : ''}" data-hero="${esc(h.n)}" style="--c:${h.col}">
       ${tok ? img({ a: tok, cls: 'htp', alt: '' }) : `<svg class="htp" viewBox="0 0 24 24" aria-hidden="true">${IC[h.i]}</svg>`}
       <b>${esc(h.n)}</b><span>${esc(String(h.c).split(' ').slice(-1)[0])} · ${h.d}</span>${m ? `<em>${mine ? 'You' : esc(m.name || 'Taken')}</em>` : ''}</button>`;
   };
@@ -399,7 +399,7 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
   const NK = `notes:${c.id}:${o.role === 'dm' ? 'dm' : 'me'}`;
   notes.value = store.get(NK, '');
   const setPad = (open: boolean) => {
-    npad.classList.toggle('open', open); npad.setAttribute('aria-hidden', String(!open));
+    npad.classList.toggle('open', open); npad.inert = !open;            // closed: out of the tab order and unread, not just off screen
     ntab.setAttribute('aria-expanded', String(open)); ntab.style.display = open ? 'none' : '';
     document.body.classList.toggle('notes-open', open);
     if (open) notes.focus({ preventScroll: true });

@@ -13,12 +13,13 @@ import { qrSvg, joinUrl } from '../lib/qr';
 import { isRevealed, rollsHtml } from './book';
 import { wakeLock } from '../lib/wake';
 import { rollExpr, rollDice, rollDamage, type Mode } from '../lib/dice';
-import { heroToken, applyArtVars, img } from '../components/art';
+import { heroToken, applyArtVars, img, warmArt } from '../components/art';
 import { runTour, firstVisit } from '../components/tour';
 import { DM as TOUR, VERSION } from './tours';
 import { guideHtml, updateGuide, toggleStep, currentStep } from './guide';
 import { hintHtml, hintDone } from '../components/hint';
 import { canInstall, promptInstall, onInstallChange, canShare, shareLink } from '../lib/install';
+import { textSizeControl } from '../lib/textsize';
 import '../styles/cockpit.css';
 
 const KEYS: [string, string][] = [
@@ -51,6 +52,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     <div class="room"><span class="k">Room</span><b class="code"></b><i class="dotl"></i><span class="st"></span><span class="tHere"></span></div>
     <div class="acts mini-acts" role="group" aria-label="Move the party">${[1, 2, 3, 4, 5].map(a => `<button data-a="${a}" aria-pressed="false" aria-label="${a === 5 ? 'Dawn' : 'Act ' + ROMAN[a]}" title="Move the party to ${a === 5 ? 'dawn' : 'Act ' + ROMAN[a]}">${ROMAN[a]}</button>`).join('')}</div>
     <select class="actsel" aria-label="Move the party">${[1, 2, 3, 4, 5].map(a => `<option value="${a}">${a === 5 ? 'Dawn' : 'Act ' + ROMAN[a]}</option>`).join('')}</select>
+    <p class="ckwarn" role="status" hidden></p>
     <div class="btns">
       <button class="cksearch" title="Search and do (press /)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M16 16l5 5"/></svg><span>Search</span><kbd>/</kbd></button>
       <button class="ckundo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7L4 12l5 5"/><path d="M4 12h10a6 6 0 0 1 0 12"/></svg><span>Undo</span></button>
@@ -182,7 +184,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
   const menu = $('#ckMenu', ck);
   if (!('popover' in HTMLElement.prototype)) { menu.hidden = true; $('.ckmore', bar).addEventListener('click', () => { menu.hidden = !menu.hidden; }); }
   menu.addEventListener('click', e => {
-    const b = (e.target as HTMLElement).closest<HTMLElement>('a,button'); if (!b) return;
+    const b = (e.target as HTMLElement).closest<HTMLElement>('a,button'); if (!b || b.dataset.tz) return;
     (menu as any).hidePopover?.();
     if (b.dataset.m === 'tour') runTour('dm', TOUR, VERSION.dm);
     if (b.dataset.m === 'keys') openPalette('');
@@ -191,6 +193,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     if (b.dataset.m === 'leave' && Object.values(S.members).some(m => m.online) && !confirm('Leave the table? Players stay connected only while this screen is open. Your game is saved.')) e.preventDefault();
   });
 
+  menu.append(textSizeControl());
   const instItem = $<HTMLElement>('[data-m="install"]', menu);
   const drawInstItem = () => { instItem.hidden = !canInstall(); };
   drawInstItem(); onInstallChange(drawInstItem);
@@ -534,7 +537,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     $('#encList', con).innerHTML = e.list.length ? `<p class="hint">${e.on ? `Round ${e.round}. ` : ''}Players and the TV see monsters as Unhurt, Hurt, Bloodied or Down, never their numbers.</p><ol class="enc">${e.list.map((x, i) => `<li data-cid="${x.id}" class="${e.on && i === e.turn ? 'now' : ''} k-${x.kind}${x.hp <= 0 ? ' out' : ''}${x.hidden ? ' hid' : ''}">
         <input data-init="1" type="number" inputmode="numeric" value="${x.init}" aria-label="Initiative for ${esc(x.name)}">
         <span class="nm">${encPic(x)}${esc(x.name)}<small>AC ${acOf(x)}${x.kind !== 'hero' ? ' · ' + healthWord(x.hp, x.max) : ''}${e.on && i === e.turn ? turnUse() : ''}</small></span>
-        <button class="hp hpb" data-pad title="Type damage or healing" aria-label="${esc(x.name)}: ${x.hp} of ${x.max} hit points. Type damage or healing"><b>${x.hp}</b>/${x.max}</button>
+        <button class="hp hpb" data-pad title="Type damage or healing" aria-label="${esc(x.name)}: ${x.hp}/${x.max} hit points. Type damage or healing"><b>${x.hp}</b>/${x.max}</button>
         <span class="ctl"><button data-d="-5" class="dmg" aria-label="${esc(x.name)} takes 5">−5</button><button data-d="-1" class="dmg" aria-label="${esc(x.name)} takes 1">−1</button><button data-d="1" class="heal" aria-label="${esc(x.name)} heals 1">+1</button><button data-d="5" class="heal" aria-label="${esc(x.name)} heals 5">+5</button><i class="gap"></i>${x.kind !== 'hero' ? `<button data-hide="${x.hidden ? 0 : 1}" title="Hide from players and the TV">${x.hidden ? 'Reveal' : 'Hide'}</button>` : ''}<button data-rm aria-label="Remove ${esc(x.name)} from the fight">✕</button></span>
         ${atkRow(x)}</li>`).join('')}</ol>` : '<p class="hint">No fight yet. Tap <b>Start the fight</b> on a step in the guide, or build one by hand under <b>Add to the fight</b>.</p>';
     ($('#encStart', con) as HTMLButtonElement).hidden = e.on || !e.list.length;
@@ -553,9 +556,11 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     $('#chOn', con).textContent = ch.on ? 'Hide from the TV' : 'Show on the TV';
     $('.chal', con).innerHTML = `<div class="marks"><span>Successes</span>${Array.from({ length: ch.need }, (_, i) => `<i class="ok${i < ch.s ? ' on' : ''}"></i>`).join('')}<span>Failures</span>${Array.from({ length: ch.need }, (_, i) => `<i class="no${i < ch.f ? ' on' : ''}"></i>`).join('')}</div><p class="hint">${ch.s >= ch.need ? '<b>Morwen is convinced.</b> She shouts "No more!" and fights with the heroes.' : ch.f >= ch.need ? '<b>The talk failed.</b> Morwen attacks (cult fanatic). At 0 hit points she falls unconscious.' : 'Each player gets one attempt, DC 13.'}</p>`;
     // endings
-    $('#endChips', con).innerHTML = c.endings.map(x => `<button data-end="${x.id}" class="${S.ending === x.id ? 'on' : ''}">${esc(x.name)}</button>`).join('') + (S.ending ? '<button data-end="" class="ghost">Hide the ending</button>' : '');
+    $('#endChips', con).innerHTML = c.endings.map(x => `<button data-end="${x.id}" class="${S.ending === x.id ? 'on' : ''}">${esc(x.name)}</button>`).join('') + (S.ending ? '<button data-end="" class="ghost">Hide the ending</button><button data-keep class="keep">Make a keepsake</button>' : '');
   };
   con.addEventListener('click', e => { const t = (e.target as HTMLElement).closest<HTMLElement>('[data-end=""]'); if (t) host.dm({ t: 'ending', id: null }); });
+  const keepsake = async () => { const { openKeepsake } = await import('../components/keepsake'); void openKeepsake(root, c, S); };
+  con.addEventListener('click', e => { if ((e.target as HTMLElement).closest('[data-keep]')) void keepsake(); });
 
   /** When the fight's turn moves, show that fighter on the TV (a hero's portrait, or a visible monster's picture). */
   let lastTurn: string | null = null;
@@ -581,7 +586,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     return `<article class="pm${p.hp <= 0 ? ' down' : ''}" data-id="${esc(p.id)}">
       <div class="pmh${tok ? ' withtok' : ''}"><i class="dotl${p.online ? ' on' : ''}" title="${p.online ? 'Here now' : 'Away'}"></i>${tok ? img({ a: tok, cls: 'tok', alt: '' }) : ''}<div><b>${esc(p.hero)}</b><span>${esc(h ? h.c : '')} · ${esc(p.name || 'A player')}${p.online ? '' : ' · away'}</span></div><span class="pac">AC ${p.ac}<small>Passive Perception ${p.pp}</small></span></div>
       <div class="hpbar"><i style="width:${pct}%"></i></div>
-      <div class="hpctl"><button data-dmhp="-5" class="dmg" aria-label="${esc(p.hero)} takes 5">−5</button><button data-dmhp="-1" class="dmg" aria-label="${esc(p.hero)} takes 1">−1</button><button class="hpb" data-pad title="Type damage or healing" aria-label="${esc(p.hero)}: ${p.hp} of ${p.max} hit points. Type damage or healing"><b>${p.hp}</b>/${p.max}${p.temp ? ` <small>+${p.temp} temp</small>` : ''}</button><button data-dmhp="1" class="heal" aria-label="${esc(p.hero)} heals 1">+1</button><button data-dmhp="5" class="heal" aria-label="${esc(p.hero)} heals 5">+5</button></div>
+      <div class="hpctl"><button data-dmhp="-5" class="dmg" aria-label="${esc(p.hero)} takes 5">−5</button><button data-dmhp="-1" class="dmg" aria-label="${esc(p.hero)} takes 1">−1</button><button class="hpb" data-pad title="Type damage or healing" aria-label="${esc(p.hero)}: ${p.hp}/${p.max}${p.temp ? ` +${p.temp} temp` : ''} hit points. Type damage or healing"><b>${p.hp}</b>/${p.max}${p.temp ? ` <small>+${p.temp} temp</small>` : ''}</button><button data-dmhp="1" class="heal" aria-label="${esc(p.hero)} heals 1">+1</button><button data-dmhp="5" class="heal" aria-label="${esc(p.hero)} heals 5">+5</button></div>
       <div class="pmx"><span>${p.cond ? esc(p.cond) : 'No conditions'}</span><button data-dmkick class="kick">Remove</button></div>
     </article>`;
   };
@@ -754,6 +759,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     e.list.filter(x => x.kind !== 'hero').forEach(x => add(`${x.name}: damage or heal`, () => openPad({ kind: 'enc', id: x.id }), `${x.hp}/${x.max} HP`));
     KEYS.filter(([k]) => k !== 'none').forEach(([k, l]) => add(`Ask everyone: ${l}`, () => host.dm({ t: 'request', label: l, key: k, dc: 0, showDC: false, to: 'all' }), 'No DC', '', 2));
     c.endings.forEach(x => add(`Show the ending: ${x.name}`, () => host.dm({ t: 'ending', id: x.id }), 'On the TV'));
+    if (S.ending) add('Make a keepsake', () => void keepsake(), 'A picture of how it ended', '', 0);
     TABS.forEach(([t, l], i) => add(`Go to ${l}`, () => showTab(t), '', String(i + 1), 3));
     add('Invite players and the TV', () => $<HTMLButtonElement>('.invite', bar).click(), 'QR codes', '', 3);
     return L;
@@ -833,15 +839,30 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     $('.tHere', bar).textContent = `${online} ${online === 1 ? 'player' : 'players'}${tvs ? ` · ${tvs} TV` : ''}`;
   };
   host.onChange(draw);
-  host.onStatus((st, d) => {
-    $('.dotl', bar).classList.toggle('on', st === 'online');
-    $('.st', bar).textContent = d;
-  });
+  let warnT = 0 as unknown as ReturnType<typeof setTimeout>;
+  const drawStatus = () => {
+    const st = host.net.status, off = st !== 'online', warn = $('.ckwarn', bar);
+    $('.dotl', bar).classList.toggle('on', !off);
+    $('.st', bar).textContent = host.net.detail;
+    bar.classList.toggle('off', off);
+    clearTimeout(warnT);
+    if (!off) { warn.hidden = true; return; }
+    // A moment's grace, so opening the table or a brief hiccup doesn't flash a warning.
+    warnT = setTimeout(() => {
+      warn.textContent = !navigator.onLine || st === 'offline'
+        ? 'This device has lost the internet. Devices already at the table may keep working, but nobody can join or rejoin until it\'s back. It reconnects by itself.'
+        : st === 'error' ? `The table couldn't open: ${host.net.detail}` : 'Opening the table…';
+      warn.hidden = false;
+    }, st === 'starting' ? 6000 : 2000);
+  };
+  host.onStatus(drawStatus);
+  addEventListener('online', drawStatus); addEventListener('offline', drawStatus);
   draw();
   host.start();
   wakeLock(true);
   // Keep the DM's own art for offline play: the service worker caches it as it's fetched.
-  setTimeout(() => Object.values(g.art).forEach(a => a && fetch(a.src, { priority: 'low' } as RequestInit).catch(() => {})), 4000);
+  setTimeout(() => Object.values(g.art).forEach(a => a && !a.src.startsWith('data:') && fetch(a.src, { priority: 'low' } as RequestInit).catch(() => {})), 4000);
+  warmArt(c, 'dm');
   firstVisit('dm', TOUR, 900, VERSION.dm);
-  return () => { host.stop(); wakeLock(false); removeEventListener('keydown', onKey); document.body.classList.remove('dmmode', 'cockpit'); };
+  return () => { host.stop(); wakeLock(false); removeEventListener('keydown', onKey); removeEventListener('online', drawStatus); removeEventListener('offline', drawStatus); document.body.classList.remove('dmmode', 'cockpit'); };
 }

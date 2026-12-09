@@ -41,7 +41,7 @@ button[hidden]{display:none!important}
 .youc span{font-size:15px;opacity:.92}
 .youc .btn{background:rgba(0,0,0,.25);border-color:rgba(255,248,230,.5);color:#fff8e6}
 @media(max-width:520px){.youc{grid-template-columns:44px minmax(0,1fr)}.youc svg{width:44px;height:44px;padding:8px}.youc .btn{grid-column:1/-1}}
-.pdock{position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(560px,calc(100vw - 24px));z-index:35;display:grid;gap:10px;pointer-events:none}
+.pdock{position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(560px,calc(100vw / var(--tz,1) - 24px));z-index:35;display:grid;gap:10px;pointer-events:none}
 @media(min-width:901px){.pdock{left:calc(224px + (100vw - 224px)/2)}}
 .preq,.pnar{pointer-events:auto;background:#0a1613;border:2px solid var(--gold);border-radius:16px;padding:14px 16px;box-shadow:0 10px 40px rgba(0,0,0,.6);animation:rise .35s ease-out}
 .preq h3{color:var(--gold);margin:2px 0 4px}
@@ -502,3 +502,26 @@ ol.run{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 .hint1{display:flex;gap:8px;align-items:baseline;margin:8px 0;padding:7px 10px;border-radius:8px;border-left:3px solid var(--gold);background:#2b2410;color:var(--ink);font-size:14px;line-height:1.35}
 .hint1{display:block}
 .hint1>b:first-child{margin-right:8px;color:var(--gold);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+/* text size: the app root is zoomed, so anything measured in viewport units divides by the same factor */
+#app{zoom:var(--tz,1)}
+body.tvmode #app{zoom:1}
+.tsize{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--dim)}
+.tsize button{min-width:44px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:#13261f;color:var(--ink);font-weight:700;cursor:pointer}
+.tsize button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#1b1607}
+.helpmenu .tsize{padding:4px 12px 6px}
+.helpmenu .tsize button{display:inline-flex;justify-content:center;width:auto;padding:0}
+/* keyboard focus is always visible, on links and summaries as well as buttons */
+a:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--gold);outline-offset:2px;border-radius:6px}
+/* contrast: hero colours vary, so their header gets a darker wash; locked floors stay readable */
+.hc .top{background:linear-gradient(rgba(0,0,0,.22),rgba(0,0,0,.22)),var(--c)}
+.hc .cls{opacity:1}
+.locked-t .floors li{opacity:.7}
+/* the keepsake */
+.keepdlg{width:min(520px,calc(100vw / var(--tz,1) - 16px));max-height:calc(100dvh / var(--tz,1) - 16px);padding:16px;border:1px solid var(--gold);border-radius:16px;background:var(--panel);color:var(--ink);overflow-y:auto}
+.keepdlg:modal{overscroll-behavior:contain}
+.keepdlg::backdrop{background:rgba(0,0,0,.75);overflow:hidden;overscroll-behavior:contain}
+.keepdlg h2{font-size:28px;color:var(--gold);margin:0 0 8px}
+.keepdlg .nx{position:absolute;right:6px;top:6px;width:44px;height:44px;border:0;background:transparent;color:var(--ink);font-size:26px;cursor:pointer}
+.keeppic{display:block;width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
+.keeptxt{white-space:pre-wrap;font:16px/1.5 "Alegreya Sans",sans-serif;background:#0f211b;border-radius:10px;padding:12px}
+.keepbtn{display:block;margin-top:12px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--gold);background:var(--gold);color:#1b1607;font:700 16px "Alegreya Sans",sans-serif;cursor:pointer}
