@@ -18,7 +18,7 @@ You don't need an account and there's nothing to install, though you can install
 
 1. Open the app and tap **Run it as the DM** on the adventure you want.
 2. The bar at the top shows your **room code** (for example `KQ7-M3P`) and a status dot. Green means the table is open.
-3. Read the **Dungeon Master's guide** further down the page before your first game. It has the secret behind the story and every act step by step.
+3. Read the **Dungeon Master's guide** further down the page before your first game. It has the secret behind the story, and each act as a run sheet: the steps in order (see [The DM's guide](#the-dms-guide) below).
 
 The room code stays the same if you reload, so players don't need a new one. To start fresh with a new code, use **New room code** in the console's *This session* box (tap it twice). Everyone then has to rejoin.
 
@@ -46,7 +46,7 @@ New players can use the filters (*Easy to play*, *Medium*, *Tricky*) to pick a h
 Everything you do in the **Console** appears on the TV and the phones straight away. Players never see the console or the guide.
 
 - **Move the party:** the act buttons (I, II, III, IV, ☀) in the top bar move the lantern along the map and lift the mist on every screen. The guide follows to the matching act.
-- **Read-aloud text:** tap **Show on TV** beside any boxed text in the guide, or type your own under *Show on the TV*. **Clear the TV** in the top bar puts the map back.
+- **Read-aloud text:** tap **Show on TV** on any read-aloud in the guide, or type your own under *Show on the TV*. **Clear the TV** in the top bar puts the map back.
 - **Spotlight:** show a face, an item, a handout (like Morwen's diary) or the tower on the TV. Tap **The map** to go back. The TV then lists everything the party has seen beside the map, with the last thing you showed at the top.
 - **What players can see:** faces, items and handouts unlock with the act. Tap one to reveal it early or hide it again.
 - **Ask for a roll:** pick a ready-made roll for this act, or choose what to roll and the DC. Players get a card on their phone with their bonus already worked out. Results appear in the console with a pass or fail. Tick *Tell players the DC* if you want them to know the target.
@@ -55,6 +55,18 @@ Everything you do in the **Console** appears on the TV and the phones straight a
 - **Ending:** choose the ending that matches what happened. It appears on every screen. **Hide the ending** takes it off again.
 - **Quick dice:** roll anything, like `2d6+2`. Tick *Secret* to keep the result to yourself.
 - **The party:** under *The table*, you can change a hero's hit points (−5, −1, +1, +5) or **Remove** a player.
+
+### The DM's guide
+
+Each act is a **run sheet**: one numbered list of steps to work down in order. Every step has:
+
+- **what to do**, with its time;
+- the **read-aloud** text it uses, titled (for example *Darkness falls*), so the step can tell you which one to read. **Show on TV** puts it on the big screen and changes to *On the TV · tap to hide* while it's showing;
+- its **buttons**: moving the party on the map, showing a face, item, handout or the tower, starting the talk with Morwen, and **Set up the fight**, which puts the fight's monsters and the heroes into the Fight box and asks everyone for initiative (then tap **Start the fight** there);
+- its **rolls**, each with **Ask for it**, which sends the roll card to the players' phones;
+- any notes: the monsters, and what to skip if you're running late.
+
+Tap the circle beside a step when it's done. It folds away, and the next step is marked **You are here**. The tab shows how many steps you've done, and **Guide** in the top bar jumps straight to the step you're on. Your ticks are saved on this device for this game; restarting the adventure clears them. At the bottom of each act, **On to Act II** (and so on) opens the next act.
 
 ## Playing (players)
 

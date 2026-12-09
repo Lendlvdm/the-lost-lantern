@@ -18,7 +18,7 @@ describe('content ported from the artifact', () => {
   it('has the five acts, five faces and five DM guide panels', () => {
     expect(lostLantern.acts.filter(Boolean)).toHaveLength(5);
     expect(lostLantern.faces.map(f => f.name)).toEqual(['Old Bram', 'Snik', 'Pip', 'Cinder', 'Morwen Vell']);
-    expect(dm.panels).toHaveLength(5);
+    expect(dm.acts).toHaveLength(5);
     expect(dm.secretHtml).toContain('Pale Whisper');
   });
   it('keeps spoilers out of the public campaign module', () => {
@@ -74,6 +74,50 @@ describe('hero attacks', () => {
         expect(a!.hit, `${h.n}: ${m[1]}`).toBe(+m[2]);
       }
       for (const a of atks.filter(x => x.save)) expect(a.dc, `${h.n}: ${a.name}`).toBe(13);
+    }
+  });
+});
+
+describe('the DM guide run sheet', () => {
+  // The original page (ref/), to prove the run sheet kept every word of the artifact's DM guide.
+  const ref = Object.values(import.meta.glob('../../ref/*.html', { query: '?raw', import: 'default', eager: true }))[0] as string;
+  const guide = ref.slice(ref.indexOf('class="secret"'), ref.indexOf('Show dawn on the map'));   // just the DM guide
+  const plain = (h: string) => h.replace(/<[^>]+>/g, '').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+  const all = <T,>(re: RegExp, f: (m: RegExpMatchArray) => T) => [...guide.matchAll(re)].map(f);
+  const steps = dm.acts.flatMap(a => a.steps);
+
+  it('keeps every read-aloud word for word, each with a title', () => {
+    const original = all(/<blockquote class="ra">([\s\S]*?)<\/blockquote>/g, m => plain(m[1]));
+    const ours = steps.flatMap(s => s.read || []);
+    expect(ours.map(r => r.text).sort()).toEqual(original.sort());
+    for (const r of ours) expect(r.title.length, r.text.slice(0, 30)).toBeGreaterThan(3);
+    expect(new Set(ours.map(r => r.title)).size).toBe(ours.length);                      // titles are unique
+  });
+  it('names each read-aloud in its step, so the steps point at the right text', () => {
+    for (const s of steps) for (const r of s.read || []) expect(s.text, `${s.title} → ${r.title}`).toContain(`<i>${r.title}</i>`);
+  });
+  it('keeps every step, in order, with its time', () => {
+    const original = all(/<li>(?:<span class="tm">(\d+) min\.<\/span> )?<b>([^<]+?)[.:]<\/b>/g, m => `${m[2]}${m[1] ? ' ' + m[1] : ''}`);
+    const ours = dm.acts.slice(0, 4).flatMap(a => a.steps.map(s => `${s.title}${s.min ? ' ' + s.min : ''}`));
+    expect(ours).toEqual(original);
+  });
+  it('keeps every roll-table row, every note and every act goal', () => {
+    const rows = all(/<tr><td>([^<]+)<\/td><td>([^<]+)<\/td><td class="n">([^<]+)<\/td><td>([^<]+)<\/td><\/tr>/g, m => [m[1], m[2], m[3], m[4]].map(plain).join(' | '));
+    expect(steps.flatMap(s => (s.rolls || []).map(r => [r.moment, r.roll, r.dc, r.what].join(' | '))).sort()).toEqual(rows.sort());
+    const boxes = all(/<div class="box(?: warn)?">([\s\S]*?)<\/div>/g, m => plain(m[1]));
+    expect(steps.flatMap(s => (s.notes || []).map(n => plain(n.html))).sort()).toEqual(boxes.sort());
+    const goals = all(/<p class="goal">([\s\S]*?)<\/p>/g, m => plain(m[1]));
+    dm.acts.forEach((a, i) => expect(goals[i]).toContain(plain(a.goal)));
+  });
+  it('points every button at something real', () => {
+    for (const a of dm.acts) for (const s of a.steps) {
+      for (const x of s.actions || []) {
+        if (x.do === 'face') expect(lostLantern.faces.some(f => f.id === x.id), x.id).toBe(true);
+        if (x.do === 'item') expect(lostLantern.items.some(f => f.id === x.id), x.id).toBe(true);
+        if (x.do === 'handout') expect(lostLantern.handouts.some(f => f.id === x.id), x.id).toBe(true);
+        if (x.do === 'fight') expect(dm.encounters.some(e => e.name === x.name), x.name).toBe(true);
+      }
+      for (const r of s.rolls || []) if (r.ask) expect(dm.rolls.some(p => p.act === a.act && p.label === r.ask), r.ask).toBe(true);
     }
   });
 });

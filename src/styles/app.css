@@ -441,3 +441,52 @@ ol.enc li .atkrow>button[aria-pressed="true"]{border-color:var(--ember);backgrou
 .patk label.amt{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--dim)}
 .patk label.amt input{width:72px;min-height:40px;text-align:center;font:700 16px "Alegreya Sans",sans-serif;border-radius:8px;border:1px solid var(--line);background:#0b1a16;color:var(--ink)}
 .pend li.healp b{color:#a9cf5e}
+
+/* ---------- The DM guide as a run sheet (views/guide.ts) ---------- */
+.tabs button .prog{font-size:.8em;font-weight:400;color:var(--dim);margin-left:4px}
+.tabs button.complete::after{content:" ✓";color:#a9cf5e}
+ol.run{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.stepc{border:1px solid var(--line);border-radius:14px;background:#0f211b;scroll-margin:90px}
+.stepc.sub{margin-left:clamp(20px,4vw,44px);border-style:dashed}
+.stepc .sh{display:flex;align-items:center;gap:12px;padding:10px 14px}
+.stepc .sh h4{flex:1;margin:0!important;font:clamp(19px,1.9vw,22px)/1.2 "IM Fell English",Georgia,serif!important;color:var(--ink)!important}
+.stepc .sh .no{display:inline-grid;place-items:center;width:30px;height:30px;margin-right:10px;border-radius:50%;background:#13261f;border:1px solid var(--line);font:700 15px "Alegreya Sans",sans-serif;color:var(--gold);vertical-align:2px}
+.stepc .sh .tm{font-weight:700;color:var(--gold);white-space:nowrap;font-size:14px}
+.stepc .here{display:none;font:700 12px "Alegreya Sans",sans-serif;letter-spacing:.03em;text-transform:uppercase;color:#1b1607;background:var(--gold);border-radius:999px;padding:3px 10px}
+.stepc .tick{flex:none;width:34px;height:34px;min-height:0;padding:0;border-radius:50%;border:2px solid var(--line);background:transparent;cursor:pointer;display:grid;place-items:center}
+.stepc .tick span{width:14px;height:8px;border-left:3px solid transparent;border-bottom:3px solid transparent;transform:rotate(-45deg) translate(1px,-2px)}
+.stepc .tick:hover{border-color:var(--gold)}
+.stepc .sbody{padding:0 16px 16px 60px;display:grid;gap:12px}
+.stepc .what{margin:0;font-size:17px;line-height:1.5}
+.stepc .what i{color:var(--gold);font-style:normal;font-weight:700}
+.stepc .sacts{display:flex;flex-wrap:wrap;gap:8px}
+.stepc .sacts button,.rollrow button,.endrow button{min-height:40px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:#13261f;color:var(--ink);font:700 14px "Alegreya Sans",sans-serif;cursor:pointer}
+.stepc .sacts button.fight{border-color:#7a4a22;color:#ffcfb0}
+.stepc button.on,.stepc .sacts button.on{border-color:var(--gold);background:#2b2410;color:var(--gold)}
+.rabox{display:grid;gap:0}
+.rabox .rah{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;background:#1d2a14;border-left:4px solid var(--gold);border-radius:0 10px 0 0}
+.rabox .rah b{color:var(--gold);font-size:14px}
+.rabox .ra{margin:0!important;border-radius:0 0 10px 0}
+.rabox .ra::before{display:none}
+.rabox .ontv{margin:0;min-height:36px}
+.rabox .ontv.on{background:var(--gold);color:#1b1607}
+.rollrow{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 12px;border:1px dashed var(--line);border-radius:10px}
+.rollrow>div{flex:1 1 280px;display:grid;gap:2px}
+.rollrow b{color:var(--ink)}.rollrow span{color:var(--gold);font-size:14px}.rollrow em{color:var(--dim);font-style:normal;font-size:14px}.rollrow small{color:var(--dim)}
+.endlist{display:grid;gap:8px}
+.endrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
+.endrow>div{flex:1 1 300px}.endrow p{margin:4px 0 0;font-size:15px;color:var(--dim)}
+.stepc .box{margin:0}
+.stepc details.sbx summary{cursor:pointer;color:var(--gold);font-weight:700}
+.stepc.done{opacity:.6}
+.stepc.done .sbody{display:none}
+.stepc.done .tick{border-color:#a9cf5e;background:#a9cf5e}
+.stepc.done .tick span{border-color:#14302a}
+.stepc.done .sh h4{text-decoration:line-through;text-decoration-color:rgba(255,255,255,.35)}
+.stepc.now{border:2px solid var(--gold);box-shadow:0 0 0 4px rgba(255,201,74,.12);background:#13261f}
+.stepc.now .here{display:inline-block}
+.stepc.now .tick{border-color:var(--gold)}
+.nextact{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.nextact .next{margin:0}
+.nextact button{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--gold);background:var(--gold);color:#1b1607;font:700 15px "Alegreya Sans",sans-serif;cursor:pointer}
+@media(max-width:640px){.stepc .sbody{padding:0 12px 14px}.stepc .sh{flex-wrap:wrap}}

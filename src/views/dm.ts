@@ -13,6 +13,7 @@ import { rollExpr, rollDice, rollDamage, type Mode } from '../lib/dice';
 import { heroToken, img } from '../components/art';
 import { helpButton, firstVisit } from '../components/tour';
 import { DM as TOUR, VERSION } from './tours';
+import { guideHtml, updateGuide, toggleStep, currentStep } from './guide';
 
 const ICON_CONSOLE = '<path d="M4 5h16v10H4z"/><path d="M8 19h8M12 15v4"/>';
 const ICON_DM = '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>';
@@ -50,9 +51,15 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
   bar.className = 'dmbar';
   bar.innerHTML = `<div class="room"><span class="k">Room</span><b class="code"></b><i class="dotl"></i><span class="st"></span></div>
     <div class="acts mini-acts" role="group" aria-label="Move the party">${[1, 2, 3, 4, 5].map(a => `<button data-a="${a}" aria-pressed="false"${a === 5 ? ' aria-label="Dawn"' : ''}>${['', 'I', 'II', 'III', 'IV', '☀'][a]}</button>`).join('')}</div>
-    <div class="btns"><button class="invite">Invite players</button><button class="tvclear" title="Hide read-aloud text and spotlight; show the map">Clear the TV</button><a class="btn ghost" href="#console">Console</a></div>`;
+    <div class="btns"><button class="invite">Invite players</button><button class="tvclear" title="Hide read-aloud text and spotlight; show the map">Clear the TV</button><a class="btn ghost" href="#console">Console</a><a class="btn ghost" href="#dm" data-guidenow title="Jump to the step to run next">Guide</a></div>`;
   book.main.prepend(bar);
   $$<HTMLButtonElement>('.mini-acts button', bar).forEach(b => b.addEventListener('click', () => host.dm({ t: 'act', act: +b.dataset.a! })));
+  $('[data-guidenow]', bar).addEventListener('click', e => {
+    e.preventDefault();
+    showGuideTab(Math.min(4, S.act - 1));
+    const st = currentStep(dmSec, S.act);
+    (st || dmSec).scrollIntoView({ behavior: 'smooth', block: st ? 'center' : 'start' });
+  });
   $('.tvclear', bar).addEventListener('click', () => { host.dm({ t: 'narrate-clear' }); host.dm({ t: 'spotlight', s: null }); if (S.ending) host.dm({ t: 'ending', id: null }); });
 
   /* ---------------- invite dialog ---------------- */
@@ -121,12 +128,12 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
   /* ---------------- DM guide section ---------------- */
   const dmSec = document.createElement('section');
   dmSec.className = 'band'; dmSec.id = 'dm'; dmSec.style.background = '#0c1916';
-  dmSec.innerHTML = `<div class="wrap"><h2>Dungeon Master's guide</h2><p class="lede">Everything you need to run each act, step by step. Use <b>Show on TV</b> beside any read-aloud text to put it on the big screen. Total running time: about 2 hours.</p><div class="guide">Loading the guide…</div></div>`;
+  dmSec.innerHTML = `<div class="wrap"><h2>Dungeon Master's guide</h2><p class="lede">Each act is a run sheet: work down the steps in order. Every step has what to do, the read-aloud text it uses (<b>Show on TV</b> puts it on the big screen), its buttons and its rolls. Tick a step when it's done and the next one lights up; <b>Guide</b> in the top bar jumps back to it. Total running time: about 2 hours.</p><div class="guide">Loading the guide…</div></div>`;
   $('#dice', root).after(dmSec);
   mountGuide($('.guide', dmSec), g);
 
   function mountGuide(el: HTMLElement, gd: DmGuide) {
-    el.innerHTML = gd.secretHtml + `<div class="tabs" role="tablist" aria-label="Acts">${['Act I', 'Act II', 'Act III', 'Act IV', 'Ending'].map((t, i) => `<button role="tab" id="t${i + 1}" aria-controls="p${i + 1}" aria-selected="${i === 0}">${t}</button>`).join('')}</div>` + gd.panels.join('');
+    el.innerHTML = guideHtml(c, gd);
     const tabs = $$<HTMLButtonElement>('[role=tab]', el);
     const showTab = (i: number) => tabs.forEach((t, j) => { t.setAttribute('aria-selected', String(i === j)); t.tabIndex = i === j ? 0 : -1; $('#p' + (j + 1), el).hidden = i !== j; });
     tabs.forEach((t, i) => {
@@ -135,35 +142,28 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     });
     showGuideTab = showTab;
     showTab(Math.min(4, S.act - 1)); guideAct = S.act;
-    // "Show on TV" beside every read-aloud block
-    $$('.ra', el).forEach(q => {
-      const b = document.createElement('button'); b.className = 'ontv'; b.textContent = 'Show on TV';
-      b.dataset.text = q.textContent!.trim(); q.after(b);
-    });
-    // per-act quick buttons: who and what appears in this act
-    gd.panels.forEach((_, i) => {
-      const a = i + 1, panel = $('#p' + a, el);
-      const chips: string[] = [];
-      c.faces.filter(f => f.at === a).forEach(f => chips.push(`<button data-spot="face:${f.id}">Show ${esc(f.name)}</button>`));
-      if (a === 1) c.items.forEach(it => chips.push(`<button data-give="${it.id}">Bram gives: ${esc(it.name)}</button>`));
-      c.handouts.filter(h => h.act === a).forEach(h => chips.push(`<button data-handout="${h.id}">Show ${esc(h.name)}</button>`));
-      if (a === 3) chips.push('<button data-spot="tower:tower">Show the tower</button>');
-      if (a === 4) chips.push('<button data-chal="1">Start the talk with Morwen</button>');
-      if (a === 5) c.endings.forEach(e => chips.push(`<button data-end="${e.id}">Ending: ${esc(e.name)}</button>`));
-      const rolls = g.rolls.filter(r => r.act === a);
-      if (rolls.length) chips.push(...rolls.map(r => `<button data-req="${g.rolls.indexOf(r)}">Ask: ${esc(r.label)}</button>`));
-      const encs = g.encounters.filter(x => x.act === a);
-      if (encs.length) chips.push(...encs.map(x => `<button data-enc="${g.encounters.indexOf(x)}">Fight: ${esc(x.name)}</button>`));
-      const div = document.createElement('div'); div.className = 'guidechips';
-      div.innerHTML = `<h4>At the table</h4><div class="chips">${chips.join('')}</div>`;
-      $('.phead', panel).after(div);
-    });
     el.addEventListener('click', e => {
-      const t = (e.target as HTMLElement).closest<HTMLElement>('button'); if (!t) return;
-      if (t.classList.contains('goact')) { host.dm({ t: 'act', act: +t.dataset.go! }); flash(t, 'Moved'); }
-      else if (t.classList.contains('ontv')) { host.dm({ t: 'narrate', title: '', text: t.dataset.text! }); flash(t, 'On the TV'); }
-      else quick(t);
+      const t = (e.target as HTMLElement).closest<HTMLElement>('button'); if (!t || t.getAttribute('role') === 'tab') return;
+      if (t.dataset.tick) { toggleStep(c, S, t.dataset.tick); updateGuide(el, c, gd, S); return; }
+      if (t.dataset.tab) { showTab(+t.dataset.tab - 1); el.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+      if (t.classList.contains('goact')) { host.dm({ t: 'act', act: +t.dataset.go! }); return; }
+      if (t.classList.contains('ontv')) {
+        if (S.narration?.text === t.dataset.text) host.dm({ t: 'narrate-clear' });
+        else host.dm({ t: 'narrate', title: t.dataset.title || '', text: t.dataset.text! });
+        return;
+      }
+      if (t.dataset.setup) { setupFight(+t.dataset.setup, t); return; }
+      quick(t);
     });
+    updateGuide(el, c, gd, S);
+  }
+  /** One tap from the guide: the fight's monsters and the heroes go into the Fight box, and everyone is asked for initiative. */
+  function setupFight(i: number, b: HTMLElement) {
+    addPreset(i);
+    $<HTMLButtonElement>('#encHeroes', con).click();
+    if (S.encounter.list.some(x => x.kind === 'hero')) $<HTMLButtonElement>('#encInitRoll', con).click();
+    flash(b, 'Set up: Start the fight when initiative is in');
+    setTimeout(() => $('#cFight', con).scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
   }
   const flash = (b: HTMLElement, txt: string) => { const o = b.textContent; b.textContent = txt; b.classList.add('done'); setTimeout(() => { b.textContent = o; b.classList.remove('done'); }, 1500); };
 
@@ -447,6 +447,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     if (S.act !== guideAct) { guideAct = S.act; showGuideTab(Math.min(4, S.act - 1)); }
     book.update({ ...publicView(S), rolls: S.rolls });
     drawConsole();
+    const gEl = dmSec.querySelector<HTMLElement>('.guide'); if (gEl && gEl.querySelector('.run')) updateGuide(gEl, c, g, S);
     const online = Object.values(S.members).filter(m => m.online).length;
     const tvs = host.connected.filter(p => p.role === 'tv').length;
     root.querySelector('.tHere')!.textContent = `${online} ${online === 1 ? 'player' : 'players'} here${tvs ? `, ${tvs} TV` : ''}`;

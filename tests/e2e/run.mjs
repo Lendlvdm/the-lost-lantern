@@ -102,6 +102,16 @@ try {
   await tv.waitForFunction(() => /Ember Shard throws a circle/.test(document.querySelector('.tvnar')?.textContent || ''));
   await sam.waitForSelector('.pnar:not([hidden])');
   ok('"Show on TV" puts read-aloud text on the TV and phones');
+
+  // The DM's run sheet: the button says it's on the TV, ticking a step moves "You are here" on, and Guide jumps to it
+  if (!/On the TV/.test(await dm.textContent('#p2 .ontv'))) throw new Error('the read-aloud button should say it is on the TV');
+  if (await dm.$eval('#p2 .stepc.now', li => li.dataset.step) !== '2.1') throw new Error('Act II should start at step 1');
+  await dm.click('#p2 [data-tick="2.1"]');
+  await dm.waitForFunction(() => document.querySelector('#p2 .stepc.now')?.dataset.step === '2.2' && /1\/3/.test(document.querySelector('#t2')?.textContent || ''));
+  await dm.evaluate(() => scrollTo(0, 0));
+  await dm.click('[data-guidenow]');
+  await dm.waitForFunction(() => { const r = document.querySelector('#p2 .stepc.now')?.getBoundingClientRect(); return r && r.top >= 0 && r.top < innerHeight; });
+  ok('the run sheet: ticking Act II step 1 moves "You are here" to Meet Pip, and Guide jumps to it');
   await shot(tv, 'tv-narration');
 
   // Roll request: DM asks, players roll from the card with their sheet bonus
@@ -141,9 +151,10 @@ try {
   if (!(await tv.$('.tvwait .sceneart, .tvmapbox image[href*="map.base"]'))) throw new Error('the TV is not using the painted art');
   ok('painted art loads everywhere; no DM-only art on phones or the TV');
 
-  // Fight: wolves sized for 2 players, heroes added, start
-  await dm.click('#encPresets button:has-text("silver-eyed wolves")');
-  await dm.click('#encHeroes');
+  // Fight: set up from the run sheet (wolves sized for 2 players, the heroes, an initiative request), then start
+  await dm.click('#p2 [data-setup]');
+  await dm.waitForFunction(() => document.querySelectorAll('ol.enc li.k-monster').length === 2 && document.querySelectorAll('ol.enc li.k-hero').length === 2 && /Asking: Initiative/.test(document.querySelector('#reqNow')?.textContent || ''));
+  await sam.waitForFunction(() => /Initiative/.test(document.querySelector('.preq:not([hidden])')?.textContent || ''));
   await dm.click('#encStart');
   await tv.waitForSelector('.tvenc:not([hidden]) li');
   const tvEnc = await tv.textContent('.tvenc');
@@ -610,6 +621,7 @@ try {
   await dm.waitForFunction(() => document.querySelectorAll('.tparty .pm').length === 2, null, { timeout: 20000 });
   await alex.waitForFunction(() => /Connected/.test(document.querySelector('.tStatus')?.textContent || ''), null, { timeout: 40000 });
   await dm.waitForFunction(() => document.querySelectorAll('.tparty .dotl.on').length === 2, null, { timeout: 40000 });
+  if (!(await dm.$$eval('.stepc.done', l => l.map(x => x.dataset.step))).includes('2.1')) throw new Error('the run sheet\'s ticks should survive a reload');
   ok('the DM reloads; the game is restored and players reconnect on their own');
 
   await shot(sam, 'player-phone');

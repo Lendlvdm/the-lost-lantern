@@ -1,7 +1,8 @@
 /** Just enough Markdown for the user manual: headings, paragraphs, lists, bold, italics, code and links. */
 import { esc } from './dom';
 
-const slug = (s: string) => s.toLowerCase().replace(/<[^>]+>/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+// Same ids as GitHub's heading links (apostrophes dropped), so links work in the repo and in the app.
+const slug = (s: string) => s.toLowerCase().replace(/<[^>]+>/g, '').replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 function inline(s: string) {
   return esc(s)

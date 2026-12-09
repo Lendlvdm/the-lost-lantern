@@ -14,7 +14,42 @@ export interface MonsterDef {
 }
 export interface EncounterPreset { act: number; name: string; make: (players: number) => { key: string; count: number }[] }
 export interface RollPreset { act: number; label: string; key: string; dc: number }
-export interface DmGuide { secretHtml: string; panels: string[]; monsters: Record<string, MonsterDef>; encounters: EncounterPreset[]; rolls: RollPreset[]; /** DM-only art (monsters), by slot. */ art: ArtSet }
+/* ---- The DM's run sheet: each act as one ordered list of steps (see views/guide.ts) ---- */
+/** A button inside a step. Each one does what its console twin does. */
+export type GuideAction =
+  | { do: 'act'; act: number }            // move the party on the map
+  | { do: 'face'; id: string }            // show a face on the TV (and reveal it)
+  | { do: 'item'; id: string }            // Bram hands over an item
+  | { do: 'handout'; id: string }         // show a handout
+  | { do: 'tower' }                       // show the tower drawing
+  | { do: 'fight'; name: string }         // set up a fight preset: monsters, heroes, initiative
+  | { do: 'talk' };                       // start the Talk to Morwen tracker
+/** One row of an act's roll table, shown in the step it belongs to. `ask` names the roll preset to send. */
+export interface GuideRoll { moment: string; roll: string; dc: string; what: string; ask?: string; note?: string }
+export interface GuideStep {
+  title: string;
+  min?: number;
+  /** A branch of the step before it ("If they succeed…"): indented, no number of its own. */
+  sub?: boolean;
+  /** What to do, as HTML. Read-alouds are named in <i>…</i> so the DM can find them. */
+  text: string;
+  read?: { title: string; text: string }[];
+  actions?: GuideAction[];
+  rolls?: GuideRoll[];
+  notes?: { warn?: boolean; html: string }[];
+  /** A stat block to keep at hand, folded away. */
+  details?: { summary: string; html: string };
+  /** The endings, each with its text and a button to show it. */
+  endings?: boolean;
+}
+export interface ActGuide {
+  act: number; tab: string; title: string; minutes: number;
+  goal: string;
+  steps: GuideStep[];
+  /** What comes next, and the act its button opens. */
+  next?: { text: string; tab: number; label: string };
+}
+export interface DmGuide { secretHtml: string; acts: ActGuide[]; monsters: Record<string, MonsterDef>; encounters: EncounterPreset[]; rolls: RollPreset[]; /** DM-only art (monsters), by slot. */ art: ArtSet }
 
 /** One painted asset from an art pack (see docs/asset-pack/). Coordinates are in the slot's frame units. */
 export interface ArtAsset {

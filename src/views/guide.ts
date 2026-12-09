@@ -1,0 +1,112 @@
+/**
+ * The DM's guide as a run sheet: one tab per act, each act one numbered list of steps. Every step carries
+ * what to do, the read-aloud text it uses (titled, with Show on TV), its buttons and its rolls, and can be
+ * ticked off. The next step to run is highlighted. DM-only (imported by views/dm.ts).
+ *
+ * Buttons use the same data attributes as the console's chips, so the DM view handles them in one place.
+ */
+import type { ActGuide, Campaign, DmGuide, GuideAction, GuideStep } from '../campaigns/types';
+import type { GameState } from '../sync/state';
+import { esc } from '../lib/dom';
+import { store } from '../lib/store';
+
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'Dawn'];
+export const stepId = (act: number, i: number) => `${act}.${i + 1}`;
+
+function actionHtml(c: Campaign, g: DmGuide, a: GuideAction) {
+  switch (a.do) {
+    case 'act': return `<button class="goact" data-go="${a.act}">${a.act === 5 ? 'Show dawn on the map' : `Move the party to Act ${ROMAN[a.act]} on the map`}</button>`;
+    case 'face': { const f = c.faces.find(x => x.id === a.id); return f ? `<button data-spot="face:${f.id}">Show ${esc(f.name)} on the TV</button>` : ''; }
+    case 'item': { const it = c.items.find(x => x.id === a.id); return it ? `<button data-give="${it.id}">Bram gives: ${esc(it.name)}</button>` : ''; }
+    case 'handout': { const h = c.handouts.find(x => x.id === a.id); return h ? `<button data-handout="${h.id}">Show ${esc(h.name)} on the TV</button>` : ''; }
+    case 'tower': return '<button data-spot="tower:tower">Show the tower on the TV</button>';
+    case 'fight': { const i = g.encounters.findIndex(x => x.name === a.name); return i < 0 ? '' : `<button class="fight" data-setup="${i}" title="Adds the monsters and the heroes to the Fight box and asks for initiative">Set up the fight: ${esc(a.name)}</button>`; }
+    case 'talk': return '<button data-chal="1">Start the talk with Morwen</button>';
+  }
+}
+
+function stepHtml(c: Campaign, g: DmGuide, act: ActGuide, s: GuideStep, i: number, n: number) {
+  const id = stepId(act.act, i);
+  const read = (s.read || []).map(r => `<div class="rabox"><div class="rah"><b>Read aloud: ${esc(r.title)}</b><button class="ontv" data-title="${esc(r.title)}" data-text="${esc(r.text)}">Show on TV</button></div><blockquote class="ra">${esc(r.text)}</blockquote></div>`).join('');
+  const rolls = (s.rolls || []).map(r => {
+    const k = r.ask ? g.rolls.findIndex(p => p.act === act.act && p.label === r.ask) : -1;
+    return `<div class="rollrow"><div><b>${esc(r.moment)}</b><span>${esc(r.roll)}${r.dc !== 'none' ? ` · DC ${esc(r.dc)}` : ''}</span><em>${esc(r.what)}</em>${r.note ? `<small>${esc(r.note)}</small>` : ''}</div>${k >= 0 ? `<button data-req="${k}">Ask for it</button>` : ''}</div>`;
+  }).join('');
+  const actions = (s.actions || []).map(a => actionHtml(c, g, a)).filter(Boolean).join('');
+  const endings = s.endings ? `<div class="endlist">${c.endings.map(e => `<div class="endrow"><div><b>${esc(e.name)}</b><p>${esc(e.text)}</p></div><button data-end="${e.id}">Show this ending</button></div>`).join('')}</div>` : '';
+  const notes = (s.notes || []).map(x => `<div class="box${x.warn ? ' warn' : ''}">${x.html}</div>`).join('');
+  const details = s.details ? `<details class="sbx"><summary>${esc(s.details.summary)}</summary><div class="sb">${s.details.html}</div></details>` : '';
+  return `<li class="stepc${s.sub ? ' sub' : ''}" data-step="${id}">
+    <div class="sh">
+      <button class="tick" data-tick="${id}" aria-pressed="false" aria-label="Mark step ${s.sub ? '' : n + ' '}done"><span aria-hidden="true"></span></button>
+      <h4>${s.sub ? '' : `<span class="no">${n}</span>`}${esc(s.title)}</h4>
+      <span class="here">You are here</span>
+      ${s.min ? `<span class="tm">${s.min} min</span>` : ''}
+    </div>
+    <div class="sbody">
+      <p class="what">${s.text}</p>
+      ${actions ? `<div class="sacts">${actions}</div>` : ''}
+      ${read}${rolls}${endings}${notes}${details}
+    </div>
+  </li>`;
+}
+
+/** The whole guide: the secret, the act tabs and one run sheet per act. */
+export function guideHtml(c: Campaign, g: DmGuide) {
+  const tabs = g.acts.map((a, i) => `<button role="tab" id="t${i + 1}" aria-controls="p${i + 1}" aria-selected="${i === 0}">${esc(a.tab)}<small class="prog"></small></button>`).join('');
+  const panels = g.acts.map((a, i) => {
+    let n = 0;
+    const steps = a.steps.map((s, k) => stepHtml(c, g, a, s, k, s.sub ? n : ++n)).join('');
+    return `<div class="panel" role="tabpanel" id="p${i + 1}" aria-labelledby="t${i + 1}">
+      <div class="phead"><h3>${esc(a.title)}</h3><span class="clock">${a.minutes} minutes</span></div>
+      <p class="goal">${/^[A-Z]/.test(a.goal) ? a.goal : `<b>By the end of this act:</b> ${a.goal}`}</p>
+      <ol class="run">${steps}</ol>
+      ${a.next ? `<div class="nextact"><p class="next">${esc(a.next.text)}</p><button class="pri" data-tab="${a.next.tab}">${esc(a.next.label)}</button></div>` : ''}
+    </div>`;
+  }).join('');
+  return g.secretHtml + `<div class="tabs" role="tablist" aria-label="Acts">${tabs}</div>${panels}`;
+}
+
+/* ---- progress: ticked steps, saved on the DM's device for this game (a restart starts afresh) ---- */
+const key = (c: Campaign, s: GameState) => `guideDone:${c.id}:${s.started}`;
+export const doneSteps = (c: Campaign, s: GameState) => new Set(store.get<string[]>(key(c, s), []));
+export function toggleStep(c: Campaign, s: GameState, id: string) {
+  const d = doneSteps(c, s); d.has(id) ? d.delete(id) : d.add(id);
+  store.set(key(c, s), [...d]);
+}
+
+/** Reflect the game in the guide: ticks, the step to run next, what's on the TV, what's been done. */
+export function updateGuide(el: HTMLElement, c: Campaign, g: DmGuide, s: GameState) {
+  const done = doneSteps(c, s);
+  g.acts.forEach((a, i) => {
+    const steps = [...el.querySelectorAll<HTMLElement>(`#p${i + 1} .stepc`)];
+    let current: HTMLElement | undefined;
+    for (const li of steps) {
+      const d = done.has(li.dataset.step!);
+      li.classList.toggle('done', d);
+      li.querySelector('.tick')!.setAttribute('aria-pressed', String(d));
+      if (!d && !current) current = li;
+    }
+    steps.forEach(li => li.classList.toggle('now', li === current));
+    const nDone = steps.filter(li => li.classList.contains('done')).length;
+    const prog = el.querySelector(`#t${i + 1} .prog`);
+    if (prog) prog.textContent = nDone ? ` ${nDone}/${steps.length}` : '';
+    el.querySelector(`#t${i + 1}`)?.classList.toggle('complete', nDone === steps.length);
+  });
+  const sp = s.spotlight;
+  const on = (b: HTMLElement, yes: boolean, label?: string) => {
+    b.classList.toggle('on', yes);
+    if (label !== undefined) { if (!b.dataset.label) b.dataset.label = b.textContent!; b.textContent = yes ? label : b.dataset.label; }
+  };
+  el.querySelectorAll<HTMLElement>('.ontv').forEach(b => on(b, s.narration?.text === b.dataset.text, 'On the TV · tap to hide'));
+  el.querySelectorAll<HTMLElement>('[data-spot]').forEach(b => { const [k, id] = b.dataset.spot!.split(':'); on(b, !!sp && sp.kind === k && (k === 'tower' || sp.id === id)); });
+  el.querySelectorAll<HTMLElement>('[data-handout]').forEach(b => on(b, sp?.kind === 'handout' && sp.id === b.dataset.handout));
+  el.querySelectorAll<HTMLElement>('[data-give]').forEach(b => on(b, s.reveals['item:' + b.dataset.give] === true || (sp?.kind === 'item' && sp.id === b.dataset.give)));
+  el.querySelectorAll<HTMLElement>('.goact').forEach(b => on(b, s.act === +b.dataset.go!, +b.dataset.go! === 5 ? 'Dawn is on the map' : 'The party is here on the map'));
+  el.querySelectorAll<HTMLElement>('[data-chal]').forEach(b => on(b, s.challenge.on));
+  el.querySelectorAll<HTMLElement>('[data-end]').forEach(b => on(b, s.ending === b.dataset.end, 'On the TV'));
+  el.querySelectorAll<HTMLElement>('[data-req]').forEach(b => on(b, !!s.request && s.request.label === g.rolls[+b.dataset.req!]?.label, 'Asking…'));
+}
+
+/** The step to run next in an act's tab (for the Guide button in the DM bar). */
+export const currentStep = (el: HTMLElement, act: number) => el.querySelector<HTMLElement>(`#p${Math.min(5, act)} .stepc.now`);

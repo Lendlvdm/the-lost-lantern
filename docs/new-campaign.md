@@ -14,10 +14,11 @@ The folder has four files. Keep the split: it keeps spoilers away from players.
 | --- | --- | --- |
 | `index.ts` | Everyone | Content players may see: acts, map labels, heroes, items, handouts, endings, rewards, and the rules for what shows by default. |
 | `art.ts` | Everyone | The scene, map, tower and item SVGs, the faces (people the heroes meet) and the tower floors. |
-| `dm.ts` | DM only | The secret and the DM guide panels, as HTML. |
+| `dm.ts` | DM only | The secret (HTML), and exports the run sheet from `guide.ts`. |
+| `guide.ts` | DM only | The DM's guide: each act as a run sheet of steps. |
 | `dm-tools.ts` | DM only | Monster stat blocks, fight presets and roll presets for the console. |
 
-Anything that would spoil the story belongs in `dm.ts` or `dm-tools.ts`. Those files are loaded through `dmGuide: () => import('./dm')`, so they're a separate chunk that only the DM screen downloads.
+Anything that would spoil the story belongs in `dm.ts`, `guide.ts` or `dm-tools.ts`. Those files are loaded through `dmGuide: () => import('./dm')`, so they're a separate chunk that only the DM screen downloads.
 
 ## 2. Fill in `index.ts`
 
@@ -32,9 +33,16 @@ Export one `Campaign` object (the type is in `src/campaigns/types.ts`):
 - `items`, `handouts`, `endings`, `rewards`.
 - `defaultReveal(key, act)`: what players see before the DM reveals it by hand. Keys look like `face:bram`, `item:shard`, `handout:diary` and `tower`. The DM can override any of these from the console.
 
-## 3. Fill in `dm.ts` and `dm-tools.ts`
+## 3. Fill in `dm.ts`, `guide.ts` and `dm-tools.ts`
 
-- `secretHtml` and `panels`: one panel per act, in the same HTML shape as The Lost Lantern's guide. Read-aloud text goes in `.ra` blocks; the DM screen adds a "Show on TV" button after each one.
+- `secretHtml`: the secret behind the story, as HTML.
+- `acts` (in `guide.ts`): one entry per act, plus one for the ending, each with a title, minutes, a goal and its **steps** in the order the DM runs them. A step has a `title`, optional `min`, and `text` (HTML) saying what to do, plus anything it uses:
+  - `read`: read-aloud boxes, each with a short `title`. Name it in the step's text as `<i>Title</i>`; a unit test checks that every read-aloud is named in its step. The DM screen adds **Show on TV**.
+  - `actions`: buttons, such as `{ do: 'act', act: 2 }`, `{ do: 'face', id }`, `{ do: 'item', id }`, `{ do: 'handout', id }`, `{ do: 'tower' }`, `{ do: 'talk' }`, or `{ do: 'fight', name }`. A fight button sets up an encounter preset by name: monsters, heroes, and an initiative request.
+  - `rolls`: rows of the act's roll table. `ask` names a roll preset, which gives the row an **Ask for it** button.
+  - `notes` (with `warn: true` for *Running late?*), `details` for a folded stat block, `sub: true` for a branch such as *If they fail*, and `endings: true` for the step that picks the ending.
+  - `next`: the button at the bottom that opens the next act.
+  The DM screen numbers the steps, saves the DM's ticks, and marks the next step **You are here**.
 - `monsters`: stat blocks keyed by a short id. `scale` changes HP by party size if you need it.
 - `encounters`: fight presets per act. `make(players)` returns which monsters to add and how many.
 - `rolls`: roll presets per act. The `key` says what the player rolls: `skill:Stealth`, `save:1` (ability index, 0 = STR), `ability:4`, `init`, `best:Athletics,Acrobatics`, or `none`.

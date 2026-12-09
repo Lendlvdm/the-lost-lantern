@@ -4,7 +4,7 @@ import type { Step } from '../components/tour';
 const HELP: Step = { el: '.helpbtn', title: 'Help is always here', text: 'Tap Help for the user manual, or to see this tour again.' };
 
 /** Each screen's tour version. Raise it when cards are added (and mark them `since`), so returning visitors see what's new. */
-export const VERSION = { home: 1, dm: 2, player: 2, solo: 1, tv: 2 };
+export const VERSION = { home: 1, dm: 3, player: 2, solo: 1, tv: 2 };
 
 export const HOME: Step[] = [
   { title: 'Welcome to Tales of Thornwick', text: 'Short D&D adventures for your table. The Dungeon Master runs the story from a laptop, each player keeps their hero on their phone, and a TV shows the map to everyone.' },
@@ -26,7 +26,8 @@ export const DM: Step[] = [
   { el: '#encList', title: 'Attacks wait for you', text: 'Each monster\'s attacks appear under it: tap one, then the hero it attacks. Players attack and heal from their phones on their turn, one action and one bonus action. Every hit, failed save and heal waits at the top of this box until you tap Apply, and you can change the number first.', since: 2 },
   { el: '#encExtra', title: 'Give an extra action', text: 'For Action Surge, Flurry of Blows or a reaction out of turn: the hero whose turn it is can act once more.', since: 2 },
   { el: 'label:has(#encTv)', title: 'TV follows the turn', text: 'While it\'s ticked, the TV shows whoever\'s turn it is: a hero\'s portrait and hit points, or the monster\'s picture. Untick it to choose what the TV shows yourself.', since: 2 },
-  { el: '#dm .guide .tabs', title: 'The DM\'s guide', text: 'The whole adventure act by act, with the secret behind it above. These tabs switch between acts, and Show on TV beside any read-aloud text puts it on the big screen.' },
+  { el: '#dm .guide .tabs', title: 'The DM\'s guide', text: 'Each act is a run sheet: work down the steps in order. Every step has what to do, its read-aloud text (Show on TV), its buttons and its rolls. Tick a step when it\'s done and the next one is marked You are here.', since: 3 },
+  { el: '[data-guidenow]', title: 'Back to your place', text: 'Guide jumps to the step you\'re on in the current act, wherever you are on the page.', since: 3 },
   { el: '#cSess', title: 'Your game is saved', text: 'The game saves on this device as you play. Export a save to move it to another device, or restart the adventure.' },
   HELP
 ];

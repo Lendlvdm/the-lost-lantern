@@ -1,0 +1,190 @@
+/**
+ * The Lost Lantern's DM guide as a run sheet: each act is one ordered list of steps, and each step holds its
+ * read-aloud text, the buttons it needs and its rolls. The wording is the artifact's DM guide; the only
+ * additions are a short title on every read-aloud, so a step can name the one to read.
+ * DM-only: imported by ./dm.ts, which only the DM screen loads.
+ */
+import type { ActGuide } from '../types';
+
+const WHISPER_BLOCK = `<h4>The Pale Whisper</h4><i>Large undead, neutral evil</i><hr>
+  <p><b>Armour Class</b> 13 · <b>Hit Points</b> 50 (35 for 3 players, 65 for 5)</p>
+  <p><b>Speed</b> fly 30 ft. (hover)</p><hr>
+  <p>STR 10 · DEX 16 · CON 14 · INT 14 · WIS 12 · CHA 16</p><hr>
+  <p><b>Resists</b> cold, necrotic (lost when the Hymn is sung) · <b>Vulnerable</b> radiant · <b>Immune</b> charmed, frightened, poisoned</p><hr>
+  <p><b>Multiattack.</b> Two Cold Touch attacks.</p>
+  <p><b>Cold Touch.</b> +5 to hit, reach 10 ft. Hit: 6 (1d8+2) cold.</p>
+  <p><b>Wave of Forgetting (recharge 5-6).</b> 15-ft cone, DC 13 Wisdom save, 9 (2d8) psychic, half on a success.</p>`;
+
+export const acts: ActGuide[] = [
+  {
+    act: 1, tab: 'Act I', title: 'Act I: The light goes out', minutes: 25,
+    goal: 'the players know their heroes, have tried a roll and a fight, know the thief went north to a tower, and are carrying the Ember Shard and the Keeper\'s Hymn.',
+    steps: [
+      {
+        title: 'Set the scene', min: 5,
+        text: 'Read <i>The Lantern Festival</i>. Ask each player to say their hero\'s name and one thing about them.',
+        actions: [{ do: 'act', act: 1 }],
+        read: [{ title: 'The Lantern Festival', text: 'Lanterns of every colour hang from the rooftops of Thornwick. Fiddles squeal, chestnuts roast, and the great Hearthlantern glows like a small, friendly sun. Beyond the last cottage, the Grey Mist waits.' }]
+      },
+      {
+        title: 'Festival games', min: 5,
+        text: 'Each player picks a game and rolls. This teaches the d20 roll before anything is at stake. Winners get a small prize and a cheer.',
+        rolls: [
+          { moment: 'Archery game', roll: 'Dexterity', dc: '13', what: 'Win a silver arrow pin', ask: 'Archery game' },
+          { moment: 'Arm-wrestling', roll: 'Strength (Athletics)', dc: '14', what: 'Win a free meal at the inn', ask: 'Arm-wrestling' },
+          { moment: 'Charm the crowd', roll: 'Charisma (Performance)', dc: '12', what: 'The crowd throws a few coins', ask: 'Charm the crowd' }
+        ]
+      },
+      {
+        title: 'The lights go out', min: 5,
+        text: 'Read <i>Darkness falls</i>. Let players look around: the empty pillar, Bram on the ground, a frost trail, a black feather. No rolls needed to find these.',
+        read: [{ title: 'Darkness falls', text: 'An icy wind sweeps the square. Every lantern gutters out. A crash, a shout, darkness. When torches are relit, the pillar stands empty, Old Bram lies beside it, and the Mist is curling over the rooftops.' }]
+      },
+      {
+        title: 'Goblin fight', min: 10,
+        text: 'Goblins rush in from the Mist to grab food. Have everyone roll initiative. Teach attacks on the first turn. When half the goblins are down, the rest surrender.',
+        actions: [{ do: 'fight', name: 'Goblins in the square' }],
+        rolls: [{ moment: 'Start of the fight', roll: 'Initiative (d20 + Dexterity)', dc: 'none', what: 'Highest goes first' }],
+        notes: [
+          { html: '<b>Monsters:</b> one goblin per player, minus one. Goblins are scared, not evil. They beg for mercy once half are down.' },
+          { warn: true, html: '<b>Running late?</b> Skip the fight. Snik runs up on his own and gives the clue.' }
+        ]
+      },
+      {
+        title: 'The clue', min: 5,
+        text: 'A captured goblin, Snik, says he saw a lady in a black feather cloak carrying a little sun towards the crooked tower in the fen.',
+        actions: [{ do: 'face', id: 'snik' }]
+      },
+      {
+        title: 'The quest', min: 5,
+        text: 'Bram wakes up, says the thief is Morwen, his old apprentice, and asks the heroes to bring the light back (read <i>Bram\'s plea</i>). He gives them the Ember Shard and the Keeper\'s Hymn. Make sure a player writes the Hymn down.',
+        read: [{ title: 'Bram\'s plea', text: '"Black feathers. It\'s Morwen. My old apprentice. We drove her out for an accident, and I said nothing. Bring the light back. And if she\'ll listen, tell her the door\'s still open."' }],
+        actions: [{ do: 'face', id: 'bram' }, { do: 'item', id: 'shard' }, { do: 'item', id: 'hymn' }]
+      }
+    ],
+    next: { text: 'Leads to Act II: the heroes head north into the Mistwood.', tab: 2, label: 'On to Act II' }
+  },
+  {
+    act: 2, tab: 'Act II', title: 'Act II: The Mistwood', minutes: 25,
+    goal: 'the party has crossed the forest, met Pip, dealt with the wolves (by fighting, sneaking or a trick), and reached the edge of the Hollow Fen.',
+    steps: [
+      {
+        title: 'Into the fog', min: 2,
+        text: 'Read <i>Into the Mistwood</i>. Remind players the Ember Shard keeps them safe within 10 feet. Anyone who wanders off gets lost for a minute.',
+        actions: [{ do: 'act', act: 2 }],
+        read: [{ title: 'Into the Mistwood', text: 'The Ember Shard throws a circle of warm light around you. Beyond it, the world is grey. Trees loom out of the fog and vanish again. Somewhere, water drips. Somewhere else, something breathes.' }],
+        rolls: [{ moment: 'Wandering from the light', roll: 'Wisdom saving throw', dc: '10', what: 'Fail: lost and confused for a minute', ask: 'Wandering from the light (Wisdom save)' }]
+      },
+      {
+        title: 'Meet Pip', min: 8,
+        text: 'A talking fox wants news and cheese (read <i>A fox with one white ear</i>). If the heroes are friendly, Pip guides them and warns them about the wolves. If not, Pip still points the way but gives no warning.',
+        read: [{ title: 'A fox with one white ear', text: 'A red fox with one white ear trots into the light. "Oh, thank goodness, a light! Do you have any news? Or cheese? News first, cheese second."' }],
+        actions: [{ do: 'face', id: 'pip' }]
+      },
+      {
+        title: 'The wolves', min: 15,
+        text: 'Silver-eyed wolves circle the light. Ask the players: "What do you do?" Let them choose to fight, sneak past or distract the pack with food. Any plan that makes sense can work.',
+        rolls: [
+          { moment: 'Sneak past the wolves', roll: 'Dexterity (Stealth), everyone', dc: '12', what: 'If half or more succeed, the whole party slips by. Pip\'s warning gives advantage.', ask: 'Sneak past the wolves' },
+          { moment: 'Distract the wolves', roll: 'Wisdom (Animal Handling)', dc: '13', what: 'Throw food and the pack runs off to fight over it', ask: 'Distract the wolves' }
+        ],
+        actions: [{ do: 'fight', name: 'The silver-eyed wolves' }],
+        notes: [
+          { html: '<b>Monsters:</b> one wolf per player, minus one (minimum 2). Wolves have Pack Tactics: advantage on attacks when another wolf is next to the target. Explain this when it first happens.' },
+          { warn: true, html: '<b>Running late?</b> The wolves snarl at the Ember Shard and back away into the fog.' }
+        ]
+      }
+    ],
+    next: { text: 'Leads to Act III: the forest opens into the marsh, and the crooked tower appears.', tab: 3, label: 'On to Act III' }
+  },
+  {
+    act: 3, tab: 'Act III', title: 'Act III: The crooked tower', minutes: 30,
+    goal: 'the party is inside the tower, has read Morwen\'s diary (the key to the best ending), ideally befriended her raven, and is standing at the door to the top room.',
+    steps: [
+      {
+        title: 'Arrive', min: 2,
+        text: 'Read <i>The crooked tower</i> and show the tower on the map.',
+        actions: [{ do: 'act', act: 3 }, { do: 'tower' }],
+        read: [{ title: 'The crooked tower', text: 'The forest gives way to marsh. Black pools steam in the cold. On an island in the middle, a crooked stone tower rises into the fog. A single window glows gold at the very top.' }]
+      },
+      {
+        title: 'The door', min: 13,
+        text: 'A suit of animated armour guards it and attacks when someone touches the handle. Players can fight it or climb the outside wall to a second-floor window. If they climb, the armour never wakes.',
+        rolls: [{ moment: 'Climb the tower wall', roll: 'Strength (Athletics)', dc: '13', what: 'Fail: slip, take 1d6 damage, try again. A rope from the first climber gives everyone else advantage.', ask: 'Climb the tower wall' }],
+        actions: [{ do: 'fight', name: 'Animated armour at the door' }],
+        notes: [
+          { html: '<b>Monsters:</b> one animated armour (AC 18, so remind spellcasters that saving-throw spells ignore armour). Skip it if the party climbs.' },
+          { warn: true, html: '<b>Running late?</b> The door is unlocked and the armour is just decoration. Go straight to the diary. Don\'t skip the diary.' }
+        ]
+      },
+      {
+        title: 'Morwen\'s rooms', min: 10,
+        text: 'Describe a cosy, lonely home: one cup, one plate, herbs, books. The diary lies open. Read out <i>Morwen\'s diary</i>. This is the most important clue in the game.',
+        read: [{ title: 'Morwen\'s diary', text: 'The diary reads: "I set two places at supper again. Silly." ... "The Whisper says if I take the lantern, they\'ll finally need me." ... "The Whisper wants the flame to die completely. But Bram tended it for forty years. I\'m not sure anymore."' }],
+        actions: [{ do: 'handout', id: 'diary' }]
+      },
+      {
+        title: 'Cinder the raven', min: 5,
+        text: 'The raven blocks the stairs. Food or kindness wins it over, and it sits on a hero\'s shoulder.',
+        rolls: [{ moment: 'Win over Cinder', roll: 'Wisdom (Animal Handling), or offer food', dc: '12', what: 'Food works automatically. A friendly raven helps in Act IV.', ask: 'Win over Cinder' }],
+        actions: [{ do: 'face', id: 'cinder' }]
+      },
+      {
+        title: 'The door at the top', min: 1,
+        text: 'Read <i>The top room</i>, and stop for a dramatic pause before Act IV.',
+        read: [{ title: 'The top room', text: 'The Hearthlantern stands in the middle of a round room, its flame shrunk to a candle. A thin woman in a black feather cloak kneels before it, whispering. Her shadow on the wall is far too large, and it is smiling.' }]
+      }
+    ],
+    next: { text: 'Leads to Act IV: the heroes step into the top room.', tab: 4, label: 'On to Act IV' }
+  },
+  {
+    act: 4, tab: 'Act IV', title: 'Act IV: The Pale Whisper', minutes: 35,
+    goal: 'the party has tried to talk Morwen round, fought the Pale Whisper, and (hopefully) relit the lantern with the Keeper\'s Hymn.',
+    steps: [
+      {
+        title: 'Talk to Morwen', min: 10,
+        text: 'She is scared, not attacking (read <i>Morwen speaks</i>). The heroes need <b>2 successes before 2 failures</b>. Each player gets one attempt with whatever skill fits what they say (DC 13). These count as automatic successes: Bram\'s message ("the door\'s still open"), quoting her diary, or Cinder landing on her shoulder. Meanwhile the shadow whispers: "They\'re lying. They\'ll leave you, just like before."',
+        actions: [{ do: 'act', act: 4 }, { do: 'face', id: 'morwen' }, { do: 'talk' }],
+        read: [{ title: 'Morwen speaks', text: '"Did they send you to drag me back in chains?"' }],
+        rolls: [{ moment: 'Convince Morwen', roll: 'Persuasion, Insight or any fitting skill', dc: '13', what: '2 successes before 2 failures', ask: 'Convince Morwen' }]
+      },
+      {
+        title: 'If they succeed', sub: true,
+        text: 'Morwen shouts "No more!" and fights with the heroes. Once per round she heals one hero for 1d8+2 or hits the Whisper for 1d10 fire.'
+      },
+      {
+        title: 'If they fail', sub: true,
+        text: 'Morwen attacks (cult fanatic stat block). At 0 hit points she falls unconscious, not dead.',
+        actions: [{ do: 'fight', name: 'Morwen (if the talk fails)' }]
+      },
+      {
+        title: 'Fight the Pale Whisper', min: 20,
+        text: 'The shadow tears free of the wall (read <i>The Whisper wakes</i>). Wolves leap out of the fog to help it.',
+        read: [{ title: 'The Whisper wakes', text: 'The shadow peels off the wall: a tall shape of grey fog with a smooth, smiling face and long, cold fingers.' }],
+        actions: [{ do: 'fight', name: 'The Pale Whisper' }],
+        rolls: [{ moment: 'Wave of Forgetting', roll: 'Wisdom saving throw', dc: '13', what: '2d8 psychic, half on a success', note: 'Use it from the Whisper\'s row in the Fight box: it sends the save to the heroes\' phones.' }],
+        notes: [{ html: '<b>Monsters:</b> the Pale Whisper, plus one wolf per two players (minimum 1). Morwen (cult fanatic) only if the talk fails.' }],
+        details: { summary: 'The Pale Whisper stat block', html: WHISPER_BLOCK }
+      },
+      {
+        title: 'The Keeper\'s Hymn',
+        text: 'A hero next to the lantern uses their action to sing it. On a success the flame blazes (read <i>The lantern blazes</i>), the Whisper loses its resistances and takes 2d10 radiant at the start of each of its turns. If nobody remembers, make the flame flicker when someone acts bravely, or have Morwen gasp, "The Hymn! Bram used to sing it!"',
+        read: [{ title: 'The lantern blazes', text: 'The flame leaps up, bright as noon. Gold light floods the room and pours out of every window. The Mist screams.' }],
+        rolls: [{ moment: 'Sing the Hymn', roll: 'Charisma (Performance) or Intelligence (Religion)', dc: '13', what: 'Allies singing along (Help action) give advantage', ask: 'Sing the Hymn' }]
+      },
+      {
+        title: 'Safety net',
+        text: 'If a hero is about to die, Pip drags them out of the fog or Morwen leaps in the way. Use this once only.'
+      }
+    ],
+    next: { text: 'Leads to the ending: which one depends on Morwen.', tab: 5, label: 'On to the ending' }
+  },
+  {
+    act: 5, tab: 'Ending', title: 'Ending', minutes: 5,
+    goal: '<b>Pick the ending that matches what happened,</b> read it, then let each player describe one last moment for their hero.',
+    steps: [
+      { title: 'Pick the ending', text: 'Choose the one that matches what happened. It shows on the TV and every phone.', endings: true },
+      { title: 'One last moment', text: 'Let each player describe one last moment for their hero.', notes: [{ html: '<b>Rewards:</b> 25 gold pieces each from the village, and a tiny Ember Shard keepsake that glows like a candle.' }], actions: [{ do: 'act', act: 5 }] }
+    ]
+  }
+];
