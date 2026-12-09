@@ -115,6 +115,30 @@ try {
   await tv.goto(`${base}#/tv/${code}/lost-lantern`);
   await tv.waitForFunction(() => document.querySelectorAll('.tvp').length === 2, null, { timeout: 25000 });
   ok('TV shows the party');
+  // The TV as a stage: no text smaller than 24px-on-a-1080p-screen, and the scene, the read-aloud band and the rail never overlap
+  const tvAudit = what => tv.evaluate(what => {
+    const vis = el => { const r = el.getBoundingClientRect(), s = getComputedStyle(el); return r.width > 1 && r.height > 1 && s.visibility !== 'hidden' && s.opacity !== '0' && !el.closest('[hidden]'); };
+    const need = innerHeight * 24 / 1080 * Math.min(1, (innerWidth / innerHeight) / (16 / 9)) - 0.5, small = [];
+    const w = document.createTreeWalker(document.querySelector('.tv'), NodeFilter.SHOW_TEXT);
+    for (let n; (n = w.nextNode());) { const el = n.parentElement; if (n.textContent.trim() && vis(el) && !el.closest('.tvfs, .tvhelp, .helpmenu, svg') && parseFloat(getComputedStyle(el).fontSize) < need) small.push(n.textContent.trim().slice(0, 20)); }
+    const rect = q => { const el = document.querySelector(q); return el && vis(el) ? el.getBoundingClientRect() : null; };
+    const hit = (a, b) => a && b && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+    const main = rect('.tvmain'), nar = rect('.tvnar'), side = rect('.tvside');
+    const kids = [...document.querySelectorAll('.tvside > *')].filter(vis).map(el => el.getBoundingClientRect());
+    const stacked = kids.some((a, i) => kids.some((b, j) => j > i && a.bottom > b.top + 1 && b.bottom > a.top + 1)) || kids.some(r => side && r.bottom > side.bottom + 1);
+    const spill = main ? [...document.querySelectorAll('.tvspot:not([hidden]) > *, .tvmapbox')].filter(vis).some(el => { const r = el.getBoundingClientRect(); return r.top < main.top - 1 || r.bottom > main.bottom + 1 || r.left < main.left - 1 || r.right > main.right + 1; }) : false;
+    const bad = [small.length && 'small text: ' + small.slice(0, 4).join(' | '), hit(main, nar) && 'the read-aloud covers the scene', hit(main, side) && 'the rail covers the scene', hit(nar, side) && 'the rail covers the read-aloud', stacked && 'things in the rail overlap or run off it', spill && 'the scene runs out of its area'].filter(Boolean);
+    return bad.length ? `${what}: ${bad.join('; ')}` : '';
+  }, what).then(bad => { if (bad) throw new Error('TV ' + bad); });
+  // Before the adventure begins the TV is a lobby: a big join code, and a seat for each hero
+  const lobby = await tv.evaluate(() => ({ mode: document.querySelector('.tv').dataset.mode, qr: Math.round(document.querySelector('.lj .qr svg').getBoundingClientRect().width), code: document.querySelector('.lj b').textContent, seats: [...document.querySelectorAll('.seat:not(.empty)')].map(x => x.textContent), free: document.querySelectorAll('.seat.empty').length }));
+  if (lobby.mode !== 'lobby' || lobby.qr < 300 || lobby.code.replace('-', '') !== code || lobby.seats.length !== 2 || !lobby.seats.some(x => /Maren Holt\s*Sam/.test(x)) || lobby.free !== 3) throw new Error('TV lobby: ' + JSON.stringify(lobby));
+  await tvAudit('lobby');
+  if (!/The lobby · 2 heroes seated/.test(await dm.textContent('.tvnow'))) throw new Error('the DM\'s strip should say the TV is in the lobby');
+  await dm.locator('.ckbegin').click();
+  await tv.waitForFunction(() => document.querySelector('.tv').dataset.mode === 'stage' && document.querySelector('.tvmapbox').getBoundingClientRect().width > 400);
+  if (await dm.locator('.ckbegin').isVisible()) throw new Error('Begin should go once the adventure has begun');
+  ok('the TV starts as a lobby (large QR code, room code, Maren and Moss seated, three free seats); Begin takes it to the map');
   if (await tv.evaluate(() => getComputedStyle(document.querySelector('.tvspot')).display !== 'none')) throw new Error('the spotlight layer covers the TV map');
   ok('the TV map is not covered when nothing is in the spotlight');
 
@@ -196,6 +220,10 @@ try {
   ok(`roll request answered by both players (${bonusText.trim()}) and judged against DC 12`);
   await tv.waitForSelector('.tvrolls li .rt');
   ok('the rolls appear on the TV');
+  await tv.waitForTimeout(700);
+  await tvAudit('map, read-aloud and a roll');
+  if ((await tv.evaluate(() => getComputedStyle(document.querySelector('.tvroll')).position)) !== 'static') throw new Error('the last roll should have its own place in the rail');
+  ok('on the TV the map, the read-aloud band and the last roll each have their own space, and nothing is smaller than 24px at 1080p');
 
   // DM damages Maren: her phone's sheet follows
   await dm.click('.tparty .pm:has-text("Maren Holt") [data-dmhp="-5"]');
@@ -260,6 +288,8 @@ try {
   await sam.waitForSelector('.pfight.mine');
   if (!(await sam.evaluate(() => window.__buzz.some(p => Array.isArray(p) && p.length === 3)))) throw new Error('the phone should buzz when it is your turn');
   ok('on Maren\'s turn the TV shows her, and her phone buzzes and says Your turn!');
+  await tv.waitForTimeout(700);
+  await tvAudit('a hero\'s turn in a fight');
   // A player attacks from the phone: a natural 20 is a critical hit; the damage waits for the DM
   await force(sam, 19);
   if (!(await sam.$('.patk [data-atgt]'))) await sam.click('.pfight [data-atkt]');
@@ -271,9 +301,10 @@ try {
   const owed = await dm.$eval('#encPending li [data-pamt]', i => +i.value);
   if (owed !== 11) throw new Error('critical longsword should do 4+4+3 = 11, queued ' + owed);
   if (!/^11\/11$/.test((await dm.textContent('ol.enc li.k-monster .hp')).trim())) throw new Error('damage applied before the DM said so');
+  await tv.waitForFunction(() => /Natural 20/.test(document.querySelector('.tvmoment.nat20:not([hidden])')?.textContent || ''));
   await dm.click('#encPending [data-papply]');
   await tv.waitForFunction(() => /Down/.test(document.querySelector('.tvenc')?.textContent || ''));
-  ok('a player\'s attack is judged against the wolf\'s armour; the DM applies the damage');
+  ok('a player\'s attack is judged against the wolf\'s armour, the TV holds a beat for the natural 20, and the DM applies the damage');
   // One action a turn: the Longsword is spent until her next turn
   await sam.waitForFunction(() => document.querySelector('.patk [data-asel="0"]')?.disabled && !document.querySelector('.patk [data-atgt]'));
   const rolled = await dm.$$eval('#encPending li', l => l.length);
@@ -710,11 +741,14 @@ try {
 
   // Spotlight Morwen's diary, then an ending
   await dm.click('.dmbar .mini-acts button[data-a="3"]');
+  await tv.waitForFunction(() => /Hollow Fen/.test(document.querySelector('.tvmoment.act:not([hidden])')?.textContent || ''));
   await dm.click('#spotChips button:has-text("Morwen\'s diary")');
   await tv.waitForFunction(() => /two places at supper/.test(document.querySelector('.tvspot')?.textContent || ''));
   await sam.click('#pt-story'); await sam.click('.ssub [data-sub="things"]');
   await sam.waitForSelector('.handouts .handout');
-  ok('Morwen\'s diary is shown on the TV and unlocked on phones');
+  await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 8000 });
+  await tvAudit('a handout');
+  ok('a new act gets a title card on the TV; Morwen\'s diary is shown on the TV and unlocked on phones');
   await shot(tv, 'tv-handout');
   await dm.click('#spotChips [data-spotoff]');
   await tv.waitForFunction(() => getComputedStyle(document.querySelector('.tvspot')).display === 'none' && /Morwen's diary\s*Just now/.test(document.querySelector('.tvknown:not([hidden])')?.textContent || ''));
@@ -722,7 +756,16 @@ try {
   await shot(tv, 'tv-seen');
   await dm.click('#endChips button:has-text("Morwen helped")');
   await tv.waitForFunction(() => /carries the lantern home/.test(document.querySelector('.tvspot')?.textContent || ''));
+  await tv.waitForTimeout(700);
+  await tvAudit('the ending');
   ok('ending shown on the TV');
+  // Sound is the DM's switch; the TV needs one tap before a browser lets it play
+  await dm.click('#tvSound');
+  await tv.waitForSelector('.tvsnd:not([hidden])');
+  await tv.locator('.tvsnd').click();
+  await tv.waitForSelector('.tvsnd', { state: 'hidden' });
+  await dm.click('#tvSound');
+  ok('the DM switches the TV\'s sound on; the TV asks for one tap, then plays');
   await shot(tv, 'tv-ending');
   await dm.click('#endChips [data-end=""]');
   await tv.waitForFunction(() => getComputedStyle(document.querySelector('.tvspot')).display === 'none');

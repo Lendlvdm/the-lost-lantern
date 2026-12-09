@@ -24,11 +24,11 @@ The room code stays the same if you reload, so players don't need a new one. To 
 
 ### 2. Put the TV on
 
-1. On the DM screen, tap **Invite players**.
-2. Under **The TV**, either scan the TV QR code with the device driving the TV, copy the link and open it there, or tap **Open TV here** to open it in a new window you can drag to the TV.
-3. On the TV, tap the **full screen** button (⛶, bottom left). It also stops the screen going to sleep.
+1. On the DM's screen tap **Invite**.
+2. Under **The TV**, either scan the TV QR code with the device driving the TV, copy the link and open it there, or tap **Open TV here** to open it in a new window you can drag to the TV. You can also type the code on the TV: open the app, enter the room code and tap **This is the TV**.
+3. On the TV, tap the **full screen** button (⛶, bottom right). It also stops the screen going to sleep.
 
-You can also type the code on the TV: open the app, enter the room code and tap **This is the TV**.
+The TV starts as a **lobby**: a large QR code and the room code for players to join, and a seat that fills in for each hero as they're chosen. When everyone is seated, tap **Begin** on the DM's screen (it's in the *On the TV* strip). Showing or starting anything, such as the first read-aloud, begins the adventure too.
 
 The TV only shows what players may see. Monsters appear as *Unhurt*, *Hurt*, *Bloodied* or *Down*, never their numbers, and nothing from the DM's guide is shown.
 
@@ -59,7 +59,7 @@ Everything you do appears on the TV and the phones straight away.
 
 **On the TV**
 
-The strip under the top bar always says what the table is looking at: the map, a picture, the read-aloud text, a fight. Tap a label to go to where it is controlled. **Clear the TV** takes the TV back to the map. A gold *Asking: …* label shows a roll request and how many players have answered.
+The strip under the top bar always says what the table is looking at: the map, a picture, the read-aloud text, a fight. Tap a label to go to where it is controlled. **Clear the TV** takes the TV back to the map. Before the adventure begins the strip says *The lobby* and how many heroes are seated, with a **Begin** button. A gold *Asking: …* label shows a roll request and how many players have answered.
 
 **Table**
 
@@ -75,6 +75,7 @@ The strip under the top bar always says what the table is looking at: the map, a
 - **Spotlight:** show a face, an item, a handout (like Morwen's diary) or the tower on the TV. Tap **The map** to go back. The TV then lists everything the party has seen beside the map, with the last thing you showed at the top.
 - **Read-aloud text:** type your own, or use **Show on TV** on any read-aloud in the guide.
 - **What players can see:** faces, items and handouts unlock with the act. Tap one to reveal it early or hide it again.
+- **Sound on the TV** and **Back to the lobby** (see [On the TV](#on-the-tv)).
 - **Talk to Morwen:** mark successes and failures for the big conversation in Act IV.
 - **Ending:** choose the ending that matches what happened. It appears on every screen. **Hide the ending** takes it off again.
 
@@ -192,9 +193,21 @@ Everything is worked out from your character sheet, so if you change an ability 
 
 ### On the TV
 
-- **Fight! Round 1** in the right-hand column lists the fighters in turn order with their pictures. Monsters show health words, never numbers.
-- **TV follows the turn** (a switch in the DM's Fight view, ticked unless the DM turns it off) puts whoever's turn it is on the big screen: a hero's portrait with their hit points, or a monster's picture. The DM's read-aloud text stays on screen.
-- Every roll pops up for a few seconds: *Hit!* or *Miss* for attacks, *Saved* or *Failed* for monster saves, *Healing* for heals. A natural 20 glows gold.
+The TV is laid out like a stage, so nothing ever sits on top of anything else:
+
+- **The scene** takes most of the screen: the map, a picture the DM is showing, or whoever's turn it is.
+- **Read-aloud text** has its own band underneath the scene.
+- **The rail** on the right shows where the party is, the party's hit points, the last roll, and the join code (small, once the adventure has begun).
+
+In a fight, the rail shows the turn order instead of the party, with the current fighter highlighted. The scene shows whoever's turn it is: a hero's portrait and hit points, or the monster's picture. Monsters' health shows as words, never numbers. Each roll appears in the rail with *Hit!*, *Miss*, *Saved*, *Failed* or *Healing*.
+
+**Moments.** A new act gets a title card for a few seconds. A natural 20 or a natural 1 holds the screen for a beat.
+
+**Text size.** Everything is sized to be read from the sofa: nothing is smaller than 24 pixels on a 1080p TV, and it scales with the screen.
+
+**Sound.** In the DM's **TV** view, tick **Sound on the TV** for dice, a chime when the turn changes, a flourish for a natural 20, and a quiet wind that changes with the act. Browsers only let a page make sound after someone has tapped it, so the TV shows **Tap here once to switch the sound on** when it needs to. Sound is off unless the DM switches it on.
+
+**TV follows the turn** (a switch in the DM's Fight view, ticked unless the DM turns it off) puts whoever's turn it is on the big screen. Untick it to choose what the TV shows yourself.
 
 ### What the app doesn't track
 
@@ -232,6 +245,8 @@ The first time you open each screen, a short tour points out the main controls. 
 - **A phone on mobile data can't connect but Wi-Fi phones can:** move it onto the same Wi-Fi. Some mobile networks block direct connections between devices.
 - **A player picked the wrong hero:** on the Me tab they tap **Change hero** and pick another. The DM can also **Remove** them, and they can join again.
 - **The TV is showing old text:** tap **Clear the TV** on the DM screen.
+- **The TV is stuck on the join code:** tap **Begin** on the DM's screen.
+- **No sound from the TV:** the DM ticks **Sound on the TV**, then someone taps the TV once. Check the TV's own volume too.
 - **A player can't attack:** it has to be their turn, and their action (or bonus action) mustn't be used yet. The DM can tap **Give an extra action**.
 - **A hit didn't change anyone's hit points:** it's waiting for the DM in *Waiting for you* at the top of the Fight view.
 - **The DM tapped the wrong thing:** tap **Undo** in the top bar (or press `Z`).

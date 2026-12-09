@@ -175,6 +175,33 @@ describe('game state', () => {
     expect(s.encounter.list[s.encounter.turn].name).toBe('Wolf');
   });
 
+  it('starts in the lobby and leaves it when the DM begins, shows or starts something', () => {
+    let s = claim(freshState('x', 'R'), 'a', 'Maren Holt', 'Sam');
+    expect(s.begun).toBe(false);
+    expect(publicView(s).begun).toBe(false);
+    // Players choosing heroes and rolling dice doesn't end the lobby; nor does hiding things.
+    s = applyIntent(s, 'a', { t: 'roll', roll: { hero: 'Maren Holt', label: '', how: 'd20', total: 9, die: 20, flair: '' } }, 1);
+    s = applyDm(s, { t: 'spotlight', s: null });
+    s = applyDm(s, { t: 'reveal', key: 'face:pip', on: true });
+    expect(s.begun).toBe(false);
+    expect(applyDm(s, { t: 'begin', on: true }).begun).toBe(true);
+    expect(applyDm(s, { t: 'narrate', title: '', text: 'Lanterns of every colour' }).begun).toBe(true);
+    expect(applyDm(s, { t: 'act', act: 2 }).begun).toBe(true);
+    expect(applyDm(s, { t: 'spotlight', s: { kind: 'tower', id: 'tower' } }).begun).toBe(true);
+    expect(applyDm(s, { t: 'request', label: 'Stealth', key: 'skill:Stealth', dc: 12, showDC: false, to: 'all' }).begun).toBe(true);
+    // The DM can go back to the lobby, and switch the TV's sound on.
+    const back = applyDm(applyDm(s, { t: 'begin', on: true }), { t: 'begin', on: false });
+    expect(back.begun).toBe(false);
+    expect(publicView(applyDm(s, { t: 'tv-sound', on: true })).tvSound).toBe(true);
+    // A game saved before the lobby existed has begun if anything had happened in it.
+    const old = JSON.parse(JSON.stringify(applyDm(s, { t: 'act', act: 3 }))); delete old.begun; delete old.tvSound;
+    const r = restore(old, 'x', 'R');
+    expect(r.begun).toBe(true);
+    expect(r.tvSound).toBe(false);
+    const fresh = JSON.parse(JSON.stringify(freshState('x', 'R'))); delete fresh.begun;
+    expect(restore(fresh, 'x', 'R').begun).toBe(false);
+  });
+
   it('keeps initiative order and the current turn through changes', () => {
     let s = freshState('x', 'R');
     s = applyDm(s, { t: 'enc-add', list: [

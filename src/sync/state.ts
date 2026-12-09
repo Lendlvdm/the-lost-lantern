@@ -64,6 +64,10 @@ export interface GameState {
   challenge: { on: boolean; s: number; f: number; label: string; need: number };
   ending: string | null;
   showJoin: boolean;
+  /** False while the table is gathering: the TV shows the lobby (a big join code and who has sat down). */
+  begun: boolean;
+  /** The DM has switched sound on for the TV (dice, a turn chime, quiet ambience). */
+  tvSound: boolean;
   /** DM-only: damage from attacks, waiting for the DM's Apply. Never sent to players or the TV. */
   pending: Pending[];
 }
@@ -112,6 +116,9 @@ export type DmAction =
   | { t: 'chal'; on?: boolean; s?: number; f?: number; label?: string; need?: number }
   | { t: 'ending'; id: string | null }
   | { t: 'show-join'; on: boolean }
+  /** Leave the lobby (or go back to it). Showing or starting anything leaves it too. */
+  | { t: 'begin'; on: boolean }
+  | { t: 'tv-sound'; on: boolean }
   | { t: 'dm-roll'; roll: Omit<Roll, 'id' | 'at'> }
   /** A monster (or ally) attacks: rolled on the DM's device, judged against the target's AC here. */
   | { t: 'attack'; attacker: string; target: string; name: string; total: number; nat: number; how: string; dmg: number; crit: number; type: string }
@@ -136,7 +143,7 @@ export function freshState(campaign: string, room: string): GameState {
     members: {}, rolls: [], request: null,
     encounter: { on: false, round: 1, turn: 0, list: [] },
     challenge: { on: false, s: 0, f: 0, label: 'Talk to Morwen', need: 2 },
-    ending: null, showJoin: true, pending: []
+    ending: null, showJoin: true, begun: false, tvSound: false, pending: []
   };
 }
 
@@ -145,6 +152,8 @@ export function restore(saved: Partial<GameState> | null, campaign: string, room
   const base = freshState(campaign, room);
   if (!saved || saved.v !== 1 || saved.campaign !== campaign) return base;
   const s = { ...base, ...saved, encounter: { ...base.encounter, ...saved.encounter }, challenge: { ...base.challenge, ...saved.challenge } } as GameState;
+  // A game saved before the lobby existed: it has begun if anything has happened in it.
+  if (saved.begun === undefined) s.begun = s.act > 1 || !!s.narration || !!s.spotlight || !!s.ending || s.encounter.on || s.rolls.length > 0;
   for (const m of Object.values(s.members)) m.online = false;
   return s;
 }
@@ -297,8 +306,13 @@ function setInit(s: GameState, id: string, init: number): GameState {
 
 const ABILITY = ['Strength', 'Dexterity', 'Constitution', 'Intelligence', 'Wisdom', 'Charisma'];
 
-/** Apply something the DM did on their own device. */
+/** Apply something the DM did on their own device. The first thing shown or started also takes the TV out of the lobby. */
 export function applyDm(s: GameState, a: DmAction, now = Date.now()): GameState {
+  const n = applyDmInner(s, a, now);
+  const starts = a.t === 'narrate' || a.t === 'act' || a.t === 'enc-start' || a.t === 'request' || (a.t === 'spotlight' && !!a.s) || (a.t === 'ending' && !!a.id);
+  return n !== s && !n.begun && starts ? { ...n, begun: true } : n;
+}
+function applyDmInner(s: GameState, a: DmAction, now = Date.now()): GameState {
   switch (a.t) {
     case 'act': { const act = int(a.act, 1, 1, 5); return act === s.act ? s : bump({ ...s, act, narration: null, spotlight: null }); }
     case 'reveal': {
@@ -420,6 +434,8 @@ export function applyDm(s: GameState, a: DmAction, now = Date.now()): GameState 
     case 'chal': return bump({ ...s, challenge: { ...s.challenge, ...Object.fromEntries(Object.entries(a).filter(([k, v]) => k !== 't' && v !== undefined)) } });
     case 'ending': return bump({ ...s, ending: a.id, act: a.id ? 5 : s.act, narration: a.id ? null : s.narration, spotlight: a.id ? null : s.spotlight });
     case 'show-join': return bump({ ...s, showJoin: a.on });
+    case 'begin': return a.on === s.begun ? s : bump({ ...s, begun: a.on });
+    case 'tv-sound': return a.on === s.tvSound ? s : bump({ ...s, tvSound: a.on });
   }
   return s;
 }

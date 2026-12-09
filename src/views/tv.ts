@@ -1,9 +1,16 @@
-/** The shared screen at the table. Shows only what everyone may see; it has no controls. */
+/**
+ * The shared screen at the table. Shows only what everyone may see; it has no controls.
+ *
+ * It is laid out like a stage, not a page: one scene in the main area (the map, a picture, whoever's turn it is),
+ * the read-aloud text in a band underneath it, and everything else in the rail on the right (where the party is,
+ * the fight or the party, the last roll). Nothing sits on top of anything else. Text is sized for a sofa:
+ * nothing smaller than 24px on a 1080p screen, scaling with the screen.
+ */
 import { heroByName, IC } from '../world/rules.js';
 import type { Campaign } from '../campaigns/types';
 import type { PublicState, Roll } from '../sync/state';
 import { Client, type ClientStatus } from '../sync/client';
-import { $, esc } from '../lib/dom';
+import { $, esc, reduceMotion } from '../lib/dom';
 import { fmtCode } from '../lib/store';
 import { qrSvg, joinUrl } from '../lib/qr';
 import { mountMap } from '../components/map';
@@ -12,57 +19,92 @@ import { wakeLock } from '../lib/wake';
 import { helpButton, firstVisit } from '../components/tour';
 import { TV as TOUR, VERSION } from './tours';
 import { sceneHtml, decorateSceneIn, applyArtVars, facePortrait, faceAvatar, itemPicture, handoutPage, towerInner, setTowerOpen, heroBadge, heroToken, heroPortrait, img } from '../components/art';
+import { tvSound } from './tvsound';
+import '../styles/tv.css';
+
+const SEATS = 5;
+const ROMAN = ['', 'Act I', 'Act II', 'Act III', 'Act IV', 'Dawn'];
 
 export function tvView(root: HTMLElement, c: Campaign, room: string) {
   document.body.classList.add('tvmode');
   root.innerHTML = `
-<div class="tv">
-  <div class="tvstage">
-    <div class="tvmapbox"></div>
-    <div class="tvspot" hidden></div>
-    <div class="tvnar" hidden></div>
-    <div class="tvroll" hidden aria-live="polite"></div>
-    <div class="tvwait">
-      ${sceneHtml(c)}
-      <div class="t"><h1>${esc(c.title)}</h1><p>${esc(c.tagline)}</p><p class="tvst">Waiting for the Dungeon Master…</p></div>
+<div class="tv" data-mode="lobby">
+  <div class="tvwait">
+    ${sceneHtml(c)}
+    <div class="lobby">
+      <div class="lt"><div class="tvbrand">${LANTERN}<span>Tales of Thornwick</span></div><h1>${esc(c.title)}</h1><p>${esc(c.tagline)}</p>
+        <div class="seats" aria-label="Heroes at the table"></div>
+        <p class="tvst">Waiting for the Dungeon Master…</p></div>
+      <div class="lj"><div class="qr">${qrSvg(joinUrl(room, 'join', c.id))}</div><div class="k">Join on your phone</div><b>${fmtCode(room)}</b><span>Scan the code with your camera, or open the app and type it in</span></div>
     </div>
   </div>
+  <div class="tvstage">
+    <div class="tvmain">
+      <div class="tvknown" hidden aria-label="What the party has seen"></div>
+      <div class="tvmapwrap"><div class="tvmapbox"></div></div>
+      <div class="tvspot" hidden></div>
+      <div class="tvmoment" hidden aria-live="polite"></div>
+    </div>
+    <div class="tvnar" hidden></div>
+  </div>
   <aside class="tvside">
-    <div class="tvbrand">${LANTERN}<span>${esc(c.title)}</span></div>
-    <div class="tvact"><div class="k">Where the party is</div><h2></h2><p></p></div>
+    <div class="tvact"><div class="k">Where the party is</div><h2></h2></div>
     <div class="tvenc" hidden></div>
     <div class="tvchal" hidden></div>
-    <h3>The party</h3><div class="tvparty"></div>
-    <h3>Table rolls</h3><ul class="rolls tvrolls"></ul>
+    <div class="tvparty"></div>
+    <div class="tvroll" hidden aria-live="polite"></div>
+    <ul class="rolls tvrolls"></ul>
     <div class="tvjoin"></div>
   </aside>
   <button class="tvfs" aria-label="Full screen">⛶</button>
   <div class="tvconn"></div>
+  <button class="tvsnd" hidden>Tap here once to switch the sound on</button>
 </div>`;
-  const tvWait = $('.tvwait', root);
+  const tv = $('.tv', root), tvWait = $('.tvwait', root);
   decorateSceneIn(c, tvWait);
   applyArtVars(c);
   const map = mountMap($('.tvmapbox', root), c);
-  map.el.insertAdjacentHTML('beforeend', '<div class="tvknown" hidden aria-label="What the party has seen"></div>');
   map.setAct(1, true);
 
   const fs = $('.tvfs', root);
   fs.addEventListener('click', () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); wakeLock(true); });
   document.addEventListener('fullscreenchange', () => fs.classList.toggle('on', !!document.fullscreenElement));
 
-  let state: PublicState | null = null;
+  /* ---- sound: only when the DM has switched it on, and only after someone has tapped the TV once ---- */
+  const sound = tvSound(), sndHint = $<HTMLButtonElement>('.tvsnd', root);
+  const unlock = () => { sound.unlock(); setTimeout(() => { sndHint.hidden = !sound.needsTap(); }, 300); };
+  addEventListener('pointerdown', unlock); addEventListener('keydown', unlock);
+
+  /* ---- moments: a held beat that takes the main area for a few seconds (a new act, a natural 20 or 1) ---- */
+  const momentEl = $('.tvmoment', root);
+  let momentT = 0 as unknown as ReturnType<typeof setTimeout>;
+  const moment = (cls: string, html: string, ms: number) => {
+    momentEl.className = 'tvmoment ' + cls; momentEl.innerHTML = html; momentEl.hidden = false;
+    clearTimeout(momentT); momentT = setTimeout(() => { momentEl.hidden = true; }, ms);
+  };
+
+  /* ---- the last roll: it has its own place in the rail, so it never covers the scene ---- */
   let lastRoll = '';
   let rollT = 0 as unknown as ReturnType<typeof setTimeout>;
-  const showRoll = (r: Roll) => {
-    const el = $('.tvroll', root);
-    const h: any = heroByName(r.hero);
-    const nat = r.die === 20 && /rolled 20\b|kept 20\b/.test(r.how) ? ' nat20' : r.die === 20 && /rolled 1\b|kept 1\b/.test(r.how) ? ' nat1' : '';
-    el.className = 'tvroll' + nat;
+  const natOf = (r: Roll) => r.die === 20 && /rolled 20\b|kept 20\b/.test(r.how) ? 20 : r.die === 20 && /rolled 1\b|kept 1\b/.test(r.how) ? 1 : 0;
+  const rollHtml = (r: Roll) => {
+    const h: any = heroByName(r.hero), d20 = r.die === 20 && c.art['ui.d20'];
+    return `<div class="who">${h ? heroBadge(c, h.n, IC[h.i]) : ''}<span>${esc(r.hero || r.who)}</span></div>${r.label ? `<div class="lbl2">${esc(r.label)}</div>` : ''}${d20 ? `<div class="d20 pop">${img({ a: d20, alt: '' })}<div class="big">${r.total}</div></div>` : `<div class="big pop">${r.total}</div>`}<div class="how">${esc(r.how)}</div>${r.flair ? `<div class="flair">${esc(r.flair)}</div>` : ''}${r.kind === 'heal' ? '<div class="pass">Healing</div>' : ''}${r.ok === true ? `<div class="pass">${r.kind === 'attack' ? 'Hit!' : r.kind === 'save' ? 'Saved' : 'Success'}</div>` : r.ok === false ? `<div class="fail">${r.kind === 'attack' ? 'Miss' : r.kind === 'save' ? 'Failed' : 'Failure'}</div>` : ''}`;
+  };
+  const showRoll = (r: Roll, fresh: boolean) => {
+    const el = $('.tvroll', root), h: any = heroByName(r.hero), nat = natOf(r);
+    el.className = 'tvroll' + (nat === 20 ? ' nat20' : nat === 1 ? ' nat1' : '') + (fresh ? '' : ' old');
     el.style.setProperty('--c', h?.col || '#3a4a44');
-    const d20 = r.die === 20 && c.art['ui.d20'];
-    el.innerHTML = `<div class="who">${h ? heroBadge(c, h.n, IC[h.i]) : ''}<span>${esc(r.hero || r.who)}</span></div>${r.label ? `<div class="lbl2">${esc(r.label)}</div>` : ''}${d20 ? `<div class="d20 pop">${img({ a: d20, alt: '' })}<div class="big">${r.total}</div></div>` : `<div class="big pop">${r.total}</div>`}<div class="how">${esc(r.how)}</div>${r.flair ? `<div class="flair">${esc(r.flair)}</div>` : ''}${r.kind === 'heal' ? '<div class="pass">Healing</div>' : ''}${r.ok === true ? `<div class="pass">${r.kind === 'attack' ? 'Hit!' : r.kind === 'save' ? 'Saved' : 'Success'}</div>` : r.ok === false ? `<div class="fail">${r.kind === 'attack' ? 'Miss' : r.kind === 'save' ? 'Failed' : 'Failure'}</div>` : ''}`;
+    el.innerHTML = rollHtml(r);
     el.hidden = false;
-    clearTimeout(rollT); rollT = setTimeout(() => { el.hidden = true; }, 5000);
+    clearTimeout(rollT);
+    if (!fresh) return;
+    rollT = setTimeout(() => el.classList.add('old'), 8000);            // it stays, but steps back
+    sound.dice();
+    if (nat && tv.dataset.mode === 'stage') {
+      moment(nat === 20 ? 'nat20' : 'nat1', `<div class="mk">${esc(r.hero || r.who)}${r.label ? ` · ${esc(r.label)}` : ''}</div><h2>${nat === 20 ? 'Natural 20!' : 'Natural 1'}</h2><p>${nat === 20 ? 'Something amazing happens.' : 'Oh no.'}</p>`, 3200);
+      if (nat === 20) sound.nat20(); else sound.nat1();
+    }
   };
 
   const spotHtml = (s: PublicState) => {
@@ -89,7 +131,7 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
     return '';
   };
 
-  /* What the party has seen: small avatars beside the map once the TV is back on the map. */
+  /* What the party has seen: avatars beside the map once the TV is back on the map. */
   const ICON = (d: string) => `<span class="av ic"><svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg></span>`;
   const SCROLL = '<path d="M6 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V6"/><path d="M6 4a2 2 0 0 0-2 2v2h2M10 9h6M10 13h6M10 17h3"/>';
   const NOTE = '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>';
@@ -111,7 +153,7 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
     const el = $('.tvknown', root);
     const now = spotKey(s.spotlight);
     if (now) lastSeen = now;
-    const items = known(s);
+    const items = known(s).slice(0, 6);                                   // one row above the map
     el.hidden = !!now || !!s.ending || !items.length;
     if (el.hidden) return;
     const html = `<div class="k">The party has seen</div>` + items.map(x => `<div class="kn${x.key === lastSeen ? ' new' : ''}">${x.av}<span>${esc(x.name)}${x.key === lastSeen ? '<small>Just now</small>' : ''}</span></div>`).join('');
@@ -125,18 +167,50 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
     return x.art ? `<img class="ftok" src="${esc(x.art)}" alt="" width="256" height="256" decoding="async">` : '';
   };
 
-  let lastSpot = '';
-  const draw = (s: PublicState) => {
-    state = s;
-    tvWait.hidden = true;
+  /** Read-aloud text always fits its band: long passages step down in size rather than being cut off. */
+  const fitNar = (nar: HTMLElement) => {
+    const p = nar.querySelector<HTMLElement>('p'); if (!p) return;
+    p.style.fontSize = '';
+    for (let i = 0; i < 6 && nar.scrollHeight > nar.clientHeight + 1; i++) p.style.fontSize = `${1.5 - (i + 1) * 0.08}em`;
+  };
+
+  const seatsHtml = (s: PublicState | null) => {
+    const ms = s ? Object.values(s.members).sort((a, b) => a.at - b.at) : [];
+    const n = Math.max(SEATS, ms.length);
+    return Array.from({ length: n }, (_, i) => {
+      const m = ms[i]; if (!m) return '<div class="seat empty"><span class="sv" aria-hidden="true"></span><b>Free seat</b></div>';
+      const h: any = heroByName(m.hero), t = heroToken(c, m.hero);
+      return `<div class="seat" style="--c:${h?.col || '#3a4a44'}">${t ? img({ a: t, cls: 'sv', alt: '' }) : `<span class="sv"><svg viewBox="0 0 24 24" aria-hidden="true">${h ? IC[h.i] : ''}</svg></span>`}<b>${esc(m.hero)}</b><span>${esc(m.name || '')}</span></div>`;
+    }).join('');
+  };
+  $('.seats', root).innerHTML = seatsHtml(null);
+
+  let lastSpot = '', lastAct = 0, lastTurn = '', lastScene = '', latest: PublicState | null = null;
+  const render = (s: PublicState) => {
+    const mode = s.begun ? 'stage' : 'lobby';
+    tv.dataset.mode = mode;
+    // lobby: who has sat down
+    $('.seats', root).innerHTML = seatsHtml(s);
+    const heroes = Object.keys(s.members).length;
+    $('.tvst', root).textContent = heroes ? `${heroes} ${heroes === 1 ? 'hero is' : 'heroes are'} ready. The Dungeon Master will begin.` : 'Pick up your phone and choose a hero.';
+    const lj = $('.lj', root);
+    if (lj.dataset.room !== s.room) { lj.dataset.room = s.room; $('.qr', lj).innerHTML = qrSvg(joinUrl(s.room, 'join', s.campaign)); $('b', lj).textContent = fmtCode(s.room); }
+
     map.setAct(s.act);
     const A = c.acts[s.act];
-    if (A) { $('.tvact h2', root).textContent = A.n; $('.tvact p', root).textContent = A.d; }
-    // spotlight
+    if (A) $('.tvact h2', root).textContent = A.n;
+    // A new act gets a title card for a few seconds
+    if (lastAct && s.act !== lastAct && mode === 'stage' && !s.ending && A) {
+      const bd = c.art[`act.${s.act}.backdrop`];
+      momentEl.style.setProperty('--bd', bd ? `url("${bd.src}")` : 'none');
+      moment('act', `<div class="mk">${ROMAN[s.act] || ''}</div><h2>${esc(A.n.replace(/^Act [IVX]+:\s*/, ''))}</h2><p>${esc(A.d)}</p>`, 4500);
+      sound.scene();
+    }
+    lastAct = s.act;
+    // the scene: a spotlight, or the map
     const sp = $('.tvspot', root);
     const html = spotHtml(s);
     sp.hidden = !html;
-    // Behind a spotlight: the ending's picture, or the current act's backdrop.
     const bd = s.ending ? c.art['ending.' + s.ending] : c.art[`act.${s.act}.backdrop`];
     sp.classList.toggle('hasbd', !!bd); sp.classList.toggle('endbd', !!(s.ending && bd));
     if (bd) sp.style.setProperty('--bd', `url("${bd.src}")`); else sp.style.removeProperty('--bd');
@@ -145,56 +219,79 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
       setTowerOpen(sp, isRevealed(c, s, 'tower'));
     }
     drawKnown(s);
-    // narration
+    // read-aloud: its own band under the scene
     const nar = $('.tvnar', root);
-    if (s.narration) {
-      if (nar.dataset.id !== s.narration.id) {
+    if (s.narration && !s.ending) {
+      const fresh = nar.dataset.id !== s.narration.id;
+      if (fresh) {
         nar.dataset.id = s.narration.id;
         nar.innerHTML = `${s.narration.title ? `<div class="k">${esc(s.narration.title)}</div>` : ''}<p>${esc(s.narration.text)}</p>`;
-        nar.classList.remove('in'); void nar.offsetWidth; nar.classList.add('in');
       }
       nar.hidden = false;
+      if (fresh) fitNar(nar);
     } else { nar.hidden = true; nar.dataset.id = ''; }
-    // party
+    // the rail: a fight replaces the party list (the heroes are in the turn order)
+    const fight = s.encounter.on && s.encounter.list.length > 0;
     const ms = Object.values(s.members).sort((a, b) => a.hero.localeCompare(b.hero));
-    $('.tvparty', root).innerHTML = ms.length ? ms.map(m => {
+    const party = $('.tvparty', root);
+    party.hidden = fight;
+    party.innerHTML = ms.length ? ms.map(m => {
       const h: any = heroByName(m.hero), pct = Math.max(0, Math.min(100, m.hp / Math.max(1, m.max) * 100));
-      return `<div class="tvp${m.hp <= 0 ? ' down' : ''}${m.online ? '' : ' away'}" style="--c:${h?.col || '#333'}">${heroBadge(c, m.hero, h ? IC[h.i] : '')}<div><b>${esc(m.hero)}</b><span>${esc(m.name || '')}${m.cond ? ' · ' + esc(m.cond) : ''}</span><div class="hpbar"><i style="width:${pct}%"></i></div></div><em>${m.hp}<small>/${m.max}</small></em></div>`;
-    }).join('') : '<p class="tempty">Heroes appear here as players claim them on their phones.</p>';
-    // rolls
-    $('.tvrolls', root).innerHTML = s.rolls.slice(0, 5).map(r => `<li><b class="rt">${r.total}</b><div><span>${esc(r.hero || r.who)}</span>${r.label ? ' · ' + esc(r.label) : ''}${r.flair ? ` <em>${esc(r.flair)}</em>` : ''}${r.ok === true ? ' <strong class="pass">✓</strong>' : r.ok === false ? ' <strong class="fail">✗</strong>' : ''}</div></li>`).join('') || '<li class="tempty">No rolls yet.</li>';
-    const newest = s.rolls[0];
-    if (newest && newest.id !== lastRoll) { if (lastRoll) showRoll(newest); lastRoll = newest.id; }
-    if (!newest) lastRoll = '-';
-    // encounter
+      return `<div class="tvp${m.hp <= 0 ? ' down' : ''}${m.online ? '' : ' away'}" style="--c:${h?.col || '#333'}">${heroBadge(c, m.hero, h ? IC[h.i] : '')}<div><b>${esc(m.hero)}</b>${m.cond ? `<span>${esc(m.cond)}</span>` : ''}<div class="hpbar"><i style="width:${pct}%"></i></div></div><em>${m.hp}<small>/${m.max}</small></em></div>`;
+    }).join('') : '<p class="tempty">Heroes appear here as players choose them.</p>';
     const enc = $('.tvenc', root);
-    enc.hidden = !s.encounter.on || !s.encounter.list.length;
-    if (!enc.hidden) enc.innerHTML = `<div class="k">Fight! Round ${s.encounter.round}</div><ol>${s.encounter.list.map((x, i) => `<li class="${i === s.encounter.turn ? 'now' : ''} k-${x.kind}${x.status === 'Down' ? ' out' : ''}"><b>${x.init}</b><span>${fighterPic(x)}${esc(x.name)}</span><em>${x.kind === 'hero' && x.max ? `${x.hp}/${x.max}` : esc(x.status)}</em></li>`).join('')}</ol>`;
+    enc.hidden = !fight;
+    if (fight) {
+      enc.innerHTML = `<div class="k">Fight · round ${s.encounter.round}</div><ol>${s.encounter.list.map((x, i) => `<li class="${i === s.encounter.turn ? 'now' : ''} k-${x.kind}${x.status === 'Down' ? ' out' : ''}"><b>${x.init}</b><span>${fighterPic(x)}${esc(x.name)}</span><em>${x.kind === 'hero' && x.max ? `${x.hp}/${x.max}` : esc(x.status)}</em></li>`).join('')}</ol>`;
+      const key = `${s.encounter.round}:${s.encounter.turn}`;
+      if (lastTurn && key !== lastTurn) sound.turn();
+      lastTurn = key;
+      enc.querySelector('li.now')?.scrollIntoView({ block: 'nearest' });
+    } else lastTurn = '';
+    // rolls: the newest in its own slot, the two before it underneath
+    const newest = s.rolls[0];
+    if (newest && newest.id !== lastRoll) { showRoll(newest, !!lastRoll); lastRoll = newest.id; }
+    if (!newest) { lastRoll = '-'; $('.tvroll', root).hidden = true; }
+    $('.tvrolls', root).innerHTML = s.rolls.slice(1, 3).map(r => `<li><b class="rt">${r.total}</b><div><span>${esc(r.hero || r.who)}</span>${r.label ? ' · ' + esc(r.label) : ''}${r.ok === true ? ' <strong class="pass">✓</strong>' : r.ok === false ? ' <strong class="fail">✗</strong>' : ''}</div></li>`).join('');
     // skill challenge
     const ch = $('.tvchal', root);
     ch.hidden = !s.challenge.on;
-    if (s.challenge.on) ch.innerHTML = `<div class="k">${esc(s.challenge.label)}</div><div class="marks"><span>Successes</span>${Array.from({ length: s.challenge.need }, (_, i) => `<i class="ok${i < s.challenge.s ? ' on' : ''}"></i>`).join('')}<span>Failures</span>${Array.from({ length: s.challenge.need }, (_, i) => `<i class="no${i < s.challenge.f ? ' on' : ''}"></i>`).join('')}</div>`;
-    // join card
+    if (s.challenge.on) ch.innerHTML = `<div class="k">${esc(s.challenge.label)}</div><div class="marks"><span>For</span>${Array.from({ length: s.challenge.need }, (_, i) => `<i class="ok${i < s.challenge.s ? ' on' : ''}"></i>`).join('')}<span>Against</span>${Array.from({ length: s.challenge.need }, (_, i) => `<i class="no${i < s.challenge.f ? ' on' : ''}"></i>`).join('')}</div>`;
+    // the join code, small, once the game has begun
     const j = $('.tvjoin', root);
     j.hidden = !s.showJoin;
-    if (s.showJoin && j.dataset.room !== s.room) { j.dataset.room = s.room; j.innerHTML = `<div class="qr">${qrSvg(joinUrl(s.room, 'join', s.campaign))}</div><div><div class="k">Join on your phone</div><b>${fmtCode(s.room)}</b><span>Scan, or open this app and enter the code</span></div>`; }
+    if (s.showJoin && j.dataset.room !== s.room) { j.dataset.room = s.room; j.innerHTML = `<div class="qr">${qrSvg(joinUrl(s.room, 'join', s.campaign))}</div><div><div class="k">Join</div><b>${fmtCode(s.room)}</b></div>`; }
+    // sound follows the DM's switch
+    sound.set(s.tvSound, s.act);
+    sndHint.hidden = !sound.needsTap();
+  };
+  /** A change of scene cross-fades; everything else (hit points, a roll) just updates. */
+  const draw = (s: PublicState) => {
+    latest = s;
+    const scene = [s.begun, s.act, s.ending, spotKey(s.spotlight), s.narration?.id || '', s.encounter.on].join('|');
+    const changed = scene !== lastScene && lastScene !== ''; lastScene = scene;
+    const vt = (document as any).startViewTransition as undefined | ((cb: () => void) => unknown);
+    if (changed && vt && !reduceMotion() && document.visibilityState === 'visible') {
+      let done = false;
+      const t = vt.call(document, () => { done = true; render(latest!); }) as { ready?: Promise<unknown>; finished?: Promise<unknown> };
+      t.ready?.catch(() => {}); t.finished?.catch(() => {});           // a newer scene skipping this one is not an error
+      setTimeout(() => { if (!done) render(latest!); }, 600);            // never wait on a browser that is slow to paint
+    } else render(s);
   };
 
-  // Show how to join straight away: the room code is in this screen's link.
-  const j0 = $('.tvjoin', root);
-  j0.dataset.room = room;
-  j0.innerHTML = `<div class="qr">${qrSvg(joinUrl(room, 'join', c.id))}</div><div><div class="k">Join on your phone</div><b>${fmtCode(room)}</b><span>Scan, or open this app and enter the code</span></div>`;
   $('.tvact h2', root).textContent = 'Waiting for the DM';
-  $('.tvact p', root).textContent = 'The adventure appears here once the Dungeon Master opens the table.';
   const client = new Client(room, 'tv', 'TV');
   const conn = $('.tvconn', root);
   const ST: Record<ClientStatus, string> = { connecting: 'Connecting…', online: '', offline: 'Reconnecting to the DM…', 'no-host': 'Waiting for the DM to open the table…', kicked: 'Removed by the DM' };
-  client.onStatus(st => { const txt = st === 'offline' && !client.everOnline ? 'Looking for the DM\'s table…' : ST[st]; conn.textContent = txt; conn.hidden = !txt; $('.tvst', root).textContent = st === 'no-host' ? `Waiting for the DM to open room ${fmtCode(room)}…` : 'Connecting…'; });
+  client.onStatus(st => {
+    const txt = st === 'offline' && !client.everOnline ? 'Looking for the DM\'s table…' : ST[st];
+    conn.textContent = txt; conn.hidden = !txt;
+    if (!latest) $('.tvst', root).textContent = st === 'no-host' ? `Waiting for the Dungeon Master to open room ${fmtCode(room)}…` : 'Connecting…';
+  });
   client.onState(draw);
   client.start();
   wakeLock(true);
-  helpButton($('.tv', root), 'tv', TOUR, { newTab: true, cls: 'tvhelp', version: VERSION.tv });
+  helpButton(tv, 'tv', TOUR, { newTab: true, cls: 'tvhelp', version: VERSION.tv });
   firstVisit('tv', TOUR, 1200, VERSION.tv);
-  void state;
-  return () => { client.stop(); wakeLock(false); document.body.classList.remove('tvmode'); };
+  return () => { client.stop(); sound.stop(); wakeLock(false); removeEventListener('pointerdown', unlock); removeEventListener('keydown', unlock); document.body.classList.remove('tvmode'); };
 }

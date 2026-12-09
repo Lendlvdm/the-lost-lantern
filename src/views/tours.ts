@@ -21,7 +21,7 @@ export const DM: Step[] = [
   { el: '#dm .guide .tabs', title: 'The guide', text: 'Each act is a run sheet: work down the steps in order. Every step has what to do, its read-aloud text (Show on TV), its buttons and its rolls. Tick a step when it\'s done and the next one is marked You are here.', since: 3 },
   { el: '.cktabs', title: 'Table, Fight and TV', text: 'The live table sits beside the guide. Table has the party\'s hit points and roll requests. Fight has the turn order and the damage waiting for you to apply. TV has the spotlight and what players can see. On a phone or tablet these are tabs at the bottom.', since: 4 },
   { el: '#p1 [data-setup], #p2 [data-setup]', title: 'Fights start from the step', text: 'Start the fight adds the monsters and the heroes, opens the stat block and asks every phone for initiative. The fight begins by itself once everyone has rolled.', since: 4, optional: true },
-  { el: '.cktv', title: 'On the TV', text: 'Always shows what the table is looking at, so you don\'t have to look up. Clear the TV takes it back to the map.', since: 4 },
+  { el: '.cktv', title: 'On the TV', text: 'Always shows what the table is looking at, so you don\'t have to look up. The TV starts in a lobby with the join code: tap Begin when everyone is seated. Clear the TV takes it back to the map.', since: 4 },
   { el: '.cksearch', title: 'Search and do', text: 'Type a few letters to do anything: "pip" shows Pip, "stealth" asks for the roll, "wolves" starts the fight. On a keyboard press / to open it, N for the next turn and Space to tick the step.', since: 4 },
   { el: '.ckundo', title: 'Undo', text: 'Tapped the wrong thing? Undo puts back your last change: a turn, hit points, an act move, the end of a fight. It lights up whenever there is something to undo.', since: 4 },
   { el: '.ckmore', title: 'Everything else', text: 'Invite, the player handbook, the user manual and this tour are under the three dots. Your game is saved on this device as you play.' }
@@ -47,7 +47,7 @@ export const SOLO: Step[] = [
 
 export const TV: Step[] = [
   { title: 'This is the TV', text: 'Everyone can see this screen: the map, the story the DM reads out, the rolls and the party. It never shows the DM\'s secrets.' },
-  { el: '.tvjoin', title: 'Players join here', text: 'Players scan this QR code with their phone camera, or open the app and type the room code.', optional: true },
+  { el: '.lj, .tvjoin', title: 'Players join here', text: 'Players scan this QR code with their phone camera, or open the app and type the room code.', optional: true },
   { title: 'Fights', text: 'In a fight, the turn order appears on the right, and the big screen shows whoever\'s turn it is. Hits, misses, saves and healing pop up as they happen. Monsters\' health shows as words, never numbers.', since: 2 },
   { el: '.tvfs', title: 'Fill the screen', text: 'Tap this to go full screen. It also keeps the TV from going to sleep.' },
   { ...HELP, el: '.tvhelp' }

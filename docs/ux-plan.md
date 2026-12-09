@@ -121,7 +121,26 @@ What was built is described in the [user manual](user-manual.md#playing-players)
   far down the page.
 - **Touch sizes** of at least 44 px everywhere, and the dice tray reachable with a thumb.
 
-## Phase 3: the TV as a stage
+## Phase 3: the TV as a stage (built)
+
+Measured on a 1920×1080 screen with five players, in twenty scenes (lobby, map, read-aloud, each kind of
+spotlight, a fight, a natural 20, the ending), and again at 720p, 4:3 and ultrawide:
+
+| Measure | Before | After |
+| --- | --- | --- |
+| Smallest text | 13 px | 24 px at 1080p, scaling with the screen |
+| Dice, hero card and read-aloud during a fight | on top of each other | each has its own space; the end-to-end test checks for overlap |
+| Before the game | a small join code in the corner of the map | a lobby: large QR code, room code, a seat per hero |
+| A new act | the heading in the rail changed | a title card for a few seconds |
+| A natural 20 or 1 | a glow on the dice card | the screen holds a beat |
+| Sound | none | dice, turn chime, natural-20 flourish, wind per act; the DM's switch |
+| Scene changes | cut | cross-fade (off when the TV asks for reduced motion) |
+
+Not built: a held beat for other big moments (a hero going down, the last monster falling). The sound is
+synthesised, so it is simple; recorded ambience would need audio files in the art pack. On a phone-sized
+screen the TV view falls back to a stacked page and makes no claim about text size.
+
+What was built is described in the [user manual](user-manual.md#on-the-tv). The list below is the original plan.
 
 - **One scene at a time, composed.** A main area (map, portrait, hero or handout), the read-aloud as a band
   along the bottom, and dice in a reserved corner. Nothing overlaps.

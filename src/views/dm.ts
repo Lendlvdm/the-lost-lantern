@@ -56,7 +56,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
       <button class="ckmore" popovertarget="ckMenu" aria-label="More" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
     </div>
   </header>
-  <div class="cktv"><span class="k">On the TV</span><div class="tvnow"></div><button class="tvclear" title="Hide read-aloud text, the spotlight and the ending; show the map">Clear the TV</button></div>
+  <div class="cktv"><span class="k">On the TV</span><div class="tvnow"></div><button class="pri ckbegin" hidden title="Take the TV from the lobby to the map">Begin</button><button class="tvclear" title="Hide read-aloud text, the spotlight and the ending; show the map">Clear the TV</button></div>
   <div class="cktabs" role="tablist" aria-label="DM views">${TABS.map(([t, l, i]) => `<button type="button" role="tab" id="ckt-${t}" data-tab="${t}" aria-selected="${t === 'guide'}"><svg viewBox="0 0 24 24" aria-hidden="true">${i}</svg><span>${l}</span><i class="badge" hidden></i></button>`).join('')}</div>
 
   <section class="ckp ckguide" id="dm" data-p="guide" role="tabpanel" aria-labelledby="ckt-guide">
@@ -105,6 +105,9 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
       <div class="crow"><input id="narTitle" placeholder="Heading (optional)" aria-label="Heading"><button class="pri" id="narGo">Show on TV</button><button id="narClear">Hide text</button></div>
       <h4>What players can see</h4><p class="hint">Faces, items and handouts unlock with the act. Tap to show or hide one early; the dot shows if players see it now.</p><div class="chips" id="revChips"></div>
       <label class="chk"><input type="checkbox" id="showJoin"> Show the join code on the TV</label>
+      <label class="chk"><input type="checkbox" id="tvSound"> Sound on the TV: dice, a turn chime and quiet ambience</label>
+      <p class="hint">The TV only makes sound after someone has tapped it once. It asks when it needs to.</p>
+      <div class="crow"><button id="tvLobby">Back to the lobby</button></div>
     </div>
     <div class="cbox" id="cChal"><h3>Talk to Morwen</h3>
       <p class="hint">${esc('2 successes before 2 failures. Bram\'s message, quoting her diary, or Cinder landing on her shoulder count as automatic successes.')}</p>
@@ -170,6 +173,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
   actSel.addEventListener('change', () => setAct(+actSel.value));
   const clearTv = () => { host.dm({ t: 'narrate-clear' }); host.dm({ t: 'spotlight', s: null }); if (S.ending) host.dm({ t: 'ending', id: null }); };
   $('.tvclear', ck).addEventListener('click', clearTv);
+  $('.ckbegin', ck).addEventListener('click', () => host.dm({ t: 'begin', on: true }));
   $('.tvnow', ck).addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-goto]'); if (b) showTab(b.dataset.goto as Tab); });
   const menu = $('#ckMenu', ck);
   if (!('popover' in HTMLElement.prototype)) { menu.hidden = true; $('.ckmore', bar).addEventListener('click', () => { menu.hidden = !menu.hidden; }); }
@@ -283,6 +287,8 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
   $('#narGo', con).addEventListener('click', () => { const tx = ($('#narText', con) as HTMLTextAreaElement).value.trim(); if (tx) host.dm({ t: 'narrate', title: ($('#narTitle', con) as HTMLInputElement).value.trim(), text: tx }); });
   $('#narClear', con).addEventListener('click', () => host.dm({ t: 'narrate-clear' }));
   $('#showJoin', con).addEventListener('change', e => host.dm({ t: 'show-join', on: (e.target as HTMLInputElement).checked }));
+  $('#tvSound', con).addEventListener('change', e => host.dm({ t: 'tv-sound', on: (e.target as HTMLInputElement).checked }));
+  $('#tvLobby', con).addEventListener('click', () => host.dm({ t: 'begin', on: false }));
 
   /* ---------------- roll requests ---------------- */
   $('#reqGo', con).addEventListener('click', () => {
@@ -484,6 +490,8 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     const revs = [...c.faces.map(f => ['face:' + f.id, f.name]), ...c.items.map(i => ['item:' + i.id, i.name]), ...c.handouts.map(h => ['handout:' + h.id, h.name]), ['tower', 'The tower']];
     $('#revChips', con).innerHTML = revs.map(([k, n]) => `<button data-rev="${k}" class="rev${isRevealed(c, S, k) ? ' on' : ''}" aria-pressed="${isRevealed(c, S, k)}"><i></i>${esc(n)}</button>`).join('');
     ($('#showJoin', con) as HTMLInputElement).checked = S.showJoin;
+    ($('#tvSound', con) as HTMLInputElement).checked = S.tvSound;
+    ($('#tvLobby', con) as HTMLButtonElement).disabled = !S.begun;
     // requests
     $('#reqPresets', con).innerHTML = g.rolls.filter(r => r.act === Math.min(4, S.act)).map(r => `<button data-req="${g.rolls.indexOf(r)}">${esc(r.label)}${r.dc ? ` · DC ${r.dc}` : ''}</button>`).join('');
     const to = $('#reqTo', con) as HTMLSelectElement, keepTo = to.value;
@@ -569,7 +577,9 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
   const drawTvNow = () => {
     const sp = S.spotlight, chips: string[] = [];
     const chip = (to: Tab, txt: string, cls = '') => chips.push(`<button data-goto="${to}" class="${cls}">${txt}</button>`);
-    if (S.ending) chip('tv', `Ending: ${esc(c.endings.find(x => x.id === S.ending)?.name || '')}`);
+    const seated = Object.keys(S.members).length;
+    if (!S.begun) chip('table', `The lobby · ${seated} ${seated === 1 ? 'hero' : 'heroes'} seated`, 'base');
+    else if (S.ending) chip('tv', `Ending: ${esc(c.endings.find(x => x.id === S.ending)?.name || '')}`);
     else if (sp) {
       const name = sp.kind === 'face' ? c.faces.find(f => f.id === sp.id)?.name : sp.kind === 'item' ? c.items.find(i => i.id === sp.id)?.name
         : sp.kind === 'handout' ? c.handouts.find(h => h.id === sp.id)?.name : sp.kind === 'tower' ? 'The tower' : sp.kind === 'hero' ? `${sp.id}'s turn` : sp.kind === 'monster' ? `${sp.name || 'A monster'}` : 'The map';
@@ -585,6 +595,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     }
     $('.tvnow', ck).innerHTML = chips.join('');
     $<HTMLButtonElement>('.tvclear', ck).disabled = !S.narration && !sp && !S.ending;
+    $<HTMLButtonElement>('.ckbegin', ck).hidden = S.begun;
     // badges: things waiting for the DM in a view that may be out of sight
     const badge = (t: Tab, n: number) => { const b = $(`#ckt-${t} .badge`, ck); b.hidden = !n; b.textContent = n ? String(n) : ''; };
     badge('fight', S.pending.length);
@@ -679,6 +690,8 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     const u = host.undoable; if (u) add(`Undo: ${u.label}`, doUndo, '', 'Z', 0);
     add('Tick this step', tickStep, 'Guide', 'Space', 0);
     add('Clear the TV', clearTv, 'Back to the map', '', 0);
+    if (!S.begun) add('Begin the adventure', () => host.dm({ t: 'begin', on: true }), 'The TV leaves the lobby', '', 0);
+    add(S.tvSound ? 'Switch the TV\'s sound off' : 'Switch the TV\'s sound on', () => host.dm({ t: 'tv-sound', on: !S.tvSound }), 'Dice, turn chime, ambience', '', 3);
     g.acts.filter(a => a.act === here).concat(g.acts.filter(a => a.act !== here)).forEach(a => a.steps.forEach(st => (st.read || []).forEach(r => add(`Read: ${r.title}`, () => host.dm({ t: 'narrate', title: r.title, text: r.text }), `${a.tab} · on the TV`, '', a.act === here ? 0 : 1))));
     g.rolls.filter(r => r.act === here).concat(g.rolls.filter(r => r.act !== here)).forEach(r => add(`Ask: ${r.label}`, () => host.dm({ t: 'request', label: r.label, key: r.key, dc: r.dc, showDC: false, to: 'all' }), `${keyName(r.key)}${r.dc ? ' · DC ' + r.dc : ''}`, '', r.act === here ? 0 : 1));
     c.faces.forEach(f => add(`Show ${f.name}`, () => { host.dm({ t: 'reveal', key: 'face:' + f.id, on: true }); host.dm({ t: 'spotlight', s: { kind: 'face', id: f.id } }); }, 'On the TV'));

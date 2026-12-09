@@ -1,0 +1,172 @@
+/*
+ * The TV as a stage. One unit, --u, is 1/100 of the widest 16:9 box that fits the screen, so everything scales
+ * with the TV. The base text size is 1.25u: 24px on a 1080p screen. Nothing on the TV is smaller than 1em.
+ */
+.tv{--u:min(1vw,1.7778vh);font-size:calc(var(--u)*1.25);line-height:1.3;grid-template-columns:minmax(0,1fr) calc(var(--u)*27)}
+.tv .k{font-size:1em}
+.tv[data-mode=lobby] .tvstage,.tv[data-mode=lobby] .tvside{display:none}
+.tv[data-mode=stage] .tvwait{display:none}
+
+/* ---- lobby: before the adventure begins ---- */
+.tv .tvwait{position:absolute;inset:0;z-index:1;background:#0b1714;overflow:hidden}
+.lobby{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:calc(var(--u)*4);align-items:center;padding:calc(var(--u)*4) calc(var(--u)*5);background:linear-gradient(90deg,rgba(8,19,15,.5),rgba(8,19,15,.82))}
+.lobby .tvbrand{font-size:1.4em;gap:.5em}
+.lobby .tvbrand svg{width:1.4em;height:1.75em}
+.lobby h1{font-size:calc(var(--u)*6.4);line-height:1.02;color:var(--gold);text-shadow:0 2px 24px rgba(0,0,0,.6);margin:.15em 0 .1em}
+.lobby .lt>p{font-size:1.5em;margin:0;text-shadow:0 1px 10px #000;max-width:26em}
+.lobby .tvst{color:var(--gold);font-size:1.25em!important;font-weight:700;margin-top:1em!important}
+.seats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:calc(var(--u)*1.2);margin-top:calc(var(--u)*3);max-width:calc(var(--u)*52)}
+.seat{display:grid;justify-items:center;align-content:start;gap:.15em;text-align:center;line-height:1.15}
+.seat .sv{display:grid;place-items:center;width:calc(var(--u)*6.5);height:calc(var(--u)*6.5);border-radius:50%;object-fit:cover;background:var(--c,#13261f);box-shadow:0 0 0 .18em var(--c,transparent),0 .5em 1.4em rgba(0,0,0,.5)}
+.seat .sv svg{position:static;width:58%;height:58%;fill:none;stroke:#fff8e6;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.seat b{font:1.15em/1.1 "IM Fell English",serif;margin-top:.3em}
+.seat span{color:var(--dim)}
+.seat.empty .sv{background:transparent;border:.14em dashed var(--line);box-shadow:none}
+.seat.empty b{font:1em "Alegreya Sans",sans-serif;color:var(--dim)}
+.lj{display:grid;justify-items:center;gap:.35em;text-align:center;padding:calc(var(--u)*2.2);border-radius:calc(var(--u)*1.4);border:.14em solid var(--gold);background:rgba(21,41,31,.94);box-shadow:0 1.5em 4em rgba(0,0,0,.55)}
+.lj .qr{width:min(calc(var(--u)*24),44vh)}
+.lj .qr svg{max-width:none;width:100%}
+.lj .k{font-size:1.3em;margin-top:.5em}
+.lj b{font:calc(var(--u)*5.2)/1 "IM Fell English",serif;color:var(--gold);letter-spacing:.06em}
+.lj span{color:var(--dim);max-width:18em}
+
+/* ---- stage: one scene, with the read-aloud in its own band underneath ---- */
+.tv .tvstage{display:grid;grid-template-rows:minmax(0,1fr) auto;place-items:stretch;min-height:0;min-width:0}
+.tvmain{position:relative;display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0;overflow:hidden}
+.tvmapwrap{display:grid;place-items:center;min-height:0;container-type:size}
+.tv .tvmapbox{width:min(100cqw,calc(100cqh * 10 / 7));aspect-ratio:10/7}
+.tv .tvmapbox .lbl{font-size:1em;padding:.15em .6em}
+.tv .tvknown{position:static;display:flex;align-items:center;justify-content:flex-start;gap:.5em;max-height:none;padding:.4em .8em;overflow:hidden;white-space:nowrap}
+.tv .tvknown .k{font-size:1em;padding:0;background:none;letter-spacing:0;flex:none}
+.tv .kn{flex:none;max-width:none;font-size:1em;gap:.4em;padding:.12em .7em .12em .12em}
+.tv .kn span{display:flex;align-items:baseline;gap:.4em}
+.tv .kn small{font-size:1em;font-weight:400}
+.tv .kn .av{width:1.7em}
+.tv .tvspot{position:absolute;inset:0;z-index:3;padding:3cqh 3cqw;container-type:size;animation:none}
+.tv .spotcard{max-width:none;gap:3cqw}
+.tv .spotcard h2{font-size:calc(var(--u)*4.4);line-height:1.05}
+.tv .spotcard p{font-size:1.4em}
+.tv .spotcard svg,.tv .spotcard .fart{max-height:72cqh}
+.tv .spotcard.item .itemart{width:min(calc(var(--u)*20),100%)}
+.tv .spotcard.tower .tw{max-height:86cqh}
+.tv .spotcard .floors li{font-size:1em;padding:.4em .6em;grid-template-columns:2em minmax(0,1fr);gap:.6em}
+.tv .spotcard .floors b{width:1.9em;height:1.9em;font-size:1em}
+.tv .spotcard .floors span{font-size:1em}
+.tv .spotcard.monster img{max-height:74cqh;width:auto;max-width:100%}
+.tv .spotcard.monster h2{margin-top:2cqh}
+.tv .spotcard.herocard{max-width:calc(var(--u)*64)}
+.tv .spotcard.herocard img.hp1{max-height:80cqh;width:auto;max-width:100%;justify-self:center}
+.tv .spotcard.herocard .k{font-size:1.2em}
+.tv .spotcard.herocard .hpline{margin-top:2cqh}
+.tv .spotcard.herocard .hpline b{font-size:2.2em}
+.tv .spotcard.herocard .hpline small{font-size:.46em}
+.tv .spotcard.ending{max-width:calc(var(--u)*58)}
+.tv .spotcard.ending p{font-size:1.7em}
+.tv .spotcard.ending .rw{font-size:1em}
+.tv .spotscroll{max-width:calc(var(--u)*52);padding:3cqh 3cqw;max-height:94cqh;overflow:hidden}
+.tv .spotscroll h3{font-size:calc(var(--u)*3)}
+.tv .spotscroll blockquote{font-size:1.9em}
+.tv .spotscroll .k{font-size:1em}
+.tv .spotscroll .scrollpic{width:calc(var(--u)*9)}
+.tv .spotpage{max-width:min(calc(var(--u)*60),94cqw);max-height:94cqh}
+.tv .tvnar{position:static;margin:0 calc(var(--u)*1.4) calc(var(--u)*1.4);padding:calc(var(--u)*1.1) calc(var(--u)*1.8);max-height:38vh;overflow:hidden;border-radius:calc(var(--u)*.9);box-shadow:none;animation:none}
+.tv .tvnar p{font-size:1.5em;line-height:1.36}
+.tv .tvnar .k{font-size:1em;margin-bottom:.2em}
+
+/* ---- moments: a new act, a natural 20, a natural 1 ---- */
+.tvmoment{position:absolute;inset:0;z-index:6;display:grid;place-content:center;justify-items:center;gap:.3em;padding:6% 8%;text-align:center;background:#0b1714}
+.tvmoment[hidden]{display:none}
+.tvmoment .mk{font-size:1.5em;font-weight:700;color:var(--gold);letter-spacing:.12em;text-transform:uppercase}
+.tvmoment h2{font-size:calc(var(--u)*7.5);line-height:1;color:#fff8e6;text-shadow:0 .1em .8em rgba(0,0,0,.7)}
+.tvmoment p{font-size:1.6em;max-width:28em;margin:.4em 0 0;color:var(--ink)}
+.tvmoment.act{background:linear-gradient(rgba(8,19,15,.62),rgba(8,19,15,.9)),var(--bd,none) center/cover,#0b1714}
+.tvmoment.nat20{background:radial-gradient(circle at 50% 45%,#6b4d0a,#1c1503 62%,#0b0a04)}
+.tvmoment.nat20 h2{color:var(--gold)}
+.tvmoment.nat1{background:radial-gradient(circle at 50% 45%,#5a1f0a,#1b0a04 62%,#0b0604)}
+.tvmoment.nat1 h2{color:var(--ember)}
+.tvmoment.nat1 .mk{color:var(--ember)}
+
+/* ---- the rail: where the party is, the fight or the party, the last roll ---- */
+.tv .tvside{padding:calc(var(--u)*1.3);gap:calc(var(--u)*1);overflow:hidden;min-height:0}
+.tv .tvact h2{font-size:1.9em;line-height:1.08;margin:.05em 0 0}
+.tv .tvparty{gap:.35em;min-height:0;overflow:hidden}
+.tv .tvparty[hidden]{display:none}
+.tv .tvp{grid-template-columns:2.4em minmax(0,1fr) auto;gap:.55em;padding:.3em .55em;border-left-width:.25em}
+.tv .tvp svg,.tv .tvp img.tok{width:2.4em;height:2.4em}
+.tv .tvp b{font-size:1.2em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tv .tvp span{font-size:1em}
+.tv .tvp .hpbar{height:.35em;margin-top:.2em}
+.tv .tvp em{font-size:1.5em}
+.tv .tvp em small{font-size:.67em}
+.tv .tempty{font-size:1em}
+.tv .tvenc,.tv .tvchal{padding:.45em .6em;min-height:0}
+.tv .tvenc:not([hidden]){display:flex;flex-direction:column}
+.tv .tvenc ol{margin-top:.25em;gap:.15em;min-height:0;overflow:hidden}
+.tv .tvenc li{grid-template-columns:1.9em minmax(0,1fr) auto;gap:.4em;padding:.16em .45em;font-size:1em}
+.tv .tvenc li em{font-size:1em}
+.tv .tvenc li span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tv .tvenc .ftok{width:1.5em;height:1.5em;margin-right:.35em}
+.tv .marks{font-size:1em;gap:.4em}
+.tv .marks i{width:1.3em;height:1.3em}
+.tv .tvroll{position:static;margin-top:auto;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:.7em;align-items:center;text-align:left;padding:.5em .7em;border-radius:calc(var(--u)*1);box-shadow:none;animation:none;transition:opacity .6s}
+.tv .tvroll[hidden]{display:none}
+.tv .tvroll>.d20,.tv .tvroll>.big{grid-column:1;grid-row:1/span 6;margin:0}
+.tv .tvroll>:not(.d20):not(.big){grid-column:2}
+.tv .tvroll .d20{width:calc(var(--u)*8)}
+.tv .tvroll .d20 .big{font-size:calc(var(--u)*3.4)}
+.tv .tvroll>.big{font-size:calc(var(--u)*5);min-width:1.4em;text-align:center;line-height:1}
+.tv .tvroll .who{justify-content:flex-start;font-size:1.2em;gap:.4em}
+.tv .tvroll .who svg,.tv .tvroll .who img.tok{width:1.5em;height:1.5em;padding:.2em}
+.tv .tvroll .who img.tok{padding:0}
+.tv .tvroll .who span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tv .tvroll .lbl2,.tv .tvroll .how{font-size:1em;line-height:1.2}
+.tv .tvroll .flair,.tv .tvroll .pass,.tv .tvroll .fail{font-size:1.1em;margin-top:.1em}
+.tv .tvroll.old{opacity:.7}
+.tv .tvroll.nat20{box-shadow:0 0 2em rgba(255,201,74,.45)}
+.tv .tvroll.nat1{box-shadow:0 0 1.6em rgba(255,138,61,.35)}
+.tv .tvrolls{gap:.3em}
+.tv .tvrolls:empty{display:none}
+.tv .tvrolls li{grid-template-columns:2.2em minmax(0,1fr);gap:.5em;padding:.2em .5em;font-size:1em}
+.tv .tvrolls li div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tv .tvrolls .rt{font-size:1.3em}
+.tv .tvjoin{margin-top:0;grid-template-columns:4.2em minmax(0,1fr);gap:.6em;padding:.35em .5em}
+.tv .tvroll[hidden]+.tvrolls:empty+.tvjoin,.tv .tvroll[hidden]+.tvrolls+.tvjoin{margin-top:auto}
+.tv .tvjoin .qr svg{max-width:none;width:100%}
+.tv .tvjoin b{font-size:1.5em;margin:0}
+.tv .tvconn{font-size:1em}
+.tvsnd{position:fixed;left:50%;bottom:calc(var(--u)*2);translate:-50% 0;z-index:9;min-height:44px;padding:.4em 1em;border-radius:999px;border:.1em solid var(--gold);background:#2b2410;color:var(--gold);font:700 1em "Alegreya Sans",sans-serif;cursor:pointer}
+.tv:has(.tvfs.on) .tvhelp{opacity:0}
+.tv:has(.tvfs.on) .tvhelp:focus-visible{opacity:1}
+
+/* ---- scene changes cross-fade ---- */
+::view-transition-old(root),::view-transition-new(root){animation-duration:.45s}
+@media(prefers-reduced-motion:no-preference){.tvmoment:not([hidden]){animation:fadein .5s ease}}
+@media(prefers-reduced-motion:reduce){
+  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}
+}
+
+/* ---- a small screen standing in for a TV: stack it and let it scroll ---- */
+@media(max-width:800px){
+  .tv{--u:10px;font-size:16px;grid-template-columns:minmax(0,1fr);position:static}
+  .tv .tvwait{position:static}
+  .lobby{position:static;grid-template-columns:minmax(0,1fr);padding:20px}
+  .seats{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .tv .tvstage{min-height:70vh}
+  .tv .tvside{overflow:visible}
+}
+
+/* ---- fixes over the older TV rules ---- */
+.tv .lobby svg{position:static;inset:auto;width:auto;height:auto}
+.tv .lobby .tvbrand svg{width:1.4em;height:1.75em}
+.tv .lobby .lj .qr svg{width:100%;height:auto;display:block}
+.tv .lobby .seat .sv svg{width:58%;height:58%}
+.tv .tvnar{margin-top:calc(var(--u)*.8)}
+.tv .tvroll .d20 .big{text-align:center}
+/* Full screen and Help live in the bottom-right corner, in the space beside the join code */
+.tv{--btn:max(32px,calc(var(--u)*2.3))}
+.tv .tvfs{left:auto;right:12px;width:var(--btn);height:var(--btn)}
+.tv .tvhelp{left:auto;right:calc(var(--btn) + 20px);min-height:var(--btn);height:var(--btn);padding:0 calc(var(--btn)*.22)}
+.tv .tvjoin{padding-right:calc(var(--btn)*2 + 34px)}
+.tv .tvjoin b{white-space:nowrap}
+.tv .tvside:has(.tvjoin[hidden]){padding-bottom:calc(var(--btn) + 24px)}
+.tv .spotcard.tower .tw{max-width:100%;width:auto;height:86cqh;justify-self:center}

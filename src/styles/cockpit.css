@@ -159,3 +159,4 @@ body.cockpit{overflow:hidden}
 .ckpal li.none{color:var(--dim);cursor:default}
 .ckpal .keys{margin:8px 4px 2px;font-size:13px;color:var(--dim);display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center}
 @media(hover:none){.ckpal .keys{display:none}}
+.cktv .ckbegin{flex:none;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--gold);font:700 15px "Alegreya Sans",sans-serif;cursor:pointer}
