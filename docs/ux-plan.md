@@ -1,0 +1,142 @@
+# UX plan: making the table effortless
+
+Written after an end-to-end check of the live site (December 2026). It says what was measured, what is
+wrong, and what to build, in order. Each phase stands on its own and can ship separately.
+
+## What was checked
+
+- **Local suite:** 31 unit tests, the build, and the 45-step end-to-end run (DM, phones and a TV as separate devices).
+- **Live site:** a DM, two phones and a TV connected through the real signalling server, moved to Act II,
+  answered a roll, showed a read-aloud and ran a wolf fight. No console errors or failed requests.
+  Phones connected in about 1.5 s; an act change reached the phone and the TV in about 0.2 s.
+  The app reloaded and worked with the network off.
+- **Usability measurements** on the live site at phone (390×844), tablet, laptop (1400×900) and TV (1080p, 720p) sizes.
+
+## What the measurements say
+
+| Measure | Now |
+| --- | --- |
+| Player page length on a phone | 29 screens (24,700 px) |
+| "Choose your hero" on a phone | 9,200 px for one decision |
+| DM page length | 18 screens on a laptop, 37 on a phone |
+| Distance from the DM's current run-sheet step to the Fight box | 12,400 px (the whole player handbook sits between them) |
+| Sticky DM bar on a phone | 201 px, a quarter of the screen |
+| Buttons smaller than a 44 px touch target | 39 of 113 on the phone, 93 of 211 on the DM page |
+| First-visit tours | 15 cards for the DM, 9 for a player, 5 on the home page |
+| Where the player tour leaves you | at the bottom of the page, 22,000 px from the hero picker |
+| Smallest text on the TV | 13 px at 1080p |
+| TV during a fight | the dice card, the hero card and the read-aloud overlap each other |
+| Alert when it's your turn or the DM asks for a roll | visual only: no sound, no vibration |
+| Undo for a DM mis-tap | none |
+
+## The five root problems
+
+1. **Everyone gets one long book.** The app is the original handbook page with live features added to it.
+   That is right for reading before the game and wrong for playing: during play a person needs three or
+   four things, and they are spread over 29 screens.
+2. **The DM's tools are split in two.** The console is near the top and the run sheet is at the very bottom,
+   with the player handbook in between. The **Guide** and **Console** buttons are a patch over that distance.
+3. **The phone isn't about "me".** A player's own hero, hit points and attacks are inside the hero picker, in
+   a list of every hero. The top tabs are a strip that cuts off its own labels ("Choose your h…").
+4. **The TV stacks layers instead of composing a scene.** Portrait, read-aloud and dice each float on their
+   own, so they cover one another, and the side rail is sized for a laptop, not a sofa.
+5. **The app explains itself with tours instead of being obvious.** 29 tour cards is a sign the screens need
+   too much explaining.
+
+## What "much better" means here
+
+A target for each device, so each phase can be checked the same way these numbers were taken:
+
+- **Player:** from scanning the QR code to holding a hero in 3 taps and no scrolling. Everything used during
+  play is on one screen. No tab is longer than 3 screens.
+- **DM:** the current step and the thing it starts (a fight, a roll, a picture) are visible together, with
+  no scrolling between them. Every common action is 1 or 2 taps. Any mis-tap can be undone.
+- **TV:** readable from 3 metres (nothing under 24 px at 1080p). Never two things on top of each other.
+- **Everyone:** every button at least 44 px. Tours of 3 cards or fewer.
+
+## Phase 1: the DM cockpit
+
+The DM sets the pace for the whole table, so this is where time is lost first.
+
+- **A DM screen of its own.** Run sheet on the left, live table on the right (party, fight, damage waiting
+  to be applied, what the TV is showing). The player handbook moves behind a **Player view** link.
+- **On a tablet or phone,** the same parts as four bottom tabs: **Guide · Table · Fight · TV**. The room code
+  and act buttons shrink to one line.
+- **Fights open beside the step that starts them.** "Set up the fight" becomes "Start the fight": monsters,
+  heroes, initiative and start in one tap, with the stat block already open.
+- **"On the TV now" preview** always visible, with one **Clear** button, so the DM never has to look up to
+  check.
+- **Undo.** Every DM action shows a short bar with an **Undo** button for 10 seconds (damage, next turn,
+  act move, ending, removing a player).
+- **Keyboard and search for laptops.** `N` next turn, `Space` tick the step, `/` to search and do
+  ("pip" shows Pip, "stealth" asks for the roll).
+- **Bigger fight controls.** Damage and healing as large −5 / −1 / +1 / +5 buttons and a number pad, not a
+  small box between two small buttons.
+
+## Phase 2: play mode on the phone
+
+- **Four bottom tabs:** **Me · Table · Story · Book.**
+  - **Me:** your hero on one screen: hit points, armour, attacks, and skills you tap to roll.
+  - **Table:** the party, the rolls, the turn order.
+  - **Story:** the map, faces, items and handouts as the party finds them.
+  - **Book:** the class handbook and rules, for reading.
+- **A hero picker that fits.** A grid of portraits with name, class and difficulty; tap one for its card and
+  **Play this hero**. Taken heroes show who has them.
+- **You can't miss your turn.** The phone vibrates and can play a short sound when it's your turn or the DM
+  asks for a roll, and the tab shows a badge. (The screen already stays awake.)
+- **A new item or face announces itself** with a small "New: Ember Shard" card instead of appearing silently
+  far down the page.
+- **Touch sizes** of at least 44 px everywhere, and the dice tray reachable with a thumb.
+
+## Phase 3: the TV as a stage
+
+- **One scene at a time, composed.** A main area (map, portrait, hero or handout), the read-aloud as a band
+  along the bottom, and dice in a reserved corner. Nothing overlaps.
+- **Type for a sofa.** Minimum 24 px at 1080p, scaling with the screen. The side rail shows less, larger.
+- **A lobby before the game:** a large QR code and room code with seats filling in as players join. Once the
+  game begins the code shrinks to a corner.
+- **Moments.** A title card when the act changes, a gentle transition between scenes, and a held beat on a
+  natural 20 or a 1.
+- **Optional sound,** switched on by the DM: dice, a turn chime, and quiet ambience per act.
+
+## Phase 4: the first five minutes
+
+- **A setup checklist for the DM** in place of the invite panel: TV connected, players joined (2 of 4),
+  heroes chosen, then **Begin**.
+- **Hints at the moment they matter** instead of long tours: three welcome cards at most, then a one-line
+  hint the first time a roll request, a turn or a handout appears. Tours never move the page.
+- **Sharing that works on a phone:** the share sheet for the invite link, and "Add to Home Screen" offered
+  after joining, not before.
+- **Coming back:** the home page already has a small "rejoin room" link. Make it the main button:
+  "Welcome back, Sam. Continue as Maren Holt?"
+
+## Phase 5: trust and polish
+
+- **Connection you can see from anywhere:** "Reconnecting to the DM…" exists today, but only as a small
+  label in one section. Show it as a banner on whatever screen you're on, with a clear state if the DM's
+  device has gone to sleep.
+- **Accessibility:** a text-size setting, contrast and focus checks, dice results read out by screen readers,
+  reduced-motion respected in the new transitions.
+- **Speed:** only draw what's on screen, and download each role's art for that role only (the offline
+  download is 5.1 MB for everyone today).
+- **Security headers** on Vercel (a content security policy is missing).
+- **A keepsake:** an end-of-adventure recap the table can share: the ending, the heroes, the best rolls.
+
+## Order and size
+
+| Phase | Size | Why here |
+| --- | --- | --- |
+| 1. DM cockpit | Large | Removes the 12,400 px gap; the DM's speed is the table's speed |
+| 2. Phone play mode | Large | Takes 29 screens to 4 tabs for the most people |
+| 3. TV stage | Medium | Fixes the overlap and the small text everyone looks at |
+| 4. First five minutes | Medium | Best done once the screens it introduces have settled |
+| 5. Trust and polish | Small pieces | Can be slotted in between the others |
+
+Phases 1 and 2 share one piece of groundwork: splitting the single long page into views with tabs. That is
+done once, in Phase 1.
+
+## Found and fixed during the check
+
+- **Adding a monster mid-fight could move the turn** to someone else, and a monster hidden after its turn
+  had put it on the TV stayed there. Both fixed, with a unit test. This showed up as one failed run in four
+  of the end-to-end suite.
