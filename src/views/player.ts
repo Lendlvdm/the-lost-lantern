@@ -1,5 +1,5 @@
 /** The player's own device: their hero, sheet, dice and notes, kept in step with the DM's table. */
-import { classOf, heroByName } from '../world/rules.js';
+import { classOf, heroByName, IC } from '../world/rules.js';
 import type { Campaign } from '../campaigns/types';
 import type { PublicState } from '../sync/state';
 import { Client, type ClientStatus } from '../sync/client';
@@ -10,7 +10,7 @@ import { getSheet, putSheet, passive, bonusFor, setSheetCampaign } from '../comp
 import { wakeLock } from '../lib/wake';
 import { helpButton, firstVisit } from '../components/tour';
 import { PLAYER, SOLO } from './tours';
-import { img } from '../components/art';
+import { img, heroToken } from '../components/art';
 
 const STATUS: Record<ClientStatus, string> = {
   connecting: 'Joining the table…',
@@ -65,9 +65,36 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
   /* ---- floating cards: roll requests, narration, connection ---- */
   const dock = document.createElement('div');
   dock.className = 'pdock';
-  dock.innerHTML = `<div class="preq" hidden></div><div class="pnar" hidden></div>`;
+  dock.innerHTML = `<div class="pfight" hidden aria-live="polite"></div><div class="preq" hidden></div><div class="pnar" hidden></div>`;
   root.appendChild(dock);
-  const reqEl = $('.preq', dock), narEl = $('.pnar', dock);
+  const reqEl = $('.preq', dock), narEl = $('.pnar', dock), fightEl = $('.pfight', dock);
+
+  /** The fight as the TV shows it: turn order, tokens, health words for monsters (never their numbers). */
+  let fightTurn = '';
+  const drawFight = () => {
+    const e = state?.encounter;
+    if (!e || !e.on || !e.list.length) { fightEl.hidden = true; fightTurn = ''; return; }
+    const myHero = mine()?.hero || '';
+    const cur = e.list[e.turn];
+    const myTurn = !!cur && cur.kind === 'hero' && cur.name === myHero;
+    const pic = (x: typeof cur) => {
+      const t = x.kind === 'hero' ? heroToken(c, x.name) : null;
+      if (t) return img({ a: t, cls: 'ftok', alt: '' });
+      if (x.art) return `<img class="ftok" src="${esc(x.art)}" alt="" width="256" height="256" decoding="async">`;
+      const h: any = x.kind === 'hero' ? heroByName(x.name) : null;
+      return `<svg class="ftok ic" viewBox="0 0 24 24" aria-hidden="true">${h ? IC[h.i] : ''}</svg>`;
+    };
+    fightEl.hidden = false;
+    fightEl.classList.toggle('mine', myTurn);
+    fightEl.innerHTML = `<div class="k">${myTurn ? 'Your turn!' : `Fight · round ${e.round}${cur ? ` · ${esc(cur.name)}'s turn` : ''}`}</div><ol>${e.list.map((x, i) => `<li class="${i === e.turn ? 'now' : ''} k-${x.kind}${x.status === 'Down' ? ' out' : ''}${x.kind === 'hero' && x.name === myHero ? ' me' : ''}">${pic(x)}<span>${esc(x.name)}</span><em>${x.kind === 'hero' && x.max ? `${x.hp}/${x.max} HP` : esc(x.status)}</em></li>`).join('')}</ol>`;
+    // Keep whoever's turn it is in view in the strip.
+    const key = `${e.round}:${e.turn}`;
+    if (key !== fightTurn) {
+      fightTurn = key;
+      const ol = fightEl.querySelector('ol')!, now = fightEl.querySelector<HTMLElement>('li.now');
+      if (now) ol.scrollLeft = now.offsetLeft - (ol.clientWidth - now.offsetWidth) / 2;
+    }
+  };
   const showNar = () => store.get('phoneNarration', true);
   let closedNar = store.get<string>('closedNar:' + room, '');
 
@@ -96,7 +123,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
     const id = end ? 'end:' + end.id : n?.id || '';
     if (!showNar() || !id || id === closedNar) { narEl.hidden = true; return; }
     narEl.hidden = false;
-    narEl.classList.toggle('mini', !reqEl.hidden);
+    narEl.classList.toggle('mini', !reqEl.hidden || !fightEl.hidden);
     const endArt = end ? c.art['ending.' + end.id] : undefined;
     narEl.innerHTML = `<button class="nx" aria-label="Close">&times;</button>${endArt && !narEl.classList.contains('mini') ? img({ a: endArt, cls: 'endpic' }) : ''}<div class="k">${end ? 'The end' : 'The DM reads'}</div>${end ? `<h3>${esc(end.name)}</h3>` : n!.title ? `<h3>${esc(n!.title)}</h3>` : ''}<p>${end ? esc(end.text) + `<br><br><b>Rewards:</b> ${esc(c.rewards)}` : esc(n!.text)}</p>`;
     $('.nx', narEl).onclick = () => { closedNar = id; store.set('closedNar:' + room, id); narEl.hidden = true; };
@@ -123,7 +150,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
       book.update(s);
       const here = Object.values(s.members).filter(x => x.online).length;
       root.querySelector('.tHere')!.textContent = `${here} ${here === 1 ? 'hero' : 'heroes'} at the table`;
-      drawRequest(); drawNarration();
+      drawFight(); drawRequest(); drawNarration();
     });
     client.start();
     wakeLock(true);

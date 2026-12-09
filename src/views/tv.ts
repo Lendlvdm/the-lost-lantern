@@ -72,6 +72,7 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
       if (e) return `<div class="spotcard ending"><div class="k">The end</div><h2>${esc(e.name)}</h2><p>${esc(e.text)}</p><p class="rw"><b>Rewards:</b> ${esc(c.rewards)}</p></div>`;
     }
     if (!sp || sp.kind === 'map') return '';
+    if (sp.kind === 'monster') return sp.src ? `<div class="spotcard monster"><img src="${esc(sp.src)}" alt="${esc(sp.name || '')}" width="1600" height="900" decoding="async"><h2>${esc(sp.name || '')}</h2></div>` : `<div class="spotcard monster"><h2>${esc(sp.name || '')}</h2></div>`;
     if (sp.kind === 'face') { const f = c.faces.find(x => x.id === sp.id); if (f) return `<div class="spotcard face">${facePortrait(c, f)}<div><h2>${esc(f.name)}</h2><p>${esc(f.text)}</p></div></div>`; }
     if (sp.kind === 'item') {
       const it = c.items.find(x => x.id === sp.id);

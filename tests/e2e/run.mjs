@@ -153,8 +153,26 @@ try {
   ok('fight with 2 wolves (sized for 2 players) shows on TV without monster HP');
   await tv.waitForFunction(() => [...document.querySelectorAll('.tvenc img.ftok')].some(i => /dm\.monster\.wolf\.token/.test(i.src) && i.naturalWidth > 0));
   if ((dmArt.tv || []).some(f => !/wolf\.token/.test(f))) throw new Error('the TV fetched other DM art: ' + dmArt.tv);
-  if (dmArt.Sam || dmArt.Alex) throw new Error('a phone fetched DM art: ' + JSON.stringify(dmArt));
+  if ([...(dmArt.Sam || []), ...(dmArt.Alex || [])].some(f => !/wolf\.token/.test(f))) throw new Error('a phone fetched other DM art: ' + JSON.stringify(dmArt));
   ok('the TV shows the wolves\' token once they are in the fight, and nothing else of the DM\'s art');
+
+  // Phones show the turn order, with health words for monsters and no monster numbers
+  await sam.waitForSelector('.pfight:not([hidden]) li.now');
+  const strip = await sam.textContent('.pfight');
+  if (!/Wolf 1/.test(strip) || !/Maren Holt/.test(strip) || !/Unhurt/.test(strip)) throw new Error('phone fight strip is missing fighters: ' + strip);
+  if (/\b11\/11\b/.test(strip)) throw new Error('monster HP leaked to a phone');
+  if (await sam.$$eval('.pfight li', l => l.length) !== 4) throw new Error('expected 4 fighters on the phone');
+  ok('phones show the turn order with tokens and health words, never monster HP');
+  await shot(sam, 'player-fight');
+
+  // The DM puts the wolf's portrait on the TV; only the TV fetches it
+  await dm.click('#encShow [data-monshow="wolf"]');
+  await tv.waitForFunction(() => { const i = document.querySelector('.tvspot:not([hidden]) .spotcard.monster img'); return !!i && /dm\.monster\.wolf\.portrait/.test(i.src) && i.naturalWidth > 0; });
+  if ([...(dmArt.Sam || []), ...(dmArt.Alex || [])].some(f => /portrait/.test(f))) throw new Error('a phone fetched a monster portrait');
+  ok('"Show on TV" puts the wolf\'s portrait on the TV, and only there');
+  await shot(tv, 'tv-monster');
+  await dm.click('#encShow [data-spotoff]');
+  await tv.waitForFunction(() => getComputedStyle(document.querySelector('.tvspot')).display === 'none');
   await dm.click('ol.enc li.k-monster [data-d="-1"]');
   await tv.waitForFunction(() => /Hurt|Bloodied|Down/.test(document.querySelector('.tvenc')?.textContent || ''));
   ok('wounding a wolf shows as a health word on the TV');

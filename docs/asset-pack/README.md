@@ -47,7 +47,7 @@ Once a pack is ingested, delete its zip from `incoming/`: everything the app nee
 | `item.*`, `paper.*`, `handout.*` | What you carry, handouts, TV spotlight | Once revealed. |
 | `tower.*` | The crooked tower section, TV spotlight | Fog shows until revealed; the cut-away loads then. |
 | `hero.*` | Hero cards, party lists, the "You are" banner, class sheet header, TV party and rolls, fight lists | Always. |
-| `monster.*` (DM-only) | DM: fight list and stat blocks. TV: the token of each monster in a visible fight | The DM's device only, until a monster is in a fight the DM hasn't hidden. Never precached on phones or the TV. |
+| `monster.*` (DM-only) | DM: fight list and stat blocks. TV and phones: the token of each monster in a visible fight. TV: a monster's portrait when the DM taps Show on the TV | The DM's device only, until a monster is in a fight the DM hasn't hidden (tokens) or the DM shows it (portrait, TV only). Never precached on phones or the TV. |
 | `act.*`, `ending.*` | Behind TV spotlights; endings on the TV and phones | The current act, or the chosen ending. |
 | `ui.*`, `app.icon` | d20 behind TV d20 rolls, faint paper grain everywhere, app icons | Always. |
 

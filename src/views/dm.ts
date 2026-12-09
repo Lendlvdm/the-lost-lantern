@@ -99,6 +99,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
         <div class="chips" id="encPresets"></div>
         <div class="crow wrapr"><button id="encHeroes">Add the heroes</button><input id="encName" placeholder="Monster name" style="width:150px"><input id="encHp" type="number" inputmode="numeric" placeholder="HP" style="width:70px"><input id="encAc" type="number" inputmode="numeric" placeholder="AC" style="width:70px"><input id="encInit" type="number" inputmode="numeric" placeholder="Init +" style="width:80px"><button id="encAdd">Add</button></div>
         <div id="encList"></div>
+        <div class="chips" id="encShow"></div>
         <div class="crow"><button class="pri" id="encStart">Start the fight</button><button id="encPrev">◀ Back</button><button class="pri" id="encNext">Next turn ▶</button><button id="encEnd">End the fight</button></div>
         <div id="encBlocks"></div>
       </div>
@@ -176,10 +177,11 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     else if (t.dataset.enc) { addPreset(+t.dataset.enc); flash(t, 'Added'); }
     else if (t.dataset.rev) { const k = t.dataset.rev; host.dm({ t: 'reveal', key: k, on: !isRevealed(c, S, k) }); }
     else if (t.dataset.spotoff !== undefined) host.dm({ t: 'spotlight', s: null });
+    else if (t.dataset.monshow) { const k = t.dataset.monshow; host.dm({ t: 'spotlight', s: { kind: 'monster', id: k, name: g.monsters[k]?.name || k, src: portraitOf(k)?.src } }); flash(t, 'On the TV'); }
   }
   con.addEventListener('click', e => {
     const t = (e.target as HTMLElement).closest<HTMLElement>('button'); if (!t) return;
-    if (t.closest('#spotChips, #revChips, #reqPresets, #encPresets, #endChips')) quick(t);
+    if (t.closest('#spotChips, #revChips, #reqPresets, #encPresets, #encShow, #endChips')) quick(t);
   });
 
   /* ---------------- narration ---------------- */
@@ -322,6 +324,8 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     ($('#encStart', con) as HTMLButtonElement).hidden = e.on || !e.list.length;
     ($('#encNext', con) as HTMLButtonElement).hidden = ($('#encPrev', con) as HTMLButtonElement).hidden = ($('#encEnd', con) as HTMLButtonElement).hidden = !e.list.length;
     const keys = [...new Set(e.list.map(x => x.ref).filter(r => r?.startsWith('mon:')).map(r => r!.slice(4)))];
+    const showable = keys.filter(k => portraitOf(k));
+    $('#encShow', con).innerHTML = showable.length ? `<span class="hint">Show on the TV:</span>` + showable.map(k => `<button data-monshow="${k}" class="${S.spotlight?.kind === 'monster' && S.spotlight.id === k ? 'on' : ''}">${esc(g.monsters[k].name)}</button>`).join('') + (S.spotlight?.kind === 'monster' ? '<button data-spotoff class="ghost">Back to the map</button>' : '') : '';
     const open = new Set($$<HTMLDetailsElement>('#encBlocks details', con).filter(d => d.open).map(d => d.dataset.k));
     $('#encBlocks', con).innerHTML = keys.map(k => `<details data-k="${k}"${open.has(k) ? ' open' : ''}><summary>${esc(g.monsters[k].name)} stat block</summary>${portraitOf(k) ? img({ a: portraitOf(k)!, cls: 'sbpic', lazy: true }) : ''}<div class="sb">${g.monsters[k].block}</div></details>`).join('');
     // challenge

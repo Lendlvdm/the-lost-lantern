@@ -50,7 +50,7 @@ Everything you do in the **Console** appears on the TV and the phones straight a
 - **Spotlight:** show a face, an item, a handout (like Morwen's diary) or the tower on the TV. Tap **The map** to go back. The TV then lists everything the party has seen beside the map, with the last thing you showed at the top.
 - **What players can see:** faces, items and handouts unlock with the act. Tap one to reveal it early or hide it again.
 - **Ask for a roll:** pick a ready-made roll for this act, or choose what to roll and the DC. Players get a card on their phone with their bonus already worked out. Results appear in the console with a pass or fail. Tick *Tell players the DC* if you want them to know the target.
-- **Fight:** tap a fight preset (sized for your party), then **Add the heroes** and **Start the fight**. Use **Next turn** to move through initiative, and **−** and **+** to change hit points. **Hide** keeps a monster off the TV until it appears. Stat blocks are underneath.
+- **Fight:** tap a fight preset (sized for your party), then **Add the heroes** and **Start the fight**. Use **Next turn** to move through initiative, and **−** and **+** to change hit points. **Hide** keeps a monster off the TV until it appears. Under the list, **Show on the TV** puts a monster's picture on the big screen (tap **Back to the map** afterwards). Stat blocks, with each monster's picture, are underneath.
 - **Talk to Morwen:** mark successes and failures for the big conversation in Act IV.
 - **Ending:** choose the ending that matches what happened. It appears on every screen. **Hide the ending** takes it off again.
 - **Quick dice:** roll anything, like `2d6+2`. Tick *Secret* to keep the result to yourself.
@@ -61,6 +61,7 @@ Everything you do in the **Console** appears on the TV and the phones straight a
 - **Your hero:** the ★ tab in the Class handbook is your character sheet. Change hit points there and the DM and TV see it.
 - **Rolling:** in **Roll the dice**, choose what you're rolling for under *Roll for* and the right bonus is filled in. Then tap **Roll**. Everyone sees your roll in *Table rolls* and on the TV.
 - **When the DM asks for a roll,** a card appears at the bottom of your screen. Tap **Roll**, or choose *Advantage* or *Disadvantage* first.
+- **In a fight,** a strip at the bottom shows the turn order: who's acting now, everyone's picture, monsters' health as words and the heroes' hit points. It turns gold and says **Your turn!** when it's yours.
 - **Story text** from the DM also appears as a card. You can close it.
 - **Notes:** the **Notes** tab on the right edge is your notepad. It's saved on your phone.
 - **Changing hero:** in *Choose your hero*, tap **Your hero (tap to release)**, then claim another.

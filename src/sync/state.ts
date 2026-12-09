@@ -26,7 +26,11 @@ export interface RollRequest {
   id: string; label: string; key: string; dc: number; showDC: boolean; to: 'all' | string[]; at: number;
 }
 export interface Narration { id: string; title: string; text: string; at: number }
-export interface Spotlight { kind: 'face' | 'item' | 'handout' | 'ending' | 'map' | 'tower'; id: string }
+export interface Spotlight {
+  kind: 'face' | 'item' | 'handout' | 'ending' | 'map' | 'tower' | 'monster'; id: string;
+  /** Monster spotlights only: its name and portrait URL (DM art, shown because the DM chose to). */
+  name?: string; src?: string;
+}
 
 export interface GameState {
   v: 1; campaign: string; room: string; started: number; rev: number;
@@ -177,7 +181,12 @@ export function applyDm(s: GameState, a: DmAction, now = Date.now()): GameState 
     }
     case 'narrate': return bump({ ...s, narration: { id: newId(), title: s40(a.title, 80), text: String(a.text).slice(0, 2000), at: now } });
     case 'narrate-clear': return bump({ ...s, narration: null });
-    case 'spotlight': return bump({ ...s, spotlight: a.s, narration: a.s ? null : s.narration });
+    case 'spotlight': {
+      const sp = a.s && a.s.kind === 'monster'
+        ? { kind: 'monster' as const, id: s40(a.s.id), name: s40(a.s.name, 60), ...(a.s.src && /^\/[\w./-]+$/.test(a.s.src) ? { src: a.s.src } : {}) }
+        : a.s;
+      return bump({ ...s, spotlight: sp, narration: sp ? null : s.narration });
+    }
     case 'member-hp': {
       const m = s.members[a.id]; if (!m) return s;
       let hp = a.hp ?? m.hp, temp = m.temp;

@@ -18,7 +18,7 @@ export const DM: Step[] = [
   { el: '.dmbar .mini-acts', title: 'Move the party', text: 'Tap an act to move the lantern along the map and lift the mist on every screen. The DM guide turns to the same act.' },
   { el: '#cTv', title: 'Show things on the TV', text: 'Send read-aloud text to the TV, put a face, item, handout or the tower in the spotlight, and choose what players can see.' },
   { el: '#cReq', title: 'Ask for a roll', text: 'Pick a roll for this act or set your own and its DC. Each player gets a card with their bonus already added. Results show here with pass or fail.' },
-  { el: '#cFight', title: 'Run a fight', text: 'Add a fight sized for your party, add the heroes, then step through the turns. Players only see monsters\' health as words, never numbers.' },
+  { el: '#cFight', title: 'Run a fight', text: 'Add a fight sized for your party, add the heroes, then step through the turns. Players see the turn order on their phones and monsters\' health as words, never numbers. Show on the TV puts a monster\'s picture on the big screen.' },
   { el: '#dm .guide .tabs', title: 'The DM\'s guide', text: 'The whole adventure act by act, with the secret behind it above. These tabs switch between acts, and Show on TV beside any read-aloud text puts it on the big screen.' },
   { el: '#cSess', title: 'Your game is saved', text: 'The game saves on this device as you play. Export a save to move it to another device, or restart the adventure.' },
   HELP
