@@ -30,7 +30,7 @@ const ok = (msg) => console.log(`  ✓ ${++step}. ${msg}`);
 async function device(name, viewport, { tours = false } = {}) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1 });
   // The first-visit tours are modal; mark them seen unless this device is testing them.
-  if (!tours) await ctx.addInitScript(() => { for (const t of ['home', 'dm', 'player', 'solo', 'tv']) localStorage.setItem('ll:tour:' + t, '1'); });
+  if (!tours) await ctx.addInitScript(() => { for (const t of ['home', 'dm', 'player', 'solo', 'tv']) localStorage.setItem('ll:tour:' + t, '99'); });
   const page = await ctx.newPage();
   page.on('pageerror', e => errors.push(`[${name}] ${e.message}`));
   page.on('request', r => { if (/\/assets\/dm\./.test(r.url())) (dmArt[name] = dmArt[name] || []).push(r.url().split('/').pop()); });

@@ -13,6 +13,8 @@ export interface Step {
   text: string;
   /** Skip this step when the control isn't on screen (instead of showing a centred card). */
   optional?: boolean;
+  /** The tour version that added this card. Returning visitors see only cards newer than the tour they saw. */
+  since?: number;
 }
 
 const visible = (el: Element | null): el is HTMLElement => {
@@ -21,11 +23,12 @@ const visible = (el: Element | null): el is HTMLElement => {
   return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
 };
 const find = (sel?: string) => sel ? [...document.querySelectorAll(sel)].find(visible) || null : null;
-const seen = (id: string) => store.get<number>('tour:' + id, 0) === 1;
+/** The version of this screen's tour this device has seen (0: never). */
+const seenVersion = (id: string) => Number(store.get<number>('tour:' + id, 0)) || 0;
 
 let open: HTMLDialogElement | null = null;
 
-export function runTour(id: string, all: Step[]): Promise<void> {
+export function runTour(id: string, all: Step[], version = 1): Promise<void> {
   if (open) return Promise.resolve();
   const steps = all.filter(s => !s.optional || find(s.el));
   if (!steps.length) return Promise.resolve();
@@ -98,7 +101,7 @@ export function runTour(id: string, all: Step[]): Promise<void> {
 
   return new Promise<void>(resolve => {
     const done = () => {
-      store.set('tour:' + id, 1);
+      store.set('tour:' + id, Math.max(version, seenVersion(id)));
       removeEventListener('resize', follow); removeEventListener('scroll', follow, true);
       if (dlg.open) dlg.close();
       dlg.remove(); open = null; resolve();
@@ -118,16 +121,21 @@ export function runTour(id: string, all: Step[]): Promise<void> {
 }
 
 /** Show the tour once, the first time this screen is opened on this device. */
-export function firstVisit(id: string, steps: Step[], delay = 700) {
-  if (seen(id)) return;
-  setTimeout(() => { if (!seen(id)) runTour(id, steps); }, delay);
+export function firstVisit(id: string, steps: Step[], delay = 700, version = 1) {
+  const seen = seenVersion(id);
+  if (seen >= version) return;
+  // Seen an older tour: only what's new since then.
+  const fresh = steps.filter(s => (s.since || 1) > seen);
+  const run = seen === 0 ? steps : [{ title: 'What\'s new', text: 'A few things have changed since you were last here. This short tour shows them; Help shows the whole tour again.' }, ...fresh];
+  if (seen && !fresh.length) { store.set('tour:' + id, version); return; }
+  setTimeout(() => { if (seenVersion(id) < version) runTour(id, run, version); }, delay);
 }
 
 /**
  * The "?" Help button and its little menu (Show me around / Read the user manual).
  * `newTab` keeps a live game screen open while the manual is read.
  */
-export function helpButton(into: HTMLElement, id: string, steps: Step[], opts: { newTab?: boolean; cls?: string } = {}) {
+export function helpButton(into: HTMLElement, id: string, steps: Step[], opts: { newTab?: boolean; cls?: string; version?: number } = {}) {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'helpbtn' + (opts.cls ? ' ' + opts.cls : '');
@@ -141,7 +149,7 @@ export function helpButton(into: HTMLElement, id: string, steps: Step[], opts: {
   m.setAttribute('popover', '');
   m.innerHTML = `<button type="button" data-tour>Show me around</button><a href="#/help"${opts.newTab ? ' target="_blank" rel="noopener"' : ''}>Read the user manual</a>`;
   into.append(b, m);
-  m.querySelector('[data-tour]')!.addEventListener('click', () => { m.hidePopover?.(); runTour(id, steps); });
+  m.querySelector('[data-tour]')!.addEventListener('click', () => { m.hidePopover?.(); runTour(id, steps, opts.version || 1); });
   m.querySelector('a')!.addEventListener('click', () => m.hidePopover?.());
   // Older browsers without the Popover API: a plain toggle.
   if (!('popover' in HTMLElement.prototype)) {

@@ -9,7 +9,7 @@ import { buildBook } from './book';
 import { getSheet, putSheet, passive, bonusFor, setSheetCampaign } from '../components/handbook';
 import { wakeLock } from '../lib/wake';
 import { helpButton, firstVisit } from '../components/tour';
-import { PLAYER, SOLO } from './tours';
+import { PLAYER, SOLO, VERSION } from './tours';
 import { img, heroToken } from '../components/art';
 import { heroAttacks, ABN as ABILITY } from '../world/attacks';
 import { rollDice, rollDamage, type Mode } from '../lib/dice';
@@ -253,7 +253,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
     if (first) { const x = sheetOf(first); if (x) book.handbook.setMine(x.cl.k); }
   }
   const tid = room ? 'player' : 'solo', steps = room ? PLAYER : SOLO;
-  helpButton($('.nav', root), tid, steps, { newTab: !!room });
-  firstVisit(tid, steps);
+  helpButton($('.nav', root), tid, steps, { newTab: !!room, version: room ? VERSION.player : VERSION.solo });
+  firstVisit(tid, steps, 700, room ? VERSION.player : VERSION.solo);
   return () => { client?.stop(); wakeLock(false); };
 }
