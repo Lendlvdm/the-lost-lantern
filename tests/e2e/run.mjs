@@ -299,6 +299,32 @@ try {
   await alex.waitForFunction(x => +((document.querySelector('.you .youc span')?.textContent || '').match(/(\d+) \/ \d+ HP/) || [])[1] === x, moss.max);
   ok(`Morwen heals as an ally: the DM trims one heal to 3 (Maren ${maren.hp} → ${Math.min(maren.max, maren.hp + 3)}) and a big one stops at Moss's full ${moss.max} HP`);
 
+  // Lay on Hands: a third player joins as Seraphine Vale and heals Moss on her turn.
+  // She asks for 40 but her pool is 15, and the heal can't take Moss past full; it uses her action.
+  const jo = await join('Jo', 'Seraphine Vale');
+  await dm.click('#encHeroes');
+  const mossRow = dm.locator('ol.enc li', { hasText: 'Moss' });
+  await mossRow.locator('.amt').fill('5');
+  await mossRow.locator('[data-d="-1"]').click();
+  await alex.waitForFunction(x => +((document.querySelector('.you .youc span')?.textContent || '').match(/(\d+) \/ \d+ HP/) || [])[1] === x, moss.max - 5);
+  for (let i = 0; i < 10 && !/Seraphine Vale/.test(await dm.textContent('ol.enc li.now .nm')); i++) await dm.click('#encNext');
+  await jo.waitForSelector('.pfight.mine .patk');
+  await jo.click('.patk [data-asel="1"]');                                  // Lay on Hands
+  await jo.fill('.patk [data-layamt]', '40');
+  await jo.locator('.patk [data-ahealt]', { hasText: 'Moss' }).click();
+  const loh = dm.locator('#encPending li.healp', { hasText: 'Lay on Hands from Seraphine Vale' });
+  await loh.waitFor();
+  if (await loh.locator('[data-pamt]').inputValue() !== '15') throw new Error('Lay on Hands should be held to its 15-point pool');
+  await jo.waitForFunction(() => document.querySelector('.patk [data-asel="0"]')?.disabled && /Action: used/.test(document.querySelector('.patk .budget')?.textContent || ''));
+  await loh.locator('[data-papply]').click();
+  await alex.waitForFunction(x => +((document.querySelector('.you .youc span')?.textContent || '').match(/(\d+) \/ \d+ HP/) || [])[1] === x, moss.max);
+  ok(`Lay on Hands: Seraphine asks for 40, the pool gives 15, it uses her action, and Moss goes from ${moss.max - 5} back to a full ${moss.max}`);
+  // Jo leaves again (Remove, tapped twice), so the rest of the run is the two-player table it was
+  const joCard = dm.locator('.tparty .pm', { hasText: 'Seraphine Vale' });
+  await joCard.locator('[data-dmkick]').click(); await joCard.locator('[data-dmkick]').click();
+  await dm.waitForFunction(() => document.querySelectorAll('.tparty .pm').length === 2 && ![...document.querySelectorAll('ol.enc li')].some(li => /Seraphine/.test(li.textContent)));
+  await jo.context().close();
+
   // The DM puts the wolf's portrait on the TV; only the TV fetches it
   await dm.click('#encShow [data-monshow="wolf"]');
   await tv.waitForFunction(() => { const i = document.querySelector('.tvspot:not([hidden]) .spotcard.monster img'); return !!i && /dm\.monster\.wolf\.portrait/.test(i.src) && i.naturalWidth > 0; });
