@@ -19,8 +19,8 @@ export const dmArt: ArtSet = {
   "monster.goblin.token": { src: a_monster_goblin_token, ...{"w": 256, "h": 256, "alt": "A close portrait of the ragged goblin fills the token.", "vis": "dm", "z": 0} },
   "monster.morwen.portrait": { src: a_monster_morwen_portrait, ...{"w": 1600, "h": 900, "alt": "Morwen Vell watches warily above the black feathers of her cloak.", "vis": "dm", "z": 0} },
   "monster.morwen.token": { src: a_monster_morwen_token, ...{"w": 256, "h": 256, "alt": "A close portrait of Morwen Vell fills the token.", "vis": "dm", "z": 0} },
-  "monster.whisper.portrait": { src: a_monster_whisper_portrait, ...{"w": 1600, "h": 900, "alt": "The Pale Whisper hovers in blue-white ribbons around a featureless mask.", "vis": "dm", "z": 0} },
-  "monster.whisper.token": { src: a_monster_whisper_token, ...{"w": 256, "h": 256, "alt": "A close portrait of the Pale Whisper fills the token.", "vis": "dm", "z": 0} },
+  "monster.whisper.portrait": { src: a_monster_whisper_portrait, ...{"w": 1600, "h": 900, "alt": "A smiling figure of pale fog peels away from its huge shadow on the tower wall and reaches out with long, frost-covered fingers.", "vis": "dm", "z": 0} },
+  "monster.whisper.token": { src: a_monster_whisper_token, ...{"w": 256, "h": 256, "alt": "The Pale Whisper's smooth face bears a thin smile beside a few long, cold fingers.", "vis": "dm", "z": 0} },
   "monster.wolf.portrait": { src: a_monster_wolf_portrait, ...{"w": 1600, "h": 900, "alt": "A grey wolf watches from the dark pines with two silver-white eyes.", "vis": "dm", "z": 0} },
   "monster.wolf.token": { src: a_monster_wolf_token, ...{"w": 256, "h": 256, "alt": "A close portrait of the silver-eyed wolf fills the token.", "vis": "dm", "z": 0} },
 };

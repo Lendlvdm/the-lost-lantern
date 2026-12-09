@@ -43,17 +43,17 @@
  },
  "act.4.backdrop": {
   "path": "act.4.backdrop.webp",
-  "pack": "lost-lantern-assets-2@1.0.0",
+  "pack": "lost-lantern-assets-4@1.0.0",
   "w": 1920,
   "h": 1080,
-  "alt": "A tiny flame burns in the Hearthlantern in a dark room at the top of the tower.",
+  "alt": "A candle-small flame lights a brass lantern on the floor of the empty round stone room, with night beyond one arched window.",
   "vis": "on-reveal",
   "z": 0,
   "anchor": null,
   "anim": null,
   "textBox": null,
   "frame": null,
-  "sha256": "b7cf3e58c9ba2d82a609d7ed4a0bffc4a6a6c2cf094b10af5f6d3280ea32cd4c"
+  "sha256": "7bd65f6c5af92b828b2fac25f5bb9b3a8a21016521731959140a5151f39d8b29"
  },
  "act.5.backdrop": {
   "path": "act.5.backdrop.webp",
@@ -1004,31 +1004,31 @@
  },
  "monster.whisper.portrait": {
   "path": "dm/dm.monster.whisper.portrait.webp",
-  "pack": "lost-lantern-assets-2@1.0.0",
+  "pack": "lost-lantern-assets-4@1.0.0",
   "w": 1600,
   "h": 900,
-  "alt": "The Pale Whisper hovers in blue-white ribbons around a featureless mask.",
+  "alt": "A smiling figure of pale fog peels away from its huge shadow on the tower wall and reaches out with long, frost-covered fingers.",
   "vis": "dm",
   "z": 0,
   "anchor": null,
   "anim": null,
   "textBox": null,
   "frame": null,
-  "sha256": "b1ad7b5a3cc92d716cf8ca0873ed393638d8550e559037cdb8d06cab20e8c113"
+  "sha256": "b973d6989ff0d8438f0223a61420a1b5fa41c95ef6e2c38183f606955a0863fd"
  },
  "monster.whisper.token": {
   "path": "dm/dm.monster.whisper.token.webp",
-  "pack": "lost-lantern-assets-2@1.0.0",
+  "pack": "lost-lantern-assets-4@1.0.0",
   "w": 256,
   "h": 256,
-  "alt": "A close portrait of the Pale Whisper fills the token.",
+  "alt": "The Pale Whisper's smooth face bears a thin smile beside a few long, cold fingers.",
   "vis": "dm",
   "z": 0,
   "anchor": null,
   "anim": null,
   "textBox": null,
   "frame": null,
-  "sha256": "59c6fcd59c05d3effc45f1816039dc961371d2b2aca773881ddeffcd79d891e5"
+  "sha256": "b29e27066eaf636919e037142c73945114c01c7922708e16378cf102158b0d04"
  },
  "monster.wolf.portrait": {
   "path": "dm/dm.monster.wolf.portrait.webp",

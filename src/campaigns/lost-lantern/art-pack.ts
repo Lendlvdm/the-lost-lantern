@@ -78,7 +78,7 @@ export const art: ArtSet = {
   "act.1.backdrop": { src: a_act_1_backdrop, ...{"w": 1920, "h": 1080, "alt": "Dark cottages flank an emptied festival square and a bare stone lantern post.", "vis": "on-reveal", "z": 0} },
   "act.2.backdrop": { src: a_act_2_backdrop, ...{"w": 1920, "h": 1080, "alt": "Split pine boughs frame a shadowed hollow full of grey-green mist.", "vis": "on-reveal", "z": 0} },
   "act.3.backdrop": { src: a_act_3_backdrop, ...{"w": 1920, "h": 1080, "alt": "A leaning stone tower with one lit window overlooks the fen pools.", "vis": "on-reveal", "z": 0} },
-  "act.4.backdrop": { src: a_act_4_backdrop, ...{"w": 1920, "h": 1080, "alt": "A tiny flame burns in the Hearthlantern in a dark room at the top of the tower.", "vis": "on-reveal", "z": 0} },
+  "act.4.backdrop": { src: a_act_4_backdrop, ...{"w": 1920, "h": 1080, "alt": "A candle-small flame lights a brass lantern on the floor of the empty round stone room, with night beyond one arched window.", "vis": "on-reveal", "z": 0} },
   "act.5.backdrop": { src: a_act_5_backdrop, ...{"w": 1920, "h": 1080, "alt": "Thin morning light warms the horizon as the mist retreats through a forest valley.", "vis": "on-reveal", "z": 0} },
   "ending.fell": { src: a_ending_fell, ...{"w": 1920, "h": 1080, "alt": "A few villagers leave Thornwick as cold mist covers the unlit cottages.", "vis": "on-reveal", "z": 0} },
   "ending.fought": { src: a_ending_fought, ...{"w": 1920, "h": 1080, "alt": "The Hearthlantern burns again in the square while Bram watches the dark trees.", "vis": "on-reveal", "z": 0} },
