@@ -359,6 +359,46 @@ try {
   await dm.waitForFunction(() => document.querySelectorAll('.tparty .pm').length === 2 && ![...document.querySelectorAll('ol.enc li')].some(li => /Brother Odo/.test(li.textContent)));
   await pat.context().close();
 
+  // Burning Hands: a player joins as Ember and catches two wolves in the cone with one cast.
+  // Dice fixed: 3d6 = 2 + 2 + 2 = 6, rolled once for both. Wolf 2 fails its DC 13 Dexterity save (takes 6);
+  // the Whisper's wolf saves (takes half, 3). It uses Ember's action, so Fire Bolt is greyed out.
+  const em = await join('Em', 'Ember');
+  await dm.click('#encHeroes');
+  const fighterRow = name => dm.locator('ol.enc li').filter({ has: dm.locator('.nm', { hasText: new RegExp(`^${name}AC`) }) });
+  const hpTextOf = async name => (await fighterRow(name).locator('.hp').textContent()).trim();
+  if (await hpTextOf('Wolf 2') !== '11/11' || await hpTextOf('Wolf') !== '11/11') throw new Error('both wolves should start unhurt');
+  for (let i = 0; i < 12 && !/^Ember/.test(await dm.textContent('ol.enc li.now .nm')); i++) await dm.click('#encNext');
+  await em.waitForSelector('.pfight.mine .patk');
+  await em.locator('.patk [data-asel]', { hasText: 'Burning Hands' }).click();
+  await em.locator('.patk [data-aarea]').filter({ hasText: /^Wolf 2$/ }).click();
+  await em.locator('.patk [data-aarea]').filter({ hasText: /^Wolf$/ }).click();
+  if (!/Cast Burning Hands on 2/.test(await em.textContent('.patk [data-acast]'))) throw new Error('two wolves should be caught');
+  await force(em, 19);
+  await em.click('.patk [data-acast]');
+  await force(em, null);
+  const saveRow = name => dm.locator('#encPending li', { hasText: `${name} makes a DC 13 Dexterity save against Burning Hands` });
+  await saveRow('Wolf 2').waitFor(); await saveRow('Wolf').waitFor();
+  for (const n of ['Wolf 2', 'Wolf']) if (!/6 damage if it fails, half if it saves/.test(await saveRow(n).textContent())) throw new Error(`${n} should face the same 6 damage`);
+  await em.waitForFunction(() => /Action: used/.test(document.querySelector('.patk .budget')?.textContent || '') && [...document.querySelectorAll('.patk [data-asel]')].find(b => b.textContent.includes('Fire Bolt'))?.disabled);
+  await force(dm, 0); await saveRow('Wolf 2').locator('[data-psave]').click();
+  await force(dm, 19); await saveRow('Wolf').locator('[data-psave]').click(); await force(dm, null);
+  await tv.waitForFunction(() => /Dexterity save vs Burning Hands/.test(document.querySelector('.tvroll')?.textContent || ''));
+  const dmgRow = (name, n) => dm.locator('#encPending li').filter({ has: dm.locator('b', { hasText: new RegExp(`^${name}$`) }) }).filter({ hasText: 'Burning Hands' });
+  await dmgRow('Wolf 2').locator('[data-papply]').waitFor(); await dmgRow('Wolf').locator('[data-papply]').waitFor();
+  const bhOwed = [await dmgRow('Wolf 2').locator('[data-pamt]').inputValue(), await dmgRow('Wolf').locator('[data-pamt]').inputValue()];
+  if (bhOwed.join(',') !== '6,3') throw new Error('Burning Hands should queue 6 (failed) and 3 (saved), got ' + bhOwed);
+  await dmgRow('Wolf 2').locator('[data-papply]').click();
+  await dmgRow('Wolf').locator('[data-papply]').click();
+  await dm.waitForFunction(() => {
+    const hp = n => [...document.querySelectorAll('ol.enc li')].find(li => new RegExp(`^${n}AC`).test(li.querySelector('.nm')?.textContent || ''))?.querySelector('.hp')?.textContent.trim();
+    return hp('Wolf 2') === '5/11' && hp('Wolf') === '8/11';
+  });
+  ok('Burning Hands: one cast catches two wolves, one damage roll of 6, Wolf 2 fails (11 → 5) and the other saves for half (11 → 8)');
+  const emCard = dm.locator('.tparty .pm', { hasText: 'Ember' });
+  await emCard.locator('[data-dmkick]').click(); await emCard.locator('[data-dmkick]').click();
+  await dm.waitForFunction(() => document.querySelectorAll('.tparty .pm').length === 2 && ![...document.querySelectorAll('ol.enc li')].some(li => /^Ember/.test(li.querySelector('.nm')?.textContent || '')));
+  await em.context().close();
+
   // The DM puts the wolf's portrait on the TV; only the TV fetches it
   await dm.click('#encShow [data-monshow="wolf"]');
   await tv.waitForFunction(() => { const i = document.querySelector('.tvspot:not([hidden]) .spotcard.monster img'); return !!i && /dm\.monster\.wolf\.portrait/.test(i.src) && i.naturalWidth > 0; });
