@@ -433,6 +433,41 @@ try {
   await dm.waitForFunction(() => document.querySelectorAll('.tparty .pm').length === 2 && ![...document.querySelectorAll('ol.enc li')].some(li => /^Ember/.test(li.querySelector('.nm')?.textContent || '')));
   await em2.context().close();
 
+  // Vicious Mockery: a player joins as Lark and mocks Wolf 2. It's a DC 13 Wisdom save with no damage on a save.
+  // Dice fixed: 1d4 = 4 on a failure; the wolf rolls 20 + 1 and saves, so nothing happens to it.
+  // It's Lark's action, so Healing Word (a bonus action) stays free.
+  const lark = await join('Lou', 'Lark Merriweather');
+  await dm.click('#encHeroes');
+  const wolf2Hp = async () => (await fighterRow('Wolf 2').locator('.hp').textContent()).trim();
+  const wolf2Before = await wolf2Hp();
+  for (let i = 0; i < 12 && !/^Lark Merriweather/.test(await dm.textContent('ol.enc li.now .nm')); i++) await dm.click('#encNext');
+  await lark.waitForSelector('.pfight.mine .patk');
+  await lark.locator('.patk [data-asel]', { hasText: 'Vicious Mockery' }).click();
+  if (await lark.$('.patk [data-amode]')) throw new Error('a save spell has no attack roll, so no advantage buttons');
+  if (!/DC 13 Wisdom save/.test(await lark.textContent('.patk'))) throw new Error('Vicious Mockery should show a DC 13 Wisdom save');
+  await force(lark, 19);
+  await lark.locator('.patk [data-atgt]', { hasText: /^Wolf 2$/ }).click();
+  await force(lark, null);
+  const mock = dm.locator('#encPending li', { hasText: 'Wolf 2 makes a DC 13 Wisdom save against Vicious Mockery' });
+  await mock.waitFor();
+  if (!/4 damage if it fails\./.test(await mock.textContent())) throw new Error('Vicious Mockery should face 4 damage, nothing on a save');
+  await lark.waitForFunction(() => {
+    const btn = n => [...document.querySelectorAll('.patk [data-asel]')].find(b => b.textContent.includes(n));
+    const budget = document.querySelector('.patk .budget')?.textContent || '';
+    return /Action: used/.test(budget) && /Bonus action: free/.test(budget) && btn('Vicious Mockery')?.disabled && !btn('Healing Word')?.disabled;
+  });
+  await force(dm, 19);
+  await mock.locator('[data-psave]').click();
+  await force(dm, null);
+  await tv.waitForFunction(() => /Wisdom save vs Vicious Mockery/.test(document.querySelector('.tvroll')?.textContent || '') && /Saved/.test(document.querySelector('.tvroll')?.textContent || ''));
+  await dm.waitForFunction(() => ![...document.querySelectorAll('#encPending li')].some(li => /Vicious Mockery/.test(li.textContent)));
+  if (await wolf2Hp() !== wolf2Before) throw new Error('a saved Vicious Mockery should do nothing');
+  ok(`Vicious Mockery: Wolf 2 saves, so the row simply goes and its HP stays ${wolf2Before}; Lark's action is used, Healing Word still free`);
+  const larkCard = dm.locator('.tparty .pm', { hasText: 'Lark Merriweather' });
+  await larkCard.locator('[data-dmkick]').click(); await larkCard.locator('[data-dmkick]').click();
+  await dm.waitForFunction(() => document.querySelectorAll('.tparty .pm').length === 2 && ![...document.querySelectorAll('ol.enc li')].some(li => /^Lark/.test(li.querySelector('.nm')?.textContent || '')));
+  await lark.context().close();
+
   // The DM puts the wolf's portrait on the TV; only the TV fetches it
   await dm.click('#encShow [data-monshow="wolf"]');
   await tv.waitForFunction(() => { const i = document.querySelector('.tvspot:not([hidden]) .spotcard.monster img'); return !!i && /dm\.monster\.wolf\.portrait/.test(i.src) && i.naturalWidth > 0; });
