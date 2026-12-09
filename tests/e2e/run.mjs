@@ -468,6 +468,106 @@ try {
   await dm.waitForFunction(() => document.querySelectorAll('.tparty .pm').length === 2 && ![...document.querySelectorAll('ol.enc li')].some(li => /^Lark/.test(li.querySelector('.nm')?.textContent || '')));
   await lark.context().close();
 
+  // ---- Hidden monsters: off the TV and phones, not a target, and their turn isn't shown ----
+  await dm.fill('#encName', 'Lurker'); await dm.fill('#encHp', '9'); await dm.fill('#encAc', '12'); await dm.fill('#encInit', '3');
+  await dm.click('#encAdd');
+  const lurker = dm.locator('ol.enc li', { hasText: 'Lurker' });
+  await lurker.waitFor();
+  await lurker.locator('[data-hide="1"]').click();
+  await dm.waitForSelector('ol.enc li.hid');
+  await tv.waitForFunction(() => !/Lurker/.test(document.querySelector('.tvenc')?.textContent || ''));
+  await sam.waitForFunction(() => !/Lurker/.test(document.querySelector('.pfight')?.textContent || ''));
+  await alex.waitForFunction(() => !/Lurker/.test(document.querySelector('.pfight')?.textContent || ''));
+  for (let i = 0; i < 12 && !/Lurker/.test(await dm.textContent('ol.enc li.now .nm')); i++) await dm.click('#encNext');
+  if (!/Lurker/.test(await dm.textContent('ol.enc li.now .nm'))) throw new Error('the turn should reach the hidden monster');
+  await tv.waitForTimeout(700);
+  if (/Lurker/.test(await tv.textContent('.tvstage'))) throw new Error('the TV showed the hidden monster\'s turn');
+  for (let i = 0; i < 12 && !/Maren Holt/.test(await dm.textContent('ol.enc li.now .nm')); i++) await dm.click('#encNext');
+  await sam.waitForSelector('.pfight.mine .patk');
+  await sam.locator('.patk [data-asel]', { hasText: 'Longsword' }).click();     // her phone remembers Second Wind from earlier
+  await sam.waitForSelector('.patk [data-atgt]');
+  const aims = await sam.$$eval('.patk [data-atgt]', b => b.map(x => x.textContent));
+  if (aims.some(t => /Lurker/.test(t)) || !aims.some(t => /^Wolf 2$/.test(t))) throw new Error('phone targets wrong: ' + aims.join(', '));
+  ok('a hidden monster stays off the TV and phones, can\'t be aimed at, and the TV skips its turn');
+
+  // ---- Re-rolls don't count: a player answers a roll request, then answers it again ----
+  await dm.fill('#reqLabel', 'Listen at the door');
+  await dm.selectOption('#reqKey', 'skill:Perception');
+  await dm.fill('#reqDc', '13');
+  await dm.click('#reqGo');
+  await sam.waitForSelector('.preq:not([hidden]) [data-roll]');
+  await force(sam, 0); await sam.click('.preq [data-roll]'); await force(sam, null);           // a natural 1: fails
+  await dm.waitForFunction(() => /Maren Holt/.test(document.querySelector('#reqNow')?.textContent || ''));
+  const firstAnswer = await dm.$eval('#reqNow li', li => li.textContent);
+  // The same player answers again (as if from a fresh device): the card comes back after clearing what the phone remembers
+  await sam.evaluate(room => localStorage.removeItem('ll:answered:' + room), code);
+  await sam.reload();
+  await sam.waitForSelector('.preq:not([hidden]) [data-roll]', { timeout: 25000 });
+  await force(sam, 19); await sam.click('.preq [data-roll]'); await force(sam, null);          // a natural 20: would pass
+  await dm.waitForFunction(() => [...document.querySelectorAll('.rolls li')].filter(li => /Maren Holt/.test(li.textContent) && /Listen at the door/.test(li.textContent)).length >= 2);
+  const answers = await dm.$$eval('#reqNow li', l => l.map(li => li.textContent));
+  if (answers.filter(t => /Maren Holt/.test(t)).length !== 1 || answers.find(t => /Maren Holt/.test(t)) !== firstAnswer || !/fail/.test(firstAnswer)) throw new Error('only the first answer should count: ' + answers.join(' | '));
+  await dm.click('#reqClear');
+  ok('a second answer to the same roll request shows as an ordinary roll and doesn\'t change the result');
+
+  // ---- Misses and advantage: Maren rolls with advantage and gets two 1s; nothing is queued ----
+  await sam.waitForSelector('.pfight.mine .patk [data-amode="a"]');
+  const queuedBefore = await dm.$$eval('#encPending li', l => l.length);
+  await sam.click('.patk [data-amode="a"]');
+  await force(sam, 0);
+  await sam.locator('.patk [data-atgt]', { hasText: /^Wolf 2$/ }).click();
+  await force(sam, null);
+  await tv.waitForFunction(() => { const t = document.querySelector('.tvroll')?.textContent || ''; return /Longsword → Wolf 2/.test(t) && /rolled 1 and 1, kept 1/.test(t) && /Miss/.test(t); });
+  await sam.waitForFunction(() => /Miss\./.test(document.querySelector('.patk .res')?.textContent || ''));
+  if (await dm.$$eval('#encPending li', l => l.length) !== queuedBefore) throw new Error('a miss should queue nothing');
+  // A wolf bites Maren with disadvantage: both dice 20, a critical; the DM skips it
+  const marenBefore = await hpOf2(sam);
+  await fighterRow('Wolf 2').locator('[data-atk="0"]').click();
+  await dm.click('ol.enc .pick [data-mode="d"]');
+  await force(dm, 19);
+  await dm.locator('ol.enc .pick [data-tgt]', { hasText: 'Maren Holt' }).click();
+  await force(dm, null);
+  await tv.waitForFunction(() => /rolled 20 and 20, kept 20/.test(document.querySelector('.tvroll')?.textContent || ''));
+  const bite = dm.locator('#encPending li', { hasText: 'Bite (piercing) from Wolf 2, critical hit' });
+  await bite.waitFor();
+  await bite.locator('[data-pskip]').click();
+  await dm.waitForFunction(() => ![...document.querySelectorAll('#encPending li')].some(li => /Bite \(piercing\) from Wolf 2/.test(li.textContent)));
+  await sam.waitForTimeout(500);
+  if ((await hpOf2(sam)).hp !== marenBefore.hp) throw new Error('a skipped hit should change nothing');
+  ok('misses and advantage: two 1s with advantage miss and queue nothing; a critical bite with disadvantage is skipped and Maren\'s HP is unchanged');
+
+  // ---- Extras and an extra action: Tess's Sneak Attack adds 2d6; a second swing needs the DM's extra action ----
+  // Dice fixed: d20 15 + 5 = 20 hits; each d6 rolls 3, so 1d6+3 = 6 and with Sneak Attack 1d6+2d6+3 = 12.
+  const tess = await join('Ty', 'Tess Quickfingers');
+  await dm.click('#encHeroes');
+  for (let i = 0; i < 12 && !/^Tess Quickfingers/.test(await dm.textContent('ol.enc li.now .nm')); i++) await dm.click('#encNext');
+  await tess.waitForSelector('.pfight.mine .patk');
+  await tess.locator('.patk [data-asel]', { hasText: 'Shortsword' }).click();
+  await tess.locator('.patk [data-aext]', { hasText: 'Sneak Attack' }).click();
+  await force(tess, 14);
+  await tess.locator('.patk [data-atgt]', { hasText: /^Wolf$/ }).click();
+  await force(tess, null);
+  const sneak = dm.locator('#encPending li', { hasText: 'Shortsword (piercing) from Tess Quickfingers' });
+  await sneak.waitFor();
+  if (await sneak.locator('[data-pamt]').inputValue() !== '12') throw new Error('Shortsword with Sneak Attack should be 1d6+2d6+3 = 12');
+  await tess.waitForFunction(() => [...document.querySelectorAll('.patk [data-asel]')].every(b => b.disabled) && !document.querySelector('.patk [data-atgt]'));
+  await dm.click('#encExtra');
+  await tess.waitForFunction(() => /Action ×2: free/.test(document.querySelector('.patk .budget')?.textContent || '') && !document.querySelector('.patk [data-asel]')?.disabled);
+  await tess.locator('.patk [data-asel]', { hasText: 'Shortsword' }).click();
+  await force(tess, 14);
+  await tess.locator('.patk [data-atgt]', { hasText: /^Wolf 2$/ }).click();
+  await force(tess, null);
+  await dm.waitForFunction(() => [...document.querySelectorAll('#encPending li')].filter(li => /Shortsword \(piercing\) from Tess/.test(li.textContent)).length === 2);
+  const tessHits = await dm.$$eval('#encPending li', l => l.filter(li => /from Tess/.test(li.textContent)).map(li => `${li.querySelector('b').textContent}:${li.querySelector('[data-pamt]').value}`));
+  if (tessHits.join(',') !== 'Wolf:12,Wolf 2:6') throw new Error('expected Wolf:12 and Wolf 2:6, got ' + tessHits);
+  await dm.click('#encPending [data-papplyall]');
+  await tv.waitForFunction(() => [...document.querySelectorAll('.tvenc li')].filter(li => /^\d*Wolf( 2)?$/.test((li.querySelector('span')?.textContent || '').trim()) && /Down/.test(li.textContent)).length === 2);
+  ok('extras and an extra action: Sneak Attack makes Tess\'s hit 12 instead of 6, and the DM\'s extra action lets her swing again');
+  const tessCard = dm.locator('.tparty .pm', { hasText: 'Tess Quickfingers' });
+  await tessCard.locator('[data-dmkick]').click(); await tessCard.locator('[data-dmkick]').click();
+  await dm.waitForFunction(() => document.querySelectorAll('.tparty .pm').length === 2);
+  await tess.context().close();
+
   // The DM puts the wolf's portrait on the TV; only the TV fetches it
   await dm.click('#encShow [data-monshow="wolf"]');
   await tv.waitForFunction(() => { const i = document.querySelector('.tvspot:not([hidden]) .spotcard.monster img'); return !!i && /dm\.monster\.wolf\.portrait/.test(i.src) && i.naturalWidth > 0; });
