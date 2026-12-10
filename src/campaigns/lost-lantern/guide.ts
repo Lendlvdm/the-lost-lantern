@@ -194,7 +194,8 @@ export const acts: ActGuide[] = [
           { hero: 'Grug Ashfoot', text: 'Grug works at the mill. It was rebuilt years ago, and the old millers still say the girl meant no harm. If Grug tells her so, his attempt has Advantage.' },
           { hero: 'Brother Odo', text: 'If Odo admits that he stood in the square that night and said nothing, and asks her to forgive him, his attempt has Advantage.' },
           { hero: 'Seraphine Vale', text: 'If Seraphine says what she saw at the fire, a girl trying to put it out, her attempt has Advantage.' },
-          { hero: 'Wren Blackthorn', text: 'Wren knows what it is to listen to a voice in the dark. "A patron who asks you to put out a light is no friend." Wren\'s attempt has Advantage.' }
+          { hero: 'Wren Blackthorn', text: 'Wren knows what it is to listen to a voice in the dark. "A patron who asks you to put out a light is no friend." Wren\'s attempt has Advantage.' },
+          { hero: 'Tess Quickfingers', text: 'If Tess empties her pockets onto the floor, festival prizes and all, and says that Thornwick knows exactly what she is and lets her stay anyway, her attempt has Advantage.' }
         ],
         text: 'She is scared, not attacking (read <i>Morwen speaks</i>). The heroes need <b>2 successes before 2 failures</b>. Each player gets one attempt with whatever skill fits what they say (DC 13). These count as automatic successes: Bram\'s message ("the door\'s still open"), quoting her diary, or Cinder landing on her shoulder. Meanwhile the shadow whispers: "They\'re lying. They\'ll leave you, just like before."',
         actions: [{ do: 'act', act: 4 }, { do: 'face', id: 'morwen' }, { do: 'talk' }],
@@ -213,7 +214,9 @@ export const acts: ActGuide[] = [
       {
         title: 'Fight the Pale Whisper', min: 20,
         hooks: [
-          { hero: 'Maren Holt', text: 'Maren stands in front and protects everyone. If she puts herself between the Whisper and the lantern, its first Cold Touch each round has to be aimed at her.' }
+          { hero: 'Maren Holt', text: 'Maren stands in front and protects everyone. If she puts herself between the Whisper and the lantern, its first Cold Touch each round has to be aimed at her.' },
+          { hero: 'Sister Juniper', text: 'Juniper has kept the temple lamp alight through every storm for years. If she spends her action sheltering the Hearthlantern\'s flame with her hands, it loses no light this round: tap + beside the flame when the round ends.' },
+          { hero: 'Moss', text: 'The wolves that leap out of the fog are the silver-eyed pack from the forest, still driven by the Mist. Moss can use an action to call one back to itself (Animal Handling, DC 13, with Advantage). On a success the silver leaves its eyes and it slinks away: remove it from the fight.' }
         ],
         text: 'The shadow tears free of the wall (read <i>The Whisper wakes</i>). Wolves leap out of the fog to help it.',
         read: [{ title: 'The Whisper wakes', text: 'The shadow peels off the wall: a tall shape of grey fog with a smooth, smiling face and long, cold fingers.' }],
@@ -228,7 +231,8 @@ export const acts: ActGuide[] = [
         hooks: [
           { hero: 'Lark Merriweather', text: 'Lark knows every song in Thornwick, and this is the lullaby half the village hums without the words. Lark sings it with Advantage, with or without help.' },
           { hero: 'Ember', text: 'The flame is no bigger than a candle. If Ember feeds it a little fire while someone sings, the singer has Advantage.' },
-          { hero: 'Pemberton Fizzlewick', text: 'Pemberton knows from the old books that the Hymn is what the Whisper fears. If nobody else remembers it, Pemberton does.' }
+          { hero: 'Pemberton Fizzlewick', text: 'Pemberton knows from the old books that the Hymn is what the Whisper fears. If nobody else remembers it, Pemberton does.' },
+          { hero: 'Faelin Ashwood', text: 'When the lantern blazes, gold light pours from the top window. It is the light Faelin saw from the edge of the Mistwood, the one nobody believed in. Ask the player who Faelin will tell first.' }
         ],
         text: 'A hero next to the lantern uses their action to sing it. On a success the flame blazes (read <i>The lantern blazes</i>), the Whisper loses its resistances and takes 2d10 radiant at the start of each of its turns. If nobody remembers, make the flame flicker when someone acts bravely, or have Morwen gasp, "The Hymn! Bram used to sing it!"',
         app: ['<b>Ask for it</b> sends the roll to every phone. The first hero to pass lights the lantern: the read-aloud goes on the TV, the flame blazes, the Whisper loses its resistances, and the light burns it at the start of each of its turns. If the table sings it out loud with no roll, tap <b>The Hymn is sung</b> on the Whisper\'s row.'],

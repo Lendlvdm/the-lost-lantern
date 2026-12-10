@@ -113,6 +113,9 @@ describe('the DM guide run sheet', () => {
     const hooks = dm.acts.flatMap(a => a.steps.flatMap(s => s.hooks || []));
     for (const h of hooks) expect(lostLantern.heroes, h.hero).toContain(h.hero);
     for (const hero of lostLantern.heroes) expect(hooks.filter(h => h.hero === hero).length, hero).toBeGreaterThanOrEqual(2);
+    // …and one of them in the last act, so nobody's hero is a bystander at the climax
+    const last = dm.acts.find(a => a.act === 4)!.steps.flatMap(s => s.hooks || []).map(h => h.hero);
+    for (const hero of lostLantern.heroes) expect(last, hero).toContain(hero);
     // The handbook gives pronouns for six of the heroes; a moment never assumes one for the other six.
     const unsaid = ['Faelin Ashwood', 'Moss', 'Pemberton Fizzlewick', 'Lark Merriweather', 'Ember', 'Wren Blackthorn'];
     for (const h of hooks.filter(h => unsaid.includes(h.hero))) expect(h.text.replace(/Morwen[^.]*\./g, ''), h.hero).not.toMatch(/\b(she|her|hers|he|him|his)\b/i);
