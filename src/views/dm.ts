@@ -275,6 +275,9 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
         return;
       }
       if (t.dataset.setup) { setupFight(+t.dataset.setup); return; }
+      if (t.dataset.pick) { askPick(t.dataset.pick); return; }
+      if (t.dataset.who) { askPreset(+t.dataset.k!, t.dataset.who === 'all' ? 'all' : [t.dataset.who]); t.parentElement!.hidden = true; return; }
+      if (t.dataset.req && gd.rolls[+t.dataset.req]?.one && !S.request) { askWho(t, +t.dataset.req); return; }
       quick(t);
       updateGuide(el, c, gd, S, askView());
     });
@@ -309,7 +312,21 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
   const startFight = () => { host.dm({ t: 'enc-start' }); if (S.request?.fightInit) host.dm({ t: 'request-clear' }); };
   const flash = (b: HTMLElement, txt: string) => { const o = b.textContent; b.textContent = txt; b.classList.add('done'); setTimeout(() => { b.textContent = o; b.classList.remove('done'); }, 1500); };
   /** Ask the table for one of the guide's rolls. */
-  const askPreset = (k: number) => { const r = g.rolls[k]; if (r) host.dm({ t: 'request', label: r.label, key: r.key, dc: r.dc, showDC: false, to: 'all', tally: r.tally, group: r.group, flag: r.flag, bond: r.bond }); };
+  const askPreset = (k: number, to: 'all' | string[] = 'all') => { const r = g.rolls[k]; if (r) host.dm({ t: 'request', label: r.label, key: r.key, dc: r.dc, showDC: false, to, tally: r.tally, group: r.group && to === 'all', flag: r.flag, bond: r.bond }); };
+  /** A step that lets every player choose: all its rolls go to every phone, and each player picks one to make. */
+  const askPick = (stepId: string) => {
+    const [act, n] = stepId.split('.').map(Number), st = g.acts.find(a => a.act === act)?.steps[n - 1], p = st?.pick; if (!st || !p) return;
+    const options = p.asks.flatMap(name => { const r = g.rolls.find(x => x.act === act && x.label === name), row = (st.rolls || []).find(x => x.ask === name); return r ? [{ label: r.label, key: r.key, dc: r.dc, prize: row?.what }] : []; });
+    if (options.length > 1) host.dm({ t: 'request', label: p.label, key: options[0].key, dc: 0, showDC: false, to: 'all', options });
+  };
+  /** "Ask for it" on something one hero does (distract the wolves, sing the Hymn): who is doing it? */
+  const askWho = (t: HTMLElement, k: number) => {
+    const box = t.parentElement!.querySelector<HTMLElement>('.rwho'), ms = Object.values(S.members).sort((a, b) => a.hero.localeCompare(b.hero));
+    if (!box || ms.length < 2) { askPreset(k); return; }                  // nobody to choose between
+    if (!box.hidden) { box.hidden = true; return; }
+    box.innerHTML = `<span>Who is doing it?</span>${ms.map(m => `<button type="button" data-who="${esc(m.id)}" data-k="${k}">${esc(m.hero)}</button>`).join('')}<button type="button" data-who="all" data-k="${k}" class="ghost">Everyone</button>`;
+    box.hidden = false;
+  };
 
   /** Shared handler for chip buttons in the guide and in Live and Tools. */
   function quick(t: HTMLElement) {
@@ -319,7 +336,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     else if (t.dataset.end !== undefined) { host.dm({ t: 'ending', id: t.dataset.end || null }); if (t.dataset.end) flash(t, 'On the TV'); }
     else if (t.dataset.chal) { host.dm({ t: 'chal', on: true, s: 0, f: 0 }); flash(t, 'Started'); }
     else if (t.dataset.bond) host.dm({ t: 'bond', id: t.dataset.bond, on: !(S.bonds || []).includes(t.dataset.bond) });
-    else if (t.dataset.req) { askPreset(+t.dataset.req); needLive(); }
+    else if (t.dataset.req) { const to = t.closest('#reqPresets') ? ($('#reqTo', con) as HTMLSelectElement).value : 'all'; askPreset(+t.dataset.req, to === 'all' ? 'all' : [to]); needLive(); }
     else if (t.dataset.enc) { addPreset(+t.dataset.enc, !S.encounter.list.length); flash(t, 'Added'); }
     else if (t.dataset.rev) { const k = t.dataset.rev; host.dm({ t: 'reveal', key: k, on: !isRevealed(c, S, k) }); }
     else if (t.dataset.spotoff !== undefined) host.dm({ t: 'spotlight', s: null });
@@ -611,12 +628,15 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     const waiting = active ? Object.values(S.members).filter(m => (rq.to === 'all' || rq.to.includes(m.id)) && !answers.some(a => a.hero === m.hero)) : [];
     const ok = answers.filter(a => a.ok).length, n = answers.length;
     const took = (a: typeof answers[number]) => rq.effect ? (a.dealt ? ` · takes ${a.dealt}` : a.dealt === 0 ? ' · no damage' : '') : '';
-    const rows = answers.map(a => `<li class="${a.ok === true ? 'ok' : a.ok === false ? 'no' : ''}"><span>${esc(a.hero || a.who)}</span><b>${a.total}</b>${a.ok === true ? `<strong class="pass">pass${took(a)}</strong>` : a.ok === false ? `<strong class="fail">fail${took(a)}</strong>` : ''}</li>`).join('')
+    const rows = answers.map(a => `<li class="${a.ok === true ? 'ok' : a.ok === false ? 'no' : ''}"><span>${esc(a.hero || a.who)}${rq.options ? `<small>${esc(a.label)}</small>` : ''}</span><b>${a.total}</b>${a.ok === true ? `<strong class="pass">pass${took(a)}</strong>` : a.ok === false ? `<strong class="fail">fail${took(a)}</strong>` : ''}</li>`).join('')
       + waiting.map(m => `<li class="wait"><span>${esc(m.hero)}</span><em>${m.online ? 'rolling…' : 'away'}</em></li>`).join('');
     let verdict = '';
     if (rq.tally) {
       const ch = S.challenge;
       verdict = ch.s >= ch.need ? 'The talk is won: Morwen is convinced.' : ch.f >= ch.need ? 'The talk has failed.' : `Counted on the talk: ${ch.s} for, ${ch.f} against (first to ${ch.need}).`;
+    } else if (rq.options && n) {
+      const wins = answers.filter(a => a.ok).map(a => `${esc(a.hero || a.who)} (${esc(a.label)})`);
+      verdict = waiting.length ? `${ok} of ${n} have won so far.` : wins.length ? `${wins.length === n && n > 1 ? 'Everyone wins' : `${wins.length} of ${n} win`}: ${wins.join(', ')}.` : 'Nobody wins this time.';
     } else if (rq.dc && n) {
       const names = answers.filter(a => a.ok).map(a => esc(a.hero || a.who)).join(', ');
       verdict = waiting.length ? `${ok} of ${n} so far${rq.group ? ' (a group check: half or more must pass)' : ''}.`
@@ -624,8 +644,8 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
         : n === 1 ? (ok ? 'A success.' : 'A failure.') : ok === n ? 'Everyone succeeds.' : ok ? `${ok} of ${n} succeed: ${names}.` : 'Nobody succeeds.';
     } else if (!rq.dc && n && !waiting.length) verdict = 'No DC: you decide what the numbers mean.';
     const done = !waiting.length && n > 0;
-    const good = rq.tally ? (S.challenge.s >= S.challenge.need ? true : S.challenge.f >= S.challenge.need ? false : null) : rq.dc && done ? (rq.group ? ok * 2 >= n : ok === n ? true : ok === 0 ? false : null) : null;
-    const html = `<div class="reqnow${active ? '' : ' over'}"><div class="rqh"><b>${active ? 'Asking' : 'Result'}: ${esc(rq.label)}</b>${rq.dc ? `<span>DC ${rq.dc}</span>` : ''}<button type="button" data-rdone>${active ? 'Stop asking' : 'Close'}</button></div>
+    const good = rq.tally ? (S.challenge.s >= S.challenge.need ? true : S.challenge.f >= S.challenge.need ? false : null) : rq.options ? (done && ok ? true : null) : rq.dc && done ? (rq.group ? ok * 2 >= n : ok === n ? true : ok === 0 ? false : null) : null;
+    const html = `<div class="reqnow${active ? '' : ' over'}"><div class="rqh"><b>${active ? 'Asking' : 'Result'}: ${esc(rq.label)}</b>${rq.dc ? `<span>DC ${rq.dc}</span>` : rq.options ? '<span>each picks one</span>' : ''}<button type="button" data-rdone>${active ? 'Stop asking' : 'Close'}</button></div>
       <ul>${rows || '<li class="wait"><span>Nobody has a hero to roll with yet.</span></li>'}</ul>
       ${verdict ? `<p class="verdict${done && good === true ? ' ok' : done && good === false ? ' no' : ''}">${verdict}</p>` : ''}</div>`;
     return { label: rq.label, html, active };

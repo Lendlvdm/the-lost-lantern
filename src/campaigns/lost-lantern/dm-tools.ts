@@ -37,19 +37,19 @@ export const encounters: EncounterPreset[] = [
 ];
 /** The "Rolls in this act" tables, as one-tap roll requests. Keys tell player sheets which bonus to add. */
 export const rolls: RollPreset[] = [
-    { act: 1, label: 'Archery game', key: 'ability:1', dc: 13 },
-    { act: 1, label: 'Arm-wrestling', key: 'skill:Athletics', dc: 14 },
-    { act: 1, label: 'Charm the crowd', key: 'skill:Performance', dc: 12 },
+    { act: 1, label: 'Archery game', key: 'ability:1', dc: 13, one: true },
+    { act: 1, label: 'Arm-wrestling', key: 'skill:Athletics', dc: 14, one: true },
+    { act: 1, label: 'Charm the crowd', key: 'skill:Performance', dc: 12, one: true },
     { act: 1, label: 'Initiative', key: 'init', dc: 0 },
-    { act: 2, label: 'Wandering from the light (Wisdom save)', key: 'save:4', dc: 10 },
+    { act: 2, label: 'Wandering from the light (Wisdom save)', key: 'save:4', dc: 10, one: true },
     { act: 2, label: 'Sneak past the wolves', key: 'skill:Stealth', dc: 12, group: true },
-    { act: 2, label: 'Distract the wolves', key: 'skill:Animal Handling', dc: 13 },
+    { act: 2, label: 'Distract the wolves', key: 'skill:Animal Handling', dc: 13, one: true },
     { act: 2, label: 'Initiative', key: 'init', dc: 0 },
     { act: 3, label: 'Climb the tower wall', key: 'skill:Athletics', dc: 13 },
-    { act: 3, label: 'Win over Cinder', key: 'skill:Animal Handling', dc: 12, bond: 'cinder' },
+    { act: 3, label: 'Win over Cinder', key: 'skill:Animal Handling', dc: 12, bond: 'cinder', one: true },
     { act: 3, label: 'Initiative', key: 'init', dc: 0 },
     { act: 4, label: 'Convince Morwen', key: 'best:Persuasion,Insight,Deception,Performance', dc: 13, tally: true },
-    { act: 4, label: 'Sing the Hymn', key: 'best:Performance,Religion', dc: 13, flag: 'hymn' },
+    { act: 4, label: 'Sing the Hymn', key: 'best:Performance,Religion', dc: 13, flag: 'hymn', one: true },
     { act: 4, label: 'Wave of Forgetting (Wisdom save)', key: 'save:4', dc: 13 },
     { act: 4, label: 'Initiative', key: 'init', dc: 0 }
   ];

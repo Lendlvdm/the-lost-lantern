@@ -127,6 +127,11 @@ describe('the DM guide run sheet', () => {
     expect(dm.monsters.whisper.react).toMatchObject({ flag: 'hymn', dropResist: true });
     expect(dm.rolls.find(r => r.label === 'Sing the Hymn')!.flag).toBe('hymn');
     expect(dm.encounters.find(e => e.name === 'The Pale Whisper')!.clock).toMatchObject({ flag: 'hymn', max: 5 });
+    // A step that lets every player choose points at rolls that exist; the rolls one hero makes are marked so
+    for (const a of dm.acts) for (const st of a.steps) for (const name of st.pick?.asks || []) expect(dm.rolls.some(r => r.act === a.act && r.label === name), name).toBe(true);
+    expect(dm.acts[0].steps[1].pick!.asks).toHaveLength(3);
+    expect(dm.rolls.filter(r => r.one).map(r => r.label)).toEqual(expect.arrayContaining(['Archery game', 'Distract the wolves', 'Win over Cinder', 'Sing the Hymn']));
+    expect(dm.rolls.filter(r => r.group || r.tally).every(r => !r.one)).toBe(true);
     // Everyone the party meets has something to say, and what they earn on the way points at something real
     const speakers = dm.acts.flatMap(a => a.steps.flatMap(s => (s.says || []).map(v => v.who)));
     expect(speakers.sort()).toEqual(['Cinder', 'Old Bram', 'Pip', 'Snik']);

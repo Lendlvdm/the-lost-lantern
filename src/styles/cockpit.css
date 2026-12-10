@@ -343,3 +343,12 @@ body.cockpit{overflow:hidden}
 .ck .lasts .k2{display:block;font:700 12px "Alegreya Sans",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--gold)}
 .ck .lasts p{margin:4px 0 0}
 .ck .lasts p b{color:var(--gold);margin-right:6px}
+/* ---- who rolls: a choice for every player, or one hero picked by the DM ---- */
+.ckguide .pickrow{display:grid;gap:8px}
+.ckguide .pickrow>button{justify-self:start;min-height:48px;padding:0 16px;border-radius:10px;border:1px solid var(--gold);font:700 15px "Alegreya Sans",sans-serif;cursor:pointer}
+.ckguide .rwho{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px;border:1px dashed var(--gold);border-radius:10px;background:#1c2413}
+.ckguide .rwho[hidden]{display:none}
+.ckguide .rwho span{font-weight:700;color:var(--gold);font-size:14px;margin-right:2px}
+.ckguide .rwho button{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--gold);background:var(--gold);color:#1b1607;font:700 14px "Alegreya Sans",sans-serif;cursor:pointer}
+.ckguide .rwho button.ghost{background:transparent;color:var(--gold)}
+.ck .reqnow li span small{display:block;font-size:12px;font-weight:400;color:var(--dim);line-height:1.1}

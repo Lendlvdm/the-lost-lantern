@@ -301,6 +301,12 @@ And four more things from that pass:
   numbers hold. The flame's warning moved from two lights left to three, so it comes while there is still a
   round to sing in. The model is rough: nobody moves, heals or uses a Divine Smite in it.
 
+Found at a table afterwards: Act I says "each player picks a game", but **Ask for it** on any one game sent
+that game to every phone. Every roll in the guide went to everyone. Fixed by making who rolls part of the roll:
+the festival's three games go out together as a choice, each player picking their own; a roll one hero makes
+(distract the wolves, win over Cinder, sing the Hymn) asks who is doing it; a roll for the party still goes to
+all.
+
 Still not built:
 
 - **Private prompts.** A hero's moment goes to the DM, who asks the player out loud. Sending "only you know

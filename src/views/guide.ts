@@ -33,9 +33,11 @@ function stepHtml(c: Campaign, g: DmGuide, act: ActGuide, s: GuideStep, i: numbe
   const read = (s.read || []).map(r => `<div class="rabox"><div class="rah"><b>Read aloud: ${esc(r.title)}</b><button class="ontv" data-title="${esc(r.title)}" data-text="${esc(r.text)}">Show on TV</button></div><blockquote class="ra">${esc(r.text)}</blockquote></div>`).join('');
   const rolls = (s.rolls || []).map(r => {
     const k = r.ask ? g.rolls.findIndex(p => p.act === act.act && p.label === r.ask) : -1;
-    return `<div class="rollrow"><div><b>${esc(r.moment)}</b><span>${esc(r.roll)}${r.dc !== 'none' ? ` · DC ${esc(r.dc)}` : ''}</span><em>${esc(r.what)}</em>${r.note ? `<small>${esc(r.note)}</small>` : ''}</div>${k >= 0 ? `<button data-req="${k}">Ask for it</button><div class="rres" data-rres="${k}" hidden></div>` : ''}</div>`;
+    return `<div class="rollrow"><div><b>${esc(r.moment)}</b><span>${esc(r.roll)}${r.dc !== 'none' ? ` · DC ${esc(r.dc)}` : ''}</span><em>${esc(r.what)}</em>${r.note ? `<small>${esc(r.note)}</small>` : ''}</div>${k >= 0 ? `<button data-req="${k}">Ask for it</button><div class="rwho" hidden></div><div class="rres" data-rres="${k}" hidden></div>` : ''}</div>`;
   }).join('');
   const actions = (s.actions || []).map(a => actionHtml(c, g, a)).filter(Boolean).join('');
+  // One button that offers every player the step's rolls to choose from (the festival's three games)
+  const pick = s.pick ? `<div class="pickrow"><button class="pri" data-pick="${id}" data-label="${esc(s.pick.button)}">${esc(s.pick.button)}</button><div class="rres" data-rres-pick="${esc(s.pick.label)}" hidden></div></div>` : '';
   // Lines to say in someone's voice: each is a small read-aloud that goes on the TV in their name.
   const says = (s.says || []).map(v => `<div class="saybox"><b>${esc(v.who)} says</b>${v.lines.map(l => `<div class="sayl"><q>${esc(l)}</q><button class="ontv" data-title="${esc(v.who)}" data-text="${esc(l)}">Show on TV</button></div>`).join('')}</div>`).join('');
   const endings = s.endings ? `<div class="endlist">${c.endings.map(e => `<div class="endrow"><div><b>${esc(e.name)}</b><p>${esc(e.text)}</p></div><button data-end="${e.id}">Show this ending</button></div>`).join('')}</div>` : '';
@@ -54,7 +56,7 @@ function stepHtml(c: Campaign, g: DmGuide, act: ActGuide, s: GuideStep, i: numbe
     <div class="sbody">
       <p class="what">${s.text}</p>
       ${actions ? `<div class="sacts">${actions}</div>` : ''}
-      ${read}${says}${rolls}${endings}
+      ${read}${says}${pick}${rolls}${endings}
       ${hooks ? `<details class="hooks" hidden><summary></summary>${hooks}</details>` : ''}
       ${notes}${details}
     </div>
@@ -159,6 +161,13 @@ export function updateGuide(el: HTMLElement, c: Campaign, g: DmGuide, s: GameSta
     const sum = h.querySelector('summary')!, txt = names.length === 1 ? `A moment for ${names[0]}` : `Moments for ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
     if (sum.textContent !== txt) sum.textContent = txt;
     if (h.dataset.n !== String(names.length)) { h.dataset.n = String(names.length); h.open = names.length > 0 && names.length <= 2; }
+  });
+  el.querySelectorAll<HTMLElement>('[data-rres-pick]').forEach(d => {
+    const show = !!ask && ask.label === d.dataset.rresPick, html = show ? ask!.html : '';
+    if (d.dataset.h !== html) { d.innerHTML = html; d.dataset.h = html; }
+    d.hidden = !show;
+    const b = d.parentElement!.querySelector<HTMLElement>('[data-pick]')!, asking = show && ask!.active, txt = asking ? 'Asking…' : b.dataset.label!;
+    if (b.textContent !== txt) b.textContent = txt;
   });
   // The answers, in the step that asked: who rolled what, and what it comes to.
   el.querySelectorAll<HTMLElement>('[data-rres]').forEach(d => {

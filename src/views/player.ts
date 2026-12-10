@@ -57,9 +57,10 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
     },
     onSheet(cls) { if (mine()?.cls === cls) sendMe(); },
     onRoll(r, label, reqId) {
-      const rid = play?.rid();
-      client?.send({ t: 'roll', roll: { label, how: r.how, total: r.total, die: r.die, flair: r.flair, hero: '', reqId, rid } });
-      if (rid) play?.rolled({ rid, big: String(r.total), label, how: r.how });
+      const rid = play?.rid(), pk = reqId && picked?.req === reqId ? picked : null;
+      client?.send({ t: 'roll', roll: { label, how: r.how, total: r.total, die: r.die, flair: r.flair, hero: '', reqId, rid, ...(pk ? { opt: pk.i } : {}) } });
+      if (rid) play?.rolled({ rid, big: String(r.total), label, how: r.how, ...(pk?.prize ? { win: pk.prize } : {}) });
+      picked = null;
       if (reqId) { answered.add(reqId); store.set('answered:' + room, [...answered].slice(-20)); drawRequest(); drawNarration(); }
     },
     onPartyEdit(field, value) { editMine(field, value); }
@@ -226,14 +227,29 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
   let closedNar = store.get<string>('closedNar:' + room, '');
 
   let askedId = '';
+  /** The option just chosen from a request that offers a choice (which game), until its roll has been sent. */
+  let picked: { req: string; i: number; prize?: string } | null = null;
   const drawRequest = () => {
     const rq = state?.request, m = mine();
     const forMe = rq && m && (rq.to === 'all' || rq.to.includes(me)) && !answered.has(rq.id);
     if (!forMe) { reqEl.hidden = true; return; }
     if (rq.id !== askedId) { askedId = rq.id; play?.alert('ask'); }
     const x = sheetOf(m.hero);
-    const b = bonusFor(x ? x.s : null, rq.key);
     reqEl.hidden = false;
+    if (rq.options) {
+      // A choice: each option with this hero's own bonus for it. Tapping one rolls it.
+      const opts = rq.options.map(o => ({ o, b: bonusFor(x ? x.s : null, o.key) }));
+      reqEl.innerHTML = `<div class="k">The DM asks you to choose</div><h3>${esc(rq.label)}</h3><p>Pick one and it rolls. Your bonus is already added. Only your first roll counts.</p>
+        <div class="popts">${opts.map(({ o, b }, i) => `<button class="go" data-opt="${i}"><b>${esc(o.label)}</b><span>${b.label ? `${esc(b.label)}: ` : ''}d20 ${b.mod >= 0 ? '+' : '−'} ${Math.abs(b.mod)}${o.dc !== null ? ` · ${o.dc} or more` : ''}</span>${o.prize ? `<em>${esc(o.prize)}</em>` : ''}</button>`).join('')}</div>`;
+      reqEl.onclick = e => {
+        const t = (e.target as HTMLElement).closest<HTMLElement>('[data-opt]'); if (!t) return;
+        const { o, b } = opts[+t.dataset.opt!];
+        picked = { req: rq.id, i: +t.dataset.opt!, prize: o.prize };
+        book.rollWith(20, b.mod, 'n', o.label, rq.id);
+      };
+      return;
+    }
+    const b = bonusFor(x ? x.s : null, rq.key);
     reqEl.innerHTML = `<div class="k">The DM asks for a roll</div><h3>${esc(rq.label)}</h3><p>${b.label ? `${esc(b.label)}: d20 ${b.mod >= 0 ? '+' : '−'} ${Math.abs(b.mod)}` : 'd20'}${rq.dc !== null ? ` · you need ${rq.dc} or more` : ''}</p>
       ${hintHtml('roll', 'Tap Roll: your bonus is already added. Only your first roll counts.')}
       <div class="preqb"><button class="go" data-roll>Roll d20 ${b.mod >= 0 ? '+' : '−'}${Math.abs(b.mod)}</button><button class="ghost" data-adv="a">Advantage</button><button class="ghost" data-adv="d">Disadvantage</button></div>`;

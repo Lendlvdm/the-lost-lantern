@@ -77,7 +77,10 @@ export interface RollRequest {
   flag?: string;
   /** The first success makes a friend of someone the party has met (Cinder the raven). */
   bond?: string;
+  /** A choice: each player picks one of these and rolls it, against its own DC (the festival's three games). */
+  options?: RollOption[];
 }
+export interface RollOption { label: string; key: string; dc: number; prize?: string }
 /** Something that has just happened in the story, for every screen to say (a friend comes to the rescue). */
 export interface Beat { id: string; title: string; text: string }
 /** How the last roll request came out, for every screen: how many passed, and (for a group check) whether the party did. */
@@ -165,7 +168,7 @@ export interface PublicCombatant { id: string; name: string; kind: Combatant['ki
 export type PublicState = Omit<GameState, 'encounter' | 'rolls' | 'request' | 'pending'> & {
   encounter: { on: boolean; round: number; turn: number; list: PublicCombatant[]; spent?: Spent; name?: string; art?: string; clock?: Clock };
   rolls: Roll[];
-  request: (Omit<RollRequest, 'dc' | 'effect'> & { dc: number | null }) | null;
+  request: (Omit<RollRequest, 'dc' | 'effect' | 'options'> & { dc: number | null; options?: (Omit<RollOption, 'dc'> & { dc: number | null })[] }) | null;
 };
 
 export type Intent =
@@ -175,7 +178,7 @@ export type Intent =
   | { t: 'release' }
   | { t: 'me'; hp: number; max: number; temp: number; ac: number; cond: string; pp: number; rev: number }
   /** `rid`: an id the phone chose, so it can find its own roll again and show what came of it. */
-  | { t: 'roll'; roll: Omit<Roll, 'id' | 'at' | 'who'> & { who?: string; rid?: string } }
+  | { t: 'roll'; roll: Omit<Roll, 'id' | 'at' | 'who'> & { who?: string; rid?: string; /** Which of a request's options this answers. */ opt?: number } }
   /** A hero attacks a monster. The phone rolls; the DM's device judges against the monster's AC. */
   | { t: 'attack'; rid: string; name: string; target: string; targets?: string[]; total: number; nat: number; how: string; dmg: number; crit: number; type: string; save?: { ab: number; dc: number; half: boolean };
       /** Damage of another kind riding on the same hit (a Divine Smite's radiant on a longsword's slashing). */
@@ -199,7 +202,7 @@ export type DmAction =
   | { t: 'member-hp'; id: string; delta?: number; hp?: number }
   | { t: 'member-cond'; id: string; cond: string }
   | { t: 'kick'; id: string }
-  | { t: 'request'; label: string; key: string; dc: number; showDC: boolean; to: 'all' | string[]; effect?: RollRequest['effect']; fightInit?: boolean; start?: boolean; tally?: boolean; group?: boolean; flag?: string; bond?: string }
+  | { t: 'request'; label: string; key: string; dc: number; showDC: boolean; to: 'all' | string[]; effect?: RollRequest['effect']; fightInit?: boolean; start?: boolean; tally?: boolean; group?: boolean; flag?: string; bond?: string; options?: RollOption[] }
   /** The party has made a friend (or the DM takes it back). */
   | { t: 'bond'; id: string; on: boolean }
   /** Something the party earned earlier counts as a success in the talk, once (Bram's message, the diary, Cinder). */
@@ -340,8 +343,11 @@ function applyIntentInner(s: GameState, from: string, i: Intent, now = Date.now(
       };
       // Only a player's first answer to a request counts: a re-roll is kept as an ordinary roll.
       if (roll.reqId && s.rolls.some(x => x.reqId === roll.reqId && x.who === roll.who && x.hero === roll.hero)) roll.reqId = undefined;
-      const rq = roll.reqId && s.request && s.request.id === roll.reqId ? s.request : null;
-      if (rq) { roll.dc = rq.dc; roll.ok = rq.dc > 0 ? roll.total >= rq.dc : undefined; }
+      let rq = roll.reqId && s.request && s.request.id === roll.reqId ? s.request : null;
+      // A request that offers a choice is answered by picking one of its options: that option names the roll and sets its DC.
+      const opt = rq?.options ? rq.options[int(r.opt, -1, -1, 20)] : undefined;
+      if (rq?.options && !opt) { rq = null; roll.reqId = undefined; }
+      if (rq) { const dc = opt ? opt.dc : rq.dc; roll.dc = dc; roll.ok = dc > 0 ? roll.total >= dc : undefined; if (opt) roll.label = s40(opt.label, 60); }
       let next: GameState = { ...s, rolls: [roll, ...s.rolls].slice(0, MAX_ROLLS) };
       // Only the first answer from each player counts towards a fight's initiative or a save against damage.
       if (rq && m) {
@@ -484,7 +490,7 @@ function finishRequest(s: GameState): GameState {
 function closeRequest(s: GameState): GameState {
   const rq = s.request; if (!rq) return s;
   const ans = s.rolls.filter(r => r.reqId === rq.id), n = ans.length, ok = ans.filter(r => r.ok).length;
-  if (!n || !rq.dc || rq.fightInit) return { ...s, request: null };
+  if (!n || !(rq.dc || rq.options?.some(o => o.dc > 0)) || rq.fightInit) return { ...s, request: null };
   const group = !!rq.group;
   return { ...s, request: null, check: { id: rq.id, label: rq.label, ok, n, group, pass: group ? ok * 2 >= n : ok === n, who: ans.filter(r => r.ok).map(r => r.hero || r.who).reverse() } };
 }
@@ -593,7 +599,8 @@ function applyDmInner(s: GameState, a: DmAction, now = Date.now()): GameState {
     case 'request': return bump({ ...s, request: {
       id: newId(), label: s40(a.label, 80), key: s40(a.key, 40), dc: int(a.dc, 0, 0, 40), showDC: !!a.showDC, to: a.to, at: now,
       ...(a.effect ? { effect: { dmg: int(a.effect.dmg, 0, 0, 500), half: !!a.effect.half, type: s40(a.effect.type, 20), source: s40(a.effect.source, 60) } } : {}),
-      ...(a.fightInit ? { fightInit: true } : {}), ...(a.fightInit && a.start ? { start: true } : {}), ...(a.tally ? { tally: true } : {}), ...(a.group ? { group: true } : {}), ...(a.flag ? { flag: s40(a.flag, 20) } : {}), ...(a.bond ? { bond: s40(a.bond, 20) } : {})
+      ...(a.fightInit ? { fightInit: true } : {}), ...(a.fightInit && a.start ? { start: true } : {}), ...(a.tally ? { tally: true } : {}), ...(a.group ? { group: true } : {}), ...(a.flag ? { flag: s40(a.flag, 20) } : {}), ...(a.bond ? { bond: s40(a.bond, 20) } : {}),
+      ...(Array.isArray(a.options) && a.options.length > 1 ? { options: a.options.slice(0, 6).map(o => ({ label: s40(o.label, 60), key: s40(o.key, 40), dc: int(o.dc, 0, 0, 40), ...(o.prize ? { prize: s40(o.prize, 80) } : {}) })) } : {})
     } });
     case 'bond': {
       const id = s40(a.id, 20), has = (s.bonds || []).includes(id);
@@ -764,7 +771,7 @@ export function publicView(s: GameState): PublicState {
       }))
     },
     rolls: s.rolls.filter(r => !r.secret),
-    request: s.request ? (({ effect: _dmg, ...r }) => ({ ...r, dc: r.showDC ? r.dc : null }))(s.request) : null
+    request: s.request ? (({ effect: _dmg, options, ...r }) => ({ ...r, dc: r.showDC ? r.dc : null, ...(options ? { options: options.map(o => ({ ...o, dc: r.showDC ? o.dc : null })) } : {}) }))(s.request) : null
   };
 }
 

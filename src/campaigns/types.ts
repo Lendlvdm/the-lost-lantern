@@ -31,7 +31,7 @@ export interface EncounterPreset {
   /** A count-down everyone can see, dropping one a round until the story moment `flag` happens (the lantern's flame). */
   clock?: { name: string; max: number; low: number; flag?: string; lowText: string; outText: string };
 }
-export interface RollPreset { act: number; label: string; key: string; dc: number; /** Each answer counts on the talk's tally (a pass for, a miss against). */ tally?: boolean; /** A group check: half or more must pass. */ group?: boolean; /** The first success makes this story moment happen. */ flag?: string; /** The first success makes this friend. */ bond?: string }
+export interface RollPreset { act: number; label: string; key: string; dc: number; /** Each answer counts on the talk's tally (a pass for, a miss against). */ tally?: boolean; /** A group check: half or more must pass. */ group?: boolean; /** The first success makes this story moment happen. */ flag?: string; /** The first success makes this friend. */ bond?: string; /** One hero does this, not the table: Ask for it asks who. */ one?: boolean }
 /* ---- The DM's run sheet: each act as one ordered list of steps (see views/guide.ts) ---- */
 /** A button inside a step. Each one does what its console twin does. */
 export type GuideAction =
@@ -52,6 +52,8 @@ export interface GuideStep {
   sub?: boolean;
   /** What to do, as HTML. Read-alouds are named in <i>…</i> so the DM can find them. */
   text: string;
+  /** A choice for every player: each picks one of these rolls (by `ask` name) and makes it. */
+  pick?: { label: string; button: string; asks: string[] };
   /** Things someone in this step says, for the DM to voice: each can go on the TV in their name. */
   says?: { who: string; lines: string[] }[];
   /** A moment that belongs to one hero. The DM sees it only when that hero is at the table. */

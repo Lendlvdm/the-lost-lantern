@@ -202,3 +202,9 @@ body.playmode .pfight{max-height:calc(100dvh / var(--tz,1) - var(--barh,52px) - 
 .lastf textarea{width:100%;min-height:64px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:#0b1a16;color:var(--ink);font:17px/1.35 "Alegreya Sans",sans-serif;resize:vertical}
 .lastf .go{min-height:48px;border-radius:10px;border:0;background:var(--gold);color:#1b1607;font:700 16px "Alegreya Sans",sans-serif;cursor:pointer}
 .lastf .lasts{font-size:13px;color:var(--dim)}
+/* ---- a request that offers a choice: one big button an option ---- */
+.popts{display:grid;gap:8px}
+.popts button{display:grid;gap:1px;width:100%;min-height:60px;padding:8px 14px;border-radius:12px;border:0;background:var(--ember);color:#1b0d03;text-align:left;font:700 18px "Alegreya Sans",sans-serif;cursor:pointer}
+.popts button span{font-weight:400;font-size:14px}
+.popts button em{font-style:normal;font-size:13px;font-weight:700;color:#3a1f10}
+.pres em.win{color:#c5e58a;font-weight:700}

@@ -37,6 +37,8 @@ export const acts: ActGuide[] = [
           { hero: 'Maren Holt', text: 'Maren is the undefeated arm-wrestling champion of the festival. A miller\'s lad twice her size calls her out in front of everyone. If she wins again the crowd chants her name; if she loses, he is the first to follow her into the dark.' }
         ],
         text: 'Each player picks a game and rolls. This teaches the d20 roll before anything is at stake. Winners get a small prize and a cheer.',
+        pick: { label: 'Festival games', button: 'Let each player pick a game', asks: ['Archery game', 'Arm-wrestling', 'Charm the crowd'] },
+        app: ['<b>Let each player pick a game</b> puts all three on every phone. Each player taps the one they want and rolls it with their own bonus; you see who played what and who won. <b>Ask for it</b> on a single game is for one hero having a go: it asks who.'],
         rolls: [
           { moment: 'Archery game', roll: 'Dexterity', dc: '13', what: 'Win a silver arrow pin', ask: 'Archery game' },
           { moment: 'Arm-wrestling', roll: 'Strength (Athletics)', dc: '14', what: 'Win a free meal at the inn', ask: 'Arm-wrestling' },
@@ -241,7 +243,7 @@ export const acts: ActGuide[] = [
           { hero: 'Faelin Ashwood', text: 'When the lantern blazes, gold light pours from the top window. It is the light Faelin saw from the edge of the Mistwood, the one nobody believed in. Ask the player who Faelin will tell first.' }
         ],
         text: 'A hero next to the lantern uses their action to sing it. On a success the flame blazes (read <i>The lantern blazes</i>), the Whisper loses its resistances and takes 2d10 radiant at the start of each of its turns. If nobody remembers, make the flame flicker when someone acts bravely, or have Morwen gasp, "The Hymn! Bram used to sing it!"',
-        app: ['<b>Ask for it</b> sends the roll to every phone. The first hero to pass lights the lantern: the read-aloud goes on the TV, the flame blazes, the Whisper loses its resistances, and the light burns it at the start of each of its turns. If the table sings it out loud with no roll, tap <b>The Hymn is sung</b> on the Whisper\'s row.'],
+        app: ['<b>Ask for it</b> asks who is singing (or everyone, if the whole table joins in). The first hero to pass lights the lantern: the read-aloud goes on the TV, the flame blazes, the Whisper loses its resistances, and the light burns it at the start of each of its turns. If the table sings it out loud with no roll, tap <b>The Hymn is sung</b> on the Whisper\'s row.'],
         read: [{ title: 'The lantern blazes', text: 'The flame leaps up, bright as noon. Gold light floods the room and pours out of every window. The Mist screams.' }],
         rolls: [{ moment: 'Sing the Hymn', roll: 'Charisma (Performance) or Intelligence (Religion)', dc: '13', what: 'Allies singing along (Help action) give advantage', ask: 'Sing the Hymn' }]
       },

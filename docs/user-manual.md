@@ -83,7 +83,7 @@ From the top, each part showing only when there is something to show:
 
 **Tools**
 
-- **Ask for a roll:** pick a ready-made roll for this act, or choose what to roll, the DC and who rolls. Tick *Tell players the DC* if you want them to know the target, and *Group check* if the party passes together when half or more of them do.
+- **Ask for a roll:** pick a ready-made roll for this act, or choose what to roll, the DC and who rolls. (The ready-made ones go to whoever *Who rolls* says, so set that first for a roll only one hero makes.) Tick *Tell players the DC* if you want them to know the target, and *Group check* if the party passes together when half or more of them do.
 - **Show on the TV:**
   - **Spotlight:** show a face, an item, a handout (like Morwen's diary) or the tower on the TV. Tap **The map** to go back. The TV then lists everything the party has seen beside the map, with the last thing you showed at the top.
   - **Read-aloud text:** type your own, or use **Show on TV** on any read-aloud in the guide.
@@ -115,7 +115,10 @@ Each act is a **run sheet**: one numbered list of steps to work down in order. E
 - **what to do**, with its time;
 - the **read-aloud** text it uses, titled (for example *Darkness falls*), so the step can tell you which one to read. **Show on TV** puts it on the big screen and changes to *On the TV · tap to hide* while it's showing;
 - its **buttons**: moving the party on the map, showing a face, item, handout or the tower, starting the talk with Morwen, and **Start the fight**, which sets the whole fight up in one tap (see [Fights](#fights));
-- its **rolls**, each with **Ask for it**, which sends the roll card to the players' phones. The answers come back **into the step**: who rolled what, pass or fail, and what it adds up to, so on a phone you never leave the guide to read them;
+- its **rolls**, each with **Ask for it**, which sends the roll card to the players' phones. The answers come back **into the step**: who rolled what, pass or fail, and what it adds up to, so on a phone you never leave the guide to read them. **Who gets the card depends on the roll:**
+  - a roll the whole party makes (sneaking past the wolves, climbing the wall, convincing Morwen) goes to **everyone**;
+  - a roll **one hero** makes (distracting the wolves, winning over Cinder, singing the Hymn) asks *Who is doing it?* first: tap that hero, and only their phone gets the card. **Everyone** is there too, for when the whole table wants a go;
+  - where **each player picks** (the festival games), one button, **Let each player pick a game**, puts all the choices on every phone. Each player taps the one they want and it rolls with their own bonus; you see who played what, and who won;
 - any notes: the monsters, what to skip if you're running late, and (in green, marked *The app*) what the app does for you in that step.
 
 **Moments for your heroes.** A purple box marked *For Seraphine Vale · Sam* is a moment that belongs to one hero: something from their backstory that matters in this step, with a question to ask their player or a small reward for playing to it. Seraphine was a child at the mill fire; Brother Odo is Bram's oldest friend and said nothing that night; Lark knows the tune of the Hymn. Every hero has one in the last act. You only see the ones for heroes at your table tonight, under the step's buttons; with three or more in a step they fold to one line (*Moments for Maren, Grug and Odo*) that opens when you tap it. They are offers, not rules: use the ones that fit.
@@ -154,7 +157,8 @@ Your phone has four tabs along the bottom.
 
 Cards open at the bottom of the screen, whichever tab you're on:
 
-- **The DM asks for a roll:** tap **Roll**, or choose *Advantage* or *Disadvantage*. Your bonus is already added. The phone buzzes.
+- **The DM asks for a roll:** tap **Roll**, or choose *Advantage* or *Disadvantage*. Your bonus is already added. The phone buzzes. If only one hero is doing the thing, only that player gets the card.
+- **The DM asks you to choose:** at the festival the card lists the three games, each with your own bonus for it and what you win. Tap one and it rolls.
 - **It's your turn in a fight:** the strip turns gold, opens your attacks and the phone buzzes. See [Fights](#fights) below.
 - **New:** when the party finds something (Old Bram's gifts, a new face, the tower), a card names it. **See it** opens it in Story. The card steps aside after a few seconds; a number on the Story tab and a dot on its sections show what you haven't looked at yet.
 - **Story text** the DM reads out. You can close it.
@@ -357,6 +361,7 @@ Everything else is explained where it happens. The first time something comes up
 - **The DM tapped the wrong thing:** tap **Undo** in the top bar (or press `Z`).
 - **The fight ended before the last goblin fell:** they surrendered, as the adventure says they do once half are down. Tap **Undo** to bring the fight back.
 - **The fight hasn't started:** it waits for every player at the table to roll initiative. The DM can tap **Start now**.
+- **Everyone was asked to roll something only one hero is doing:** from the guide, **Ask for it** on those rolls now asks who. If you used Search or Tools instead, they go to everyone unless you set *Who rolls*: tap **Stop asking** and ask again.
 - **A roll request won't close:** it closes when everyone at the table has answered. If someone has wandered off, tap **Stop asking**: what has come in is judged as it stands.
 - **A phone's attacks don't do anything after an update:** every device needs the new version. Tap **Update** on the message at the bottom of each screen.
 - **The app looks out of date:** when a new version is ready, a message appears at the bottom with an **Update** button.

@@ -71,6 +71,33 @@ describe('game state', () => {
     expect(applyDm(s, { t: 'request-clear' }).check).toMatchObject({ ok: 0, n: 1, pass: false });
   });
 
+  it('lets each player pick one of a request\'s options and judges it against that option\'s own DC', () => {
+    let s = ['a', 'b', 'c'].reduce((x, id, i) => claim(x, id, ['Maren Holt', 'Moss', 'Ember'][i]), freshState('x', 'R'));
+    const options = [{ label: 'Archery game', key: 'ability:1', dc: 13, prize: 'Win a silver arrow pin' }, { label: 'Arm-wrestling', key: 'skill:Athletics', dc: 14 }, { label: 'Charm the crowd', key: 'skill:Performance', dc: 12 }];
+    s = applyDm(s, { t: 'request', label: 'Festival games', key: 'ability:1', dc: 0, showDC: false, to: 'all', options });
+    const pub = publicView(s).request!;
+    expect(pub.options!.map(o => o.label)).toEqual(['Archery game', 'Arm-wrestling', 'Charm the crowd']);
+    expect(pub.options!.every(o => o.dc === null)).toBe(true);           // the DCs stay with the DM
+    expect(pub.options![0].prize).toBe('Win a silver arrow pin');
+    const id = s.request!.id, play = (who: string, opt: number | undefined, total: number) => applyIntent(s, who, { t: 'roll', roll: { label: 'whatever the phone says', how: '', total, die: 20, flair: '', hero: '', reqId: id, opt } });
+    s = play('a', 1, 14);                                                // Maren arm-wrestles: 14 against 14
+    expect(s.rolls[0]).toMatchObject({ label: 'Arm-wrestling', dc: 14, ok: true });
+    s = play('b', 2, 11);                                                // Moss charms the crowd: 11 against 12
+    expect(s.rolls[0]).toMatchObject({ label: 'Charm the crowd', dc: 12, ok: false });
+    const stray = play('c', undefined, 20);                              // no choice made: an ordinary roll, still asked
+    expect(stray.rolls[0].reqId).toBeUndefined();
+    expect(stray.request).not.toBeNull();
+    s = play('c', 0, 13);
+    expect(s.request).toBeNull();                                        // everyone has played
+    expect(s.check).toMatchObject({ label: 'Festival games', ok: 2, n: 3, group: false, who: ['Maren Holt', 'Ember'] });
+    // One hero does it: only they are asked, and their answer closes it
+    let one = claim(claim(freshState('x', 'R'), 'a', 'Maren Holt'), 'b', 'Moss');
+    one = applyDm(one, { t: 'request', label: 'Distract the wolves', key: 'skill:Animal Handling', dc: 13, showDC: false, to: ['b'] });
+    one = applyIntent(one, 'b', { t: 'roll', roll: { label: '', how: '', total: 15, die: 20, flair: '', hero: '', reqId: one.request!.id } });
+    expect(one.request).toBeNull();
+    expect(one.check).toMatchObject({ ok: 1, n: 1 });
+  });
+
   it('counts each answer on the talk when the request says so, and stops asking once it is settled', () => {
     let s = ['a', 'b', 'c'].reduce((x, id, i) => claim(x, id, ['Maren Holt', 'Moss', 'Ember'][i]), freshState('x', 'R'));
     s = applyDm(s, { t: 'request', label: 'Convince Morwen', key: 'skill:Persuasion', dc: 13, showDC: false, to: 'all', tally: true });

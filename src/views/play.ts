@@ -41,7 +41,7 @@ export interface PlayApi {
   sendRoll(label: string, how: string, total: number, die: number, rid?: string): void;
 }
 /** A roll made on this phone, to show at once; what came of it is filled in when the table answers. */
-export interface Rolled { rid: string; big: string; label: string; how: string; note?: string }
+export interface Rolled { rid: string; big: string; label: string; how: string; note?: string; /** What a success wins (a festival prize). */ win?: string }
 export interface Play {
   bar: HTMLElement;
   go(tab: PTab, sub?: Sub): void;
@@ -255,7 +255,7 @@ export function mountPlay(root: HTMLElement, c: Campaign, book: Book, dock: HTML
     resEl.hidden = false;
     resEl.className = 'pres ' + (res.cls || '');
     // The explanation ("if it hits…") gives way to what actually happened, once the table has judged the roll.
-    resEl.innerHTML = `<b class="rbig">${esc(res.big)}</b><div><span>${esc(res.label || 'You rolled')}</span>${res.verdict ? `<strong class="rv">${esc(res.verdict)}</strong>` : ''}<small>${esc(res.how)}</small>${res.note && !res.verdict ? `<em>${esc(res.note)}</em>` : ''}</div><button type="button" class="nx" aria-label="Close">&times;</button>`;
+    resEl.innerHTML = `<b class="rbig">${esc(res.big)}</b><div><span>${esc(res.label || 'You rolled')}</span>${res.verdict ? `<strong class="rv">${esc(res.verdict)}</strong>` : ''}<small>${esc(res.how)}</small>${res.note && !res.verdict ? `<em>${esc(res.note)}</em>` : ''}${res.win && /\bok\b/.test(res.cls || '') ? `<em class="win">${esc(res.win)}</em>` : ''}</div><button type="button" class="nx" aria-label="Close">&times;</button>`;
     if (!keep) { resEl.classList.remove('pop'); void resEl.offsetWidth; resEl.classList.add('pop'); }
     clearTimeout(resT); resT = setTimeout(() => { res = null; drawRes(); }, 12000);
   };

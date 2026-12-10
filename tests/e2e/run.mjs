@@ -173,6 +173,20 @@ try {
   if (await tv.evaluate(() => getComputedStyle(document.querySelector('.tvspot')).display !== 'none')) throw new Error('the spotlight layer covers the TV map');
   ok('the TV map is not covered when nothing is in the spotlight');
 
+  // ---- "Each player picks a game": one button puts the festival's three games on every phone, and each player
+  // chooses their own. Sam arm-wrestles (20 + 5 against 14: a win); Alex charms the crowd (a 1: no prize).
+  await dm.click('#p1 [data-pick]');
+  for (const p of [sam, alex]) await p.waitForFunction(() => document.querySelectorAll('.preq:not([hidden]) .popts [data-opt]').length === 3);
+  const games = await sam.$$eval('.preq .popts [data-opt]', l => l.map(b => b.textContent));
+  if (!/Archery game/.test(games[0]) || !/Arm-wrestling.*Athletics.*\+ 5/.test(games[1]) || !/Win a free meal at the inn/.test(games[1]) || !/Charm the crowd/.test(games[2]) || /\d+ or more/.test(games.join())) throw new Error('each game should show this hero\'s bonus and its prize, and keep its DC to the DM: ' + games.join(' | '));
+  await force(sam, 19); await sam.locator('.preq [data-opt]', { hasText: 'Arm-wrestling' }).click(); await force(sam, null);
+  await sam.waitForFunction(() => { const c = document.querySelector('.pres:not([hidden])'); return c && c.classList.contains('ok') && /Arm-wrestling/.test(c.textContent) && /Win a free meal at the inn/.test(c.querySelector('.win')?.textContent || ''); });
+  await dm.waitForFunction(() => /Asking: Festival games/.test(document.querySelector('#reqNow')?.textContent || '') && /Maren Holt\s*Arm-wrestling/.test(document.querySelector('#reqNow li.ok')?.textContent || '') && document.querySelectorAll('#reqNow li.wait').length === 1);
+  await force(alex, 0); await alex.locator('.preq [data-opt]', { hasText: 'Charm the crowd' }).click(); await force(alex, null);
+  await dm.waitForFunction(() => /Result: Festival games/.test(document.querySelector('#reqNow')?.textContent || '') && /1 of 2 win: Maren Holt \(Arm-wrestling\)/.test(document.querySelector('#reqNow .verdict')?.textContent || ''));
+  if (!/1 of 2 win/.test(await dm.textContent('#p1 [data-rres-pick]:not([hidden])')) || await sam.locator('.preq:not([hidden])').count()) throw new Error('the result should show under the button that asked, and the phones\' cards should close');
+  ok('"each player picks a game": one button puts all three on every phone with that hero\'s bonus and the prize; Sam arm-wrestles and wins a free meal, Alex charms the crowd and doesn\'t, and the DM reads who played what');
+
   // DM moves to Act II: map moves on every device
   await dm.click('.dmbar .mini-acts button[data-a="2"]');
   await sam.waitForFunction(() => document.querySelector('.navAct')?.textContent === 'Act II');
@@ -293,6 +307,18 @@ try {
   await tvAudit('map, read-aloud and a roll');
   if ((await tv.evaluate(() => getComputedStyle(document.querySelector('.tvroll')).position)) !== 'static') throw new Error('the last roll should have its own place in the rail');
   ok('on the TV the map, the read-aloud band and the last roll each have their own space, and nothing is smaller than 24px at 1080p');
+
+  // ---- Something one hero does: "Ask for it" asks who, and only that player is asked ----
+  await dm.locator('#p2 .rollrow', { hasText: 'Distract the wolves' }).locator('[data-req]').click();
+  const who = dm.locator('#p2 .rollrow', { hasText: 'Distract the wolves' }).locator('.rwho:not([hidden])');
+  if ((await who.locator('button').allTextContents()).join('|') !== 'Maren Holt|Moss|Everyone') throw new Error('Ask for it should ask who is doing it: ' + await who.textContent());
+  await who.locator('button', { hasText: 'Moss' }).click();
+  await alex.waitForFunction(() => /Distract the wolves/.test(document.querySelector('.preq:not([hidden])')?.textContent || ''));
+  await sam.waitForTimeout(500);
+  if (await sam.locator('.preq:not([hidden])').count()) throw new Error('only the hero doing it should be asked to roll');
+  await force(alex, 19); await alex.click('.preq [data-roll]'); await force(alex, null);
+  await dm.waitForFunction(() => /Result: Distract the wolves/.test(document.querySelector('#reqNow')?.textContent || '') && /A success\./.test(document.querySelector('#reqNow .verdict')?.textContent || '') && document.querySelectorAll('#reqNow li').length === 1);
+  ok('a roll one hero makes: "Ask for it" asks who is doing it, only Moss\'s phone gets the card, and it closes when Moss has rolled');
 
   // DM damages Maren: her phone's sheet follows
   await pad(dm.locator('.tparty .pm', { hasText: 'Maren Holt' }), 5, 'dmg');
