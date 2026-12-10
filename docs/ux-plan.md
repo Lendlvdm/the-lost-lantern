@@ -307,6 +307,10 @@ the festival's three games go out together as a choice, each player picking thei
 (distract the wolves, win over Cinder, sing the Hymn) asks who is doing it; a roll for the party still goes to
 all.
 
+The festival's prizes were only words on the winner's phone for a few seconds. They are now kept: a memento
+under What you carry for that hero alone, gold on the winner's own sheet for the crowd's coins, the winners
+named on the TV, and all of it on the keepsake.
+
 Still not built:
 
 - **Private prompts.** A hero's moment goes to the DM, who asks the player out loud. Sending "only you know

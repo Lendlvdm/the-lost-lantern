@@ -315,6 +315,11 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
     const downNow = new Set(ms.filter(m => m.hp <= 0).map(m => m.hero));
     if (downSeen && mode === 'stage') { const fell = [...downNow].find(h => !downSeen!.has(h)); if (fell) { moment('failm', `<div class="mk">Down!</div><h2>${esc(fell)} falls</h2><p>Someone get to them, quickly.</p>`, 3600); sound.nat1(); } }
     downSeen = downNow;
+    // prizes won (the festival games): the winners get their names up
+    if (s.check && s.check.id !== lastCheck && lastCheck !== null && s.check.wins?.length && mode === 'stage') {
+      const w = s.check.wins;
+      setTimeout(() => { moment('pass', `<div class="mk">${esc(s.check!.label)}</div><h2>${w.length === 1 ? 'A winner!' : 'The winners!'}</h2><p>${w.slice(0, 5).map(x => `<b>${esc(x.hero)}</b>: ${esc(x.prize.replace(/^A /, 'a '))}`).join('<br>')}</p>`, 5200); sound.nat20(); }, 2400);
+    }
     // a group check: everyone sees whether the party made it together
     const ck = s.check;
     if (ck && ck.id !== lastCheck) {

@@ -299,7 +299,8 @@ export function mountPlay(root: HTMLElement, c: Campaign, book: Book, dock: HTML
   /** `fresh`: found but not looked at yet (the badge and the dots). `carded`: already announced, so the card stays away. */
   let fresh: string[] = [], carded = new Set<string>(), newT = 0 as unknown as ReturnType<typeof setTimeout>, newKey = '';
   const keys = () => [...c.faces.map(f => 'face:' + f.id), ...c.items.map(i => 'item:' + i.id), ...c.handouts.map(h => 'handout:' + h.id), 'tower'];
-  const nameOf = (k: string) => { const [kind, id] = k.split(':'); return kind === 'face' ? c.faces.find(f => f.id === id)?.name : kind === 'item' ? c.items.find(i => i.id === id)?.name : kind === 'handout' ? c.handouts.find(h => h.id === id)?.name : 'The crooked tower'; };
+  const prizeNames = new Map<string, string>();
+  const nameOf = (k: string) => { if (k.startsWith('prize:')) return prizeNames.get(k); const [kind, id] = k.split(':'); return kind === 'face' ? c.faces.find(f => f.id === id)?.name : kind === 'item' ? c.items.find(i => i.id === id)?.name : kind === 'handout' ? c.handouts.find(h => h.id === id)?.name : 'The crooked tower'; };
   const subOf = (k: string): Sub => k.startsWith('face') ? 'faces' : k === 'tower' ? 'tower' : 'things';
   /** Where "See it" goes: something you were given first, then a place, then a face. */
   const firstNew = (): Sub | undefined => (['things', 'tower', 'faces'] as Sub[]).find(x => fresh.some(k => subOf(k) === x));
@@ -326,13 +327,16 @@ export function mountPlay(root: HTMLElement, c: Campaign, book: Book, dock: HTML
   const drawStory = (s: PublicState) => {
     const has: Record<Sub, boolean> = {
       map: true,
-      things: c.items.some(i => isRevealed(c, s, 'item:' + i.id)) || c.handouts.some(h => isRevealed(c, s, 'handout:' + h.id)),
+      things: c.items.some(i => isRevealed(c, s, 'item:' + i.id)) || c.handouts.some(h => isRevealed(c, s, 'handout:' + h.id)) || !!s.members[api.me]?.prizes?.length,
       faces: c.faces.some(f => isRevealed(c, s, 'face:' + f.id)),
       tower: isRevealed(c, s, 'tower')
     };
     if (!has[sub]) sub = 'map';
     ssub.innerHTML = SUBS.filter(([k]) => has[k]).map(([k, l]) => `<button type="button" data-sub="${k}" aria-pressed="${k === sub}">${l}</button>`).join('');
-    const now = keys().filter(k => isRevealed(c, s, k));
+    // Something this hero has won counts as found too: it gets the same "New" card and a place under What you carry.
+    const won = s.members[api.me]?.prizes || [];
+    won.forEach(p => prizeNames.set('prize:' + p.id, p.name));
+    const now = [...keys().filter(k => isRevealed(c, s, k)), ...won.map(p => 'prize:' + p.id)];
     if (!seen) { seen = new Set(now); saveSeen(); }                   // first time at this table: nothing is "new" yet
     const add = now.filter(k => !seen!.has(k) && !fresh.includes(k));
     if (add.length) {

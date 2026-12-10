@@ -58,8 +58,8 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
     onSheet(cls) { if (mine()?.cls === cls) sendMe(); },
     onRoll(r, label, reqId) {
       const rid = play?.rid(), pk = reqId && picked?.req === reqId ? picked : null;
-      client?.send({ t: 'roll', roll: { label, how: r.how, total: r.total, die: r.die, flair: r.flair, hero: '', reqId, rid, ...(pk ? { opt: pk.i } : {}) } });
-      if (rid) play?.rolled({ rid, big: String(r.total), label, how: r.how, ...(pk?.prize ? { win: pk.prize } : {}) });
+      client?.send({ t: 'roll', roll: { label, how: r.how, total: r.total, die: r.die, flair: r.flair, hero: '', reqId, rid, ...(pk && pk.i >= 0 ? { opt: pk.i } : {}) } });
+      if (rid) play?.rolled({ rid, big: String(r.total), label, how: r.how, ...(pk?.win ? { win: pk.win } : {}) });
       picked = null;
       if (reqId) { answered.add(reqId); store.set('answered:' + room, [...answered].slice(-20)); drawRequest(); drawNarration(); }
     },
@@ -228,7 +228,9 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
 
   let askedId = '';
   /** The option just chosen from a request that offers a choice (which game), until its roll has been sent. */
-  let picked: { req: string; i: number; prize?: string } | null = null;
+  let picked: { req: string; i: number; win?: string } | null = null;
+  /** What a prize means for the winner, in a line for their result card. */
+  const winLine = (a?: { name: string; gold?: number }) => !a ? '' : a.gold ? `You win ${a.gold} gold: it's on your sheet.` : `You win ${a.name.replace(/^A /, 'a ')}. It's under Story, What you carry.`;
   const drawRequest = () => {
     const rq = state?.request, m = mine();
     const forMe = rq && m && (rq.to === 'all' || rq.to.includes(me)) && !answered.has(rq.id);
@@ -244,7 +246,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
       reqEl.onclick = e => {
         const t = (e.target as HTMLElement).closest<HTMLElement>('[data-opt]'); if (!t) return;
         const { o, b } = opts[+t.dataset.opt!];
-        picked = { req: rq.id, i: +t.dataset.opt!, prize: o.prize };
+        picked = { req: rq.id, i: +t.dataset.opt!, win: winLine(o.award) || o.prize };
         book.rollWith(20, b.mod, 'n', o.label, rq.id);
       };
       return;
@@ -256,6 +258,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
     reqEl.onclick = e => {
       const t = (e.target as HTMLElement).closest<HTMLElement>('button'); if (!t) return;
       hintDone('roll');
+      picked = rq.award ? { req: rq.id, i: -1, win: winLine(rq.award) } : null;
       book.rollWith(20, b.mod, (t.dataset.adv as Mode) || 'n', rq.label, rq.id);
     };
   };
@@ -300,6 +303,15 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
         const x = sheetOf(m.hero);
         if (x) { x.s.hp = m.hp; x.s.temp = m.temp; x.s.cond = m.cond; putSheet(x.cl, x.s); book.handbook.refresh(); }
         seenRev = m.hpRev; store.set(seenKey, seenRev);
+      }
+      // Gold won as a prize goes onto this hero's own sheet, once (the sheet lives on this phone).
+      if (m?.prizes?.length) {
+        const got = new Set(store.get<string[]>('prizes:' + room, [])), fresh = m.prizes.filter(p => !got.has(p.id));
+        if (fresh.length) {
+          const gold = fresh.reduce((t, p) => t + (p.gold || 0), 0), x = gold ? sheetOf(m.hero) : null;
+          if (x) { x.s.gold = (Number(x.s.gold) || 0) + gold; putSheet(x.cl, x.s); book.handbook.refresh(); }
+          store.set('prizes:' + room, [...got, ...fresh.map(p => p.id)].slice(-40));
+        }
       }
       if (m && !m.name && name) client.rename(name);
       if (m && m.hero !== savedHero) { savedHero = m.hero; store.set('lastJoin', { room, campaign: c.id, name, role: 'player', hero: m.hero, col: (heroByName(m.hero) as any)?.col || '' }); }

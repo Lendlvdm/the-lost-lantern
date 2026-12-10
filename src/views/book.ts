@@ -209,7 +209,9 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
   /* ---- gear ---- */
   const drawGear = () => {
     const shown = c.items.filter(it => isRevealed(c, state, 'item:' + it.id));
-    $('.gear', root).innerHTML = shown.length ? c.items.map(it => {
+    // What this hero has won along the way: theirs alone, kept with what the party carries.
+    const mine = (state?.members[o.me]?.prizes || []).map(p => `<div class="item prize" data-prize="${esc(p.id)}"><div><div class="k">Yours · won at ${esc(p.from)}</div><h3>${esc(p.name)}</h3><p>${p.gold ? `${p.gold} gold pieces, added to the Gold on your sheet.` : 'A keepsake of the night the lantern went out. It changes no roll, but it is yours.'}</p></div></div>`).join('');
+    $('.gear', root).innerHTML = shown.length || mine ? mine + c.items.map(it => {
       const on = shown.includes(it);
       if (!on) return '';
       if (it.id === 'shard') return `<div class="item">${itemPicture(c, 'shard')}<div><div class="k">${esc(it.kind)}</div><h3>${esc(it.name)}</h3><p>${esc(it.text)}</p></div></div>`;

@@ -352,3 +352,4 @@ body.cockpit{overflow:hidden}
 .ckguide .rwho button{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--gold);background:var(--gold);color:#1b1607;font:700 14px "Alegreya Sans",sans-serif;cursor:pointer}
 .ckguide .rwho button.ghost{background:transparent;color:var(--gold)}
 .ck .reqnow li span small{display:block;font-size:12px;font-weight:400;color:var(--dim);line-height:1.1}
+.ck .prow .pn .won{font-style:normal;color:#f3dd8a}

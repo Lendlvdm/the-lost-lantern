@@ -31,7 +31,7 @@ export interface EncounterPreset {
   /** A count-down everyone can see, dropping one a round until the story moment `flag` happens (the lantern's flame). */
   clock?: { name: string; max: number; low: number; flag?: string; lowText: string; outText: string };
 }
-export interface RollPreset { act: number; label: string; key: string; dc: number; /** Each answer counts on the talk's tally (a pass for, a miss against). */ tally?: boolean; /** A group check: half or more must pass. */ group?: boolean; /** The first success makes this story moment happen. */ flag?: string; /** The first success makes this friend. */ bond?: string; /** One hero does this, not the table: Ask for it asks who. */ one?: boolean }
+export interface RollPreset { act: number; label: string; key: string; dc: number; /** Each answer counts on the talk's tally (a pass for, a miss against). */ tally?: boolean; /** A group check: half or more must pass. */ group?: boolean; /** The first success makes this story moment happen. */ flag?: string; /** The first success makes this friend. */ bond?: string; /** One hero does this, not the table: Ask for it asks who. */ one?: boolean; /** What a success wins: a memento for that hero, and gold if it says so. */ award?: { name: string; gold?: number } }
 /* ---- The DM's run sheet: each act as one ordered list of steps (see views/guide.ts) ---- */
 /** A button inside a step. Each one does what its console twin does. */
 export type GuideAction =

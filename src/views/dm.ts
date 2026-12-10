@@ -312,11 +312,11 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
   const startFight = () => { host.dm({ t: 'enc-start' }); if (S.request?.fightInit) host.dm({ t: 'request-clear' }); };
   const flash = (b: HTMLElement, txt: string) => { const o = b.textContent; b.textContent = txt; b.classList.add('done'); setTimeout(() => { b.textContent = o; b.classList.remove('done'); }, 1500); };
   /** Ask the table for one of the guide's rolls. */
-  const askPreset = (k: number, to: 'all' | string[] = 'all') => { const r = g.rolls[k]; if (r) host.dm({ t: 'request', label: r.label, key: r.key, dc: r.dc, showDC: false, to, tally: r.tally, group: r.group && to === 'all', flag: r.flag, bond: r.bond }); };
+  const askPreset = (k: number, to: 'all' | string[] = 'all') => { const r = g.rolls[k]; if (r) host.dm({ t: 'request', label: r.label, key: r.key, dc: r.dc, showDC: false, to, tally: r.tally, group: r.group && to === 'all', flag: r.flag, bond: r.bond, award: r.award }); };
   /** A step that lets every player choose: all its rolls go to every phone, and each player picks one to make. */
   const askPick = (stepId: string) => {
     const [act, n] = stepId.split('.').map(Number), st = g.acts.find(a => a.act === act)?.steps[n - 1], p = st?.pick; if (!st || !p) return;
-    const options = p.asks.flatMap(name => { const r = g.rolls.find(x => x.act === act && x.label === name), row = (st.rolls || []).find(x => x.ask === name); return r ? [{ label: r.label, key: r.key, dc: r.dc, prize: row?.what }] : []; });
+    const options = p.asks.flatMap(name => { const r = g.rolls.find(x => x.act === act && x.label === name), row = (st.rolls || []).find(x => x.ask === name); return r ? [{ label: r.label, key: r.key, dc: r.dc, prize: row?.what, award: r.award }] : []; });
     if (options.length > 1) host.dm({ t: 'request', label: p.label, key: options[0].key, dc: 0, showDC: false, to: 'all', options });
   };
   /** "Ask for it" on something one hero does (distract the wolves, sing the Hymn): who is doing it? */
@@ -627,7 +627,8 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     const answers = S.rolls.filter(r => r.reqId === rq.id).reverse();
     const waiting = active ? Object.values(S.members).filter(m => (rq.to === 'all' || rq.to.includes(m.id)) && !answers.some(a => a.hero === m.hero)) : [];
     const ok = answers.filter(a => a.ok).length, n = answers.length;
-    const took = (a: typeof answers[number]) => rq.effect ? (a.dealt ? ` · takes ${a.dealt}` : a.dealt === 0 ? ' · no damage' : '') : '';
+    const prizeOf = (a: typeof answers[number]) => (rq.options ? rq.options.find(o => o.label === a.label)?.award : rq.award)?.name;
+    const took = (a: typeof answers[number]) => rq.effect ? (a.dealt ? ` · takes ${a.dealt}` : a.dealt === 0 ? ' · no damage' : '') : a.ok && prizeOf(a) ? ` · wins ${esc(prizeOf(a)!.replace(/^A /, 'a '))}` : '';
     const rows = answers.map(a => `<li class="${a.ok === true ? 'ok' : a.ok === false ? 'no' : ''}"><span>${esc(a.hero || a.who)}${rq.options ? `<small>${esc(a.label)}</small>` : ''}</span><b>${a.total}</b>${a.ok === true ? `<strong class="pass">pass${took(a)}</strong>` : a.ok === false ? `<strong class="fail">fail${took(a)}</strong>` : ''}</li>`).join('')
       + waiting.map(m => `<li class="wait"><span>${esc(m.hero)}</span><em>${m.online ? 'rolling…' : 'away'}</em></li>`).join('');
     let verdict = '';
@@ -792,7 +793,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     const tok = heroToken(c, p.hero), pct = Math.max(0, Math.min(100, p.hp / Math.max(1, p.max) * 100));
     return `<article class="pm prow${p.hp <= 0 ? ' down' : ''}${p.online ? '' : ' away'}" data-id="${esc(p.id)}">
       <i class="dotl${p.online ? ' on' : ''}" title="${p.online ? 'Here now' : 'Away'}"></i>${tok ? img({ a: tok, cls: 'tok', alt: '' }) : '<span class="tok"></span>'}
-      <div class="pn"><b>${esc(p.hero)}</b><span>${esc(p.name || 'A player')}${p.online ? '' : ' · away'} · AC ${p.ac} · sees ${p.pp}${p.cond ? ` · <em>${esc(p.cond)}</em>` : ''}</span></div>
+      <div class="pn"><b>${esc(p.hero)}</b><span>${esc(p.name || 'A player')}${p.online ? '' : ' · away'} · AC ${p.ac} · sees ${p.pp}${p.cond ? ` · <em>${esc(p.cond)}</em>` : ''}${p.prizes?.length ? ` · <i class="won" title="${esc(p.prizes.map(x => x.name).join(', '))}">won ${p.prizes.length === 1 ? esc(p.prizes[0].name.replace(/^A /, 'a ')) : `${p.prizes.length} prizes`}</i>` : ''}</span></div>
       <button class="hpb" data-pad title="Damage, healing or remove" aria-label="${esc(p.hero)}: ${p.hp}/${p.max}${p.temp ? ` +${p.temp} temp` : ''} hit points. Damage, healing or remove"><b>${p.hp}</b>/${p.max}${p.temp ? ` <small>+${p.temp}</small>` : ''}</button>
       <div class="hpbar"><i style="width:${pct}%"></i></div>
     </article>`;

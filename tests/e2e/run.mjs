@@ -174,18 +174,36 @@ try {
   ok('the TV map is not covered when nothing is in the spotlight');
 
   // ---- "Each player picks a game": one button puts the festival's three games on every phone, and each player
-  // chooses their own. Sam arm-wrestles (20 + 5 against 14: a win); Alex charms the crowd (a 1: no prize).
+  // chooses their own. Sam arm-wrestles (20 + 5 against 14) and wins a free meal; Alex charms the crowd (a 20) and wins
+  // a few coins, which are 3 gold on Moss's own sheet. Prizes are theirs to keep.
   await dm.click('#p1 [data-pick]');
   for (const p of [sam, alex]) await p.waitForFunction(() => document.querySelectorAll('.preq:not([hidden]) .popts [data-opt]').length === 3);
   const games = await sam.$$eval('.preq .popts [data-opt]', l => l.map(b => b.textContent));
   if (!/Archery game/.test(games[0]) || !/Arm-wrestling.*Athletics.*\+ 5/.test(games[1]) || !/Win a free meal at the inn/.test(games[1]) || !/Charm the crowd/.test(games[2]) || /\d+ or more/.test(games.join())) throw new Error('each game should show this hero\'s bonus and its prize, and keep its DC to the DM: ' + games.join(' | '));
   await force(sam, 19); await sam.locator('.preq [data-opt]', { hasText: 'Arm-wrestling' }).click(); await force(sam, null);
-  await sam.waitForFunction(() => { const c = document.querySelector('.pres:not([hidden])'); return c && c.classList.contains('ok') && /Arm-wrestling/.test(c.textContent) && /Win a free meal at the inn/.test(c.querySelector('.win')?.textContent || ''); });
+  await sam.waitForFunction(() => { const c = document.querySelector('.pres:not([hidden])'); return c && c.classList.contains('ok') && /Arm-wrestling/.test(c.textContent) && /You win a free meal at the inn\. It's under Story, What you carry/.test(c.querySelector('.win')?.textContent || ''); });
   await dm.waitForFunction(() => /Asking: Festival games/.test(document.querySelector('#reqNow')?.textContent || '') && /Maren Holt\s*Arm-wrestling/.test(document.querySelector('#reqNow li.ok')?.textContent || '') && document.querySelectorAll('#reqNow li.wait').length === 1);
-  await force(alex, 0); await alex.locator('.preq [data-opt]', { hasText: 'Charm the crowd' }).click(); await force(alex, null);
-  await dm.waitForFunction(() => /Result: Festival games/.test(document.querySelector('#reqNow')?.textContent || '') && /1 of 2 win: Maren Holt \(Arm-wrestling\)/.test(document.querySelector('#reqNow .verdict')?.textContent || ''));
-  if (!/1 of 2 win/.test(await dm.textContent('#p1 [data-rres-pick]:not([hidden])')) || await sam.locator('.preq:not([hidden])').count()) throw new Error('the result should show under the button that asked, and the phones\' cards should close');
-  ok('"each player picks a game": one button puts all three on every phone with that hero\'s bonus and the prize; Sam arm-wrestles and wins a free meal, Alex charms the crowd and doesn\'t, and the DM reads who played what');
+  await force(alex, 19); await alex.locator('.preq [data-opt]', { hasText: 'Charm the crowd' }).click(); await force(alex, null);
+  await dm.waitForFunction(() => /Result: Festival games/.test(document.querySelector('#reqNow')?.textContent || '') && /Everyone wins: Maren Holt \(Arm-wrestling\), Moss \(Charm the crowd\)/.test(document.querySelector('#reqNow .verdict')?.textContent || ''));
+  if (!/Everyone wins/.test(await dm.textContent('#p1 [data-rres-pick]:not([hidden])')) || await sam.locator('.preq:not([hidden])').count()) throw new Error('the result should show under the button that asked, and the phones\' cards should close');
+  ok('"each player picks a game": one button puts all three on every phone with that hero\'s bonus and the prize; Sam arm-wrestles, Alex charms the crowd, and the DM reads who played what and who won');
+  // The prizes are real. The winners are named on the TV; Sam's free meal is under What you carry on Sam's phone only;
+  // Alex's coins are 3 gold on Moss's own sheet; the DM sees who won what.
+  await tv.waitForFunction(() => { const m = document.querySelector('.tvmoment.pass:not([hidden])'); return m && /The winners!/.test(m.textContent) && /Maren Holt: a free meal at the inn/.test(m.textContent) && /Moss: a few coins from the crowd/.test(m.textContent); }, null, { timeout: 8000 });
+  if (!/You win 3 gold: it's on your sheet/.test(await alex.textContent('.pres .win'))) throw new Error('the coins should say they are gold on the sheet: ' + await alex.textContent('.pres'));
+  await alex.click('.pres .nx');                                          // the result card is over the hero's banner until it is closed
+  await alex.click('.youc [data-sheet]');                                 // Moss's own sheet: a druid starts with 5 gold
+  await alex.waitForFunction(() => document.querySelector('.cpanel [data-f="gold"]')?.value === '8');
+  await alex.click('#pt-me');
+  await sam.waitForSelector('.pnew:not([hidden])');
+  if (!/A free meal at the inn/.test(await sam.textContent('.pnew'))) throw new Error('a prize should be announced like anything else the hero finds: ' + await sam.textContent('.pnew'));
+  await sam.click('.pnew [data-see]');
+  await sam.waitForFunction(() => /A free meal at the inn/.test(document.querySelector('.gear .item.prize')?.textContent || '') && /won at Arm-wrestling/.test(document.querySelector('.gear .item.prize')?.textContent || ''));
+  if (await alex.evaluate(() => /free meal/.test(document.querySelector('.gear')?.textContent || ''))) throw new Error('a prize belongs to the hero who won it, not the party');
+  await sam.click('#pt-me');
+  if (!/wins a free meal at the inn/.test(await dm.textContent('#reqNow')) || !/won a free meal at the inn/.test(await dm.locator('.tparty .pm', { hasText: 'Maren Holt' }).textContent())) throw new Error('the DM should see who won what: ' + await dm.textContent('#reqNow'));
+  await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 10000 });
+  ok('festival prizes are real: the TV names the winners, Sam\'s free meal is announced and kept under What you carry on Sam\'s phone alone, Alex\'s coins are 3 gold on Moss\'s own sheet, and the DM sees who won what');
 
   // DM moves to Act II: map moves on every device
   await dm.click('.dmbar .mini-acts button[data-a="2"]');
@@ -1089,7 +1107,7 @@ try {
   await sam.click('.pnar [data-keep]');
   await sam.waitForSelector('.keeppic');
   const keep = await sam.evaluate(async () => { const i = document.querySelector('.keeppic'); await i.decode(); return { w: i.naturalWidth, h: i.naturalHeight, alt: i.alt, save: document.querySelector('.keepdlg a[download]')?.getAttribute('download') }; });
-  if (keep.w !== 1080 || keep.h !== 1350 || !/Morwen helped/.test(keep.alt) || !/Maren Holt \(Sam\)/.test(keep.alt) || !/natural 20/.test(keep.alt) || !/Maren Holt: She lets the miller's lad win/.test(keep.alt) || keep.save !== 'lost-lantern-keepsake.png') throw new Error('keepsake: ' + JSON.stringify(keep));
+  if (keep.w !== 1080 || keep.h !== 1350 || !/Morwen helped/.test(keep.alt) || !/Maren Holt \(Sam\)/.test(keep.alt) || !/natural 20/.test(keep.alt) || !/Maren Holt: She lets the miller's lad win/.test(keep.alt) || !/Maren Holt won a free meal at the inn/.test(keep.alt) || keep.save !== 'lost-lantern-keepsake.png') throw new Error('keepsake: ' + JSON.stringify(keep));
   await sam.keyboard.press('Escape');
   if (!(await dm.locator('#endChips [data-keep]').count())) throw new Error('the DM should be offered the keepsake too');
   ok(`the keepsake is a 1080×1350 picture of the ending, the heroes and their players, and the table's tally ("${keep.alt.split('. ').slice(2, 3)}")`);

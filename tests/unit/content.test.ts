@@ -130,6 +130,10 @@ describe('the DM guide run sheet', () => {
     // A step that lets every player choose points at rolls that exist; the rolls one hero makes are marked so
     for (const a of dm.acts) for (const st of a.steps) for (const name of st.pick?.asks || []) expect(dm.rolls.some(r => r.act === a.act && r.label === name), name).toBe(true);
     expect(dm.acts[0].steps[1].pick!.asks).toHaveLength(3);
+    // Each festival game has a prize to win, and only the crowd's coins are worth gold
+    const games = dm.acts[0].steps[1].pick!.asks.map(n => dm.rolls.find(r => r.label === n)!);
+    expect(games.map(r => r.award?.name)).toEqual(['A silver arrow pin', 'A free meal at the inn', 'A few coins from the crowd']);
+    expect(games.map(r => r.award?.gold || 0)).toEqual([0, 0, 3]);
     expect(dm.rolls.filter(r => r.one).map(r => r.label)).toEqual(expect.arrayContaining(['Archery game', 'Distract the wolves', 'Win over Cinder', 'Sing the Hymn']));
     expect(dm.rolls.filter(r => r.group || r.tally).every(r => !r.one)).toBe(true);
     // Everyone the party meets has something to say, and what they earn on the way points at something real

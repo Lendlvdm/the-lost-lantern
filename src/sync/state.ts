@@ -13,7 +13,12 @@ export interface Member {
   hpRev: number;        // bumped when the DM changes this hero's HP, so the player's sheet follows
   /** Their hero's last moment, in the player's own words, once the ending is showing. */
   last?: string;
+  /** What this hero has won along the way (a festival prize): theirs to keep, with no effect on any roll. */
+  prizes?: Prize[];
 }
+/** Something a success wins. `gold` is added to the winner's own sheet by their phone. */
+export interface Award { name: string; gold?: number }
+export interface Prize extends Award { id: string; from: string }
 import { attackDef } from '../world/attacks';
 
 export interface Roll {
@@ -79,12 +84,14 @@ export interface RollRequest {
   bond?: string;
   /** A choice: each player picks one of these and rolls it, against its own DC (the festival's three games). */
   options?: RollOption[];
+  /** What a success wins, when the request is for one roll rather than a choice. */
+  award?: Award;
 }
-export interface RollOption { label: string; key: string; dc: number; prize?: string }
+export interface RollOption { label: string; key: string; dc: number; prize?: string; award?: Award }
 /** Something that has just happened in the story, for every screen to say (a friend comes to the rescue). */
 export interface Beat { id: string; title: string; text: string }
 /** How the last roll request came out, for every screen: how many passed, and (for a group check) whether the party did. */
-export interface Check { id: string; label: string; ok: number; n: number; group: boolean; pass: boolean; who: string[] }
+export interface Check { id: string; label: string; ok: number; n: number; group: boolean; pass: boolean; who: string[]; /** Who won what, when there were prizes. */ wins?: { hero: string; prize: string }[] }
 /** Damage waiting for the DM to apply or skip. `save` means the target still has to roll a save (the DM rolls it). */
 export interface Pending {
   id: string; at: number;
@@ -202,7 +209,7 @@ export type DmAction =
   | { t: 'member-hp'; id: string; delta?: number; hp?: number }
   | { t: 'member-cond'; id: string; cond: string }
   | { t: 'kick'; id: string }
-  | { t: 'request'; label: string; key: string; dc: number; showDC: boolean; to: 'all' | string[]; effect?: RollRequest['effect']; fightInit?: boolean; start?: boolean; tally?: boolean; group?: boolean; flag?: string; bond?: string; options?: RollOption[] }
+  | { t: 'request'; label: string; key: string; dc: number; showDC: boolean; to: 'all' | string[]; effect?: RollRequest['effect']; fightInit?: boolean; start?: boolean; tally?: boolean; group?: boolean; flag?: string; bond?: string; options?: RollOption[]; award?: Award }
   /** The party has made a friend (or the DM takes it back). */
   | { t: 'bond'; id: string; on: boolean }
   /** Something the party earned earlier counts as a success in the talk, once (Bram's message, the diary, Cinder). */
@@ -316,7 +323,8 @@ function applyIntentInner(s: GameState, from: string, i: Intent, now = Date.now(
       const name = s40(i.name, 30) || m?.name || '';
       const mem: Member = {
         id: from, name, hero, cls: s40(i.cls, 20), hp: int(i.hp, 1, 0), max: int(i.max, 1, 1), temp: int(i.temp, 0, 0),
-        ac: int(i.ac, 10, 0, 40), cond: s40(i.cond, 80), pp: int(i.pp, 10, 0, 40), online: true, at: now, hpRev: m?.hero === hero ? m.hpRev : 0
+        ac: int(i.ac, 10, 0, 40), cond: s40(i.cond, 80), pp: int(i.pp, 10, 0, 40), online: true, at: now, hpRev: m?.hero === hero ? m.hpRev : 0,
+        ...(m?.hero === hero && m.prizes ? { prizes: m.prizes } : {})      // the same hero keeps what they won
       };
       return bump({ ...s, members: { ...s.members, [from]: mem } });
     }
@@ -349,6 +357,12 @@ function applyIntentInner(s: GameState, from: string, i: Intent, now = Date.now(
       if (rq?.options && !opt) { rq = null; roll.reqId = undefined; }
       if (rq) { const dc = opt ? opt.dc : rq.dc; roll.dc = dc; roll.ok = dc > 0 ? roll.total >= dc : undefined; if (opt) roll.label = s40(opt.label, 60); }
       let next: GameState = { ...s, rolls: [roll, ...s.rolls].slice(0, MAX_ROLLS) };
+      // A prize for a success: it goes to the hero who won it, once.
+      const aw = rq && m && roll.ok === true ? (opt ? opt.award : rq.award) : undefined;
+      if (aw && rq && m) {
+        const pid = `${rq.id}:${opt ? rq.options!.indexOf(opt) : 'x'}`;
+        if (!(m.prizes || []).some(p => p.id === pid)) next = { ...next, members: { ...next.members, [from]: { ...next.members[from], prizes: [...(m.prizes || []), { id: pid, name: aw.name, ...(aw.gold ? { gold: aw.gold } : {}), from: roll.label || rq.label }].slice(-12) } } };
+      }
       // Only the first answer from each player counts towards a fight's initiative or a save against damage.
       if (rq && m) {
         if (rq.fightInit) {
@@ -492,7 +506,8 @@ function closeRequest(s: GameState): GameState {
   const ans = s.rolls.filter(r => r.reqId === rq.id), n = ans.length, ok = ans.filter(r => r.ok).length;
   if (!n || !(rq.dc || rq.options?.some(o => o.dc > 0)) || rq.fightInit) return { ...s, request: null };
   const group = !!rq.group;
-  return { ...s, request: null, check: { id: rq.id, label: rq.label, ok, n, group, pass: group ? ok * 2 >= n : ok === n, who: ans.filter(r => r.ok).map(r => r.hero || r.who).reverse() } };
+  const wins = ans.filter(r => r.ok).map(r => ({ hero: r.hero || r.who, prize: (rq.options ? rq.options.find(o => o.label === r.label)?.award : rq.award)?.name || '' })).filter(w => w.prize).reverse();
+  return { ...s, request: null, check: { id: rq.id, label: rq.label, ok, n, group, pass: group ? ok * 2 >= n : ok === n, who: ans.filter(r => r.ok).map(r => r.hero || r.who).reverse(), ...(wins.length ? { wins } : {}) } };
 }
 
 /** Put damage in the DM's queue (newest last, at most 30). */
@@ -545,6 +560,8 @@ function setInit(s: GameState, id: string, init: number): GameState {
 }
 
 const ABILITY = ['Strength', 'Dexterity', 'Constitution', 'Intelligence', 'Wisdom', 'Charisma'];
+/** A prize as the DM's device was given it, made safe. */
+const award = (a: Award | undefined): Award | null => a && s40(a.name, 60) ? { name: s40(a.name, 60), ...(int(a.gold, 0, 0, 999) ? { gold: int(a.gold, 0, 0, 999) } : {}) } : null;
 
 /** Apply something the DM did on their own device. The first thing shown or started also takes the TV out of the lobby. */
 export function applyDm(s: GameState, a: DmAction, now = Date.now()): GameState {
@@ -600,7 +617,8 @@ function applyDmInner(s: GameState, a: DmAction, now = Date.now()): GameState {
       id: newId(), label: s40(a.label, 80), key: s40(a.key, 40), dc: int(a.dc, 0, 0, 40), showDC: !!a.showDC, to: a.to, at: now,
       ...(a.effect ? { effect: { dmg: int(a.effect.dmg, 0, 0, 500), half: !!a.effect.half, type: s40(a.effect.type, 20), source: s40(a.effect.source, 60) } } : {}),
       ...(a.fightInit ? { fightInit: true } : {}), ...(a.fightInit && a.start ? { start: true } : {}), ...(a.tally ? { tally: true } : {}), ...(a.group ? { group: true } : {}), ...(a.flag ? { flag: s40(a.flag, 20) } : {}), ...(a.bond ? { bond: s40(a.bond, 20) } : {}),
-      ...(Array.isArray(a.options) && a.options.length > 1 ? { options: a.options.slice(0, 6).map(o => ({ label: s40(o.label, 60), key: s40(o.key, 40), dc: int(o.dc, 0, 0, 40), ...(o.prize ? { prize: s40(o.prize, 80) } : {}) })) } : {})
+      ...(Array.isArray(a.options) && a.options.length > 1 ? { options: a.options.slice(0, 6).map(o => ({ label: s40(o.label, 60), key: s40(o.key, 40), dc: int(o.dc, 0, 0, 40), ...(o.prize ? { prize: s40(o.prize, 80) } : {}), ...(award(o.award) ? { award: award(o.award)! } : {}) })) } : {}),
+      ...(award(a.award) ? { award: award(a.award)! } : {})
     } });
     case 'bond': {
       const id = s40(a.id, 20), has = (s.bonds || []).includes(id);

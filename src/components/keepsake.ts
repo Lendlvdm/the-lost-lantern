@@ -20,6 +20,7 @@ export function keepsakeText(c: Campaign, s: S) {
     ms.length ? `Heroes: ${ms.map(m => `${m.hero}${m.name ? ` (${m.name})` : ''}`).join(', ')}` : '',
     `${r.rolls} ${r.rolls === 1 ? 'roll' : 'rolls'}, ${r.nat20} natural ${r.nat20 === 1 ? '20' : '20s'}, ${r.nat1} natural ${r.nat1 === 1 ? '1' : '1s'}, ${r.fights} ${r.fights === 1 ? 'fight' : 'fights'}`,
     best,
+    ...ms.filter(m => m.prizes?.length).map(m => `${m.hero} won ${m.prizes!.map(p => p.name.replace(/^A /, 'a ')).join(', ')}`),
     ...ms.filter(m => m.last).map(m => `${m.hero}: ${m.last}`)
   ].filter(Boolean).join('\n');
 }
@@ -84,6 +85,9 @@ export async function drawKeepsake(c: Campaign, s: S): Promise<Blob | null> {
     });
     y += size + 130;
   }
+  // what the heroes won along the way
+  const won = ms.filter(m => m.prizes?.length).map(m => `${m.hero}: ${m.prizes!.map(p => p.name.replace(/^A /, 'a ')).join(', ')}`);
+  if (won.length && y < H - 320) { g.textAlign = 'center'; g.fillStyle = '#f3dd8a'; g.font = `26px ${sans}`; y = wrap(g, `Won at the festival: ${won.join(' · ')}`, W / 2, y, W - 150, 34, 2) + 14; }
   // each hero's last moment, in their player's words, as many as there is room for
   g.textAlign = 'center';
   for (const m of ms.filter(m => m.last)) {

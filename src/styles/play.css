@@ -208,3 +208,7 @@ body.playmode .pfight{max-height:calc(100dvh / var(--tz,1) - var(--barh,52px) - 
 .popts button span{font-weight:400;font-size:14px}
 .popts button em{font-style:normal;font-size:13px;font-weight:700;color:#3a1f10}
 .pres em.win{color:#c5e58a;font-weight:700}
+/* ---- something this hero has won ---- */
+.gear .item.prize{border-color:var(--gold);background:#231d0c}
+.gear .item.prize .k{color:var(--gold)}
+.gear .item.prize{grid-template-columns:minmax(0,1fr)}

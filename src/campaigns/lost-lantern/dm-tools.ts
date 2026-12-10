@@ -37,9 +37,9 @@ export const encounters: EncounterPreset[] = [
 ];
 /** The "Rolls in this act" tables, as one-tap roll requests. Keys tell player sheets which bonus to add. */
 export const rolls: RollPreset[] = [
-    { act: 1, label: 'Archery game', key: 'ability:1', dc: 13, one: true },
-    { act: 1, label: 'Arm-wrestling', key: 'skill:Athletics', dc: 14, one: true },
-    { act: 1, label: 'Charm the crowd', key: 'skill:Performance', dc: 12, one: true },
+    { act: 1, label: 'Archery game', key: 'ability:1', dc: 13, one: true, award: { name: 'A silver arrow pin' } },
+    { act: 1, label: 'Arm-wrestling', key: 'skill:Athletics', dc: 14, one: true, award: { name: 'A free meal at the inn' } },
+    { act: 1, label: 'Charm the crowd', key: 'skill:Performance', dc: 12, one: true, award: { name: 'A few coins from the crowd', gold: 3 } },
     { act: 1, label: 'Initiative', key: 'init', dc: 0 },
     { act: 2, label: 'Wandering from the light (Wisdom save)', key: 'save:4', dc: 10, one: true },
     { act: 2, label: 'Sneak past the wolves', key: 'skill:Stealth', dc: 12, group: true },
