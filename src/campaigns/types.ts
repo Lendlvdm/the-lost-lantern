@@ -14,7 +14,11 @@ export interface MonsterDef {
   /** One line to keep in mind while running it (what it resists, how it behaves), shown with its attacks. */
   tip?: string;
 }
-export interface EncounterPreset { act: number; name: string; make: (players: number) => { key: string; count: number }[] }
+export interface EncounterPreset {
+  act: number; name: string; make: (players: number) => { key: string; count: number }[];
+  /** These monsters give up once this share of them is down (0.5: half): the fight ends by itself and the TV says so. */
+  surrender?: { at: number; title: string; text: string };
+}
 export interface RollPreset { act: number; label: string; key: string; dc: number; /** Each answer counts on the talk's tally (a pass for, a miss against). */ tally?: boolean; /** A group check: half or more must pass. */ group?: boolean }
 /* ---- The DM's run sheet: each act as one ordered list of steps (see views/guide.ts) ---- */
 /** A button inside a step. Each one does what its console twin does. */

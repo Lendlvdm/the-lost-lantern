@@ -262,6 +262,7 @@ export function mountPlay(root: HTMLElement, c: Campaign, book: Book, dock: HTML
 
   /* ---- what happens to you: a monster's hit, a friend's healing, how a group check came out ---- */
   let seenRolls: Set<string> | null = null, seenCheck = '';
+  const seenYield = new Set<string>();
   const aboutMe = (s: PublicState) => {
     const m = s.members[api.me];
     const key = (r: Roll) => `${r.id}:${r.ok}:${r.dealt ?? ''}`;
@@ -276,6 +277,9 @@ export function mountPlay(root: HTMLElement, c: Campaign, book: Book, dock: HTML
       else if (r.kind === 'heal' && r.dealt !== undefined) rolled({ rid: '', big: `+${r.dealt}`, label: `${r.who}'s ${src}`, how: 'Your hit points are already updated.', verdict: `You heal ${r.dealt} hit points`, cls: 'ok' } as Rolled);
     }
     if (seenRolls.size > 400) seenRolls = new Set(s.rolls.map(key));
+    // The monsters gave up: say so, since the fight has just vanished from the bottom of the screen
+    const yd = s.yielded;
+    if (yd && !seenYield.has(yd.id)) { if (!first && m) setTimeout(() => rolled({ rid: '', big: '✓', label: yd.names[0] || 'The fight is over', how: yd.text, verdict: yd.title, cls: 'ok' } as Rolled), 1800); seenYield.add(yd.id); }
     // A group check the whole party made together
     const ch = s.check;
     if (ch && ch.id !== seenCheck) {

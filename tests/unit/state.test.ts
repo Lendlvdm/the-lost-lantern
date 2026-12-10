@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { freshState, applyIntent, applyDm, applyDmUndoable, canUndo, undoDm, publicView, restore, healthWord, settle, outcome, type GameState, type Roll } from '../../src/sync/state';
+import { freshState, applyIntent, applyDm, applyDmUndoable, canUndo, undoDm, publicView, restore, healthWord, settle, surrender, giveUpCount, outcome, type GameState, type Roll } from '../../src/sync/state';
 
 const claim = (s: GameState, id: string, hero: string, name = 'P') =>
   applyIntent(s, id, { t: 'claim', hero, name, cls: 'Fighter', hp: 28, max: 28, temp: 0, ac: 18, cond: '', pp: 13 });
@@ -557,6 +557,45 @@ describe('fight dice', () => {
     const r = applyDmUndoable(s, { t: 'act', act: 3 });
     expect(r.state.encounter).toMatchObject({ on: false, list: [] });
     expect(undoDm(r.state, r.undo!).encounter.list).toHaveLength(5);     // and Undo brings it back with the act
+  });
+
+  it('ends a fight by itself when half the goblins are down and the rest give up; Undo has them fight on', () => {
+    const rule = { at: 0.5, title: 'The goblins surrender!', text: 'They throw down their scimitars and beg for mercy.' };
+    const gob = (id: string) => ({ id, name: 'Goblin ' + id, kind: 'monster' as const, init: 9, hp: 7, max: 7, ac: 15 });
+    const fight = (n: number) => {
+      let s = freshState('x', 'R');
+      s = applyIntent(s, 'p1', { t: 'claim', hero: 'Maren Holt', cls: 'Fighter', hp: 28, max: 28, temp: 0, ac: 18, cond: '', pp: 11 }, 0);
+      s = applyDm(s, { t: 'enc-add', name: 'Goblins in the square', giveUp: rule, list: [...Array.from({ length: n }, (_, i) => gob('g' + (i + 1))), { id: 'h-p1', name: 'Maren Holt', kind: 'hero', init: 20, hp: 28, max: 28, ac: 18, ref: 'p1' }] });
+      return applyDm(s, { t: 'enc-start' });
+    };
+    let s = fight(3);                                                    // half of three, rounded up: two must fall
+    expect(giveUpCount(s.encounter)).toEqual({ need: 2, down: 0 });
+    expect(surrender(s).state).toBe(s);
+    s = applyDm(s, { t: 'enc-hp', id: 'g1', hp: 0 });
+    expect(surrender(s).undo).toBeNull();                                // one down: they fight on
+    s = applyDm(s, { t: 'enc-hp', id: 'g2', hp: 0 });
+    const r = surrender(s);
+    expect(r.state.encounter).toMatchObject({ on: false, list: [] });
+    expect(r.state.yielded).toMatchObject({ names: ['Goblins in the square'], title: 'The goblins surrender!' });
+    expect(publicView(r.state).yielded!.text).toMatch(/beg for mercy/);  // the TV and the phones are told
+    expect(r.undo!.label).toBe('The goblins surrender! The fight is over');
+    // The DM would rather they fought on: the fight comes back as it was, and they don't give up a second time
+    const back = undoDm(r.state, r.undo!);
+    expect(back.encounter.on).toBe(true);
+    expect(back.encounter.list.filter(c => c.kind === 'monster' && c.hp > 0).map(c => c.id)).toEqual(['g3']);
+    expect(back.yielded).toBeNull();
+    expect(surrender(back).state).toBe(back);
+    // All of them falling is a fight won, not a surrender; a lone goblin has nobody left to give up
+    let all = fight(2);
+    for (const id of ['g1', 'g2']) all = applyDm(all, { t: 'enc-hp', id, hp: 0 });
+    expect(surrender(all).undo).toBeNull();
+    expect(giveUpCount(fight(1).encounter)).toBeNull();
+    // The rule goes with the fight it came with: it isn't picked up by a fight already under way, and it is dropped
+    // when another fight is folded in. It never reaches the players' screens.
+    expect('giveUp' in publicView(fight(3)).encounter).toBe(false);
+    expect(applyDm(fight(3), { t: 'enc-add', name: 'The silver-eyed wolves', list: [{ id: 'w', name: 'Wolf', kind: 'monster', init: 3, hp: 11, max: 11, ac: 13 }] }).encounter.giveUp).toBeUndefined();
+    const later = applyDm(applyDm(freshState('x', 'R'), { t: 'enc-add', list: [gob('a')] }), { t: 'enc-add', giveUp: rule, list: [gob('b')] });
+    expect(later.encounter.giveUp).toBeUndefined();
   });
 
   it('says what came of a roll in a few words', () => {

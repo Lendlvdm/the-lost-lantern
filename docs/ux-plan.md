@@ -239,6 +239,7 @@ never appeared in the last fight.
 | A player's roll result | a small card that could show an older roll; attacks in small print at the bottom | one card at the top: the number, then what came of it |
 | Rolls on the TV | the last three | all of them, newest first, ten rows and a scroll bar |
 | Smallest text in the TV's rail | 24 px at 1080p | 20 px (the scene and read-aloud stay at 24) |
+| A fight the monsters give up ("when half the goblins are down, the rest surrender") | the DM counts, remembers, and ends it | ends by itself; the TV and phones say they surrender; Undo has them fight on |
 | Starting a fight while an older one is open | opened the old fight; the new monsters never appeared | the old one is cleared if it is over, joined if it is not |
 
 Automatic does not mean out of the DM's hands. **Change** (or Undo) takes the last hit or heal back as a row

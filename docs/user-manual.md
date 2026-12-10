@@ -177,7 +177,8 @@ Fights are run from **Live** on the DM's screen, beside the guide. Players attac
 4. **A hero's turn runs itself.** The player attacks or heals from their phone, and can tap **End my turn** when they're done, which moves the turn on for you. You can always tap **Next turn ▶** yourself, or **◀ Back** to step back. Monsters that are down are passed over.
 5. **On a monster's turn its attacks open in its row.** Tap one (for example *Bite +4 · 2d4+2*), choose *Normal*, *Advantage* or *Disadvantage*, and tap the hero it attacks. The app rolls against that hero's Armour Class, shows *Hit* or *Miss* on the TV, and takes the damage off. The line under the attacks reminds you what to keep in mind: *Two Slams a turn*, the wolf's Pack Tactics, what the Pale Whisper resists.
 6. **For an attack the heroes save against,** like the Pale Whisper's *Wave of Forgetting*, tick who's caught in it and tap **Send the save to their phones**. Each hero gets a save card with the DC and their bonus. The damage is rolled once; as each hero rolls, they take all of it, half, or none, and the card in Live says who took what.
-7. **When every monster is down,** the fight says so and offers **The fight is won: end it** (or press `E`). Ending a fight clears it from every screen, brings the party list back and ticks its step in the guide. To end one early, **End the fight** is under the list (tap it twice).
+7. **Some monsters give up.** The goblins surrender once half of them are down. The line under the turn order says how many that is (*They give up once 2 are down*). When it happens the fight **ends by itself**: the TV shows *The goblins surrender!*, the phones say the same, and the guide moves on to the next step. A reminder offers **Undo** if you'd rather they fought on; the fight comes back as it was, and this time it runs until you end it.
+8. **When every monster is down,** the fight says so and offers **The fight is won: end it** (or press `E`). Ending a fight clears it from every screen, brings the party list back and ticks its step in the guide. To end one early, **End the fight** is under the list (tap it twice).
 
 Now and then:
 
@@ -263,7 +264,7 @@ In a fight, the rail shows the turn order instead of the party, with the current
 - **a fight beginning** shows its name over its picture, and who goes first. This is where the Pale Whisper makes its entrance;
 - a natural 20 or a natural 1 holds the screen for a beat;
 - a **group check** says whether the party made it together;
-- a hero falling to 0 hit points, and **Victory!** when the last monster is down and the DM ends the fight.
+- a hero falling to 0 hit points; **Victory!** when the last monster is down and the DM ends the fight; and the monsters **surrendering**, when a fight ends that way.
 
 **Text size.** Everything is sized to be read from the sofa: the scene and the read-aloud are never smaller than 24 pixels on a 1080p TV, the rail never smaller than 20, and it all scales with the screen.
 
@@ -327,6 +328,7 @@ Everything else is explained where it happens. The first time something comes up
 - **"Start the fight" opened a different fight, or the monster never appeared:** an earlier fight was still open. This no longer blocks the next one: a finished fight is cleared away, and one still being fought is joined. To clear it yourself, tap **End the fight** twice.
 - **The act button in the guide didn't move the map:** *On to Act II →* now moves the party. The act buttons in the top bar do the same at any time.
 - **The DM tapped the wrong thing:** tap **Undo** in the top bar (or press `Z`).
+- **The fight ended before the last goblin fell:** they surrendered, as the adventure says they do once half are down. Tap **Undo** to bring the fight back.
 - **The fight hasn't started:** it waits for every player at the table to roll initiative. The DM can tap **Start now**.
 - **A roll request won't close:** it closes when everyone at the table has answered. If someone has wandered off, tap **Stop asking**: what has come in is judged as it stands.
 - **A phone's attacks don't do anything after an update:** every device needs the new version. Tap **Update** on the message at the bottom of each screen.

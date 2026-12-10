@@ -74,7 +74,16 @@ export interface Spotlight {
 }
 
 /** `name` is the fight's name from the guide, `art` a picture for the TV when it starts (same-origin path only). */
-export interface Encounter { on: boolean; round: number; turn: number; list: Combatant[]; spent?: Spent; name?: string; art?: string; /** Fights from the guide that were folded into this one before the one it is now named after. */ also?: string[] }
+export interface Encounter {
+  on: boolean; round: number; turn: number; list: Combatant[]; spent?: Spent; name?: string; art?: string;
+  /** Fights from the guide that were folded into this one before the one it is now named after. */
+  also?: string[];
+  /** DM-only: these monsters give up once this share of them is down (0.5: half). The fight then ends by itself. */
+  giveUp?: GiveUp;
+}
+export interface GiveUp { at: number; title: string; text: string }
+/** A fight that ended because the monsters still standing gave up. Every screen says so. */
+export interface Yielded { id: string; names: string[]; title: string; text: string }
 
 export interface GameState {
   v: 1; campaign: string; room: string; started: number; rev: number;
@@ -86,6 +95,8 @@ export interface GameState {
   rolls: Roll[];
   request: RollRequest | null;
   check: Check | null;
+  /** The last fight that ended in a surrender (see `surrender`). */
+  yielded: Yielded | null;
   encounter: Encounter;
   challenge: { on: boolean; s: number; f: number; label: string; need: number };
   ending: string | null;
@@ -138,7 +149,7 @@ export type DmAction =
   | { t: 'request'; label: string; key: string; dc: number; showDC: boolean; to: 'all' | string[]; effect?: RollRequest['effect']; fightInit?: boolean; start?: boolean; tally?: boolean; group?: boolean }
   | { t: 'request-clear' }
   | { t: 'rolls-clear' }
-  | { t: 'enc-add'; list: Combatant[]; name?: string; art?: string }
+  | { t: 'enc-add'; list: Combatant[]; name?: string; art?: string; giveUp?: GiveUp }
   | { t: 'enc-start' }
   | { t: 'enc-end' }
   | { t: 'enc-next'; dir?: 1 | -1 }
@@ -175,7 +186,7 @@ export const newId = () => Date.now().toString(36) + (idc++).toString(36) + Math
 export function freshState(campaign: string, room: string): GameState {
   return {
     v: 1, campaign, room, started: Date.now(), rev: 0, act: 1, reveals: {}, narration: null, spotlight: null,
-    members: {}, rolls: [], request: null, check: null,
+    members: {}, rolls: [], request: null, check: null, yielded: null,
     encounter: { on: false, round: 1, turn: 0, list: [] },
     challenge: { on: false, s: 0, f: 0, label: 'Talk to Morwen', need: 2 },
     ending: null, showJoin: true, begun: false, tvSound: false, recap: freshRecap(), pending: [], auto: true
@@ -522,8 +533,13 @@ function applyDmInner(s: GameState, a: DmAction, now = Date.now()): GameState {
       const turn = cur ? Math.max(0, list.findIndex(x => x.id === cur)) : s.encounter.turn;
       const art = a.art && /^\/[\w./-]+$/.test(a.art) ? a.art : s.encounter.art;
       const name = a.name ? s40(a.name, 60) : s.encounter.name, was = s.encounter.name;
-      const also = was && name !== was && s.encounter.list.length ? [...(s.encounter.also || []), was].slice(-6) : s.encounter.also;
-      return bump({ ...s, encounter: { ...s.encounter, list, turn, name, art, ...(also ? { also } : {}) } });
+      const joined = !!was && name !== was && s.encounter.list.length > 0;
+      const also = joined ? [...(s.encounter.also || []), was!].slice(-6) : s.encounter.also;
+      // A surrender rule belongs to the fight it came with: it is set when that fight is the whole fight, and dropped
+      // if another fight is folded in (half of which monsters would no longer be clear).
+      const g = a.giveUp, fresh = !s.encounter.list.length && g && g.at > 0 && g.at <= 1 ? { at: Number(g.at), title: s40(g.title, 60), text: s40(g.text, 160) } : undefined;
+      const giveUp = joined ? undefined : s.encounter.list.length ? s.encounter.giveUp : fresh;
+      return bump({ ...s, encounter: { ...s.encounter, list, turn, name, art, giveUp, ...(also ? { also } : {}) } });
     }
     case 'enc-start': return s.encounter.list.length ? bump(startFight(s)) : s;
     case 'enc-end': return bump({ ...s, encounter: { on: false, round: 1, turn: 0, list: [] } });
@@ -592,7 +608,7 @@ export function publicView(s: GameState): PublicState {
 
 /* ---------------- undo (the DM's last action) ---------------- */
 /** The parts of the game an action changes. Undo puts back only these, so nothing a player did since is lost. */
-export type UndoKey = 'act' | 'narration' | 'spotlight' | 'ending' | 'encounter' | 'pending' | 'challenge' | 'hp';
+export type UndoKey = 'act' | 'narration' | 'spotlight' | 'ending' | 'encounter' | 'pending' | 'challenge' | 'hp' | 'yielded';
 /** `quiet`: a frequent, small change (a turn, a few hit points): Undo is offered without a reminder popping up. */
 export interface Undo { label: string; keys: UndoKey[]; quiet?: boolean; before: GameState; after: GameState; /** Applied by itself (see settle): undoing it hands the damage back to the DM to change or skip. */ auto?: boolean }
 
@@ -681,6 +697,30 @@ export function settle(s: GameState, d20: D20, now = Date.now()): { state: GameS
   }
   if (!done.length) return { state: n, undo: null };
   return { state: n, undo: { label: done.length === 1 ? done[0] : `${done.length} results applied (${done.map(d => d.split(':')[0]).join(', ')})`, keys: ['pending', 'encounter', 'hp'], quiet: true, auto: true, before, after: n } };
+}
+
+/** How many of a fight's monsters must be down before the rest give up, and how many are. Null if it has no such rule. */
+export function giveUpCount(e: Encounter): { need: number; down: number } | null {
+  const mons = e.list.filter(c => c.kind === 'monster');
+  if (!e.giveUp || mons.length < 2) return null;                         // a lone monster has nobody left to give up
+  return { need: Math.ceil(mons.length * e.giveUp.at), down: mons.filter(c => c.hp <= 0).length };
+}
+
+/**
+ * Some monsters give up rather than fight to the last (the goblins: "when half are down, the rest surrender").
+ * Once enough of them are down and some are still standing, the fight ends by itself and every screen is told.
+ * Undo brings the fight back with the rule switched off, so the DM can have them fight on.
+ */
+export function surrender(s: GameState): { state: GameState; undo: Undo | null } {
+  const e = s.encounter, n = e.on ? giveUpCount(e) : null;
+  if (!n || n.down < n.need || !foesLeft(e)) return { state: s, undo: null };
+  const g = e.giveUp!;
+  const before: GameState = { ...s, encounter: { ...e, giveUp: undefined } };
+  const after = bump({
+    ...s, encounter: { on: false, round: 1, turn: 0, list: [] }, pending: [], request: s.request?.fightInit ? null : s.request,
+    yielded: { id: newId(), names: [e.name, ...(e.also || [])].filter((x): x is string => !!x), title: g.title, text: g.text }
+  });
+  return { state: after, undo: { label: `${g.title} The fight is over`, keys: ['encounter', 'pending', 'yielded'], before, after } };
 }
 
 /** What came of a roll, in a few words, for whoever is looking at it. '' if there is nothing to add to the number. */

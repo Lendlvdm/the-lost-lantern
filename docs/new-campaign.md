@@ -44,7 +44,7 @@ Export one `Campaign` object (the type is in `src/campaigns/types.ts`):
   - `next`: the button at the bottom that opens the next act.
   The DM screen numbers the steps, saves the DM's ticks, and marks the next step **You are here**.
 - `monsters`: stat blocks keyed by a short id. `scale` changes HP by party size if you need it.
-- `encounters`: fight presets per act. `make(players)` returns which monsters to add and how many.
+- `encounters`: fight presets per act. `make(players)` returns which monsters to add and how many. Give a preset `surrender: { at: 0.5, title, text }` if its monsters give up once that share of them is down: the fight then ends by itself and the TV shows the title and text.
 - `rolls`: roll presets per act. The `key` says what the player rolls: `skill:Stealth`, `save:1` (ability index, 0 = STR), `ability:4`, `init`, `best:Athletics,Acrobatics`, or `none`.
 
 ## 4. Register it

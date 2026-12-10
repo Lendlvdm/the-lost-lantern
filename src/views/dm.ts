@@ -8,7 +8,7 @@
 import { SKILLS, ABN, heroByName } from '../world/rules.js';
 import type { Campaign, DmGuide } from '../campaigns/types';
 import { Host } from '../sync/host';
-import { newId, healthWord, spentNow, foesLeft, outcome, type Combatant, type GameState, type Member, type RollRequest } from '../sync/state';
+import { newId, healthWord, spentNow, foesLeft, giveUpCount, outcome, type Combatant, type GameState, type Member, type RollRequest } from '../sync/state';
 import { $, $$, esc, num, armed, editing } from '../lib/dom';
 import { fmtCode, store } from '../lib/store';
 import { qrSvg, joinUrl } from '../lib/qr';
@@ -425,7 +425,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
         for (let k = 0; k < count; k++) list.push({ id: newId(), name: nameFor(k), kind: 'monster', init, ...base });
       } else for (let k = 0; k < count; k++) list.push({ id: newId(), name: nameFor(k), kind: key === 'morwen' && S.challenge.s >= S.challenge.need ? 'ally' : 'monster', init: roll(), ...base });
     }
-    host.dm({ t: 'enc-add', list, ...(named ? { name: p.name, art: portraitOf(made[0]?.key)?.src } : {}) });
+    host.dm({ t: 'enc-add', list, ...(named ? { name: p.name, art: portraitOf(made[0]?.key)?.src, giveUp: p.surrender } : {}) });
   }
   const addHeroes = () => {
     const have = new Set(S.encounter.list.map(x => x.ref));
@@ -622,7 +622,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
         ${can && !now ? `<button type="button" class="nm" data-open aria-expanded="${open}" title="Its attacks, out of turn">${inner}</button>` : `<span class="nm">${inner}</span>`}
         <button class="hp hpb" data-pad title="Damage, healing${mon ? ', hide' : ''} or remove" aria-label="${esc(x.name)}: ${x.hp}/${x.max} hit points. Damage, healing or remove"><b>${x.hp}</b>/${x.max}</button>
         ${open ? atkRow(x) : ''}</li>`;
-    }).join('')}</ol><p class="hint encsee">Players and the TV see monsters as Unhurt, Hurt, Bloodied or Down, never their numbers.</p>` : '<p class="hint">No fight on. <b>Start the fight</b> on a step in the guide sets one up in one tap.</p>';
+    }).join('')}</ol>${(() => { const y = giveUpCount(e); return y && y.need > y.down ? `<p class="hint encyield"><b>They give up</b> once ${y.need} ${y.need === 1 ? 'is' : 'are'} down (${y.down} so far): the fight ends by itself and the TV says so.</p>` : ''; })()}<p class="hint encsee">Players and the TV see monsters as Unhurt, Hurt, Bloodied or Down, never their numbers.</p>` : '<p class="hint">No fight on. <b>Start the fight</b> on a step in the guide sets one up in one tap.</p>';
     ($('#encStart', con) as HTMLButtonElement).hidden = e.on || !e.list.length;
     ($('#encNext', con) as HTMLButtonElement).hidden = ($('#encPrev', con) as HTMLButtonElement).hidden = !e.on;
     $('#encNext', con).classList.toggle('pri', !won);
@@ -929,7 +929,8 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
   addEventListener('keydown', onKey);
 
   /* ---------------- live updates ---------------- */
-  let pendingSeen = S.pending.length;
+  let pendingSeen = S.pending.length, drawn = false;
+  const yieldSeen = new Set<string>();
   const draw = () => {
     S = host.state;
     followTurn();
@@ -939,6 +940,9 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     else if (ask && S.rolls.length === 0) ask = null;
     if (S.pending.length > pendingSeen) needLive();
     pendingSeen = S.pending.length;
+    // A fight that ended in a surrender is behind the party like any other: its step is ticked.
+    if (S.yielded && !yieldSeen.has(S.yielded.id)) { if (drawn) { for (const name of S.yielded.names) { const step = fightStep(g, name); if (step) markStep(c, S, step); } openRows.clear(); } yieldSeen.add(S.yielded.id); }
+    drawn = true;
     drawSetup();
     drawParty();
     $('.rolls', con).innerHTML = rollsHtml(S.rolls);

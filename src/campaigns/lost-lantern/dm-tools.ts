@@ -13,7 +13,7 @@ export const monsters: Record<string, MonsterDef> = {
 
 /** One-tap encounters, sized by the DM guide's rules. */
 export const encounters: EncounterPreset[] = [
-    { act: 1, name: 'Goblins in the square', make: n => [{ key: 'goblin', count: Math.max(1, n - 1) }] },
+    { act: 1, name: 'Goblins in the square', make: n => [{ key: 'goblin', count: Math.max(1, n - 1) }], surrender: { at: 0.5, title: 'The goblins surrender!', text: 'They throw down their scimitars and beg for mercy.' } },
     { act: 2, name: 'The silver-eyed wolves', make: n => [{ key: 'wolf', count: Math.max(2, n - 1) }] },
     { act: 3, name: 'Animated armour at the door', make: () => [{ key: 'armour', count: 1 }] },
     { act: 4, name: 'The Pale Whisper', make: n => [{ key: 'whisper', count: 1 }, { key: 'wolf', count: Math.max(1, Math.floor(n / 2)) }] },

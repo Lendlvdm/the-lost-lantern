@@ -847,6 +847,42 @@ try {
   if (!(await dm.$$eval('.stepc.done', l => l.map(x => x.dataset.step))).includes('2.3')) throw new Error('ending the wolves\' fight should tick its step');
   ok('when every monster is down the DM gets "The fight is won: end it"; one tap ends it, the party list comes back, the wolves\' step ticks itself off and the TV cheers');
 
+  // ---- Monsters that give up: when half the goblins are down the rest surrender, and the fight ends by itself ----
+  // A third player joins so there are two goblins (one a player, less one). One falls; the other gives up.
+  const jo2 = await join('Jo', 'Seraphine Vale');
+  await dm.waitForFunction(() => document.querySelectorAll('.tparty .pm').length === 3);
+  await dm.keyboard.press('/');
+  await dm.waitForSelector('dialog.ckpal[open]');
+  await dm.keyboard.type('goblins');
+  if ((await dm.textContent('.ckpal [role=option][aria-selected=true] span')) !== 'Start the fight: Goblins in the square') throw new Error('search for "goblins" should offer their fight');
+  await dm.keyboard.press('Enter');
+  for (const p of [sam, alex, jo2]) { await p.waitForFunction(() => /Initiative/.test(document.querySelector('.preq:not([hidden])')?.textContent || '')); await p.click('.preq [data-roll]'); }
+  await dm.waitForFunction(() => !!document.querySelector('ol.enc li.now') && document.querySelectorAll('ol.enc li.k-monster').length === 2);
+  if (!/They give up once 1 is down \(0 so far\)/.test(await dm.textContent('.encyield'))) throw new Error('the DM should be told when these monsters give up: ' + await dm.textContent('#encList'));
+  await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 10000 });
+  await pad(fightRow('Goblin 1'), 7, 'dmg');
+  await dm.waitForFunction(() => !document.querySelector('ol.enc') && document.querySelector('#cFight').classList.contains('idle'));
+  await tv.waitForFunction(() => { const m = document.querySelector('.tvmoment.pass:not([hidden])'); return m && /The goblins surrender!/.test(m.textContent) && /beg for mercy/.test(m.textContent); });
+  if (await tv.locator('.tvenc').isVisible()) throw new Error('the turn order should leave the TV when the fight ends');
+  await sam.waitForFunction(() => !document.querySelector('.pfight:not([hidden])') && /The goblins surrender!/.test(document.querySelector('.pres:not([hidden]) .rv')?.textContent || ''), null, { timeout: 8000 });
+  if (!/The goblins surrender! The fight is over/.test(await dm.textContent('.cktoast .msg')) || !(await dm.locator('.cktoast .tundo').isVisible())) throw new Error('the DM should be told, with an Undo: ' + await dm.textContent('.cktoast'));
+  if (!(await dm.$$eval('.stepc.done', l => l.map(x => x.dataset.step))).includes('1.4')) throw new Error('the goblins\' step should tick itself when they surrender');
+  ok('when half the goblins are down the rest surrender: the fight ends by itself, the TV and the phones say "The goblins surrender!", and the goblins\' step ticks itself off');
+  // The DM would rather they fought on: Undo brings the fight back, and this time it runs to the last goblin
+  await dm.click('.cktoast .tundo');
+  await dm.waitForFunction(() => document.querySelectorAll('ol.enc li.k-monster:not(.out)').length === 1 && !!document.querySelector('ol.enc li.now') && !document.querySelector('.encyield'));
+  await sam.waitForSelector('.pfight:not([hidden])');
+  await pad(fightRow('Goblin 2'), 7, 'dmg');
+  await dm.waitForSelector('#encWon:not([hidden])');
+  await dm.click('#encWon');
+  await dm.waitForFunction(() => !document.querySelector('ol.enc'));
+  await tv.waitForFunction(() => /Victory/.test(document.querySelector('.tvmoment.pass:not([hidden])')?.textContent || ''));
+  ok('Undo brings the goblins\' fight back for a DM who wants them to fight on; they don\'t give up twice, and the fight ends as a win');
+  await padDo(dm.locator('.tparty .pm', { hasText: 'Seraphine Vale' }), 'kick');
+  await dm.waitForFunction(() => document.querySelectorAll('.tparty .pm').length === 2);
+  await jo2.context().close();
+  await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 10000 });
+
   // ---- "On to Act III" moves the party, not just the page ----
   await dm.click('#p2 .nextact [data-tab]');
   await tv.waitForFunction(() => /Hollow Fen/.test(document.querySelector('.tvmoment.act:not([hidden])')?.textContent || ''));

@@ -85,7 +85,8 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
 
   /* ---- the last roll: it has its own place in the rail, so it never covers the scene ---- */
   let lastRoll = '', lastRollKey = '', lastFight: string | null = null, lastCheck: string | null = null;
-  let wasWon = false, downSeen: Set<string> | null = null;
+  let wasWon = false, downSeen: Set<string> | null = null, rendered = false;
+  const yields = new Set<string>();                                       // surrenders already announced (an Undo can bring an old one back)
   const rollKey = (r: Roll) => `${r.id}:${r.ok}:${r.dealt ?? ''}`;
   let rollT = 0 as unknown as ReturnType<typeof setTimeout>;
   const natOf = (r: Roll) => r.die === 20 && /rolled 20\b|kept 20\b/.test(r.how) ? 20 : r.die === 20 && /rolled 1\b|kept 1\b/.test(r.how) ? 1 : 0;
@@ -273,6 +274,10 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
     if (lastFight && !fight && wasWon && mode === 'stage') { moment('pass', `<div class="mk">${esc(lastFight)}</div><h2>Victory!</h2><p>The fight is won.</p>`, 3600); sound.nat20(); }
     wasWon = fight && s.encounter.list.some(x => x.kind === 'monster') && !s.encounter.list.some(x => x.kind === 'monster' && x.status !== 'Down');
     lastFight = fname;
+    // the monsters give up: the fight is over, and the table hears why
+    const yd = s.yielded;
+    if (yd && !yields.has(yd.id)) { if (rendered && mode === 'stage') { moment('pass', `<div class="mk">${esc(yd.names[0] || 'The fight is over')}</div><h2>${esc(yd.title)}</h2><p>${esc(yd.text)}</p>`, 5200); sound.scene(); } yields.add(yd.id); }
+    rendered = true;
     // a hero falls
     const downNow = new Set(ms.filter(m => m.hp <= 0).map(m => m.hero));
     if (downSeen && mode === 'stage') { const fell = [...downNow].find(h => !downSeen!.has(h)); if (fell) { moment('failm', `<div class="mk">Down!</div><h2>${esc(fell)} falls</h2><p>Someone get to them, quickly.</p>`, 3600); sound.nat1(); } }
