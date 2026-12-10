@@ -44,7 +44,9 @@ Export one `Campaign` object (the type is in `src/campaigns/types.ts`):
   - `next`: the button at the bottom that opens the next act.
   The DM screen numbers the steps, saves the DM's ticks, and marks the next step **You are here**.
 - `monsters`: stat blocks keyed by a short id. `scale` changes HP by party size if you need it.
-- `encounters`: fight presets per act. `make(players)` returns which monsters to add and how many. Give a preset `surrender: { at: 0.5, title, text }` if its monsters give up once that share of them is down: the fight then ends by itself and the TV shows the title and text.
+- `encounters`: fight presets per act. `make(players)` returns which monsters to add and how many. Give a preset `surrender: { at: 0.5, title, text }` if its monsters give up once that share of them is down: the fight then ends by itself and the TV shows the title and text. Give it `clock: { name, max, low, flag, lowText, outText }` for a count-down everyone sees, dropping one a round until the story moment `flag` happens.
+- On a monster: `weak`, `resist` and `immune` list kinds of damage (the app doubles, halves or drops them); `taunts` are lines it says, one a round; an attack with `recharge: 5` comes back on a 5 or 6; `react` says what a story moment does to it (lose its resistances, burn each turn, a read-aloud, a line). A roll preset with the same `flag` makes that moment happen on the first success.
+- In the guide: a step's `hooks` are moments for one hero (shown only when that hero is at the table), `app` is what the app does in that step, and `talk` holds what someone says to each success and failure of the talk.
 - `rolls`: roll presets per act. The `key` says what the player rolls: `skill:Stealth`, `save:1` (ability index, 0 = STR), `ability:4`, `init`, `best:Athletics,Acrobatics`, or `none`.
 
 ## 4. Register it

@@ -109,6 +109,22 @@ describe('the DM guide run sheet', () => {
     const goals = all(/<p class="goal">([\s\S]*?)<\/p>/g, m => plain(m[1]));
     dm.acts.forEach((a, i) => expect(goals[i]).toContain(plain(a.goal)));
   });
+  it('gives every hero of the adventure a moment of their own, and none to anyone else', () => {
+    const hooks = dm.acts.flatMap(a => a.steps.flatMap(s => s.hooks || []));
+    for (const h of hooks) expect(lostLantern.heroes, h.hero).toContain(h.hero);
+    for (const hero of lostLantern.heroes) expect(hooks.filter(h => h.hero === hero).length, hero).toBeGreaterThanOrEqual(2);
+    // The handbook gives pronouns for six of the heroes; a moment never assumes one for the other six.
+    const unsaid = ['Faelin Ashwood', 'Moss', 'Pemberton Fizzlewick', 'Lark Merriweather', 'Ember', 'Wren Blackthorn'];
+    for (const h of hooks.filter(h => unsaid.includes(h.hero))) expect(h.text.replace(/Morwen[^.]*\./g, ''), h.hero).not.toMatch(/\b(she|her|hers|he|him|his)\b/i);
+  });
+  it('gives the talk a line for every success and failure it can count, and the monsters that speak something to say', () => {
+    expect(dm.talk.success).toHaveLength(2);
+    expect(dm.talk.failure).toHaveLength(2);
+    expect(dm.monsters.whisper.taunts!.length).toBeGreaterThanOrEqual(5);
+    expect(dm.monsters.whisper.react).toMatchObject({ flag: 'hymn', dropResist: true });
+    expect(dm.rolls.find(r => r.label === 'Sing the Hymn')!.flag).toBe('hymn');
+    expect(dm.encounters.find(e => e.name === 'The Pale Whisper')!.clock).toMatchObject({ flag: 'hymn', max: 5 });
+  });
   it('points every button at something real', () => {
     for (const a of dm.acts) for (const s of a.steps) {
       for (const x of s.actions || []) {

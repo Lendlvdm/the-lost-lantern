@@ -77,7 +77,7 @@ From the top, each part showing only when there is something to show:
   - a save against a monster's attack says what each hero took.
   **Stop asking** ends it early and judges what has come in. **Close** puts the result away.
 - **The fight:** see [Fights](#fights) below.
-- **Talk to Morwen** (through Act IV, or whenever the talk is on): the tally of successes and failures. Asking for *Convince Morwen* from its step counts each answer for you. **+ Success** and **+ Failure** are for the automatic successes (Bram's message, her diary, Cinder).
+- **Talk to Morwen** (through Act IV, or whenever the talk is on): the tally of successes and failures. Asking for *Convince Morwen* from its step counts each answer for you. **+ Success** and **+ Failure** are for the automatic successes (Bram's message, her diary, Cinder). **She answers back:** each success and each failure has a line for Morwen, shown in the card and put on the TV in her name as it is counted. Between attempts the card has what the shadow on the wall whispers, with **Show on TV**.
 - **The party:** one line a hero, with who plays them, their Armour Class, what they notice without rolling (*sees 13* is passive Perception 13), any condition, and their hit points. Tap the hit points for a number pad: type an amount, then **Damage**, **Heal** or **Set HP**. **Remove from the table** is in the same place (tap it twice). During a fight the heroes are in the turn order instead, and only someone who isn't in the fight is listed here, with **Add them to the fight**.
 - **Rolls:** every roll at the table, newest first, with what came of it (*Hit: 7 damage to Wolf 1*, *Success*, *Moss heals 6*). **Ask for a roll…** jumps to Tools for a roll that isn't in the guide.
 
@@ -116,7 +116,9 @@ Each act is a **run sheet**: one numbered list of steps to work down in order. E
 - the **read-aloud** text it uses, titled (for example *Darkness falls*), so the step can tell you which one to read. **Show on TV** puts it on the big screen and changes to *On the TV · tap to hide* while it's showing;
 - its **buttons**: moving the party on the map, showing a face, item, handout or the tower, starting the talk with Morwen, and **Start the fight**, which sets the whole fight up in one tap (see [Fights](#fights));
 - its **rolls**, each with **Ask for it**, which sends the roll card to the players' phones. The answers come back **into the step**: who rolled what, pass or fail, and what it adds up to, so on a phone you never leave the guide to read them;
-- any notes: the monsters, and what to skip if you're running late.
+- any notes: the monsters, what to skip if you're running late, and (in green, marked *The app*) what the app does for you in that step.
+
+**Moments for your heroes.** A purple box marked *For Seraphine Vale · Sam* is a moment that belongs to one hero: something from their backstory that matters in this step, with a question to ask their player or a small reward for playing to it. Seraphine was a child at the mill fire; Brother Odo is Bram's oldest friend and said nothing that night; Lark knows the tune of the Hymn. You only see the ones for heroes at your table tonight. They are offers, not rules: use the ones that fit.
 
 The guide keeps its own place:
 
@@ -177,8 +179,9 @@ Fights are run from **Live** on the DM's screen, beside the guide. Players attac
 4. **A hero's turn runs itself.** The player attacks or heals from their phone, and can tap **End my turn** when they're done, which moves the turn on for you. You can always tap **Next turn ▶** yourself, or **◀ Back** to step back. Monsters that are down are passed over.
 5. **On a monster's turn its attacks open in its row.** Tap one (for example *Bite +4 · 2d4+2*), choose *Normal*, *Advantage* or *Disadvantage*, and tap the hero it attacks. The app rolls against that hero's Armour Class, shows *Hit* or *Miss* on the TV, and takes the damage off. The line under the attacks reminds you what to keep in mind: *Two Slams a turn*, the wolf's Pack Tactics, what the Pale Whisper resists.
 6. **For an attack the heroes save against,** like the Pale Whisper's *Wave of Forgetting*, tick who's caught in it and tap **Send the save to their phones**. Each hero gets a save card with the DC and their bonus. The damage is rolled once; as each hero rolls, they take all of it, half, or none, and the card in Live says who took what.
-7. **Some monsters give up.** The goblins surrender once half of them are down. The line under the turn order says how many that is (*They give up once 2 are down*). When it happens the fight **ends by itself**: the TV shows *The goblins surrender!*, the phones say the same, and the guide moves on to the next step. A reminder offers **Undo** if you'd rather they fought on; the fight comes back as it was, and this time it runs until you end it.
-8. **When every monster is down,** the fight says so and offers **The fight is won: end it** (or press `E`). Ending a fight clears it from every screen, brings the party list back and ticks its step in the guide. To end one early, **End the fight** is under the list (tap it twice).
+7. **Monsters speak.** On its turn a monster's row shows a line to say out loud (*It says: "So many little lights. I will put them out, one by one."*), and the TV shows it under the monster's picture until the turn ends. The Pale Whisper, Morwen and the goblins have lines; each kind speaks once a round. A voice never replaces read-aloud text you put up yourself. Untick **and says what the monsters say** under the fight to keep the TV quiet.
+8. **Some monsters give up.** The goblins surrender once half of them are down. The line under the turn order says how many that is (*They give up once 2 are down*). When it happens the fight **ends by itself**: the TV shows *The goblins surrender!*, the phones say the same, and the guide moves on to the next step. A reminder offers **Undo** if you'd rather they fought on; the fight comes back as it was, and this time it runs until you end it.
+9. **When every monster is down,** the fight says so and offers **The fight is won: end it** (or press `E`). Ending a fight clears it from every screen, brings the party list back and ticks its step in the guide. To end one early, **End the fight** is under the list (tap it twice).
 
 Now and then:
 
@@ -191,6 +194,15 @@ Now and then:
 - **To build a fight by hand,** open **Build a fight by hand** at the bottom of Live (it becomes **Add to the fight** once one is on): pick a preset, add your own monster with a name, HP, AC and initiative bonus, **Add the heroes**, and **Roll initiative**.
 - **A player who joins during a fight** is listed under it as *Not in the fight*, with **Add them to the fight**.
 
+### The last fight (DM)
+
+The fight with the Pale Whisper has three things of its own, and the app runs all of them.
+
+- **Damage is weighed.** The Whisper takes double from radiant and half from cold and necrotic. The animated armour takes nothing from poison or psychic. The app does the sums, even for a hit of two kinds (a longsword's slashing with a Divine Smite's radiant), and every screen says why: *Hit: 25 damage to The Pale Whisper (weak to radiant: doubled)*. That is how the players find its weakness.
+- **The Hearthlantern's flame.** The TV, the phones and your fight show five lights. One goes out at the end of each round. It is the table's reminder that the Hymn exists. At two left the TV warns that it gutters; if the last goes out, the Whisper grows bold and its attacks are rolled with Advantage (the app picks it for you). **−** and **+** beside the lights move it by hand.
+- **The Hymn.** **Ask for it** on *The Keeper's Hymn* step sends the roll to every phone. The first hero to pass lights the lantern: the read-aloud goes on the TV, the flame blazes and stops counting down, the Whisper loses its resistances, and from then on the light burns it for 2d10 radiant (doubled) at the start of each of its turns. If your table sings it out loud and you'd rather not roll, tap **The Hymn is sung** on the Whisper's row. On its next turn it has something to say about it.
+- **Wave of Forgetting recharges.** Once used, its button reads *recharging*. At the start of each of the Whisper's turns the app rolls a d6 and tells you: *rolled 5, ready again*.
+
 **One fight at a time, and none left behind.** Each **Start the fight** button belongs to its own fight. If an earlier fight was never ended:
 
 - and nothing in it is still standing, it is cleared away when you start the next fight or move to the next act;
@@ -202,7 +214,7 @@ At the top of Live, *Done for you* names the last thing the app applied: *Wolf 1
 
 **Change** (or **Undo**, or `Z`) takes it back. Hit points return to what they were, and the hit waits under *Waiting for you* with its number in a box:
 
-- change the number and tap **Apply**: halve it for a resistance (the Pale Whisper resists cold and necrotic until the Hymn is sung), double it for a vulnerability (it's vulnerable to radiant), or fudge it for the story;
+- change the number and tap **Apply**, to fudge it for the story or for something the app can't see (cover, a clever plan);
 - or tap **Skip** and nothing happens.
 
 Something you took back is never applied by itself a second time. Damage to a hero comes off their temporary hit points first, and their phone's character sheet updates straight away.
@@ -241,6 +253,8 @@ Everything is worked out from your character sheet, so if you change an ability 
 4. **Tap the monster** you're aiming at. The card at the top of your screen shows your roll, then whether it hit and what it did: *Hit: 7 damage to Wolf 1*. You never see a monster's Armour Class.
 5. **Tap End my turn** when you're done. Moving and talking are free: just say them.
 
+**Between your turns** the strip has four buttons: **Huzzah! · Oh no! · Ha! · Careful!** Tap one and it rises on the TV with your hero's name, for the whole table. In the last fight the strip also shows the Hearthlantern's flame.
+
 - **Spells a monster saves against** (Sacred Flame, Vicious Mockery, Moonbeam) show the save and DC. The monster's save is rolled for you, and your card says how it went: *The Pale Whisper: failed, 20 damage*.
 - **Burning Hands:** tap every monster caught in the cone, then **Cast**.
 - **Healing:** tap who to heal. A downed hero can be healed. **Second Wind** only works on yourself. **Lay on Hands:** type how many hit points (up to 15) first.
@@ -264,7 +278,14 @@ In a fight, the rail shows the turn order instead of the party, with the current
 - **a fight beginning** shows its name over its picture, and who goes first. This is where the Pale Whisper makes its entrance;
 - a natural 20 or a natural 1 holds the screen for a beat;
 - a **group check** says whether the party made it together;
-- a hero falling to 0 hit points; **Victory!** when the last monster is down and the DM ends the fight; and the monsters **surrendering**, when a fight ends that way.
+- a hero falling to 0 hit points; **Victory!** when the last monster is down and the DM ends the fight; and the monsters **surrendering**, when a fight ends that way;
+- in the last fight, the flame guttering, going out, and **The lantern blazes!** when the Hymn is sung.
+
+**What they say.** When a monster has a line on its turn, or Morwen answers in the talk, it shows in the read-aloud band under the scene, in their name.
+
+**The flame.** In the fight with the Pale Whisper the rail shows the Hearthlantern's flame above the turn order: five lights, one fewer each round, blazing once the Hymn is sung.
+
+**Cheers.** A player's cheer rises up the left of the scene with their hero's picture and fades after a few seconds.
 
 **Text size.** Everything is sized to be read from the sofa: the scene and the read-aloud are never smaller than 24 pixels on a 1080p TV, the rail never smaller than 20, and it all scales with the screen.
 
@@ -280,8 +301,7 @@ Keep these at the table, as you would on paper:
 - spell slots, including the ones Divine Smite spends;
 - once-a-turn extras like Sneak Attack;
 - conditions such as prone, and how long effects like Moonbeam or Hex last;
-- the Pale Whisper's recharge;
-- resistances and vulnerabilities: the monster's row reminds you, and **Change** lets you alter the number (see *Done for you, and changing it*).
+- anything that depends on where people are standing: Pack Tactics, who is caught in a cone, opportunity attacks.
 
 ## Saving, moving and starting over
 

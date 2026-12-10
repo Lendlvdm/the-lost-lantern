@@ -168,7 +168,7 @@ export const acts: ActGuide[] = [
       {
         title: 'Cinder the raven', min: 5,
         hooks: [
-          { hero: 'Moss', text: 'Moss can simply talk to Cinder: no roll. The raven says, "She cries at night. The shadow lies."' },
+          { hero: 'Moss', text: 'Moss can simply talk to Cinder: no roll. The raven says, "Morwen cries at night. The shadow lies."' },
           { hero: 'Lark Merriweather', text: 'If Lark whistles the tune of the Keeper\'s Hymn, Cinder whistles it back. Morwen hums it when she thinks nobody is listening. Cinder is won over at once.' }
         ],
         text: 'The raven blocks the stairs. Food or kindness wins it over, and it sits on a hero\'s shoulder.',
@@ -220,6 +220,7 @@ export const acts: ActGuide[] = [
         actions: [{ do: 'fight', name: 'The Pale Whisper' }],
         rolls: [{ moment: 'Wave of Forgetting', roll: 'Wisdom saving throw', dc: '13', what: '2d8 psychic, half on a success', note: 'Use it from the Whisper\'s row in the fight: it sends the save to the heroes\' phones, and each takes the damage as they roll.' }],
         notes: [{ html: '<b>Monsters:</b> the Pale Whisper, plus one wolf per two players (minimum 1). Morwen (cult fanatic) only if the talk fails.' }],
+        app: ['<b>The flame.</b> The TV shows the Hearthlantern\'s flame: five lights, and one goes out each round. It is the players\' reminder that the Hymn exists. If the last goes out before anyone sings, the Whisper grows bold: its attacks are rolled with Advantage until the Hymn is sung.', '<b>Damage is weighed for you.</b> Radiant counts double against the Whisper; cold and necrotic count half until the Hymn. Wave of Forgetting recharges on a 5 or 6, rolled at the start of its turn.'],
         details: { summary: 'The Pale Whisper stat block', html: WHISPER_BLOCK }
       },
       {
@@ -230,6 +231,7 @@ export const acts: ActGuide[] = [
           { hero: 'Pemberton Fizzlewick', text: 'Pemberton knows from the old books that the Hymn is what the Whisper fears. If nobody else remembers it, Pemberton does.' }
         ],
         text: 'A hero next to the lantern uses their action to sing it. On a success the flame blazes (read <i>The lantern blazes</i>), the Whisper loses its resistances and takes 2d10 radiant at the start of each of its turns. If nobody remembers, make the flame flicker when someone acts bravely, or have Morwen gasp, "The Hymn! Bram used to sing it!"',
+        app: ['<b>Ask for it</b> sends the roll to every phone. The first hero to pass lights the lantern: the read-aloud goes on the TV, the flame blazes, the Whisper loses its resistances, and the light burns it at the start of each of its turns. If the table sings it out loud with no roll, tap <b>The Hymn is sung</b> on the Whisper\'s row.'],
         read: [{ title: 'The lantern blazes', text: 'The flame leaps up, bright as noon. Gold light floods the room and pours out of every window. The Mist screams.' }],
         rolls: [{ moment: 'Sing the Hymn', roll: 'Charisma (Performance) or Intelligence (Religion)', dc: '13', what: 'Allies singing along (Help action) give advantage', ask: 'Sing the Hymn' }]
       },

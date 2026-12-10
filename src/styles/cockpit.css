@@ -298,3 +298,20 @@ body.cockpit{overflow:hidden}
 .ck .says button{flex:none;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid #4a3f63;background:#2b2440;color:#e7d9ff;font:700 14px "Alegreya Sans",sans-serif;cursor:pointer}
 .ck .says button.on{background:var(--gold);border-color:var(--gold);color:#1b1607}
 .ck ol.enc li .says{grid-column:1/-1}
+/* ---- the final fight: what a story moment does to a monster, recharge, and the fight's clock ---- */
+.ck ol.enc li .atkrow>button.spent{opacity:.6;border-style:dashed}
+.ck ol.enc li .atkrow>button.react{border-color:var(--gold);background:#2b2410;color:var(--gold)}
+.ck .hint.lit{flex-basis:100%;margin:0;padding:6px 10px;border-radius:8px;border-left:4px solid var(--gold);background:#2b2410;color:var(--ink);font-size:14px}
+.ck .mtip.rech{color:#cfc6e6}
+.ck .mtip.dark{color:#ffcfb0}
+.ck .clock{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:8px 0 0;padding:6px 6px 6px 12px;border-radius:12px;border:1px solid #7a6a30;background:#231d0c}
+.ck .clock .ckn{font:700 15px "Alegreya Sans",sans-serif;color:var(--gold)}
+.ck .clock .pips{display:flex;gap:5px}
+.ck .clock .pips i{width:16px;height:22px;border-radius:50% 50% 50% 50%/62% 62% 38% 38%;border:2px solid #7a6a30;background:transparent}
+.ck .clock .pips i.on{background:var(--gold);border-color:var(--gold);box-shadow:0 0 10px rgba(255,201,74,.55)}
+.ck .clock .ckt{flex:1 1 160px;font-size:14px;color:var(--dim)}
+.ck .clock button{min-width:44px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:#13261f;color:var(--ink);font:700 18px "Alegreya Sans",sans-serif;cursor:pointer}
+.ck .clock.low{border-color:var(--ember)}.ck .clock.low .ckt{color:#ffcfb0}
+.ck .clock.out{border-color:var(--ember);background:#2a160e}.ck .clock.out .ckt{color:#ffb38a;font-weight:700}
+.ck .clock.lit{border-color:var(--gold);box-shadow:0 0 0 2px rgba(255,201,74,.3)}.ck .clock.lit .ckt{color:var(--gold);font-weight:700}
+.stepc .box.app{border-color:#3f5a2a;background:#14261a}.stepc .box.app::before{content:"The app ";font:700 12px "Alegreya Sans",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#a9cf5e;margin-right:6px}

@@ -13,7 +13,7 @@ import { PLAYER, SOLO, VERSION } from './tours';
 import { img, heroToken, warmArt } from '../components/art';
 import { heroAttacks, ABN as ABILITY } from '../world/attacks';
 import { rollDice, rollDamage, type Mode } from '../lib/dice';
-import { canUse } from '../sync/state';
+import { canUse, CHEERS } from '../sync/state';
 import { mountPlay, type Play } from './play';
 import { hintHtml, hintDone } from '../components/hint';
 
@@ -141,6 +141,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
     const b = (ev.target as HTMLElement).closest<HTMLButtonElement>('button'); if (!b || b.disabled || !client) return;
     const hero = mine()?.hero || ''; if (!hero) return;
     if (b.dataset.atkt !== undefined) { atkOpen = !atkOpen; drawFight(); return; }
+    if (b.dataset.cheer) { client.send({ t: 'cheer', kind: b.dataset.cheer }); b.classList.add('sent'); navigator.vibrate?.(30); setTimeout(() => b.classList.remove('sent'), 900); return; }
     if (b.dataset.aend !== undefined) { client.send({ t: 'end-turn' }); hintDone('turn'); return; }
     if (b.dataset.asel) { atkSel = +b.dataset.asel; atkExtras.clear(); areaPick.clear(); drawFight(); return; }
     if (b.dataset.aext) { const n = b.dataset.aext; atkExtras.has(n) ? atkExtras.delete(n) : atkExtras.add(n); drawFight(); return; }
@@ -149,7 +150,12 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
     const a = myAttacks(hero)[atkSel]; if (!a) return;
     const rid = 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const ex = (a.extras || []).filter(x => atkExtras.has(x.name));
-    const d = rollDamage([a.dice, ...ex.filter(x => x.dice).map(x => x.dice!)].filter(Boolean), a.dmgPlus + ex.reduce((t, x) => t + (x.plus || 0), 0));
+    // An extra of another kind of damage (a Divine Smite's radiant on a longsword) is rolled apart, so a monster that
+    // resists one and is weak to the other takes the right amount of each.
+    const other = ex.filter(x => x.type && x.type !== a.type), same = ex.filter(x => !other.includes(x));
+    const d = rollDamage([a.dice, ...same.filter(x => x.dice).map(x => x.dice!)].filter(Boolean), a.dmgPlus + same.reduce((t, x) => t + (x.plus || 0), 0));
+    const more = other.map(x => { const r = rollDamage(x.dice ? [x.dice] : [], x.plus || 0); return { type: x.type!, dmg: r.normal, crit: r.crit }; });
+    const all = { normal: d.normal + more.reduce((t, p) => t + p.dmg, 0), crit: d.crit + more.reduce((t, p) => t + p.crit, 0) };
     if (b.dataset.ahealt && a.heal) {
       const target = state?.encounter.list.find(x => x.id === b.dataset.ahealt); if (!target) return;
       const amount = a.heal.pool ? Math.min(a.heal.pool, Math.max(1, layAmount)) : d.normal;
@@ -167,8 +173,8 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
         play?.rolled({ rid, big: String(d.normal), label: `${a.name} → ${target.name}`, how: `${d.normal} ${a.type} damage · it makes a DC ${a.dc} ${ABILITY[a.save.ab]} save${a.save.half ? ' for half' : ''}`, note: 'Rolling its save…' });
       } else {
         const r = rollDice(20, atkMode, a.hit);
-        client.send({ t: 'attack', rid, name: a.name, target: target.id, total: r.total, nat: r.kept, how: r.how, dmg: d.normal, crit: d.crit, type: a.type });
-        play?.rolled({ rid, big: String(r.total), label: `${a.name} → ${target.name}`, how: r.how, note: r.kept === 20 ? `A natural 20: ${d.crit} ${a.type} damage if the DM agrees.` : `If it hits: ${d.normal} ${a.type} damage.` });
+        client.send({ t: 'attack', rid, name: a.name, target: target.id, total: r.total, nat: r.kept, how: r.how, dmg: d.normal, crit: d.crit, type: a.type, ...(more.length ? { more } : {}) });
+        play?.rolled({ rid, big: String(r.total), label: `${a.name} → ${target.name}`, how: r.how, note: r.kept === 20 ? `A natural 20: ${all.crit} damage if it lands.` : `If it hits: ${all.normal} damage.` });
         atkMode = 'n';
       }
     } else return;
@@ -198,7 +204,10 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
     fightEl.classList.toggle('mine', myTurn);
     if (myTurn !== lastMine) { atkOpen = myTurn; lastMine = myTurn; if (myTurn) play?.alert('turn'); }
     const meIn = !!myHero && e.list.some(x => x.kind === 'hero' && x.name === myHero && x.status !== 'Down');
-    fightEl.innerHTML = `<div class="fh"><div class="k">${myTurn ? 'Your turn!' : `Fight · round ${e.round}${cur ? ` · ${esc(cur.name)}'s turn` : ''}`}</div>${meIn ? `<button class="atkt" data-atkt aria-expanded="${atkOpen}">${atkOpen ? 'Close' : 'Attack'}</button>` : ''}</div><ol tabindex="0" aria-label="Turn order">${e.list.map((x, i) => `<li class="${i === e.turn ? 'now' : ''} k-${x.kind}${x.status === 'Down' ? ' out' : ''}${x.kind === 'hero' && x.name === myHero ? ' me' : ''}">${pic(x)}<span>${esc(x.name)}</span><em>${x.kind === 'hero' && x.max ? `${x.hp}/${x.max} HP` : esc(x.status)}</em></li>`).join('')}</ol>${meIn && atkOpen ? attackPanel(myHero, e.list, myTurn) : ''}`;
+    const ck = e.clock, flame = ck ? `<span class="pflame${ck.lit ? ' lit' : ck.v <= ck.low ? ' low' : ''}" title="${esc(ck.name)}">${ck.lit ? 'The lantern blazes' : `${esc(ck.name)}: ${ck.v} of ${ck.max}`}</span>` : '';
+    // Between your turns there is something to do: a cheer that lands on the TV for everyone.
+    const cheer = !myTurn && meIn ? `<div class="pcheer" role="group" aria-label="Cheer on the TV">${CHEERS.map(([k, l]) => `<button type="button" data-cheer="${k}">${l}</button>`).join('')}</div>` : '';
+    fightEl.innerHTML = `<div class="fh"><div class="k">${myTurn ? 'Your turn!' : `Fight · round ${e.round}${cur ? ` · ${esc(cur.name)}'s turn` : ''}`}</div>${flame}${meIn ? `<button class="atkt" data-atkt aria-expanded="${atkOpen}">${atkOpen ? 'Close' : 'Attack'}</button>` : ''}</div><ol tabindex="0" aria-label="Turn order">${e.list.map((x, i) => `<li class="${i === e.turn ? 'now' : ''} k-${x.kind}${x.status === 'Down' ? ' out' : ''}${x.kind === 'hero' && x.name === myHero ? ' me' : ''}">${pic(x)}<span>${esc(x.name)}</span><em>${x.kind === 'hero' && x.max ? `${x.hp}/${x.max} HP` : esc(x.status)}</em></li>`).join('')}</ol>${cheer}${meIn && atkOpen ? attackPanel(myHero, e.list, myTurn) : ''}`;
     // Keep whoever's turn it is in view in the strip.
     const key = `${e.round}:${e.turn}`;
     if (key !== fightTurn) {

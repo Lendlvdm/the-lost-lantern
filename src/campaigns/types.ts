@@ -5,7 +5,7 @@ export interface Item { id: string; kind: string; name: string; text: string; no
 export interface Handout { id: string; name: string; act: number; text: string }
 export interface Ending { id: string; name: string; text: string }
 /** A monster's attack: to hit and damage dice (e.g. "2d4+2"), or a save its targets make. */
-export interface MonsterAttack { name: string; hit?: number; dice: string; type: string; save?: { ab: number; dc: number; half: boolean }; note?: string; /** Healing a hero (allies only). */ heal?: boolean }
+export interface MonsterAttack { name: string; hit?: number; dice: string; type: string; save?: { ab: number; dc: number; half: boolean }; note?: string; /** Healing a hero (allies only). */ heal?: boolean; /** Used once, then it comes back on this or higher on a d6 at the start of its turn (5: "recharge 5–6"). */ recharge?: number }
 export interface MonsterDef {
   name: string; ac: number; hp: number; init: number; block: string; scale?: Record<number, number>;
   /** Ability scores (STR … CHA), for its saving throws. */
@@ -13,6 +13,10 @@ export interface MonsterDef {
   attacks?: MonsterAttack[];
   /** One line to keep in mind while running it (what it resists, how it behaves), shown with its attacks. */
   tip?: string;
+  /** Kinds of damage it takes double from, half from, and none from. The app does the sums. */
+  weak?: string[]; resist?: string[]; immune?: string[];
+  /** What changes it when a story moment happens (the Hymn is sung): see React in sync/state. */
+  react?: import('../sync/state').React;
   /** Things it says in a fight, one a round, for the DM to voice (and for the TV to show under its picture). */
   taunts?: string[];
   /** The same, once it has been talked round and fights beside the heroes. */
@@ -24,8 +28,10 @@ export interface EncounterPreset {
   act: number; name: string; make: (players: number) => { key: string; count: number }[];
   /** These monsters give up once this share of them is down (0.5: half): the fight ends by itself and the TV says so. */
   surrender?: { at: number; title: string; text: string };
+  /** A count-down everyone can see, dropping one a round until the story moment `flag` happens (the lantern's flame). */
+  clock?: { name: string; max: number; low: number; flag?: string; lowText: string; outText: string };
 }
-export interface RollPreset { act: number; label: string; key: string; dc: number; /** Each answer counts on the talk's tally (a pass for, a miss against). */ tally?: boolean; /** A group check: half or more must pass. */ group?: boolean }
+export interface RollPreset { act: number; label: string; key: string; dc: number; /** Each answer counts on the talk's tally (a pass for, a miss against). */ tally?: boolean; /** A group check: half or more must pass. */ group?: boolean; /** The first success makes this story moment happen. */ flag?: string }
 /* ---- The DM's run sheet: each act as one ordered list of steps (see views/guide.ts) ---- */
 /** A button inside a step. Each one does what its console twin does. */
 export type GuideAction =
@@ -51,6 +57,8 @@ export interface GuideStep {
   actions?: GuideAction[];
   rolls?: GuideRoll[];
   notes?: { warn?: boolean; html: string }[];
+  /** What the app does for the DM in this step (not from the handbook), as HTML. */
+  app?: string[];
   /** A stat block to keep at hand, folded away. */
   details?: { summary: string; html: string };
   /** The endings, each with its text and a button to show it. */

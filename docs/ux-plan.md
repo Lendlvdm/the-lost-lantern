@@ -257,13 +257,36 @@ fight won (both were on Phase 3's "not built" list).
 
 Not built, and worth doing next:
 
-- **Damage types.** The app still doesn't halve or double damage for resistances and vulnerabilities. The
-  monster's row reminds the DM (the Whisper: radiant doubled, cold and necrotic halved until the Hymn), and
-  Change makes the correction two taps. Doing it properly means sending each part of a mixed hit separately
-  (a longsword's slashing and a Divine Smite's radiant).
 - **Rolling for an absent player.** If a phone dies mid-request, the DM can stop asking but can't roll for them
   with their bonus: the DM's device doesn't hold the players' sheets.
 - **Uses and slots** (Second Wind once a rest, spell slots, the Whisper's recharge) are still kept at the table.
+
+## Phase 7: the story, and the last fight (built)
+
+After Phase 6 the tooling was ahead of the story. A read of the whole adventure as a game, not as software,
+rated it: story 6.5, playability 8, screens 8, fun 7. The reasons were specific, so the work was too.
+
+| What was thin | What was built |
+| --- | --- |
+| The heroes' backstories point at the plot (Seraphine swore her oath at the mill fire that exiled Morwen; Odo is Bram's oldest friend) and nothing used them | Thirty moments in the guide, two or three a hero, each tied to a step and shown only when that hero is at the table |
+| Morwen had one line in the whole adventure; the Whisper had none in its own fight | Morwen answers each success and failure in the talk, the shadow whispers between attempts, and the Whisper, Morwen and the goblins speak once a round in a fight, on the TV under their picture |
+| The last fight was the one place the bookkeeping came back: resistances, the Hymn's damage, the recharge | Damage is weighed by kind (mixed hits too) and every screen says why; the Hymn is one roll or one tap; the light burns the Whisper and the Wave recharges at the start of its turn, rolled for the DM |
+| Nothing told the table the fight had a clock | The Hearthlantern's flame on the TV, the phones and the DM's fight: five lights, one fewer a round, blazing when the Hymn is sung |
+| Off-turn players had nothing to do on their phones | Four cheers that rise on the TV with the hero's name |
+
+Kept honest: the handbook's own words are untouched. A test still compares every note and roll in the guide
+with the original page; what the app adds sits in fields of its own (hero moments, voices, "the app" notes).
+The handbook gives pronouns for six heroes; the moments for the other six use none.
+
+Not measured: whether any of this is more fun. That needs a table.
+
+Still not built:
+
+- **Private prompts.** A hero's moment goes to the DM, who asks the player out loud. Sending "only you know
+  this" to that player's phone needs messages that reach one device; today every phone gets the same view.
+- **A consequence for the flame going out** beyond Advantage for the Whisper. It is deliberately gentle for a
+  first adventure.
+- **Positions.** Pack Tactics, cones and opportunity attacks are still the DM's call.
 
 ## Order and size
 

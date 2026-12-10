@@ -116,6 +116,12 @@ try {
   ok('two players joined and each picked a hero in three taps (Join, the hero, Play this hero) with no scrolling');
   await dm.waitForFunction(() => document.querySelectorAll('.tparty .pm').length === 2);
   ok('DM sees both heroes in the party');
+  // The guide carries moments for the heroes at this table, and only for them
+  const hooks1 = await dm.$$eval('#p1 .hook:not([hidden]) b', l => l.map(b => b.textContent));
+  const hooksAll = await dm.$$eval('.ckguide .hook:not([hidden])', l => [...new Set(l.map(d => d.dataset.hook))].sort());
+  if (hooks1.join() !== 'Maren Holt · Sam' || hooksAll.join() !== 'Maren Holt,Moss' || !(await dm.$$eval('#p1 .hook[hidden]', l => l.length))) throw new Error('hero moments should show for Maren and Moss only: ' + JSON.stringify({ hooks1, hooksAll }));
+  if (!/arm-wrestling champion/.test(await dm.textContent('#p1 .hook:not([hidden])'))) throw new Error('Maren\'s moment should be the arm-wrestling');
+  ok('the guide shows a story moment for each hero at the table (Maren\'s arm-wrestling, Moss and the wolves) with who plays them, and none for heroes nobody chose');
   // Someone else's hero can't be claimed
   await alex.click('[data-me="change"]');
   if (!/Sam/.test(await alex.textContent('.ht[data-hero="Maren Holt"].taken'))) throw new Error('Maren\'s tile should say Sam has her');
@@ -448,16 +454,16 @@ try {
   ok('the Whisper\'s Wave of Forgetting: Maren fails her save and takes 8, Moss saves and takes 4, as each of them rolls');
 
   // A save attack from a hero: Moss casts Moonbeam on the Whisper on her turn; the DM's device rolls the Whisper's save.
-  // Dice fixed: Moonbeam does 2d10 = 10 + 10 = 20; the Whisper rolls a 1 (+2 Constitution) and fails.
+  // Dice fixed: Moonbeam does 2d10 = 5 + 5 = 10 radiant, which the Whisper is weak to, so 20; it rolls a 1 (+2 Constitution) and fails.
   await toTurn('Moss');
   await alex.waitForSelector('.pfight.mine .patk');
-  await force(alex, 19); await force(dm, 0);
+  await force(alex, 4); await force(dm, 0);
   await alex.locator('.patk [data-atgt]', { hasText: 'The Pale Whisper' }).click();
-  await tv.waitForFunction(() => /Constitution save vs Moonbeam/.test(document.querySelector('.tvroll')?.textContent || '') && /Failed the save: 20 damage/.test(document.querySelector('.tvroll')?.textContent || ''));
+  await tv.waitForFunction(() => /Constitution save vs Moonbeam/.test(document.querySelector('.tvroll')?.textContent || '') && /Failed the save: 20 damage \(weak to radiant: doubled\)/.test(document.querySelector('.tvroll')?.textContent || ''));
   await force(alex, null); await force(dm, null);
   await dm.waitForFunction(() => /^15\/35$/.test([...document.querySelectorAll('ol.enc li')].find(li => /Pale Whisper/.test(li.textContent))?.querySelector('.hp')?.textContent.trim() || ''));
   await alex.waitForFunction(() => { const c = document.querySelector('.pres:not([hidden])'); return c && /Moonbeam → The Pale Whisper/.test(c.textContent) && /The Pale Whisper: failed, 20 damage/.test(c.querySelector('.rv')?.textContent || ''); });
-  ok('Moss\'s Moonbeam: the Whisper\'s save is rolled for the DM (1 + 2, a fail), it takes the full 20, and Moss\'s phone says so');
+  ok('Moss\'s Moonbeam: the Whisper\'s save is rolled for the DM (1 + 2, a fail), the 10 radiant is doubled to 20 because it is weak to it, and the TV and Moss\'s phone say so');
 
   // The talk with Morwen counts itself: the DM asks for "Convince Morwen" (found by search), and each answer is a
   // success or a failure on the tally. Two natural 20s: she is convinced, so she joins the fight as an ally.
@@ -471,6 +477,15 @@ try {
   if (!/The talk is won/.test(await dm.textContent('#reqNow .verdict')) || /Asking/.test(await dm.textContent('.tvnow'))) throw new Error('the talk should be settled and the request closed: ' + await dm.textContent('#reqNow'));
   await tv.waitForFunction(() => document.querySelectorAll('.tvchal:not([hidden]) .marks i.ok.on').length === 2);
   ok('the talk with Morwen tallies itself from the players\' rolls: two successes, she is convinced, and the TV shows the marks');
+  // She answers back. The DM's own read-aloud is still on the TV, so her line waits in the talk's card for one tap.
+  const line = dm.locator('#cChal .says:not(.aside)');
+  if (!/Morwen Vell says/.test(await line.textContent()) || !/NO MORE/.test(await line.textContent()) || await dm.locator('#cChal .says.aside').count()) throw new Error('the talk\'s card should carry what Morwen says to the second success: ' + await dm.textContent('#cChal'));
+  if (!/Into the Mistwood|Ember Shard/.test(await tv.textContent('.tvnar'))) throw new Error('a voice should never push the DM\'s own read-aloud off the TV');
+  await line.locator('[data-say]').click();
+  await tv.waitForFunction(() => /Morwen Vell/.test(document.querySelector('.tvnar:not([hidden]) .k')?.textContent || '') && /You lied to me, shadow/.test(document.querySelector('.tvnar')?.textContent || ''));
+  await line.locator('[data-say]').click();
+  await tv.waitForSelector('.tvnar', { state: 'hidden' });
+  ok('Morwen answers the talk: her line for the second success is in the talk\'s card, one tap puts it on the TV in her name, and it never replaces the DM\'s own read-aloud by itself');
 
   // Healing from the DM's side: Morwen, talked round, fights beside the heroes and heals them.
   // Dice fixed: 1d8+2 = 4 + 2 = 6, applied at once. The DM takes one back and makes it 3; a big heal stops at full HP.
@@ -926,6 +941,39 @@ try {
   await toTurn('The Pale Whisper');
   await tv.waitForFunction(() => { const i = document.querySelector('.tvspot:not([hidden]) .spotcard.monster img'); return !!i && /dm\.monster\.whisper\.portrait/.test(i.src) && i.naturalWidth > 0; }, null, { timeout: 10000 });
   if (!/The fight is running/.test(await whisperBtn.textContent())) throw new Error('the Whisper\'s step should say its fight is running');
+  // ---- The last fight runs itself: it speaks, the flame counts down, the Hymn turns it ----
+  await tv.waitForFunction(() => /The Pale Whisper/.test(document.querySelector('.tvnar:not([hidden]) .k')?.textContent || ''));
+  const said = (await tv.textContent('.tvnar p')).trim();
+  if (!(await dm.locator('ol.enc li.now .says q').textContent()).includes(said.slice(0, 20))) throw new Error('the Whisper\'s row should carry the line the TV is showing: ' + said);
+  const flames = () => tv.evaluate(() => ({ on: document.querySelectorAll('.tvclock:not([hidden]) .flames i.on').length, all: document.querySelectorAll('.tvclock .flames i').length, lit: !!document.querySelector('.tvclock .flames.lit') }));
+  const f0 = await flames();
+  if (f0.all !== 5 || f0.on < 3 || f0.lit || !/Hearthlantern's flame/.test(await dm.textContent('#encClock')) || !/Hearthlantern's flame: \d of 5/.test(await sam.textContent('.pfight .pflame'))) throw new Error('the flame should show on the TV, the DM\'s fight and the phones: ' + JSON.stringify(f0));
+  ok(`the last fight speaks and counts down: the Whisper's line ("${said.slice(0, 40)}…") is under its picture on the TV and in its row, and the Hearthlantern's flame (${f0.on} of 5 left) shows on the TV, the DM's screen and the phones`);
+  // A player who isn't acting cheers, and it lands on the TV
+  await alex.click('.pcheer [data-cheer="huzzah"]');
+  await tv.waitForFunction(() => { const c = document.querySelector('.tvcheers .cheer'); return c && /Huzzah!/.test(c.textContent) && /Moss/.test(c.textContent); });
+  await tv.waitForSelector('.tvcheers .cheer', { state: 'detached', timeout: 8000 });
+  ok('between turns a player taps Huzzah! and it rises on the TV with their hero\'s name');
+  // Wave of Forgetting is used up until it recharges; the Hymn is sung (the DM's one button); then the Whisper's next
+  // turn begins with dice fixed at 5: the d6 recharges the Wave, and 2d10 = 10 radiant from the light is doubled to 20.
+  const pw = fightRow('The Pale Whisper');
+  await pw.locator('[data-atk="1"]').click();
+  await dm.click('ol.enc .pick [data-savego]');
+  for (const p of [sam, alex]) { await p.waitForFunction(() => /Wave of Forgetting/.test(document.querySelector('.preq:not([hidden])')?.textContent || '')); await p.click('.preq [data-roll]'); }
+  await dm.waitForFunction(() => /recharging: needs 5\+/.test(document.querySelector('ol.enc li.now [data-atk="1"]')?.textContent || '') && !/Asking/.test(document.querySelector('.tvnow')?.textContent || ''));
+  await pw.locator('[data-lit="hymn"]').click();
+  await tv.waitForFunction(() => /The lantern blazes!/.test(document.querySelector('.tvmoment.nat20:not([hidden])')?.textContent || ''));
+  if (!(await flames()).lit || !/Blazing/.test(await dm.textContent('#encClock')) || !/Lit by the Hymn/.test(await pw.locator('.lit').textContent()) || !/The flame leaps up/.test(await tv.textContent('.tvnar'))) throw new Error('the Hymn should light the flame, mark the Whisper and put its read-aloud on the TV');
+  await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 8000 });
+  await force(dm, 4);
+  await dm.click('#encNext');
+  await toTurn('The Pale Whisper');
+  await force(dm, null);
+  await dm.waitForFunction(() => /^15\/35$/.test([...document.querySelectorAll('ol.enc li')].find(li => /Pale Whisper/.test(li.textContent))?.querySelector('.hp')?.textContent.trim() || ''));
+  const lightRoll = await dm.$$eval('#cRolls .rolls li', l => l.map(li => li.textContent).find(t => /The lantern's light/.test(t)) || '');
+  if (!/Hit: 20 damage to The Pale Whisper \(weak to radiant: doubled\)/.test(lightRoll) || !/rolled 5, ready again/.test(await pw.locator('.rech').textContent()) || /recharging/.test(await pw.locator('[data-atk="1"]').textContent())) throw new Error('the start of its turn should burn it and recharge the Wave: ' + lightRoll + ' | ' + await pw.locator('.atkrow').textContent());
+  await tv.waitForFunction(() => /NOT THAT SONG/.test(document.querySelector('.tvnar:not([hidden])')?.textContent || ''));
+  ok('the Hymn in one tap: the TV says the lantern blazes and the flame stops counting down; at the start of the Whisper\'s next turn the light burns it for 20 (10 radiant, doubled), the Wave of Forgetting recharges on a 5, and it cries "NOT THAT SONG"');
   if (!(await dm.$$eval('.stepc.done', l => l.map(x => x.dataset.step))).includes('4.3')) throw new Error('starting the Whisper\'s fight should tick the steps before it, Morwen\'s fight among them');
   // While it is being fought, starting another fight (here by search) adds to it rather than replacing it
   await dm.keyboard.press('/');
@@ -934,6 +982,7 @@ try {
   if (!/join the fight that's running/.test(await dm.textContent('.ckpal [role=option][aria-selected=true]'))) throw new Error('search should say the goblins would join the running fight');
   await dm.keyboard.press('Enter');
   await dm.waitForFunction(() => /Goblin/.test(document.querySelector('ol.enc')?.textContent || '') && /The Pale Whisper/.test(document.querySelector('ol.enc')?.textContent || '') && !!document.querySelector('ol.enc li.now'));
+  if ((await pw.locator('.hp').textContent()).trim() !== '15/35') throw new Error('fighters joining mid-turn must not start the Whisper\'s turn again (the light would burn it twice): ' + await pw.locator('.hp').textContent());
   ok('a fight left open never blocks the next: moving to Act IV clears the armour\'s finished fight, Morwen\'s finished fight gives way to "Start the fight: The Pale Whisper", the TV shows the Whisper as its fight begins and on its turn, and a second fight started while one is running joins it');
   await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 8000 });
   await shot(tv, 'tv-whisper');

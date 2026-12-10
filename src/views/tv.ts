@@ -8,7 +8,7 @@
  */
 import { heroByName, IC } from '../world/rules.js';
 import type { Campaign } from '../campaigns/types';
-import { outcome, type PublicState, type Roll } from '../sync/state';
+import { outcome, CHEERS, type PublicState, type Roll } from '../sync/state';
 import { Client, type ClientStatus } from '../sync/client';
 import { $, esc, reduceMotion } from '../lib/dom';
 import { fmtCode } from '../lib/store';
@@ -44,11 +44,13 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
       <div class="tvmapwrap"><div class="tvmapbox"></div></div>
       <div class="tvspot" hidden></div>
       <div class="tvmoment" hidden aria-live="polite"></div>
+      <div class="tvcheers" aria-hidden="true"></div>
     </div>
     <div class="tvnar" hidden></div>
   </div>
   <aside class="tvside">
     <div class="tvact"><div class="k">Where the party is</div><h2></h2></div>
+    <div class="tvclock" hidden></div>
     <div class="tvenc" hidden></div>
     <div class="tvchal" hidden></div>
     <div class="tvparty"></div>
@@ -85,7 +87,8 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
 
   /* ---- the last roll: it has its own place in the rail, so it never covers the scene ---- */
   let lastRoll = '', lastRollKey = '', lastFight: string | null = null, lastCheck: string | null = null;
-  let wasWon = false, downSeen: Set<string> | null = null, rendered = false;
+  let wasWon = false, downSeen: Set<string> | null = null, rendered = false, lastClock: string | null = null, bubbles = 0;
+  const cheered = new Set<string>();
   const yields = new Set<string>();                                       // surrenders already announced (an Undo can bring an old one back)
   const rollKey = (r: Roll) => `${r.id}:${r.ok}:${r.dealt ?? ''}`;
   let rollT = 0 as unknown as ReturnType<typeof setTimeout>;
@@ -254,6 +257,33 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
       lastTurn = key;
       enc.querySelector('li.now')?.scrollIntoView({ block: 'nearest' });
     } else lastTurn = '';
+    // the fight's clock: the lantern's flame, going out one light a round until the Hymn is sung
+    const clk = fight ? s.encounter.clock : undefined, ckEl = $('.tvclock', root);
+    ckEl.hidden = !clk;
+    if (clk) {
+      const state = clk.lit ? 'lit' : clk.v <= 0 ? 'out' : clk.v <= clk.low ? 'low' : '';
+      const h = `<div class="k">${esc(clk.name)}</div><div class="flames ${state}" role="img" aria-label="${clk.lit ? 'blazing' : `${clk.v} of ${clk.max}`}">${Array.from({ length: clk.max }, (_, i) => `<i class="${i < clk.v ? 'on' : ''}"></i>`).join('')}</div>${state === 'lit' ? '<span>Blazing</span>' : ''}`;
+      if (ckEl.dataset.h !== h) { ckEl.innerHTML = h; ckEl.dataset.h = h; }
+      const key = `${clk.lit ? 'lit' : clk.v}`;
+      if (lastClock !== null && key !== lastClock && mode === 'stage') {
+        if (clk.lit) { moment('nat20', `<div class="mk">${esc(clk.name)}</div><h2>The lantern blazes!</h2><p>The Hymn is sung. The light is back.</p>`, 4200); sound.nat20(); }
+        else if (clk.v <= 0 && lastClock !== '0') { moment('failm', `<div class="mk">${esc(clk.name)}</div><h2>The flame is going out</h2><p>${esc(clk.outText)}</p>`, 4200); sound.nat1(); }
+        else if (clk.v === clk.low && +lastClock > clk.low) moment('failm', `<div class="mk">${esc(clk.name)}</div><h2>${clk.v} left</h2><p>${esc(clk.lowText)}</p>`, 3400);
+      }
+      lastClock = key;
+    } else lastClock = fight ? '' : null;
+    // cheers from the phones: a bubble for each, rising beside the scene
+    const box = $('.tvcheers', root);
+    for (const ch of s.cheers || []) {
+      if (cheered.has(ch.id)) continue;
+      cheered.add(ch.id);
+      if (!rendered || mode !== 'stage') continue;                        // not the ones from before this screen opened
+      const h: any = heroByName(ch.hero), el = document.createElement('div'), tok = heroToken(c, ch.hero);
+      el.className = 'cheer'; el.style.setProperty('--c', h?.col || '#3a4a44'); el.style.setProperty('--x', `${8 + (bubbles++ % 5) * 17}%`);
+      el.innerHTML = `${tok ? img({ a: tok, alt: '' }) : ''}<b>${esc(CHEERS.find(k => k[0] === ch.kind)?.[1] || '')}</b><span>${esc(ch.hero)}</span>`;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 3600);
+    }
     // rolls: one made just now gets the big card for a few seconds; every roll is in the history, newest first
     const newest = s.rolls[0];
     if (newest && newest.id !== lastRoll) { showRoll(newest, !!lastRoll); lastRoll = newest.id; lastRollKey = rollKey(newest); }
