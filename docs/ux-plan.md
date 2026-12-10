@@ -216,6 +216,54 @@ What was built is described in the [user manual](user-manual.md). The list below
 - **Security headers** on Vercel (a content security policy is missing).
 - **A keepsake:** an end-of-adventure recap the table can share: the ending, the heroes, the best rolls.
 
+## Phase 6: one flow for the DM (built)
+
+Written after a complete play-through at a real table. What the DM said: the guide on one side and three tabs
+(Table, Fight, TV) on the other meant a lot of clicking around; every hit and heal needed an Apply; the button
+at the end of an act opened the next act's page without moving the party; players couldn't tell what their
+roll had done; the TV's rail was a little large and showed only the last three rolls; and the Pale Whisper
+never appeared in the last fight.
+
+| Measure | Before | After |
+| --- | --- | --- |
+| Views beside the guide | 3 tabs (Table, Fight, TV), used in turn during play | 1 live column for play; Tools for the rest |
+| Seeing a roll request's answers | switch to Table | in Live, and inside the step that asked |
+| Height of one fighter's row | 118 px (three lines of buttons) | 56 px (one line); a monster's attacks open on its turn |
+| Height of one hero in the party | 199 px | 65 px |
+| A hero's hit landing | the DM taps Apply | 0 taps: judged, applied, announced |
+| A monster saving against a spell | Roll the save, then Apply, per monster | 0 taps |
+| A group check's outcome | the DM reads a count and works it out | stated on the DM's screen, the TV and every phone |
+| The talk with Morwen | the DM marks each success and failure | counted from the players' rolls |
+| Ending a hero's turn | the DM taps Next turn | the player can do it; fallen monsters are passed over |
+| Moving to the next act from the guide | opened the page only | moves the party on every screen, with Undo |
+| A player's roll result | a small card that could show an older roll; attacks in small print at the bottom | one card at the top: the number, then what came of it |
+| Rolls on the TV | the last three | all of them, newest first, ten rows and a scroll bar |
+| Smallest text in the TV's rail | 24 px at 1080p | 20 px (the scene and read-aloud stay at 24) |
+| Starting a fight while an older one is open | opened the old fight; the new monsters never appeared | the old one is cleared if it is over, joined if it is not |
+
+Automatic does not mean out of the DM's hands. **Change** (or Undo) takes the last hit or heal back as a row
+with its number in a box, and one switch under Tools goes back to approving each one.
+
+The Pale Whisper not appearing was this last row. A fight that was never ended (the animated armour's, or
+Morwen's) made every **Start the fight** button read *The fight is running: open it*, so the Whisper's button
+opened the old fight. Each button now speaks for its own fight, a finished fight is cleared away when the next
+one starts or the act moves on, and a fight beginning shows its name over its picture on the TV.
+
+Also built in this pass: the guide ticks the steps behind you as you use a later one, and ticks a fight's step
+when the fight ends; the DM is told when every monster is down; a player who joins mid-fight has one button to
+bring them in; the phone says when a monster hits you or a friend heals you; the TV marks a hero falling and a
+fight won (both were on Phase 3's "not built" list).
+
+Not built, and worth doing next:
+
+- **Damage types.** The app still doesn't halve or double damage for resistances and vulnerabilities. The
+  monster's row reminds the DM (the Whisper: radiant doubled, cold and necrotic halved until the Hymn), and
+  Change makes the correction two taps. Doing it properly means sending each part of a mixed hit separately
+  (a longsword's slashing and a Divine Smite's radiant).
+- **Rolling for an absent player.** If a phone dies mid-request, the DM can stop asking but can't roll for them
+  with their bonus: the DM's device doesn't hold the players' sheets.
+- **Uses and slots** (Second Wind once a rest, spell slots, the Whisper's recharge) are still kept at the table.
+
 ## Order and size
 
 | Phase | Size | Why here |

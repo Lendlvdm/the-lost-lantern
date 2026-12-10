@@ -8,7 +8,7 @@
  */
 import { heroByName, IC } from '../world/rules.js';
 import type { Campaign } from '../campaigns/types';
-import type { PublicState, Roll } from '../sync/state';
+import { outcome, type PublicState, type Roll } from '../sync/state';
 import { Client, type ClientStatus } from '../sync/client';
 import { $, esc, reduceMotion } from '../lib/dom';
 import { fmtCode } from '../lib/store';
@@ -53,7 +53,7 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
     <div class="tvchal" hidden></div>
     <div class="tvparty"></div>
     <div class="tvroll" hidden aria-live="polite"></div>
-    <ul class="rolls tvrolls"></ul>
+    <div class="tvlog" hidden><div class="k">Rolls</div><ul class="rolls tvrolls" tabindex="0" aria-label="Every roll, newest first"></ul></div>
     <div class="tvjoin"></div>
   </aside>
   <button class="tvfs" aria-label="Full screen">⛶</button>
@@ -84,22 +84,27 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
   };
 
   /* ---- the last roll: it has its own place in the rail, so it never covers the scene ---- */
-  let lastRoll = '';
+  let lastRoll = '', lastRollKey = '', lastFight: string | null = null, lastCheck: string | null = null;
+  let wasWon = false, downSeen: Set<string> | null = null;
+  const rollKey = (r: Roll) => `${r.id}:${r.ok}:${r.dealt ?? ''}`;
   let rollT = 0 as unknown as ReturnType<typeof setTimeout>;
   const natOf = (r: Roll) => r.die === 20 && /rolled 20\b|kept 20\b/.test(r.how) ? 20 : r.die === 20 && /rolled 1\b|kept 1\b/.test(r.how) ? 1 : 0;
   const rollHtml = (r: Roll) => {
     const h: any = heroByName(r.hero), d20 = r.die === 20 && c.art['ui.d20'];
-    return `<div class="who">${h ? heroBadge(c, h.n, IC[h.i]) : ''}<span>${esc(r.hero || r.who)}</span></div>${r.label ? `<div class="lbl2">${esc(r.label)}</div>` : ''}${d20 ? `<div class="d20 pop">${img({ a: d20, alt: '' })}<div class="big">${r.total}</div></div>` : `<div class="big pop">${r.total}</div>`}<div class="how">${esc(r.how)}</div>${r.flair ? `<div class="flair">${esc(r.flair)}</div>` : ''}${r.kind === 'heal' ? '<div class="pass">Healing</div>' : ''}${r.ok === true ? `<div class="pass">${r.kind === 'attack' ? 'Hit!' : r.kind === 'save' ? 'Saved' : 'Success'}</div>` : r.ok === false ? `<div class="fail">${r.kind === 'attack' ? 'Miss' : r.kind === 'save' ? 'Failed' : 'Failure'}</div>` : ''}`;
+    return `<div class="who">${h ? heroBadge(c, h.n, IC[h.i]) : ''}<span>${esc(r.hero || r.who)}</span></div>${r.label ? `<div class="lbl2">${esc(r.label)}</div>` : ''}${d20 ? `<div class="d20 pop">${img({ a: d20, alt: '' })}<div class="big">${r.total}</div></div>` : `<div class="big pop">${r.total}</div>`}<div class="how">${esc(r.how)}</div>${r.flair && r.flair !== 'Critical hit!' ? `<div class="flair">${esc(r.flair)}</div>` : ''}${outcome(r) ? `<div class="${r.kind === 'heal' || r.ok === true ? 'pass' : 'fail'}">${esc(outcome(r))}</div>` : ''}`;
   };
+  /** A roll in the history: the number, who and what for, and what came of it in a word or two. */
+  const short = (r: Roll) => r.kind === 'attack' ? (r.ok ? `Hit${r.dealt !== undefined ? ' · ' + r.dealt : ''}` : 'Miss') : r.kind === 'heal' ? `+${r.dealt ?? r.total}` : r.kind === 'save' ? (r.ok ? 'Saved' : 'Failed') : r.ok === true ? 'Pass' : r.ok === false ? 'Fail' : '';
+  const logHtml = (rolls: Roll[]) => rolls.map((r, i) => `<li${i === 0 ? ' class="new"' : ''}><b class="rt">${r.total}</b><div><span>${esc(r.hero || r.who)}</span>${r.label ? ' · ' + esc(r.label) : ''}</div>${short(r) ? `<strong class="${r.kind === 'heal' || r.ok === true ? 'pass' : 'fail'}">${short(r)}</strong>` : ''}</li>`).join('');
   const showRoll = (r: Roll, fresh: boolean) => {
     const el = $('.tvroll', root), h: any = heroByName(r.hero), nat = natOf(r);
     el.className = 'tvroll' + (nat === 20 ? ' nat20' : nat === 1 ? ' nat1' : '') + (fresh ? '' : ' old');
     el.style.setProperty('--c', h?.col || '#3a4a44');
     el.innerHTML = rollHtml(r);
-    el.hidden = false;
+    el.hidden = !fresh;                                                  // only a roll made just now gets the big card
     clearTimeout(rollT);
     if (!fresh) return;
-    rollT = setTimeout(() => el.classList.add('old'), 8000);            // it stays, but steps back
+    rollT = setTimeout(() => { el.hidden = true; }, 9000);               // then it joins the history underneath
     sound.dice();
     if (nat && tv.dataset.mode === 'stage') {
       moment(nat === 20 ? 'nat20' : 'nat1', `<div class="mk">${esc(r.hero || r.who)}${r.label ? ` · ${esc(r.label)}` : ''}</div><h2>${nat === 20 ? 'Natural 20!' : 'Natural 1'}</h2><p>${nat === 20 ? 'Something amazing happens.' : 'Oh no.'}</p>`, 3200);
@@ -248,11 +253,36 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
       lastTurn = key;
       enc.querySelector('li.now')?.scrollIntoView({ block: 'nearest' });
     } else lastTurn = '';
-    // rolls: the newest in its own slot, the two before it underneath
+    // rolls: one made just now gets the big card for a few seconds; every roll is in the history, newest first
     const newest = s.rolls[0];
-    if (newest && newest.id !== lastRoll) { showRoll(newest, !!lastRoll); lastRoll = newest.id; }
+    if (newest && newest.id !== lastRoll) { showRoll(newest, !!lastRoll); lastRoll = newest.id; lastRollKey = rollKey(newest); }
+    else if (newest && rollKey(newest) !== lastRollKey) { lastRollKey = rollKey(newest); $('.tvroll', root).innerHTML = rollHtml(newest); }   // what it did has just come in
     if (!newest) { lastRoll = '-'; $('.tvroll', root).hidden = true; }
-    $('.tvrolls', root).innerHTML = s.rolls.slice(1, 3).map(r => `<li><b class="rt">${r.total}</b><div><span>${esc(r.hero || r.who)}</span>${r.label ? ' · ' + esc(r.label) : ''}${r.ok === true ? ' <strong class="pass">✓</strong>' : r.ok === false ? ' <strong class="fail">✗</strong>' : ''}</div></li>`).join('');
+    const log = $('.tvlog', root), ul = $('.tvrolls', root), lh = logHtml(s.rolls);
+    log.hidden = !s.rolls.length;
+    if (ul.dataset.h !== lh) { ul.innerHTML = lh; ul.dataset.h = lh; ul.scrollTop = 0; }
+    // a fight begins (or something new joins it): its name and picture take the stage for a moment
+    const fname = fight ? s.encounter.name || '' : '';
+    if (lastFight !== null && fight && fname && fname !== lastFight && mode === 'stage') {
+      const first = s.encounter.list[s.encounter.turn];
+      momentEl.style.setProperty('--bd', s.encounter.art ? `url("${s.encounter.art}")` : 'none');
+      moment('fight', `<div class="mk">${lastFight ? 'Into the fight' : 'Fight!'}</div><h2>${esc(fname)}</h2>${first ? `<p>${esc(first.name)} goes first.</p>` : ''}`, 4200);
+      sound.scene();
+    }
+    // …and when it is over with nothing left standing, the table gets its cheer
+    if (lastFight && !fight && wasWon && mode === 'stage') { moment('pass', `<div class="mk">${esc(lastFight)}</div><h2>Victory!</h2><p>The fight is won.</p>`, 3600); sound.nat20(); }
+    wasWon = fight && s.encounter.list.some(x => x.kind === 'monster') && !s.encounter.list.some(x => x.kind === 'monster' && x.status !== 'Down');
+    lastFight = fname;
+    // a hero falls
+    const downNow = new Set(ms.filter(m => m.hp <= 0).map(m => m.hero));
+    if (downSeen && mode === 'stage') { const fell = [...downNow].find(h => !downSeen!.has(h)); if (fell) { moment('failm', `<div class="mk">Down!</div><h2>${esc(fell)} falls</h2><p>Someone get to them, quickly.</p>`, 3600); sound.nat1(); } }
+    downSeen = downNow;
+    // a group check: everyone sees whether the party made it together
+    const ck = s.check;
+    if (ck && ck.id !== lastCheck) {
+      if (lastCheck !== null && ck.group && mode === 'stage') setTimeout(() => moment(ck.pass ? 'pass' : 'failm', `<div class="mk">${esc(ck.label)}</div><h2>${ck.pass ? 'The party succeeds' : 'The party fails'}</h2><p>${ck.ok} of ${ck.n} passed. ${ck.pass ? 'Half or more: everyone makes it.' : 'Fewer than half.'}</p>`, 4200), 2400);
+      lastCheck = ck.id;
+    } else if (!ck && lastCheck === null) lastCheck = '';
     // skill challenge
     const ch = $('.tvchal', root);
     ch.hidden = !s.challenge.on;

@@ -1,12 +1,14 @@
 /**
  * The Dungeon Master's device: hosts the table, runs the story, and sees everything.
- * A cockpit, not a page: the run sheet on one side and the live table on the other (Table, Fight, TV),
- * which become four bottom tabs on a tablet or phone. The player handbook is a link away, not in the way.
+ * A cockpit, not a page: the run sheet on one side and one live column on the other. The live column composes
+ * itself for the moment (a roll being asked, the fight, the talk, the party, every roll as it lands), so nothing
+ * needed during play is behind a tab. What is used now and then (custom rolls, TV controls, notes, the save) is
+ * under Tools. On a tablet or phone these are three bottom tabs: Guide, Live, Tools.
  */
 import { SKILLS, ABN, heroByName } from '../world/rules.js';
 import type { Campaign, DmGuide } from '../campaigns/types';
 import { Host } from '../sync/host';
-import { newId, healthWord, spentNow, type Combatant, type GameState, type Member } from '../sync/state';
+import { newId, healthWord, spentNow, foesLeft, outcome, type Combatant, type GameState, type Member, type RollRequest } from '../sync/state';
 import { $, $$, esc, num, armed, editing } from '../lib/dom';
 import { fmtCode, store } from '../lib/store';
 import { qrSvg, joinUrl } from '../lib/qr';
@@ -16,7 +18,7 @@ import { rollExpr, rollDice, rollDamage, type Mode } from '../lib/dice';
 import { heroToken, applyArtVars, img, warmArt } from '../components/art';
 import { runTour, firstVisit } from '../components/tour';
 import { DM as TOUR, VERSION } from './tours';
-import { guideHtml, updateGuide, toggleStep, currentStep } from './guide';
+import { guideHtml, updateGuide, toggleStep, currentStep, markStep, markBefore, markAct, fightStep } from './guide';
 import { hintHtml, hintDone } from '../components/hint';
 import { canInstall, promptInstall, onInstallChange, canShare, shareLink } from '../lib/install';
 import { textSizeControl } from '../lib/textsize';
@@ -28,12 +30,11 @@ const KEYS: [string, string][] = [
   ...ABN.map((n: string, i: number) => ['ability:' + i, n + ' check'] as [string, string]),
   ...SKILLS.map(([n]: [string, number]) => ['skill:' + n, n] as [string, string])
 ];
-type Tab = 'guide' | 'table' | 'fight' | 'tv';
+type Tab = 'guide' | 'live' | 'tools';
 const TABS: [Tab, string, string][] = [
   ['guide', 'Guide', '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M9 9h6M9 13h6"/>'],
-  ['table', 'Table', '<circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M2 20c.5-4 3-6 6-6s5.5 2 6 6M12 15c1-1 2.5-1 4-1 3 0 5.5 2 6 6"/>'],
-  ['fight', 'Fight', '<path d="M4 20l9-9M13 11l5-7 2 2-7 5M6 14l4 4M3 21l3-3"/>'],
-  ['tv', 'TV', '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/>']
+  ['live', 'Live', '<circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M2 20c.5-4 3-6 6-6s5.5 2 6 6M12 15c1-1 2.5-1 4-1 3 0 5.5 2 6 6"/>'],
+  ['tools', 'Tools', '<path d="M14 6a4 4 0 0 0 5 5l-9 9a2.1 2.1 0 0 1-3-3z"/><path d="M14 6l3-3 4 4-3 3"/>']
 ];
 const ROMAN = ['', 'I', 'II', 'III', 'IV', '☀'];
 
@@ -41,13 +42,15 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
   const host = new Host(c.id, c.heroes);
   let S: GameState = host.state;
   let showGuideTab: (i: number) => void = () => {};
+  /** The roll request on the table, or the last one, kept so its result stays in view after everyone has answered. */
+  let ask: RollRequest | null = null;
   let guideAct = 0, guideTab = 0;
   const dmName = 'The DM';
   applyArtVars(c);
   document.body.classList.add('dmmode', 'cockpit');
 
   /* ---------------- the cockpit ---------------- */
-  root.innerHTML = `<div class="ck" data-tab="guide" data-side="table">
+  root.innerHTML = `<div class="ck" data-tab="guide" data-side="live">
   <header class="ckbar dmbar">
     <div class="room"><span class="k">Room</span><b class="code"></b><i class="dotl"></i><span class="st"></span><span class="tHere"></span></div>
     <div class="acts mini-acts" role="group" aria-label="Move the party">${[1, 2, 3, 4, 5].map(a => `<button data-a="${a}" aria-pressed="false" aria-label="${a === 5 ? 'Dawn' : 'Act ' + ROMAN[a]}" title="Move the party to ${a === 5 ? 'dawn' : 'Act ' + ROMAN[a]}">${ROMAN[a]}</button>`).join('')}</div>
@@ -68,32 +71,17 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     <button class="ckhere" data-guidenow title="Jump to the step to run next">You are here <span aria-hidden="true">↓</span></button>
   </section>
 
-  <section class="ckp" id="ckTable" data-p="table" role="tabpanel" aria-labelledby="ckt-table">
+  <section class="ckp" id="ckLive" data-p="live" role="tabpanel" aria-labelledby="ckt-live">
     <div class="cbox setup" id="cSetup" hidden></div>
-    <div class="cbox" id="cParty"><h3>The party</h3><div class="tparty"></div></div>
-    <div class="cbox" id="cReq"><h3>Ask for a roll</h3>
-      <div class="chips" id="reqPresets"></div>
-      <div class="crow wrapr"><input id="reqLabel" placeholder="What for?"><select id="reqKey" aria-label="Which roll">${KEYS.map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select><label class="dc">DC <input id="reqDc" type="number" inputmode="numeric" value="13" min="0" max="30"></label></div>
-      <div class="crow wrapr"><select id="reqTo" aria-label="Who rolls"><option value="all">Everyone</option></select><label class="chk"><input type="checkbox" id="reqShow"> Tell players the DC</label><button class="pri" id="reqGo">Ask</button><button id="reqClear">Stop asking</button></div>
-      <div id="reqNow"></div>
-    </div>
-    <div class="cbox" id="cRolls"><h3>Table rolls</h3><ul class="rolls" aria-live="polite"></ul></div>
-    <div class="cbox" id="cQuick"><h3>Quick dice</h3><div class="crow"><input id="qExpr" value="2d6+2" style="width:110px" aria-label="Dice, e.g. 2d6+2"><label class="chk"><input type="checkbox" id="qSecret" checked> Secret</label><button class="pri" id="qGo">Roll</button></div><p id="qOut" class="hint"></p></div>
-    <div class="cbox" id="cNotes"><h3><label for="dmNotes">Notes</label></h3><textarea id="dmNotes" rows="4" placeholder="Who said what, things to remember..."></textarea><p class="hint nstat">Saved on this device</p></div>
-    <div class="cbox" id="cSess"><h3>This session</h3>
-      <p class="hint">The game is saved on this device as you play. Export it to move it to another device or keep a copy.</p>
-      <div class="crow wrapr"><button id="sExport">Export save</button><label class="btn">Import save<input type="file" id="sImport" accept="application/json" hidden></label><button id="sRoom">New room code</button><button id="sReset" class="danger">Restart the adventure</button></div>
-    </div>
-  </section>
-
-  <section class="ckp" id="ckFight" data-p="fight" role="tabpanel" aria-labelledby="ckt-fight">
-    <div class="cbox" id="cFight"><h3>Fight</h3>
-      <div id="encPending" aria-live="polite"></div>
+    <div id="liveLast" aria-live="polite"></div>
+    <div id="encPending" aria-live="polite"></div>
+    <div class="cbox now" id="cAsk" hidden><div id="reqNow"></div></div>
+    <div class="cbox" id="cFight"><h3>Fight<small class="encname"></small></h3>
       <div id="encWait"></div>
       <div id="encList"></div>
+      <div class="fightbar"><button id="encPrev" title="Back a turn (B)">◀ Back</button><button class="pri" id="encStart">Start now</button><button class="pri" id="encNext" title="Next turn (N)">Next turn ▶</button><button class="pri" id="encWon" hidden>The fight is won: end it</button></div>
       <div class="chips" id="encShow"></div>
-      <div class="fightbar"><button id="encPrev" title="Back a turn (B)">◀ Back</button><button class="pri" id="encStart">Start now</button><button class="pri" id="encNext" title="Next turn (N)">Next turn ▶</button></div>
-      <div class="crow wrapr"><button id="encExtra" title="Action Surge, Flurry of Blows, a reaction: one more action this turn">Give an extra action</button><button id="encEnd">End the fight</button><label class="chk"><input type="checkbox" id="encTv"> TV follows the turn</label></div>
+      <div class="crow wrapr encopts"><button id="encExtra" title="Action Surge, Flurry of Blows, a reaction: one more action this turn">Give an extra action</button><button id="encEnd">End the fight</button><label class="chk"><input type="checkbox" id="encTv"> TV follows the turn</label></div>
       <div id="encBlocks"></div>
       <details class="encadd"><summary>Add to the fight</summary>
         <div class="chips" id="encPresets"></div>
@@ -101,9 +89,22 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
         <div class="crow wrapr"><input id="encName" placeholder="Monster name" aria-label="Monster name"><input id="encHp" type="number" inputmode="numeric" placeholder="HP" aria-label="Hit points" style="max-width:80px"><input id="encAc" type="number" inputmode="numeric" placeholder="AC" aria-label="Armour class" style="max-width:80px"><input id="encInit" type="number" inputmode="numeric" placeholder="Init +" aria-label="Initiative bonus" style="max-width:90px"><button id="encAdd">Add</button></div>
       </details>
     </div>
+    <div class="cbox" id="cChal" hidden><h3>Talk to Morwen</h3>
+      <div class="chal"></div>
+      <div class="crow wrapr"><button id="chS">+ Success</button><button id="chF">+ Failure</button><button id="chReset">Reset</button><button id="chOn"></button></div>
+    </div>
+    <div class="cbox" id="cEndNow" hidden></div>
+    <div class="cbox" id="cParty"><h3>The party</h3><div class="tparty"></div></div>
+    <div class="cbox" id="cRolls"><div class="cbh"><h3>Rolls</h3><button type="button" id="askMore" title="Ask for any roll, with any DC">Ask for a roll…</button></div><ul class="rolls" aria-live="polite"></ul></div>
   </section>
 
-  <section class="ckp" id="ckTv" data-p="tv" role="tabpanel" aria-labelledby="ckt-tv">
+  <section class="ckp" id="ckTools" data-p="tools" role="tabpanel" aria-labelledby="ckt-tools">
+    <div class="cbox" id="cReq"><h3>Ask for a roll</h3>
+      <div class="chips" id="reqPresets"></div>
+      <div class="crow wrapr"><input id="reqLabel" placeholder="What for?" aria-label="What the roll is for"><select id="reqKey" aria-label="Which roll">${KEYS.map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select><label class="dc">DC <input id="reqDc" type="number" inputmode="numeric" value="13" min="0" max="30"></label></div>
+      <div class="crow wrapr"><select id="reqTo" aria-label="Who rolls"><option value="all">Everyone</option></select><label class="chk"><input type="checkbox" id="reqShow"> Tell players the DC</label><label class="chk" title="The party passes together if half or more of them do"><input type="checkbox" id="reqGroup"> Group check</label><button class="pri" id="reqGo">Ask</button><button id="reqClear">Stop asking</button></div>
+      <p class="hint">Players get a card on their phone with their bonus already worked out. Answers show under Live as they come in, judged against the DC.</p>
+    </div>
     <div class="cbox" id="cTv"><h3>Show on the TV</h3>
       <h4>Spotlight</h4><div class="chips" id="spotChips"></div>
       <label class="fld">Read-aloud text<textarea id="narText" rows="3" placeholder="Type, or use the Show on TV buttons in the guide"></textarea></label>
@@ -114,12 +115,17 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
       <p class="hint">The TV only makes sound after someone has tapped it once. It asks when it needs to.</p>
       <div class="crow"><button id="tvLobby">Back to the lobby</button></div>
     </div>
-    <div class="cbox" id="cChal"><h3>Talk to Morwen</h3>
-      <p class="hint">${esc('2 successes before 2 failures. Bram\'s message, quoting her diary, or Cinder landing on her shoulder count as automatic successes.')}</p>
-      <div class="chal"></div>
-      <div class="crow"><button id="chOn"></button><button id="chS">+ Success</button><button id="chF">+ Failure</button><button id="chReset">Reset</button></div>
+    <div class="cbox" id="cAuto"><h3>Dice that settle themselves</h3>
+      <label class="chk"><input type="checkbox" id="encAuto"> Work out hits, saves and healing, and apply them, as they are rolled</label>
+      <p class="hint">On: a hit comes off hit points at once, a monster's save is rolled for you, and healing lands. <b>Change</b> (or Undo) hands the last one back to you. Off: each one waits under Live for you to Apply, change or Skip.</p>
     </div>
     <div class="cbox" id="cEnd"><h3>Ending</h3><p class="hint">Pick the ending that matches what happened. It shows on the TV and every phone.</p><div class="chips" id="endChips"></div></div>
+    <div class="cbox" id="cQuick"><h3>Quick dice</h3><div class="crow"><input id="qExpr" value="2d6+2" style="width:110px" aria-label="Dice, e.g. 2d6+2"><label class="chk"><input type="checkbox" id="qSecret" checked> Secret</label><button class="pri" id="qGo">Roll</button></div><p id="qOut" class="hint"></p></div>
+    <div class="cbox" id="cNotes"><h3><label for="dmNotes">Notes</label></h3><textarea id="dmNotes" rows="4" placeholder="Who said what, things to remember..."></textarea><p class="hint nstat">Saved on this device</p></div>
+    <div class="cbox" id="cSess"><h3>This session</h3>
+      <p class="hint">The game is saved on this device as you play. Export it to move it to another device or keep a copy.</p>
+      <div class="crow wrapr"><button id="sExport">Export save</button><label class="btn">Import save<input type="file" id="sImport" accept="application/json" hidden></label><button id="sRoom">New room code</button><button id="sReset" class="danger">Restart the adventure</button></div>
+    </div>
   </section>
 
   <div id="ckMenu" class="helpmenu" popover>
@@ -138,7 +144,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
 
   /* ---------------- views: two panes on a wide screen, bottom tabs on a narrow one ---------------- */
   const wide = matchMedia('(min-width: 1000px)');
-  let tab: Tab = S.begun ? 'guide' : 'table', side: Exclude<Tab, 'guide'> = S.encounter.list.length ? 'fight' : 'table';
+  let tab: Tab = S.begun ? 'guide' : 'live', side: Exclude<Tab, 'guide'> = 'live';
   const panels = $$<HTMLElement>('.ckp', ck), tabBtns = $$<HTMLButtonElement>('.cktabs [role=tab]', ck);
   const scrolls = new Map<HTMLElement, number>();
   const paintTabs = () => {
@@ -170,6 +176,10 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
   });
   wide.addEventListener('change', paintTabs);
   paintTabs();
+  /** Something under Live wants the DM: leave Tools for it. (The guide is never taken away: it shows results in place.) */
+  const needLive = () => { if ((wide.matches ? side : tab) === 'tools') showTab('live'); };
+  /** Open Live (on a narrow screen) and bring one of its boxes into view. */
+  const toLive = (sel?: string) => { showTab('live'); if (sel) $(sel, ck)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
   $('[data-guidenow]', ck).addEventListener('click', () => toStep());
 
   /* ---------------- top bar ---------------- */
@@ -180,6 +190,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
   const clearTv = () => { host.dm({ t: 'narrate-clear' }); host.dm({ t: 'spotlight', s: null }); if (S.ending) host.dm({ t: 'ending', id: null }); };
   $('.tvclear', ck).addEventListener('click', clearTv);
   $('.ckbegin', ck).addEventListener('click', () => { host.dm({ t: 'begin', on: true }); if (!wide.matches) showTab('guide'); });
+  $('#askMore', ck).addEventListener('click', () => { showTab('tools'); $('#cReq', ck).scrollIntoView({ block: 'start' }); $<HTMLInputElement>('#reqLabel', ck).focus({ preventScroll: true }); });
   $('.tvnow', ck).addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-goto]'); if (b) showTab(b.dataset.goto as Tab); });
   const menu = $('#ckMenu', ck);
   if (!('popover' in HTMLElement.prototype)) { menu.hidden = true; $('.ckmore', bar).addEventListener('click', () => { menu.hidden = !menu.hidden; }); }
@@ -241,34 +252,51 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     el.addEventListener('click', e => {
       const t = (e.target as HTMLElement).closest<HTMLElement>('button'); if (!t || t.getAttribute('role') === 'tab') return;
       if (t.dataset.tick || t.classList.contains('ontv')) { hintDone('guide'); el.querySelector('[data-hint="guide"]')?.remove(); }
-      if (t.dataset.tick) { toggleStep(c, S, t.dataset.tick); updateGuide(el, c, gd, S); return; }
-      if (t.dataset.tab) { showAct(+t.dataset.tab - 1); dmSec.scrollTo({ top: 0, behavior: 'smooth' }); return; }
-      if (t.classList.contains('goact')) { host.dm({ t: 'act', act: +t.dataset.go! }); return; }
+      if (t.dataset.tick) { toggleStep(c, S, t.dataset.tick); updateGuide(el, c, gd, S, askView()); return; }
+      if (t.dataset.tab) {
+        // The act is done: tick it off, move the party on (the map, the TV and every phone follow), and open the next run sheet.
+        const to = +t.dataset.tab, from = +t.closest<HTMLElement>('.panel')!.id.slice(1);
+        markAct(c, S, gd, from);
+        if (to <= 4) host.dm({ t: 'act', act: to });                  // the ending isn't an act to move to: picking one shows dawn
+        showAct(to - 1); updateGuide(el, c, gd, S, askView());
+        dmSec.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      if (t.dataset.rdone !== undefined) { if (S.request) host.dm({ t: 'request-clear' }); else { ask = null; draw(); } return; }
+      // Using a step means the ones before it are behind you: "You are here" follows the DM.
+      const step = t.closest<HTMLElement>('.stepc')?.dataset.step;
+      if (step) markBefore(c, S, step);
+      if (t.classList.contains('goact')) { host.dm({ t: 'act', act: +t.dataset.go! }); updateGuide(el, c, gd, S, askView()); return; }
       if (t.classList.contains('ontv')) {
         if (S.narration?.text === t.dataset.text) host.dm({ t: 'narrate-clear' });
         else host.dm({ t: 'narrate', title: t.dataset.title || '', text: t.dataset.text! });
         return;
       }
-      if (t.dataset.setup) { setupFight(+t.dataset.setup, t); return; }
+      if (t.dataset.setup) { setupFight(+t.dataset.setup); return; }
       quick(t);
+      updateGuide(el, c, gd, S, askView());
     });
-    updateGuide(el, c, gd, S);
+    updateGuide(el, c, gd, S, askView());
   }
   /**
-   * One tap from the guide: the fight's monsters and the heroes go in, the stat block opens, every hero is asked
-   * for initiative, and the fight starts by itself once they have all rolled (or the DM taps Start now).
+   * One tap from the guide: the fight's monsters and the heroes go in, the stat block opens and every hero is asked
+   * for initiative. The fight starts by itself once they have all rolled (or the DM taps Start now).
+   * A fight left over from earlier is cleared away first; if one is still going, the newcomers join it.
    */
-  let autoStart = false;
   const wantOpen = new Set<string>();
-  function setupFight(i: number, b: HTMLElement) {
-    if (S.encounter.list.length) { showTab('fight'); return; }           // a fight is already open: go to it
-    g.encounters[i].make(playersN()).forEach(m => wantOpen.add(m.key));
-    addPreset(i);
-    $<HTMLButtonElement>('#encHeroes', con).click();
-    if (S.encounter.list.some(x => x.kind === 'hero')) { $<HTMLButtonElement>('#encInitRoll', con).click(); autoStart = true; }
+  function setupFight(i: number) {
+    const p = g.encounters[i], e = S.encounter;
+    if (e.list.length && (e.name === p.name || e.also?.includes(p.name))) { toLive('#cFight'); return; }   // this very fight is open: go to it
+    const joining = e.on && foesLeft(e);
+    if (e.list.length && !joining) endFight(false);
+    p.make(playersN()).forEach(m => wantOpen.add(m.key));
+    addPreset(i, true);
+    if (joining) { showToast(`${p.name}: they join the fight that's running.`, false); toLive('#cFight'); return; }
+    addHeroes();
+    const to = S.encounter.list.filter(x => x.kind === 'hero' && x.ref && S.members[x.ref]).map(x => x.ref!);
+    if (to.length) host.dm({ t: 'request', label: 'Initiative', key: 'init', dc: 0, showDC: false, to, fightInit: true, start: true });
     else host.dm({ t: 'enc-start' });
-    void b;
-    showTab('fight');
+    toLive('#cFight');
   }
   /** Heroes who were asked for initiative, are at the table now, and haven't rolled yet. */
   const initWaiting = () => {
@@ -276,18 +304,20 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     const got = new Set(S.rolls.filter(r => r.reqId === rq.id).map(r => r.hero));
     return Object.values(S.members).filter(m => m.online && (rq.to === 'all' || rq.to.includes(m.id)) && !got.has(m.hero));
   };
-  const startFight = () => { autoStart = false; host.dm({ t: 'enc-start' }); if (S.request?.fightInit) host.dm({ t: 'request-clear' }); };
+  const startFight = () => { host.dm({ t: 'enc-start' }); if (S.request?.fightInit) host.dm({ t: 'request-clear' }); };
   const flash = (b: HTMLElement, txt: string) => { const o = b.textContent; b.textContent = txt; b.classList.add('done'); setTimeout(() => { b.textContent = o; b.classList.remove('done'); }, 1500); };
+  /** Ask the table for one of the guide's rolls. */
+  const askPreset = (k: number) => { const r = g.rolls[k]; if (r) host.dm({ t: 'request', label: r.label, key: r.key, dc: r.dc, showDC: false, to: 'all', tally: r.tally, group: r.group }); };
 
-  /** Shared handler for chip buttons in the guide and the Table, Fight and TV views. */
+  /** Shared handler for chip buttons in the guide and in Live and Tools. */
   function quick(t: HTMLElement) {
     if (t.dataset.spot) { const [kind, id] = t.dataset.spot.split(':'); if (kind === 'face') host.dm({ t: 'reveal', key: 'face:' + id, on: true }); if (kind === 'tower') host.dm({ t: 'reveal', key: 'tower', on: true }); host.dm({ t: 'spotlight', s: { kind: kind as any, id } }); flash(t, 'On the TV'); }
     else if (t.dataset.give) { host.dm({ t: 'reveal', key: 'item:' + t.dataset.give, on: true }); host.dm({ t: 'spotlight', s: { kind: 'item', id: t.dataset.give } }); flash(t, 'Given'); }
     else if (t.dataset.handout) { host.dm({ t: 'reveal', key: 'handout:' + t.dataset.handout, on: true }); host.dm({ t: 'spotlight', s: { kind: 'handout', id: t.dataset.handout } }); flash(t, 'On the TV'); }
     else if (t.dataset.end !== undefined) { host.dm({ t: 'ending', id: t.dataset.end || null }); if (t.dataset.end) flash(t, 'On the TV'); }
     else if (t.dataset.chal) { host.dm({ t: 'chal', on: true, s: 0, f: 0 }); flash(t, 'Started'); }
-    else if (t.dataset.req) { const r = g.rolls[+t.dataset.req]; host.dm({ t: 'request', label: r.label, key: r.key, dc: r.dc, showDC: false, to: 'all' }); flash(t, 'Asked'); }
-    else if (t.dataset.enc) { addPreset(+t.dataset.enc); flash(t, 'Added'); }
+    else if (t.dataset.req) { askPreset(+t.dataset.req); needLive(); }
+    else if (t.dataset.enc) { addPreset(+t.dataset.enc, !S.encounter.list.length); flash(t, 'Added'); }
     else if (t.dataset.rev) { const k = t.dataset.rev; host.dm({ t: 'reveal', key: k, on: !isRevealed(c, S, k) }); }
     else if (t.dataset.spotoff !== undefined) host.dm({ t: 'spotlight', s: null });
     else if (t.dataset.monshow) { const k = t.dataset.monshow; host.dm({ t: 'spotlight', s: { kind: 'monster', id: k, name: g.monsters[k]?.name || k, src: portraitOf(k)?.src } }); flash(t, 'On the TV'); }
@@ -315,7 +345,8 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     const key = ($('#reqKey', con) as HTMLSelectElement).value;
     const label = ($('#reqLabel', con) as HTMLInputElement).value.trim() || KEYS.find(k => k[0] === key)![1];
     const to = ($('#reqTo', con) as HTMLSelectElement).value;
-    host.dm({ t: 'request', label, key, dc: num(($('#reqDc', con) as HTMLInputElement).value, 0), showDC: ($('#reqShow', con) as HTMLInputElement).checked, to: to === 'all' ? 'all' : [to] });
+    host.dm({ t: 'request', label, key, dc: num(($('#reqDc', con) as HTMLInputElement).value, 0), showDC: ($('#reqShow', con) as HTMLInputElement).checked, to: to === 'all' ? 'all' : [to], group: to === 'all' && ($('#reqGroup', con) as HTMLInputElement).checked });
+    needLive();
   });
   $('#reqClear', con).addEventListener('click', () => host.dm({ t: 'request-clear' }));
 
@@ -350,8 +381,10 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
         pk = `<div class="pick"><span>Roll against:</span>${foes.map(t => `<button class="pri" data-tgt="${t.id}">${esc(t.name)} <small>AC ${acOf(t)}</small></button>`).join('') || '<em>No one to attack.</em>'}<span class="amd">${MODES.map(([m, l]) => `<button data-mode="${m}" aria-pressed="${pickMode === m}">${l}</button>`).join('')}</span>${a.note ? `<p class="hint">${esc(a.note)}</p>` : ''}</div>`;
       }
     }
-    return `<div class="atkrow">${btns}${pk}</div>`;
+    return `<div class="atkrow">${btns}${pk}${md.tip && !pk ? `<p class="hint mtip">${esc(md.tip)}</p>` : ''}</div>`;
   };
+  /** Monsters whose attacks the DM has opened out of turn (a reaction, an opportunity attack). */
+  const openRows = new Set<string>();
   const saveMod = (target: string, ab: number) => { const c = S.encounter.list.find(x => x.id === target); const md = c && monsterOf(c); return md?.ab ? Math.floor((md.ab[ab] - 10) / 2) : 0; };
   /** "Action used · bonus action free" for whoever's turn it is. */
   const turnUse = () => { const sp = spentNow(S); return ` · action ${sp.actions >= 1 + sp.extra ? 'used' : 'free'}${sp.extra ? ` (+${sp.extra} given)` : ''} · bonus action ${sp.bonus ? 'used' : 'free'}`; };
@@ -362,31 +395,43 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     const dmg = P.filter(p => !p.save);
     el.innerHTML = P.length ? `<div class="pend"><h4>Waiting for you</h4>${hintHtml('apply', 'Nothing changes until you tap Apply. Change the number first if you need to.')}<ul>${P.map(p => p.save
       ? `<li data-pid="${p.id}"><span><b>${esc(p.targetName)}</b> makes a DC ${p.save.dc} ${ABN[p.save.ab]} save against ${esc(p.label)}: ${p.amount} damage if it fails${p.save.half ? ', half if it saves' : ''}.</span><button class="pri" data-psave>Roll the save</button><button data-pskip>Skip</button></li>`
-      : `<li data-pid="${p.id}"${p.heal ? ' class="healp"' : ''}><span><b>${esc(p.targetName)}</b> ${p.heal ? 'heals' : 'takes'} <input type="number" inputmode="numeric" min="0" data-pamt value="${p.amount}" aria-label="Damage to ${esc(p.targetName)}"> from ${esc(p.label)}</span><button class="pri" data-papply>Apply</button><button data-pskip>Skip</button></li>`).join('')}</ul>${dmg.length > 1 ? '<button data-papplyall>Apply all</button>' : ''}</div>` : '';
+      : `<li data-pid="${p.id}"${p.heal ? ' class="healp"' : ''}><span><b>${esc(p.targetName)}</b> ${p.heal ? 'heals' : 'takes'} <input type="number" inputmode="numeric" min="0" data-pamt value="${p.amount}" aria-label="${p.heal ? 'Healing for' : 'Damage to'} ${esc(p.targetName)}"> from ${esc(p.label)}</span><button class="pri" data-papply>Apply</button><button data-pskip>Skip</button></li>`).join('')}</ul>${dmg.length > 1 ? '<button data-papplyall>Apply all</button>' : ''}</div>` : '';
+    // What was last applied by itself, with a way to take it back and change it.
+    const u = host.undoable;
+    $('#liveLast', con).innerHTML = u?.auto ? `<p class="lastauto"><span><b>Done for you</b>${esc(u.label)}</span><button type="button" data-change title="Take it back and set the number yourself (Z)">Change</button></p>` : '';
   };
   const encPic = (x: Combatant) => {
     const t = x.kind === 'hero' ? heroToken(c, x.name) : null;
     return t ? img({ a: t, cls: 'ftok', alt: '' }) : x.art ? `<img class="ftok" src="${esc(x.art)}" alt="" width="256" height="256" decoding="async">` : '';
   };
 
-  function addPreset(i: number) {
+  /** A monster's six saving-throw bonuses, from its ability scores. */
+  const savesOf = (key: string) => g.monsters[key]?.ab?.map(a => Math.floor((a - 10) / 2));
+  /** Put a preset's monsters into the fight. `named`: this is the fight (its name and picture go with it). */
+  function addPreset(i: number, named = false) {
     const p = g.encounters[i]; const n = playersN();
     const list: Combatant[] = [];
-    for (const { key, count } of p.make(n)) {
+    const made = p.make(n);
+    for (const { key, count } of made) {
       const m = g.monsters[key];
       const hp = m.scale ? (m.scale[Math.max(3, Math.min(5, n))] ?? m.hp) : m.hp;
-      const roll = (k: number) => 1 + Math.floor(Math.random() * 20) + m.init + k * 0;
+      const roll = () => 1 + Math.floor(Math.random() * 20) + m.init;
+      const base = { hp, max: hp, ac: m.ac, ref: 'mon:' + key, art: tokenOf(key), sv: savesOf(key) };
+      // Don't reuse a name that's already in the fight ("Wolf 1" from earlier): number on from there.
+      const taken = (name: string) => S.encounter.list.some(x => x.name === name) || list.some(x => x.name === name);
+      const nameFor = (k: number) => { if (count === 1 && !taken(m.name)) return m.name; let q = k + 1; while (taken(`${m.name} ${q}`)) q++; return `${m.name} ${q}`; };
       if (key === 'wolf' || key === 'goblin') {
-        const init = roll(0); // a pack acts together
-        for (let k = 0; k < count; k++) list.push({ id: newId(), name: count > 1 ? `${m.name} ${k + 1}` : m.name, kind: 'monster', init, hp, max: hp, ac: m.ac, ref: 'mon:' + key, art: tokenOf(key) });
-      } else for (let k = 0; k < count; k++) list.push({ id: newId(), name: m.name, kind: key === 'morwen' && S.challenge.s >= S.challenge.need ? 'ally' : 'monster', init: roll(k), hp, max: hp, ac: m.ac, ref: 'mon:' + key, art: tokenOf(key) });
+        const init = roll(); // a pack acts together
+        for (let k = 0; k < count; k++) list.push({ id: newId(), name: nameFor(k), kind: 'monster', init, ...base });
+      } else for (let k = 0; k < count; k++) list.push({ id: newId(), name: nameFor(k), kind: key === 'morwen' && S.challenge.s >= S.challenge.need ? 'ally' : 'monster', init: roll(), ...base });
     }
-    host.dm({ t: 'enc-add', list });
+    host.dm({ t: 'enc-add', list, ...(named ? { name: p.name, art: portraitOf(made[0]?.key)?.src } : {}) });
   }
-  $('#encHeroes', con).addEventListener('click', () => {
+  const addHeroes = () => {
     const have = new Set(S.encounter.list.map(x => x.ref));
     host.dm({ t: 'enc-add', list: Object.values(S.members).filter(m => !have.has(m.id)).map(m => ({ id: 'h-' + m.id, name: m.hero, kind: 'hero' as const, init: lastInit(m.hero) ?? 0, hp: m.hp, max: m.max, ac: m.ac, ref: m.id })) });
-  });
+  };
+  $('#encHeroes', con).addEventListener('click', addHeroes);
   $('#encAdd', con).addEventListener('click', () => {
     const name = ($('#encName', con) as HTMLInputElement).value.trim() || 'Monster';
     const hp = num(($('#encHp', con) as HTMLInputElement).value, 10), ac = num(($('#encAc', con) as HTMLInputElement).value, 12);
@@ -397,12 +442,19 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
   $('#encNext', con).addEventListener('click', () => { hintDone('fight'); host.dm({ t: 'enc-next', dir: 1 }); });
   $('#encPrev', con).addEventListener('click', () => host.dm({ t: 'enc-next', dir: -1 }));
   $('#encEnd', con).addEventListener('click', e => { if (armed(e.currentTarget as HTMLElement, 'End the fight', 'Tap again to end')) endFight(); });
-  const endFight = () => { autoStart = false; host.dm({ t: 'enc-end' }); if (S.request?.fightInit) host.dm({ t: 'request-clear' }); showTab('table'); };
+  $('#encWon', con).addEventListener('click', () => endFight());
+  /** End the fight. `done` (the usual way): its step in the guide is ticked off, since the fight is behind the party. */
+  function endFight(done = true) {
+    if (done) for (const name of [S.encounter.name, ...(S.encounter.also || [])]) { const step = name ? fightStep(g, name) : ''; if (step) markStep(c, S, step); }
+    openRows.clear();
+    host.dm({ t: 'enc-end' }); if (S.request?.fightInit) host.dm({ t: 'request-clear' });
+  }
   const encList = $('#encList', con);
   encList.addEventListener('click', e => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (!b) return;
     const id = b.closest<HTMLElement>('[data-cid]')!.dataset.cid!;
     if (b.dataset.pad !== undefined) { openPad({ kind: 'enc', id }); return; }
+    if (b.dataset.open !== undefined) { openRows.has(id) ? openRows.delete(id) : openRows.add(id); if (pick?.cid === id) pick = null; drawConsole(); return; }
     if (b.dataset.atk !== undefined) { const j = +b.dataset.atk; pick = pick?.cid === id && pick.ai === j ? null : { cid: id, ai: j }; drawConsole(); return; }
     if (b.dataset.mode) { pickMode = b.dataset.mode as Mode; drawConsole(); return; }
     const x = S.encounter.list.find(c => c.id === id), a = x && pick ? monsterOf(x)?.attacks?.[pick.ai] : undefined;
@@ -423,9 +475,6 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
       host.dm({ t: 'request', label: `${a.name} (${x.name}): ${ABN[a.save.ab]} save`, key: 'save:' + a.save.ab, dc: a.save.dc, showDC: true, to, effect: { dmg: rollDamage([dice], plus).normal, half: a.save.half, type: a.type, source: `${a.name} from ${x.name}` } });
       pick = null; drawConsole(); return;
     }
-    if (b.dataset.d) host.dm({ t: 'enc-hp', id, delta: +b.dataset.d });
-    if (b.dataset.rm !== undefined) host.dm({ t: 'enc-remove', id });
-    if (b.dataset.hide !== undefined) host.dm({ t: 'enc-hide', id, hidden: b.dataset.hide === '1' });
   });
   encList.addEventListener('change', e => {
     const i = e.target as HTMLInputElement; if (!i.dataset.init) return;
@@ -435,13 +484,15 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
   $('#encInitRoll', con).addEventListener('click', e => {
     const to = S.encounter.list.filter(x => x.kind === 'hero' && x.ref && S.members[x.ref]).map(x => x.ref!);
     if (!to.length) { flash(e.currentTarget as HTMLElement, 'Add the heroes first'); return; }
-    host.dm({ t: 'request', label: 'Initiative', key: 'init', dc: 0, showDC: false, to, fightInit: true });
+    host.dm({ t: 'request', label: 'Initiative', key: 'init', dc: 0, showDC: false, to, fightInit: true, start: !S.encounter.on });
     flash(e.currentTarget as HTMLElement, 'Asked');
   });
   $('#encExtra', con).addEventListener('click', e => { if (!S.encounter.on) return; host.dm({ t: 'enc-extra' }); flash(e.currentTarget as HTMLElement, 'Given'); });
   const tvFollow = $<HTMLInputElement>('#encTv', con);
   tvFollow.checked = store.get('tvFollow', true);
   tvFollow.addEventListener('change', () => { store.set('tvFollow', tvFollow.checked); lastTurn = null; draw(); });
+  $('#encAuto', con).addEventListener('change', e => host.dm({ t: 'auto', on: (e.target as HTMLInputElement).checked }));
+  $('#liveLast', con).addEventListener('click', e => { if ((e.target as HTMLElement).closest('[data-change]')) doUndo(true); });
   const pendEl = $('#encPending', con);
   pendEl.addEventListener('click', e => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (!b) return;
@@ -474,13 +525,12 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     host.dm({ t: 'dm-roll', roll: { who: dmName, hero: 'DM', label: ($('#qExpr', con) as HTMLInputElement).value, how: r.how, total: r.total, die: r.die, flair: '', secret } });
   });
 
-  /* ---------------- party (DM controls on each card) ---------------- */
+  /* ---------------- party: one line a hero; the number opens the pad ---------------- */
   $('.tparty', con).addEventListener('click', e => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (!b) return;
+    if (b.dataset.joinf !== undefined) { addHeroes(); return; }
     const id = b.closest<HTMLElement>('[data-id]')?.dataset.id; if (!id) return;
-    if (b.dataset.pad !== undefined) { openPad({ kind: 'member', id }); return; }
-    if (b.dataset.dmhp) host.dm({ t: 'member-hp', id, delta: +b.dataset.dmhp });
-    if (b.dataset.dmkick !== undefined && armed(b, 'Remove', 'Tap again')) host.dm({ t: 'kick', id });
+    if (b.dataset.pad !== undefined) openPad({ kind: 'member', id });
   });
 
   /* ---------------- session ---------------- */
@@ -495,8 +545,38 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
   $('#sRoom', con).addEventListener('click', e => { if (armed(e.currentTarget as HTMLElement, 'New room code', 'Tap again: everyone must rejoin')) host.newRoom(); });
   $('#sReset', con).addEventListener('click', e => { if (armed(e.currentTarget as HTMLElement, 'Restart the adventure', 'Tap again to restart from Act I')) host.reset(); });
 
+  /* ---------------- a roll being asked: who has answered, and what it comes to ---------------- */
+  /** The answers so far and what they add up to, as HTML for Live and (shorter) for the step that asked. */
+  function askView(): { label: string; html: string; active: boolean } | null {
+    const rq = ask; if (!rq || rq.fightInit) return null;
+    const active = S.request?.id === rq.id;
+    const answers = S.rolls.filter(r => r.reqId === rq.id).reverse();
+    const waiting = active ? Object.values(S.members).filter(m => (rq.to === 'all' || rq.to.includes(m.id)) && !answers.some(a => a.hero === m.hero)) : [];
+    const ok = answers.filter(a => a.ok).length, n = answers.length;
+    const took = (a: typeof answers[number]) => rq.effect ? (a.dealt ? ` · takes ${a.dealt}` : a.dealt === 0 ? ' · no damage' : '') : '';
+    const rows = answers.map(a => `<li class="${a.ok === true ? 'ok' : a.ok === false ? 'no' : ''}"><span>${esc(a.hero || a.who)}</span><b>${a.total}</b>${a.ok === true ? `<strong class="pass">pass${took(a)}</strong>` : a.ok === false ? `<strong class="fail">fail${took(a)}</strong>` : ''}</li>`).join('')
+      + waiting.map(m => `<li class="wait"><span>${esc(m.hero)}</span><em>${m.online ? 'rolling…' : 'away'}</em></li>`).join('');
+    let verdict = '';
+    if (rq.tally) {
+      const ch = S.challenge;
+      verdict = ch.s >= ch.need ? 'The talk is won: Morwen is convinced.' : ch.f >= ch.need ? 'The talk has failed.' : `Counted on the talk: ${ch.s} for, ${ch.f} against (first to ${ch.need}).`;
+    } else if (rq.dc && n) {
+      const names = answers.filter(a => a.ok).map(a => esc(a.hero || a.who)).join(', ');
+      verdict = waiting.length ? `${ok} of ${n} so far${rq.group ? ' (a group check: half or more must pass)' : ''}.`
+        : rq.group ? `${ok} of ${n} succeed: ${ok * 2 >= n ? 'half or more, so the whole party succeeds.' : 'fewer than half, so the party fails.'}`
+        : n === 1 ? (ok ? 'A success.' : 'A failure.') : ok === n ? 'Everyone succeeds.' : ok ? `${ok} of ${n} succeed: ${names}.` : 'Nobody succeeds.';
+    } else if (!rq.dc && n && !waiting.length) verdict = 'No DC: you decide what the numbers mean.';
+    const done = !waiting.length && n > 0;
+    const good = rq.tally ? (S.challenge.s >= S.challenge.need ? true : S.challenge.f >= S.challenge.need ? false : null) : rq.dc && done ? (rq.group ? ok * 2 >= n : ok === n ? true : ok === 0 ? false : null) : null;
+    const html = `<div class="reqnow${active ? '' : ' over'}"><div class="rqh"><b>${active ? 'Asking' : 'Result'}: ${esc(rq.label)}</b>${rq.dc ? `<span>DC ${rq.dc}</span>` : ''}<button type="button" data-rdone>${active ? 'Stop asking' : 'Close'}</button></div>
+      <ul>${rows || '<li class="wait"><span>Nobody has a hero to roll with yet.</span></li>'}</ul>
+      ${verdict ? `<p class="verdict${done && good === true ? ' ok' : done && good === false ? ' no' : ''}">${verdict}</p>` : ''}</div>`;
+    return { label: rq.label, html, active };
+  }
+  $('#cAsk', con).addEventListener('click', e => { if (!(e.target as HTMLElement).closest('[data-rdone]')) return; if (S.request && S.request.id === ask?.id) host.dm({ t: 'request-clear' }); ask = null; draw(); });
+
   /* ---------------- drawing ---------------- */
-  let hadFight: boolean | null = null;
+  let hadFight: boolean | null = null, idle: boolean | null = null;
   const drawConsole = () => {
     $('.code', bar).textContent = fmtCode(S.room);
     actSel.value = String(S.act);
@@ -518,43 +598,56 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     const to = $('#reqTo', con) as HTMLSelectElement, keepTo = to.value;
     to.innerHTML = '<option value="all">Everyone</option>' + Object.values(S.members).map(m => `<option value="${esc(m.id)}">${esc(m.hero)}${m.name ? ` (${esc(m.name)})` : ''}</option>`).join('');
     to.value = [...to.options].some(o => o.value === keepTo) ? keepTo : 'all';
-    const rq = S.request;
-    if (rq) {
-      const answers = S.rolls.filter(r => r.reqId === rq.id);
-      const waiting = Object.values(S.members).filter(m => (rq.to === 'all' || rq.to.includes(m.id)) && !answers.some(a => a.hero === m.hero));
-      const ok = answers.filter(a => a.ok).length;
-      $('#reqNow', con).innerHTML = `<div class="reqnow"><b>Asking: ${esc(rq.label)}${rq.dc ? ` (DC ${rq.dc})` : ''}</b>
-        <ul>${answers.map(a => `<li><span>${esc(a.hero || a.who)}</span><b>${a.total}</b>${a.ok === true ? '<strong class="pass">pass</strong>' : a.ok === false ? '<strong class="fail">fail</strong>' : ''}</li>`).join('')}${waiting.map(m => `<li class="wait"><span>${esc(m.hero)}</span><em>waiting…</em></li>`).join('')}</ul>
-        ${rq.dc && answers.length ? `<p class="hint">${ok} of ${answers.length} succeeded${answers.length > 1 ? (ok * 2 >= answers.length ? ': half or more, so the group succeeds' : ': fewer than half') : ''}.</p>` : ''}</div>`;
-    } else $('#reqNow', con).innerHTML = '<p class="hint">Players get a card on their phone with their bonus already worked out. Results land here and in Table rolls.</p>';
+    const av = askView();
+    $('#cAsk', con).hidden = !av;
+    $('#reqNow', con).innerHTML = av?.html || '';
     // fight
     drawPending();
     if (pick && !S.encounter.list.some(x => x.id === pick!.cid)) pick = null;
     $('#encPresets', con).innerHTML = g.encounters.map((x, i) => `<button data-enc="${i}" class="${x.act === S.act ? 'here' : ''}">${esc(x.name)}</button>`).join('');
-    const e = S.encounter;
+    const e = S.encounter, fightBox = $('#cFight', con);
+    // With no fight on, the Fight box is one quiet line at the bottom of Live; with one, it sits above the party.
+    if (idle !== !e.list.length) { idle = !e.list.length; fightBox.classList.toggle('idle', idle); if (idle) $('#ckLive', con).append(fightBox); else $('#cChal', con).before(fightBox); }
+    $('.encname', con).textContent = e.list.length ? ` · ${e.name || 'your own'}${e.on ? ` · round ${e.round}` : ''}` : '';
     const waitInit = !e.on && e.list.length ? initWaiting() : [];
-    $('#encWait', con).innerHTML = !e.list.length ? '' : e.on ? hintHtml('fight', 'Players attack from their phones on their turn. For a monster, tap its attack, then who it attacks. Hits wait at the top for you to Apply.') : `<p class="encwait">${waitInit.length ? `Waiting for initiative from <b>${waitInit.map(m => esc(m.hero)).join(', ')}</b>. ${autoStart ? 'The fight starts when everyone has rolled, or tap Start now.' : 'Tap Start now when you\'re ready.'}` : 'Ready. Tap <b>Start now</b> to begin: highest initiative goes first.'}</p>`;
-    $('#encList', con).innerHTML = e.list.length ? `<p class="hint">${e.on ? `Round ${e.round}. ` : ''}Players and the TV see monsters as Unhurt, Hurt, Bloodied or Down, never their numbers.</p><ol class="enc">${e.list.map((x, i) => `<li data-cid="${x.id}" class="${e.on && i === e.turn ? 'now' : ''} k-${x.kind}${x.hp <= 0 ? ' out' : ''}${x.hidden ? ' hid' : ''}">
+    const won = e.on && e.list.some(x => x.kind === 'monster') && !foesLeft(e);
+    $('#encWait', con).innerHTML = !e.list.length ? '' : won ? '<p class="encwait won">Every monster is down. End the fight when the table has caught its breath.</p>'
+      : e.on ? hintHtml('fight', 'Players attack from their phones on their turn and can end it themselves. For a monster, tap its attack, then who it attacks. Hits and healing are applied for you.')
+      : `<p class="encwait">${waitInit.length ? `Waiting for initiative from <b>${waitInit.map(m => esc(m.hero)).join(', ')}</b>. ${S.request?.start ? 'The fight starts when everyone has rolled, or tap Start now.' : 'Tap Start now when you\'re ready.'}` : 'Ready. Tap <b>Start now</b> to begin: highest initiative goes first.'}</p>`;
+    $('#encList', con).innerHTML = e.list.length ? `<ol class="enc">${e.list.map((x, i) => {
+      const now = e.on && i === e.turn, mon = x.kind !== 'hero', open = mon && x.hp > 0 && (now || openRows.has(x.id)), can = mon && x.hp > 0 && !!monsterOf(x)?.attacks?.length;
+      const inner = `${encPic(x)}<span class="nn">${esc(x.name)}</span><small>AC ${acOf(x)}${mon ? ' · ' + healthWord(x.hp, x.max) : ''}${x.hidden ? ' · hidden' : ''}${now && !mon ? turnUse() : ''}</small>`;
+      return `<li data-cid="${x.id}" class="${now ? 'now' : ''} k-${x.kind}${x.hp <= 0 ? ' out' : ''}${x.hidden ? ' hid' : ''}">
         <input data-init="1" type="number" inputmode="numeric" value="${x.init}" aria-label="Initiative for ${esc(x.name)}">
-        <span class="nm">${encPic(x)}${esc(x.name)}<small>AC ${acOf(x)}${x.kind !== 'hero' ? ' · ' + healthWord(x.hp, x.max) : ''}${e.on && i === e.turn ? turnUse() : ''}</small></span>
-        <button class="hp hpb" data-pad title="Type damage or healing" aria-label="${esc(x.name)}: ${x.hp}/${x.max} hit points. Type damage or healing"><b>${x.hp}</b>/${x.max}</button>
-        <span class="ctl"><button data-d="-5" class="dmg" aria-label="${esc(x.name)} takes 5">−5</button><button data-d="-1" class="dmg" aria-label="${esc(x.name)} takes 1">−1</button><button data-d="1" class="heal" aria-label="${esc(x.name)} heals 1">+1</button><button data-d="5" class="heal" aria-label="${esc(x.name)} heals 5">+5</button><i class="gap"></i>${x.kind !== 'hero' ? `<button data-hide="${x.hidden ? 0 : 1}" title="Hide from players and the TV">${x.hidden ? 'Reveal' : 'Hide'}</button>` : ''}<button data-rm aria-label="Remove ${esc(x.name)} from the fight">✕</button></span>
-        ${atkRow(x)}</li>`).join('')}</ol>` : '<p class="hint">No fight yet. Tap <b>Start the fight</b> on a step in the guide, or build one by hand under <b>Add to the fight</b>.</p>';
+        ${can && !now ? `<button type="button" class="nm" data-open aria-expanded="${open}" title="Its attacks, out of turn">${inner}</button>` : `<span class="nm">${inner}</span>`}
+        <button class="hp hpb" data-pad title="Damage, healing${mon ? ', hide' : ''} or remove" aria-label="${esc(x.name)}: ${x.hp}/${x.max} hit points. Damage, healing or remove"><b>${x.hp}</b>/${x.max}</button>
+        ${open ? atkRow(x) : ''}</li>`;
+    }).join('')}</ol><p class="hint encsee">Players and the TV see monsters as Unhurt, Hurt, Bloodied or Down, never their numbers.</p>` : '<p class="hint">No fight on. <b>Start the fight</b> on a step in the guide sets one up in one tap.</p>';
     ($('#encStart', con) as HTMLButtonElement).hidden = e.on || !e.list.length;
     ($('#encNext', con) as HTMLButtonElement).hidden = ($('#encPrev', con) as HTMLButtonElement).hidden = !e.on;
-    ($('#encEnd', con) as HTMLButtonElement).hidden = !e.list.length;
+    $('#encNext', con).classList.toggle('pri', !won);
+    ($('#encWon', con) as HTMLButtonElement).hidden = !won;
+    ($('#encEnd', con) as HTMLButtonElement).hidden = !e.list.length || won;
     ($('#encExtra', con) as HTMLButtonElement).hidden = !e.on;
-    if (hadFight !== !!e.list.length) { hadFight = !!e.list.length; $<HTMLDetailsElement>('.encadd', con).open = !hadFight; }   // open while there's nothing to run
+    $('.encopts', con).hidden = !e.list.length;
+    ($('#encAuto', con) as HTMLInputElement).checked = S.auto;
+    if (hadFight !== !!e.list.length) { hadFight = !!e.list.length; $<HTMLDetailsElement>('.encadd', con).open = false; }
+    $('.encadd summary', con).textContent = e.list.length ? 'Add to the fight' : 'Build a fight by hand';
     const keys = [...new Set(e.list.map(x => x.ref).filter(r => r?.startsWith('mon:')).map(r => r!.slice(4)))];
     const showable = keys.filter(k => portraitOf(k));
     $('#encShow', con).innerHTML = showable.length ? `<span class="hint">Show on the TV:</span>` + showable.map(k => `<button data-monshow="${k}" class="${S.spotlight?.kind === 'monster' && S.spotlight.id === k ? 'on' : ''}">${esc(g.monsters[k].name)}</button>`).join('') + (S.spotlight?.kind === 'monster' ? '<button data-spotoff class="ghost">Back to the map</button>' : '') : '';
     const open = new Set([...$$<HTMLDetailsElement>('#encBlocks details', con).filter(d => d.open).map(d => d.dataset.k), ...wantOpen]);
     if (keys.length) wantOpen.clear();
     $('#encBlocks', con).innerHTML = keys.map(k => `<details data-k="${k}"${open.has(k) ? ' open' : ''}><summary>${esc(g.monsters[k].name)} stat block</summary>${portraitOf(k) ? img({ a: portraitOf(k)!, cls: 'sbpic', lazy: true }) : ''}<div class="sb">${g.monsters[k].block}</div></details>`).join('');
-    // challenge
+    // the talk: in Live while it is on, and through the act it belongs to
     const ch = S.challenge;
+    $('#cChal', con).hidden = !(ch.on || (S.act === 4 && !S.ending));
     $('#chOn', con).textContent = ch.on ? 'Hide from the TV' : 'Show on the TV';
-    $('.chal', con).innerHTML = `<div class="marks"><span>Successes</span>${Array.from({ length: ch.need }, (_, i) => `<i class="ok${i < ch.s ? ' on' : ''}"></i>`).join('')}<span>Failures</span>${Array.from({ length: ch.need }, (_, i) => `<i class="no${i < ch.f ? ' on' : ''}"></i>`).join('')}</div><p class="hint">${ch.s >= ch.need ? '<b>Morwen is convinced.</b> She shouts "No more!" and fights with the heroes.' : ch.f >= ch.need ? '<b>The talk failed.</b> Morwen attacks (cult fanatic). At 0 hit points she falls unconscious.' : 'Each player gets one attempt, DC 13.'}</p>`;
+    $('.chal', con).innerHTML = `<div class="marks"><span>Successes</span>${Array.from({ length: ch.need }, (_, i) => `<i class="ok${i < ch.s ? ' on' : ''}"></i>`).join('')}<span>Failures</span>${Array.from({ length: ch.need }, (_, i) => `<i class="no${i < ch.f ? ' on' : ''}"></i>`).join('')}</div><p class="hint">${ch.s >= ch.need ? '<b>Morwen is convinced.</b> She shouts "No more!" and fights with the heroes.' : ch.f >= ch.need ? '<b>The talk failed.</b> Morwen attacks (cult fanatic). At 0 hit points she falls unconscious.' : '2 successes before 2 failures. Each player gets one attempt, DC 13: <b>Ask for it</b> on the step counts the answers here. Bram\'s message, quoting her diary or Cinder on her shoulder are automatic successes.'}</p>`;
+    // the ending that is showing
+    const end = S.ending ? c.endings.find(x => x.id === S.ending) : null;
+    $('#cEndNow', con).hidden = !end;
+    $('#cEndNow', con).innerHTML = end ? `<h3>The ending is on the TV</h3><p><b>${esc(end.name)}.</b> ${esc(end.text)}</p><div class="crow wrapr"><button data-keep class="keep pri">Make a keepsake</button><button data-end="">Hide the ending</button></div>` : '';
     // endings
     $('#endChips', con).innerHTML = c.endings.map(x => `<button data-end="${x.id}" class="${S.ending === x.id ? 'on' : ''}">${esc(x.name)}</button>`).join('') + (S.ending ? '<button data-end="" class="ghost">Hide the ending</button><button data-keep class="keep">Make a keepsake</button>' : '');
   };
@@ -580,20 +673,25 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     // turn picture would then replace whatever the DM has put on the TV by hand in the meantime.
     queueMicrotask(() => host.dm({ t: 'spotlight', s }));
   };
-  /* ---------------- the party (Table view) ---------------- */
+  /* ---------------- the party: one line a hero ---------------- */
   const partyHtml = (p: Member) => {
-    const h: any = heroByName(p.hero), tok = heroToken(c, p.hero), pct = Math.max(0, Math.min(100, p.hp / Math.max(1, p.max) * 100));
-    return `<article class="pm${p.hp <= 0 ? ' down' : ''}" data-id="${esc(p.id)}">
-      <div class="pmh${tok ? ' withtok' : ''}"><i class="dotl${p.online ? ' on' : ''}" title="${p.online ? 'Here now' : 'Away'}"></i>${tok ? img({ a: tok, cls: 'tok', alt: '' }) : ''}<div><b>${esc(p.hero)}</b><span>${esc(h ? h.c : '')} · ${esc(p.name || 'A player')}${p.online ? '' : ' · away'}</span></div><span class="pac">AC ${p.ac}<small>Passive Perception ${p.pp}</small></span></div>
+    const tok = heroToken(c, p.hero), pct = Math.max(0, Math.min(100, p.hp / Math.max(1, p.max) * 100));
+    return `<article class="pm prow${p.hp <= 0 ? ' down' : ''}${p.online ? '' : ' away'}" data-id="${esc(p.id)}">
+      <i class="dotl${p.online ? ' on' : ''}" title="${p.online ? 'Here now' : 'Away'}"></i>${tok ? img({ a: tok, cls: 'tok', alt: '' }) : '<span class="tok"></span>'}
+      <div class="pn"><b>${esc(p.hero)}</b><span>${esc(p.name || 'A player')}${p.online ? '' : ' · away'} · AC ${p.ac} · sees ${p.pp}${p.cond ? ` · <em>${esc(p.cond)}</em>` : ''}</span></div>
+      <button class="hpb" data-pad title="Damage, healing or remove" aria-label="${esc(p.hero)}: ${p.hp}/${p.max}${p.temp ? ` +${p.temp} temp` : ''} hit points. Damage, healing or remove"><b>${p.hp}</b>/${p.max}${p.temp ? ` <small>+${p.temp}</small>` : ''}</button>
       <div class="hpbar"><i style="width:${pct}%"></i></div>
-      <div class="hpctl"><button data-dmhp="-5" class="dmg" aria-label="${esc(p.hero)} takes 5">−5</button><button data-dmhp="-1" class="dmg" aria-label="${esc(p.hero)} takes 1">−1</button><button class="hpb" data-pad title="Type damage or healing" aria-label="${esc(p.hero)}: ${p.hp}/${p.max}${p.temp ? ` +${p.temp} temp` : ''} hit points. Type damage or healing"><b>${p.hp}</b>/${p.max}${p.temp ? ` <small>+${p.temp} temp</small>` : ''}</button><button data-dmhp="1" class="heal" aria-label="${esc(p.hero)} heals 1">+1</button><button data-dmhp="5" class="heal" aria-label="${esc(p.hero)} heals 5">+5</button></div>
-      <div class="pmx"><span>${p.cond ? esc(p.cond) : 'No conditions'}</span><button data-dmkick class="kick">Remove</button></div>
     </article>`;
   };
   const drawParty = () => {
-    const box = $('.tparty', con), ms = Object.values(S.members).sort((a, b) => a.hero.localeCompare(b.hero));
-    if (box.querySelector('[data-armed]')) return;                // don't wipe a Remove that's waiting for its second tap
-    box.innerHTML = ms.length ? ms.map(partyHtml).join('') : `<p class="tempty">${S.begun ? 'Nobody has a hero yet. Tap <b>Invite</b> for the QR codes.' : 'Heroes appear here as players choose them.'}</p>`;
+    const box = $('.tparty', con), all = Object.values(S.members).sort((a, b) => a.hero.localeCompare(b.hero));
+    // In a fight the heroes are in the turn order above, so only those who aren't in it are listed here.
+    const inFight = new Set(S.encounter.list.map(x => x.ref)), fight = S.encounter.list.length > 0;
+    const ms = fight ? all.filter(m => !inFight.has(m.id)) : all;
+    $('#cParty', con).hidden = fight && !ms.length;
+    $('#cParty h3', con).textContent = fight ? 'Not in the fight' : 'The party';
+    box.innerHTML = (ms.length ? ms.map(partyHtml).join('') : `<p class="tempty">${S.begun ? 'Nobody has a hero yet. Tap <b>Invite</b> for the QR codes.' : 'Heroes appear here as players choose them.'}</p>`)
+      + (fight && ms.length ? '<div class="crow"><button type="button" data-joinf>Add them to the fight</button></div>' : '');
   };
 
   /* ---------------- getting ready: a checklist that fills itself in, until the adventure begins ---------------- */
@@ -632,28 +730,27 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     const sp = S.spotlight, chips: string[] = [];
     const chip = (to: Tab, txt: string, cls = '') => chips.push(`<button data-goto="${to}" class="${cls}">${txt}</button>`);
     const seated = Object.keys(S.members).length;
-    if (!S.begun) chip('table', `The lobby · ${seated} ${seated === 1 ? 'hero' : 'heroes'} seated`, 'base');
-    else if (S.ending) chip('tv', `Ending: ${esc(c.endings.find(x => x.id === S.ending)?.name || '')}`);
+    if (!S.begun) chip('live', `The lobby · ${seated} ${seated === 1 ? 'hero' : 'heroes'} seated`, 'base');
+    else if (S.ending) chip('live', `Ending: ${esc(c.endings.find(x => x.id === S.ending)?.name || '')}`);
     else if (sp) {
       const name = sp.kind === 'face' ? c.faces.find(f => f.id === sp.id)?.name : sp.kind === 'item' ? c.items.find(i => i.id === sp.id)?.name
         : sp.kind === 'handout' ? c.handouts.find(h => h.id === sp.id)?.name : sp.kind === 'tower' ? 'The tower' : sp.kind === 'hero' ? `${sp.id}'s turn` : sp.kind === 'monster' ? `${sp.name || 'A monster'}` : 'The map';
-      chip(sp.kind === 'hero' || sp.kind === 'monster' ? 'fight' : 'tv', esc(name || 'A picture'));
-    } else chip('tv', `The map · ${S.act === 5 ? 'Dawn' : 'Act ' + ROMAN[S.act]}`, 'base');
+      chip(sp.kind === 'hero' || sp.kind === 'monster' ? 'live' : 'tools', esc(name || 'A picture'));
+    } else chip('tools', `The map · ${S.act === 5 ? 'Dawn' : 'Act ' + ROMAN[S.act]}`, 'base');
     if (S.narration && !S.ending) chip('guide', `“${esc(S.narration.title || 'Read-aloud text')}”`);
-    if (S.encounter.on) chip('fight', `Fight · round ${S.encounter.round}`);
-    if (S.challenge.on) chip('tv', `Talk: ${S.challenge.s}/${S.challenge.need} for, ${S.challenge.f} against`);
+    if (S.encounter.on) chip('live', `Fight · round ${S.encounter.round}`);
+    if (S.challenge.on) chip('live', `Talk: ${S.challenge.s}/${S.challenge.need} for, ${S.challenge.f} against`);
     const rq = S.request;
     if (rq) {
       const asked = Object.values(S.members).filter(m => rq.to === 'all' || rq.to.includes(m.id)).length, got = new Set(S.rolls.filter(r => r.reqId === rq.id).map(r => r.hero)).size;
-      chip('table', `Asking: ${esc(rq.label)} · ${got}/${asked}`, 'ask');
+      chip('live', `Asking: ${esc(rq.label)} · ${got}/${asked}`, 'ask');
     }
     $('.tvnow', ck).innerHTML = chips.join('');
     $<HTMLButtonElement>('.tvclear', ck).disabled = !S.narration && !sp && !S.ending;
     $<HTMLButtonElement>('.ckbegin', ck).hidden = S.begun;
     // badges: things waiting for the DM in a view that may be out of sight
     const badge = (t: Tab, n: number) => { const b = $(`#ckt-${t} .badge`, ck); b.hidden = !n; b.textContent = n ? String(n) : ''; };
-    badge('fight', S.pending.length);
-    badge('table', rq && !rq.fightInit ? 1 : 0);
+    badge('live', S.pending.length + (rq ? 1 : 0));
   };
 
   /* ---------------- undo: a bar button that's always there, and a short reminder after each action ---------------- */
@@ -671,12 +768,13 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     say(msg + (withUndo ? '. Undo is available.' : ''));
     armToast(withUndo ? 10000 : 4000);
   };
-  const doUndo = () => {
+  /** Undo the last thing. If it was applied by itself, it comes back as a row for the DM to change, apply or skip. */
+  const doUndo = (_change?: unknown) => {
     const u = host.undoable; hideToast();
     if (!u) { showToast('Too late to undo: the table has moved on.', false); return; }
-    autoStart = false;
     host.undo();
-    showToast(`Undone: ${u.label}`, false);
+    showToast(u.auto ? 'Taken back. It\'s waiting at the top of Live: change the number, then Apply, or Skip.' : `Undone: ${u.label}`, false);
+    if (u.auto) toLive('#encPending');
   };
   undoBtn.addEventListener('click', doUndo);
   $('.tundo', toast).addEventListener('click', doUndo);
@@ -699,6 +797,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-k="${n}">${n}</button>`).join('')}<button type="button" data-k="c" aria-label="Clear">C</button><button type="button" data-k="0">0</button><button type="button" data-k="b" aria-label="Delete">⌫</button></div>
     <div class="pgo"><button type="button" class="dmg" data-go="dmg">Damage</button><button type="button" class="heal" data-go="heal">Heal</button><button type="button" data-go="set">Set HP</button></div>
     <p class="hint">On a keyboard: type the number, then Enter for damage, H to heal, S to set.</p>
+    <div class="pmore"></div>
     <form method="dialog"><button>Cancel</button></form>`;
   root.appendChild(pad);
   let padFor: { kind: 'enc' | 'member'; id: string } | null = null, padV = '';
@@ -709,23 +808,32 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     $('#hpadT', pad).textContent = 'hero' in w ? w.hero : w.name;
     $('.hpnow', pad).textContent = `${w.hp} of ${w.max} hit points`;
     $('.hpv', pad).textContent = '0';
+    // The rarer things you do to one fighter live here too, so the lists stay one line each.
+    $('.pmore', pad).innerHTML = 'hero' in w ? '<button type="button" class="danger" data-go="kick">Remove from the table</button>'
+      : `${w.kind !== 'hero' ? `<button type="button" data-go="hide">${w.hidden ? 'Reveal to players and the TV' : 'Hide from players and the TV'}</button>` : ''}<button type="button" class="danger" data-go="rm">Remove from the fight</button>${w.kind === 'hero' && w.ref && S.members[w.ref] ? '<button type="button" class="danger" data-go="kick">Remove from the table</button>' : ''}`;
     pad.showModal();
   };
   const padKey = (k: string) => {
     if (k === 'c') padV = ''; else if (k === 'b') padV = padV.slice(0, -1); else if (padV.length < 3) padV = (padV + k).replace(/^0+(?=\d)/, '');
     $('.hpv', pad).textContent = padV || '0';
   };
-  const padGo = (how: string) => {
-    const n = num(padV, 0), t = padFor; pad.close();
-    if (!t || (how !== 'set' && !n)) return;
+  const padGo = (how: string, b?: HTMLElement) => {
+    const n = num(padV, 0), t = padFor;
+    if (how === 'kick' && b && !armed(b, 'Remove from the table', 'Tap again to remove')) return;
+    pad.close();
+    if (!t) return;
+    if (how === 'kick') { const id = t.kind === 'member' ? t.id : S.encounter.list.find(x => x.id === t.id)?.ref; if (id) host.dm({ t: 'kick', id }); return; }
+    if (how === 'rm') { if (t.kind === 'enc') host.dm({ t: 'enc-remove', id: t.id }); return; }
+    if (how === 'hide') { const w = t.kind === 'enc' && S.encounter.list.find(x => x.id === t.id); if (w) host.dm({ t: 'enc-hide', id: t.id, hidden: !w.hidden }); return; }
+    if (how !== 'set' && !n) return;
     const change = how === 'set' ? { hp: n } : { delta: how === 'heal' ? n : -n };
     host.dm(t.kind === 'enc' ? { t: 'enc-hp', id: t.id, ...change } : { t: 'member-hp', id: t.id, ...change });
   };
-  pad.addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (b?.dataset.k) padKey(b.dataset.k); else if (b?.dataset.go) padGo(b.dataset.go); });
+  pad.addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (b?.dataset.k) padKey(b.dataset.k); else if (b?.dataset.go) padGo(b.dataset.go, b); });
   pad.addEventListener('keydown', e => {
     if (/^\d$/.test(e.key)) padKey(e.key);
     else if (e.key === 'Backspace') padKey('b');
-    else if (e.key === 'Enter' && !(e.target as HTMLElement).closest('.pgo, form')) padGo('dmg');
+    else if (e.key === 'Enter' && !(e.target as HTMLElement).closest('.pgo, .pmore, form')) padGo('dmg');
     else if (e.key.toLowerCase() === 'h') padGo('heal');
     else if (e.key.toLowerCase() === 's') padGo('set');
     else return;
@@ -741,19 +849,21 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     const keyName = (k: string) => KEYS.find(x => x[0] === k)?.[1] || '';
     if (e.on) { add('Next turn', () => host.dm({ t: 'enc-next', dir: 1 }), 'Fight', 'N', 0); add('Back a turn', () => host.dm({ t: 'enc-next', dir: -1 }), 'Fight', 'B', 0); }
     if (!e.on && e.list.length) add('Start the fight now', startFight, 'Fight', '', 0);
-    const u = host.undoable; if (u) add(`Undo: ${u.label}`, doUndo, '', 'Z', 0);
+    const u = host.undoable; if (u) add(`Undo: ${u.label}`, () => doUndo(), '', 'Z', 0);
     add('Tick this step', tickStep, 'Guide', 'Space', 0);
     add('Clear the TV', clearTv, 'Back to the map', '', 0);
     if (!S.begun) add('Begin the adventure', () => host.dm({ t: 'begin', on: true }), 'The TV leaves the lobby', '', 0);
     add(S.tvSound ? 'Switch the TV\'s sound off' : 'Switch the TV\'s sound on', () => host.dm({ t: 'tv-sound', on: !S.tvSound }), 'Dice, turn chime, ambience', '', 3);
     g.acts.filter(a => a.act === here).concat(g.acts.filter(a => a.act !== here)).forEach(a => a.steps.forEach(st => (st.read || []).forEach(r => add(`Read: ${r.title}`, () => host.dm({ t: 'narrate', title: r.title, text: r.text }), `${a.tab} · on the TV`, '', a.act === here ? 0 : 1))));
-    g.rolls.filter(r => r.act === here).concat(g.rolls.filter(r => r.act !== here)).forEach(r => add(`Ask: ${r.label}`, () => host.dm({ t: 'request', label: r.label, key: r.key, dc: r.dc, showDC: false, to: 'all' }), `${keyName(r.key)}${r.dc ? ' · DC ' + r.dc : ''}`, '', r.act === here ? 0 : 1));
+    g.rolls.filter(r => r.act === here).concat(g.rolls.filter(r => r.act !== here)).forEach(r => add(`Ask: ${r.label}`, () => { askPreset(g.rolls.indexOf(r)); needLive(); }, `${keyName(r.key)}${r.dc ? ' · DC ' + r.dc : ''}`, '', r.act === here ? 0 : 1));
+    add('Start the talk with Morwen', () => { host.dm({ t: 'chal', on: true, s: 0, f: 0 }); toLive('#cChal'); }, 'The tally shows on the TV', '', here === 4 ? 0 : 1);
+    add(S.auto ? 'Check every hit myself before it lands' : 'Apply hits and healing for me', () => host.dm({ t: 'auto', on: !S.auto }), S.auto ? 'Each one waits for your Apply' : 'As they are rolled', '', 3);
     c.faces.forEach(f => add(`Show ${f.name}`, () => { host.dm({ t: 'reveal', key: 'face:' + f.id, on: true }); host.dm({ t: 'spotlight', s: { kind: 'face', id: f.id } }); }, 'On the TV'));
     c.items.forEach(i => add(`Give: ${i.name}`, () => { host.dm({ t: 'reveal', key: 'item:' + i.id, on: true }); host.dm({ t: 'spotlight', s: { kind: 'item', id: i.id } }); }, 'On the TV and phones'));
     c.handouts.forEach(h => add(`Show ${h.name}`, () => { host.dm({ t: 'reveal', key: 'handout:' + h.id, on: true }); host.dm({ t: 'spotlight', s: { kind: 'handout', id: h.id } }); }, 'On the TV'));
     add('Show the tower', () => { host.dm({ t: 'reveal', key: 'tower', on: true }); host.dm({ t: 'spotlight', s: { kind: 'tower', id: 'tower' } }); }, 'On the TV');
-    if (!e.list.length) g.encounters.forEach((x, i) => add(`Start the fight: ${x.name}`, () => setupFight(i, $('.cksearch', bar)), 'Fight', '', x.act === S.act ? 0 : 1));
-    if (e.list.length) add('End the fight', endFight, 'Fight');
+    g.encounters.filter(x => !e.list.length || (x.name !== e.name && !e.also?.includes(x.name))).forEach(x => add(`Start the fight: ${x.name}`, () => setupFight(g.encounters.indexOf(x)), e.on && foesLeft(e) ? 'They join the fight that\'s running' : 'Fight', '', x.act === S.act ? 0 : 1));
+    if (e.list.length) add('End the fight', () => endFight(), 'Fight', '', e.on && !foesLeft(e) ? 0 : 1);
     [1, 2, 3, 4, 5].forEach(a => add(a === 5 ? 'Move the party to dawn' : `Move the party to Act ${ROMAN[a]}`, () => setAct(a), 'The map'));
     Object.values(S.members).forEach(m => add(`${m.hero}: damage or heal`, () => openPad({ kind: 'member', id: m.id }), `${m.hp}/${m.max} HP`));
     e.list.filter(x => x.kind !== 'hero').forEach(x => add(`${x.name}: damage or heal`, () => openPad({ kind: 'enc', id: x.id }), `${x.hp}/${x.max} HP`));
@@ -768,7 +878,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
   pal.className = 'ckpal'; pal.setAttribute('aria-label', 'Search and do'); pal.setAttribute('closedby', 'any');
   pal.innerHTML = `<input type="search" role="combobox" aria-expanded="true" aria-controls="ckpalList" aria-autocomplete="list" aria-label="Search and do" placeholder="Try: pip, stealth, next turn, wolves" autocomplete="off" enterkeyhint="go" autofocus>
     <ul id="ckpalList" role="listbox" aria-label="Things you can do"></ul>
-    <p class="keys"><kbd>N</kbd> next turn <kbd>B</kbd> back <kbd>Space</kbd> tick the step <kbd>Z</kbd> undo <kbd>1</kbd>–<kbd>4</kbd> views <kbd>/</kbd> search</p>`;
+    <p class="keys"><kbd>N</kbd> next turn <kbd>B</kbd> back <kbd>Space</kbd> tick the step <kbd>Z</kbd> undo <kbd>1</kbd>–<kbd>3</kbd> views <kbd>/</kbd> search</p>`;
   root.appendChild(pal);
   const palIn = $<HTMLInputElement>('input', pal), palList = $('#ckpalList', pal);
   let palCmds: Cmd[] = [], palShown: Cmd[] = [], palAt = 0;
@@ -797,7 +907,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
   function tickStep() {
     const st = $(`#p${guideTab + 1} .stepc.now`, dmSec) as HTMLElement | null; if (!st) return;
     toggleStep(c, S, st.dataset.step!);
-    updateGuide($('.guide', dmSec), c, g, S);
+    updateGuide($('.guide', dmSec), c, g, S, askView());
     $(`#p${guideTab + 1} .stepc.now`, dmSec)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
   const onKey = (e: KeyboardEvent) => {
@@ -810,30 +920,32 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     else if (k === 'n' && S.encounter.on) host.dm({ t: 'enc-next', dir: 1 });
     else if (k === 'b' && S.encounter.on) host.dm({ t: 'enc-next', dir: -1 });
     else if (k === 'z') doUndo();
+    else if (k === 'e' && S.encounter.on && !foesLeft(S.encounter)) endFight();
     else if (k === ' ' && !t.closest('button, a, summary, [role=tab]')) tickStep();
-    else if (/^[1-4]$/.test(k)) showTab(TABS[+k - 1][0]);
+    else if (/^[1-3]$/.test(k)) showTab(TABS[+k - 1][0]);
     else return;
     e.preventDefault();
   };
   addEventListener('keydown', onKey);
 
   /* ---------------- live updates ---------------- */
+  let pendingSeen = S.pending.length;
   const draw = () => {
     S = host.state;
     followTurn();
     if (S.act !== guideAct) { guideAct = S.act; showGuideTab(Math.min(4, S.act - 1)); }
-    // Everyone asked has rolled initiative: the fight starts by itself.
-    if (autoStart && !S.encounter.on) {
-      if (!S.request?.fightInit || !S.encounter.list.length) autoStart = false;
-      else if (!initWaiting().length) { autoStart = false; queueMicrotask(() => { if (!host.state.encounter.on && host.state.encounter.list.length) startFight(); }); }
-    }
+    // Keep the last roll request in view after it has closed, until the next one (or the DM closes it).
+    if (S.request) { if (S.request.id !== ask?.id && !S.request.fightInit) needLive(); ask = S.request; }
+    else if (ask && S.rolls.length === 0) ask = null;
+    if (S.pending.length > pendingSeen) needLive();
+    pendingSeen = S.pending.length;
     drawSetup();
-    if (!editing($('.tparty', con))) drawParty();
+    drawParty();
     $('.rolls', con).innerHTML = rollsHtml(S.rolls);
     drawConsole();
     drawTvNow();
     drawUndo();
-    const gEl = dmSec.querySelector<HTMLElement>('.guide'); if (gEl && gEl.querySelector('.run')) updateGuide(gEl, c, g, S);
+    const gEl = dmSec.querySelector<HTMLElement>('.guide'); if (gEl && gEl.querySelector('.run')) updateGuide(gEl, c, g, S, askView());
     const online = Math.max(Object.values(S.members).filter(m => m.online).length, host.connected.filter(p => p.role === 'player').length);
     const tvs = host.connected.filter(p => p.role === 'tv').length;
     $('.tHere', bar).textContent = `${online} ${online === 1 ? 'player' : 'players'}${tvs ? ` · ${tvs} TV` : ''}`;

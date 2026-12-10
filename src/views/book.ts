@@ -4,7 +4,7 @@
  */
 import { HEROES, IC, classOf, heroByName } from '../world/rules.js';
 import type { Campaign } from '../campaigns/types';
-import type { Member, PublicState, Roll } from '../sync/state';
+import { outcome, type Member, type PublicState, type Roll } from '../sync/state';
 import { $, $$, esc, num, armed, editing } from '../lib/dom';
 import { store } from '../lib/store';
 import { rollDice, type DiceResult, type Mode } from '../lib/dice';
@@ -55,7 +55,10 @@ export const isRevealed = (c: Campaign, s: { act: number; reveals: Record<string
 
 export function rollsHtml(rolls: Roll[], me: Record<string, string> = {}) {
   if (!rolls.length) return '<li class="tempty">Rolls from the Roll the dice section show up here for everyone.</li>';
-  return rolls.map(r => `<li${r.secret ? ' class="secretroll"' : ''}><b class="rt">${r.total}</b><div><span>${esc(r.hero || r.who)}</span>${r.label ? ` · ${esc(r.label)}` : ''}: ${esc(r.how)}${r.flair ? ` <em>${esc(r.flair)}</em>` : ''}${r.ok === true ? ' <strong class="pass">Success</strong>' : r.ok === false ? ' <strong class="fail">Failure</strong>' : ''}${r.secret ? ' <small>(only you see this)</small>' : ''}${me[r.id] || ''}</div></li>`).join('');
+  return rolls.map(r => {
+    const out = outcome(r), good = r.kind === 'heal' || r.ok === true, flair = r.flair && !(r.kind === 'attack' && r.flair === 'Critical hit!') ? ` <em>${esc(r.flair)}</em>` : '';
+    return `<li${r.secret ? ' class="secretroll"' : ''}><b class="rt">${r.total}</b><div><span>${esc(r.hero || r.who)}</span>${r.label ? ` · ${esc(r.label)}` : ''}: ${esc(r.how)}${flair}${out ? ` <strong class="${good ? 'pass' : r.ok === false ? 'fail' : 'pass'}">${esc(out)}</strong>` : ''}${r.secret ? ' <small>(only you see this)</small>' : ''}${me[r.id] || ''}</div></li>`;
+  }).join('');
 }
 
 export function buildBook(root: HTMLElement, o: BookOpts): Book {

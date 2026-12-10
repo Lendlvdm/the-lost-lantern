@@ -1,7 +1,8 @@
 /** Runs on the DM's device: owns the game, saves it on this device, and keeps every screen in step. */
 import { store, roomCode } from '../lib/store';
 import { HostNet, type Link, type Status } from './transport';
-import { applyDmUndoable, applyIntent, canUndo, publicView, restore, undoDm, type DmAction, type GameState, type Intent, type Role, type Undo } from './state';
+import { applyDmUndoable, applyIntent, canUndo, publicView, restore, settle, undoDm, type DmAction, type GameState, type Intent, type Role, type Undo } from './state';
+import { rollDice } from '../lib/dice';
 
 interface Peer { link: Link; device: string; role: Role; name: string; seen: number }
 
@@ -49,8 +50,15 @@ export class Host {
     const r = applyDmUndoable(this.state, a);
     this.state = r.state;
     if (r.undo) this.last = r.undo;
+    this.settle();
     if (a.t === 'kick') this.peers.forEach((p, l) => { if (p.device === a.id) l.send({ t: 'kicked' }); });
     if (this.state !== prev) this.changed();
+  }
+  /** Hits, saves and healing settle themselves as they are rolled (while the DM has that switched on). */
+  private settle() {
+    const r = settle(this.state, mod => rollDice(20, 'n', mod));
+    this.state = r.state;
+    if (r.undo) this.last = r.undo;
   }
   /** Put back what the last action changed. False if a player has changed the same thing since. */
   undo() {
@@ -107,6 +115,7 @@ export class Host {
   private intent(device: string, i: Intent) {
     const prev = this.state;
     this.state = applyIntent(this.state, device, i, Date.now(), this.heroes);
+    if (this.state !== prev) this.settle();
     if (this.state !== prev) this.changed();
   }
   private drop(link: Link) {

@@ -8,9 +8,9 @@ The Lost Lantern is the first tale set in **Thornwick and the Mistwood**. More s
 
 | Screen | Who | What it shows |
 | --- | --- | --- |
-| **DM** (`#/dm/lost-lantern`) | The Dungeon Master, on a laptop or tablet | The full handbook and the DM guide with all secrets. The console runs the session: change the act, show read-aloud text on the TV, put a face, item, handout or the tower in the spotlight, ask players for rolls (with a hidden or shown DC), run fights with initiative and monster HP, track the talk with Morwen, choose the ending, roll secret dice, and save, load or restart. |
-| **TV** (`#/tv/<code>`) | Everyone, on the big screen | The map as the story moves, the narration, the spotlight, rolls as they happen (a natural 20 or 1 gets its own moment), the party's health, the fight (monsters show *Unhurt / Hurt / Bloodied / Barely standing / Down*, never numbers) and a QR code to join. |
-| **Player** (`#/join/<code>`) | Each player, on their phone | Their own hero: the full editable sheet, the class handbook, dice, and the "Roll for" helper that adds the right bonus. Roll requests from the DM pop up as a card. Only what the DM has revealed is shown. |
+| **DM** (`#/dm/lost-lantern`) | The Dungeon Master, on a laptop or tablet | The DM guide, with all its secrets, as a run sheet on one side; on the other, one live column that arranges itself for the moment: a roll being asked and its result, the fight, the talk with Morwen, the party, and every roll as it lands. The guide's buttons move the act, show read-aloud text and pictures on the TV, ask players for rolls and start fights. Hits, saves and healing are worked out and applied as they are rolled, and the DM can take any of them back. Tools has custom rolls, TV controls, secret dice, notes, and save, load or restart. |
+| **TV** (`#/tv/<code>`) | Everyone, on the big screen | The map as the story moves, the narration, the spotlight, every roll and what came of it (a natural 20 or 1, a fight beginning and a group check each get their own moment), the party's health, the fight (monsters show *Unhurt / Hurt / Bloodied / Barely standing / Down*, never numbers) and a QR code to join. |
+| **Player** (`#/join/<code>`) | Each player, on their phone | Their own hero: the full editable sheet, the class handbook, dice, and the "Roll for" helper that adds the right bonus. Roll requests from the DM pop up as a card, every roll shows what came of it, and in a fight they attack, heal and end their own turn. Only what the DM has revealed is shown. |
 
 New here? The **[user manual](docs/user-manual.md)** walks through setting up a game. It's also inside the app at `#/help`. The first time each screen opens, a short tour points out its main controls; **? Help** shows it again.
 
@@ -67,7 +67,7 @@ npm run test:e2e
 ```
 
 - `npm run build` type-checks and builds to `dist/`. `npm run preview` serves that build.
-- `npm run test:e2e` doesn't build. Run `npm run build` first. It starts a local broker and the preview server, then plays a whole session in Chromium with a DM, two players and a TV: joining, claiming heroes, roll requests, a fight, the spotlight, handouts, the ending, and reloads on both sides. Screenshots go to `tests/e2e/shots/`.
+- `npm run test:e2e` doesn't build. Run `npm run build` first. It starts a local broker and the preview server, then plays a whole session in Chromium with a DM, two players and a TV: joining, claiming heroes, roll requests and group checks, fights that settle themselves (and the same checked by hand), moving through the acts, the spotlight, handouts, the ending, and reloads on both sides. Screenshots go to `tests/e2e/shots/`.
 - `npm run icons` redraws the app icons in `public/icons/`.
 
 The code is small and has no framework:

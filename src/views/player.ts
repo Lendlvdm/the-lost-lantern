@@ -57,8 +57,9 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
     },
     onSheet(cls) { if (mine()?.cls === cls) sendMe(); },
     onRoll(r, label, reqId) {
-      client?.send({ t: 'roll', roll: { label, how: r.how, total: r.total, die: r.die, flair: r.flair, hero: '', reqId } });
-      play?.rolled(r, label);
+      const rid = play?.rid();
+      client?.send({ t: 'roll', roll: { label, how: r.how, total: r.total, die: r.die, flair: r.flair, hero: '', reqId, rid } });
+      if (rid) play?.rolled({ rid, big: String(r.total), label, how: r.how });
       if (reqId) { answered.add(reqId); store.set('answered:' + room, [...answered].slice(-20)); drawRequest(); drawNarration(); }
     },
     onPartyEdit(field, value) { editMine(field, value); }
@@ -85,7 +86,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
     sheet: sheetOf,
     attacks: hero => heroAttacks(hero, sheetOf(hero)?.s ?? null),
     setHp: hp => editMine('hp', hp),
-    sendRoll: (label, how, total, die) => client?.send({ t: 'roll', roll: { label, how, total, die, flair: '', hero: '' } })
+    sendRoll: (label, how, total, die, rid) => client?.send({ t: 'roll', roll: { label, how, total, die, flair: '', hero: '', rid } })
   }) : null;
   if (play) $('.you', root).addEventListener('click', e => {
     if (!(e.target as HTMLElement).closest('[data-sheet]')) return;
@@ -108,12 +109,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
     const a = atks[atkSel], usable = canUse(sp, a);
     const rays = sp.actionName && sp.actions >= 1 + sp.extra ? atks.find(x => x.name === sp.actionName && (x.per || 1) > sp.actionRolls) : undefined;
     const budget = `<p class="budget"><span class="${sp.actions >= 1 + sp.extra && !rays ? 'used' : ''}">Action${sp.extra ? ` ×${1 + sp.extra}` : ''}: ${sp.actions >= 1 + sp.extra && !rays ? 'used' : rays ? `${(rays.per || 1) - sp.actionRolls} more ${esc(rays.name)}` : 'free'}</span><span class="${sp.bonus ? 'used' : ''}">Bonus action: ${sp.bonus ? 'used' : 'free'}</span></p>`;
-    const res = lastAtk ? (() => {
-      const r = state?.rolls.find(x => x.id === lastAtk!.rid);
-      if (!r) return lastAtk!.text;
-      if (r.kind === 'heal') return `${esc(r.label)}: <b>${r.total} HP</b> when the DM applies it.`;
-      return `${esc(r.label)}: ${r.total}. ${r.ok ? `<b>${r.flair === 'Critical hit!' ? 'Critical hit!' : 'Hit!'}</b> ${r.flair === 'Critical hit!' ? lastAtk!.crit : lastAtk!.dmg} ${esc(lastAtk!.type || '')} damage when the DM applies it.` : '<b>Miss.</b>'}`;
-    })() : '';
+    const spent = sp.actions >= 1 + sp.extra && !rays && !!sp.bonus, acted = sp.actions > 0 || sp.bonus > 0;
     let aim = '';
     if (!usable) aim = `<p class="hint">${a.cost === 'bonus' ? 'Your bonus action is used this turn.' : 'Your action is used this turn.'}</p>`;
     else if (a.heal) {
@@ -137,7 +133,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
       ${usable && a.extras?.length ? `<div class="row">${a.extras.map(x => `<button data-aext="${esc(x.name)}" aria-pressed="${atkExtras.has(x.name)}">+ ${esc(x.name)} ${x.dice ? esc(x.dice) : '+' + x.plus}</button>`).join('')}</div>` : ''}
       ${usable && a.save ? `<p class="hint">The target makes a DC ${a.dc} ${ABILITY[a.save.ab]} save${a.save.half ? ' (half damage if it saves)' : ''}. The DM rolls it.</p>` : ''}
       ${aim}
-      ${res ? `<p class="res">${res}</p>` : ''}
+      <div class="row endrow"><button data-aend class="${acted ? 'go' : ''}">${spent ? 'Done: end my turn' : acted ? 'End my turn' : 'Skip my turn'}</button><span>${spent ? 'You have used your action and bonus action.' : 'Moving and talking are free: say them out loud.'}</span></div>
     </div>`;
   };
   fightEl.addEventListener('input', ev => { const i = ev.target as HTMLInputElement; if (i.dataset.layamt !== undefined) layAmount = Math.max(1, num(i.value, 1)); });
@@ -145,6 +141,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
     const b = (ev.target as HTMLElement).closest<HTMLButtonElement>('button'); if (!b || b.disabled || !client) return;
     const hero = mine()?.hero || ''; if (!hero) return;
     if (b.dataset.atkt !== undefined) { atkOpen = !atkOpen; drawFight(); return; }
+    if (b.dataset.aend !== undefined) { client.send({ t: 'end-turn' }); hintDone('turn'); return; }
     if (b.dataset.asel) { atkSel = +b.dataset.asel; atkExtras.clear(); areaPick.clear(); drawFight(); return; }
     if (b.dataset.aext) { const n = b.dataset.aext; atkExtras.has(n) ? atkExtras.delete(n) : atkExtras.add(n); drawFight(); return; }
     if (b.dataset.amode) { atkMode = b.dataset.amode as Mode; drawFight(); return; }
@@ -157,21 +154,21 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
       const target = state?.encounter.list.find(x => x.id === b.dataset.ahealt); if (!target) return;
       const amount = a.heal.pool ? Math.min(a.heal.pool, Math.max(1, layAmount)) : d.normal;
       client.send({ t: 'heal', rid, name: a.name, target: target.id, amount, how: a.heal.pool ? `${amount} chosen` : d.how });
-      lastAtk = { rid, text: `${esc(a.name)} on ${esc(target.name)}: ${amount} HP…` };
+      play?.rolled({ rid, big: `+${amount}`, label: `${a.name} → ${target.name}`, how: a.heal.pool ? `${amount} from your pool of ${a.heal.pool}` : d.how });
     } else if (b.dataset.acast !== undefined && a.area && a.save && areaPick.size) {
       const ids = [...areaPick];
       client.send({ t: 'attack', rid, name: a.name, target: ids[0], targets: ids, total: 0, nat: 0, how: '', dmg: d.normal, crit: d.normal, type: a.type, save: { ab: a.save.ab, dc: a.dc, half: a.save.half } });
-      lastAtk = { rid, text: `${esc(a.name)} catches ${ids.length}: each makes a DC ${a.dc} ${ABILITY[a.save.ab]} save. ${d.normal} ${esc(a.type)} damage if it fails${a.save.half ? ', half if it saves' : ''}. The DM rolls the saves.` };
+      play?.rolled({ rid, big: String(d.normal), label: `${a.name} catches ${ids.length}`, how: `${d.normal} ${a.type} damage · each makes a DC ${a.dc} ${ABILITY[a.save.ab]} save${a.save.half ? ' for half' : ''}`, note: 'Rolling their saves…' });
       areaPick.clear();
     } else if (b.dataset.atgt) {
       const target = state?.encounter.list.find(x => x.id === b.dataset.atgt); if (!target) return;
       if (a.save) {
         client.send({ t: 'attack', rid, name: a.name, target: target.id, total: 0, nat: 0, how: '', dmg: d.normal, crit: d.normal, type: a.type, save: { ab: a.save.ab, dc: a.dc, half: a.save.half } });
-        lastAtk = { rid, text: `${esc(a.name)} at ${esc(target.name)}: it makes a DC ${a.dc} ${ABILITY[a.save.ab]} save. ${d.normal} ${esc(a.type)} damage if it fails. The DM rolls the save.` };
+        play?.rolled({ rid, big: String(d.normal), label: `${a.name} → ${target.name}`, how: `${d.normal} ${a.type} damage · it makes a DC ${a.dc} ${ABILITY[a.save.ab]} save${a.save.half ? ' for half' : ''}`, note: 'Rolling its save…' });
       } else {
         const r = rollDice(20, atkMode, a.hit);
         client.send({ t: 'attack', rid, name: a.name, target: target.id, total: r.total, nat: r.kept, how: r.how, dmg: d.normal, crit: d.crit, type: a.type });
-        lastAtk = { rid, text: `${esc(a.name)} at ${esc(target.name)}: ${r.total}…`, dmg: d.normal, crit: d.crit, type: a.type };
+        play?.rolled({ rid, big: String(r.total), label: `${a.name} → ${target.name}`, how: r.how, note: r.kept === 20 ? `A natural 20: ${d.crit} ${a.type} damage if the DM agrees.` : `If it hits: ${d.normal} ${a.type} damage.` });
         atkMode = 'n';
       }
     } else return;
@@ -184,7 +181,6 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
   // The attack panel: open on your turn (or when you tap Attack), remembering your choices between redraws.
   let atkOpen = false, atkSel = 0, atkMode: Mode = 'n', lastMine = false;
   const atkExtras = new Set<string>();
-  let lastAtk: { rid: string; text: string; dmg?: number; crit?: number; type?: string } | null = null;
   const drawFight = () => {
     const e = state?.encounter;
     if (!e || !e.on || !e.list.length) { fightEl.hidden = true; fightTurn = ''; return; }

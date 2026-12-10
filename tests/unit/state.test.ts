@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { freshState, applyIntent, applyDm, applyDmUndoable, canUndo, undoDm, publicView, restore, healthWord, type GameState } from '../../src/sync/state';
+import { freshState, applyIntent, applyDm, applyDmUndoable, canUndo, undoDm, publicView, restore, healthWord, settle, outcome, type GameState, type Roll } from '../../src/sync/state';
 
 const claim = (s: GameState, id: string, hero: string, name = 'P') =>
   applyIntent(s, id, { t: 'claim', hero, name, cls: 'Fighter', hp: 28, max: 28, temp: 0, ac: 18, cond: '', pp: 13 });
@@ -41,12 +41,55 @@ describe('game state', () => {
   });
 
   it('marks request answers as success or failure against the DC', () => {
-    let s = claim(freshState('x', 'R'), 'a', 'Maren Holt');
+    let s = claim(claim(freshState('x', 'R'), 'a', 'Maren Holt'), 'b', 'Moss');
     s = applyDm(s, { t: 'request', label: 'Climb', key: 'skill:Athletics', dc: 13, showDC: false, to: 'all' });
     s = applyIntent(s, 'a', { t: 'roll', roll: { label: 'Climb', how: 'd20 rolled 9, plus 5', total: 14, die: 20, flair: '', hero: '', reqId: s.request!.id } });
     expect(s.rolls[0].ok).toBe(true);
     expect(s.rolls[0].hero).toBe('Maren Holt');
-    expect(publicView(s).request!.dc).toBeNull();
+    expect(publicView(s).request!.dc).toBeNull();                       // Moss hasn't rolled: still asking, DC still hidden
+  });
+
+  it('closes a roll request once everyone at the table has answered, and keeps what it came to', () => {
+    const ask = (group: boolean) => {
+      let s = ['a', 'b', 'c', 'd'].reduce((x, id, i) => claim(x, id, ['Maren Holt', 'Moss', 'Ember', 'Brother Odo'][i]), freshState('x', 'R'));
+      s = applyIntent(s, 'd', { t: 'bye' });                             // Odo's phone is asleep: nobody waits for him
+      s = applyDm(s, { t: 'request', label: 'Sneak', key: 'skill:Stealth', dc: 12, showDC: false, to: 'all', group });
+      const id = s.request!.id;
+      [15, 12, 4].forEach((total, i) => { s = applyIntent(s, 'abc'[i], { t: 'roll', roll: { label: 'Sneak', how: '', total, die: 20, flair: '', hero: '', reqId: id } }); if (i < 2) expect(s.request).not.toBeNull(); });
+      return s;
+    };
+    const g = ask(true);
+    expect(g.request).toBeNull();
+    expect(g.check).toMatchObject({ label: 'Sneak', ok: 2, n: 3, group: true, pass: true, who: ['Maren Holt', 'Moss'] });
+    expect(publicView(g).check!.pass).toBe(true);                        // the TV and the phones can say so too
+    expect(ask(false).check).toMatchObject({ ok: 2, n: 3, group: false, pass: false });   // not a group check: each on their own
+    // Stopping early judges what has come in; a request nobody answered leaves no result behind
+    let s = claim(claim(freshState('x', 'R'), 'a', 'Maren Holt'), 'b', 'Moss');
+    s = applyDm(s, { t: 'request', label: 'Climb', key: 'skill:Athletics', dc: 13, showDC: false, to: 'all', group: true });
+    expect(applyDm(s, { t: 'request-clear' }).check).toBeNull();
+    s = applyIntent(s, 'a', { t: 'roll', roll: { label: 'Climb', how: '', total: 5, die: 20, flair: '', hero: '', reqId: s.request!.id } });
+    expect(applyDm(s, { t: 'request-clear' }).check).toMatchObject({ ok: 0, n: 1, pass: false });
+  });
+
+  it('counts each answer on the talk when the request says so, and stops asking once it is settled', () => {
+    let s = ['a', 'b', 'c'].reduce((x, id, i) => claim(x, id, ['Maren Holt', 'Moss', 'Ember'][i]), freshState('x', 'R'));
+    s = applyDm(s, { t: 'request', label: 'Convince Morwen', key: 'skill:Persuasion', dc: 13, showDC: false, to: 'all', tally: true });
+    const id = s.request!.id, say = (who: string, total: number) => applyIntent(s, who, { t: 'roll', roll: { label: 'Convince Morwen', how: '', total, die: 20, flair: '', hero: '', reqId: id } });
+    s = say('a', 8);
+    expect(s.challenge).toMatchObject({ on: true, s: 0, f: 1 });
+    s = say('b', 15);
+    expect(s.challenge).toMatchObject({ s: 1, f: 1 });
+    expect(s.request).not.toBeNull();
+    s = say('c', 19);
+    expect(s.challenge).toMatchObject({ s: 2, f: 1 });
+    expect(s.request).toBeNull();                                        // two successes: Morwen is convinced
+    // settled before everyone has spoken: the last player isn't waited for
+    let t = ['a', 'b', 'c'].reduce((x, id, i) => claim(x, id, ['Maren Holt', 'Moss', 'Ember'][i]), freshState('x', 'R'));
+    t = applyDm(t, { t: 'request', label: 'Convince Morwen', key: 'skill:Persuasion', dc: 13, showDC: false, to: 'all', tally: true });
+    const tid = t.request!.id;
+    for (const who of ['a', 'b']) t = applyIntent(t, who, { t: 'roll', roll: { label: 'Convince Morwen', how: '', total: 3, die: 20, flair: '', hero: '', reqId: tid } });
+    expect(t.challenge.f).toBe(2);
+    expect(t.request).toBeNull();
   });
 
   it('hides monster HP, hidden monsters and secret rolls from the table', () => {
@@ -381,10 +424,12 @@ describe('fight dice', () => {
   it('turns each answer to a save-against-damage request into queued damage, once per player', () => {
     let s = applyDm(setup(), { t: 'request', label: 'Wave of Forgetting', key: 'save:4', dc: 13, showDC: true, to: ['p1'], effect: { dmg: 9, half: true, type: 'psychic', source: 'Wave of Forgetting from The Pale Whisper' } });
     expect((publicView(s).request as Record<string, unknown>).effect).toBeUndefined();
-    const ans = (total: number) => ({ t: 'roll' as const, roll: { hero: 'Maren Holt', label: 'Wisdom save', how: '', total, die: 20, flair: '', reqId: s.request!.id } });
+    const rq = s.request!.id;
+    const ans = (total: number) => ({ t: 'roll' as const, roll: { hero: 'Maren Holt', label: 'Wisdom save', how: '', total, die: 20, flair: '', reqId: rq } });
     s = applyIntent(s, 'p1', ans(10), 1);
     expect(s.pending).toHaveLength(1);
     expect(s.pending[0]).toMatchObject({ target: 'h-p1', amount: 9 });
+    expect(s.request).toBeNull();                                                                   // she was the only one asked
     const again = applyIntent(s, 'p1', ans(20), 2);
     expect(again.pending).toHaveLength(1);                                                          // a second answer doesn't count…
     expect(again.rolls[0].reqId).toBeUndefined();                                                   // …it's kept as an ordinary roll
@@ -397,6 +442,132 @@ describe('fight dice', () => {
     s = applyIntent(s, 'p2', { t: 'roll', roll: { hero: 'Moss', label: 'Initiative', how: '', total: 18, die: 20, flair: '', reqId: s.request!.id } }, 1);
     expect(s.encounter.list.find(c => c.id === 'h-p2')!.init).toBe(18);
     expect(s.encounter.list[s.encounter.turn].id).toBe(acting);
+  });
+
+  /** A d20 that always comes up `n`, for the saves the DM's device rolls. */
+  const die = (n: number) => (mod: number) => ({ total: n + mod, how: `d20 rolled ${n}${mod ? `, plus ${mod}` : ''}` });
+
+  it('settles a hit by itself: the damage comes off, the roll says so, and one Undo hands it back to the DM', () => {
+    const hit = applyIntent(setup(), 'p1', atk({ total: 15 }), 1);
+    expect(hit.pending).toHaveLength(1);                                 // the rules alone only queue it…
+    const r = settle(hit, die(10), 2);                                   // …the DM's device settles it
+    expect(r.state.pending).toHaveLength(0);
+    expect(r.state.encounter.list.find(c => c.id === 'w1')!.hp).toBe(4);
+    expect(r.state.rolls[0]).toMatchObject({ id: 'r1', ok: true, to: 'Wolf 1', dealt: 7 });
+    expect(outcome(r.state.rolls[0])).toBe('Hit: 7 damage to Wolf 1');
+    expect(r.undo).toMatchObject({ auto: true, label: 'Wolf 1 took 7: Longsword (slashing) from Maren Holt' });
+    const back = undoDm(r.state, r.undo!);
+    expect(back.encounter.list.find(c => c.id === 'w1')!.hp).toBe(11);
+    expect(back.pending).toHaveLength(1);
+    expect(back.pending[0].held).toBe(true);
+    expect(back.rolls[0].dealt).toBeUndefined();
+    expect(settle(back, die(10), 3).state).toBe(back);                   // handed back means the DM decides: not applied again
+    const changed = applyDm(back, { t: 'pending-apply', id: back.pending[0].id, amount: 3 });
+    expect(changed.encounter.list.find(c => c.id === 'w1')!.hp).toBe(8);
+    expect(changed.rolls[0].dealt).toBe(3);
+    // A miss queues nothing, so there is nothing to settle; with the switch off everything waits
+    const miss = applyIntent(setup(), 'p1', atk({ total: 9 }), 1);
+    expect(settle(miss, die(10)).state).toBe(miss);
+    expect(outcome(miss.rolls[0])).toBe('Miss');
+    const manual = applyDm(hit, { t: 'auto', on: false });
+    expect(settle(manual, die(10)).state).toBe(manual);
+  });
+
+  it('rolls a monster\'s save for the DM with its own bonus, and applies full, half or nothing', () => {
+    const cast = (n: number, sv?: number[]) => {
+      let s = setup('Ember', 12);
+      if (sv) s = { ...s, encounter: { ...s.encounter, list: s.encounter.list.map(c => c.id === 'w1' ? { ...c, sv } : c) } };
+      s = applyIntent(s, 'p1', atk({ name: 'Burning Hands', target: 'w1', targets: ['w1', 'w3'], total: 0, nat: 0, how: '', dmg: 9, crit: 9, type: 'fire', save: { ab: 1, dc: 13, half: true } }), 1);
+      return settle(s, die(n), 2).state;
+    };
+    const fail = cast(5);
+    expect(fail.pending).toHaveLength(0);
+    expect(fail.encounter.list.filter(c => c.id === 'w1' || c.id === 'w3').map(c => c.hp)).toEqual([2, 2]);
+    const saves = fail.rolls.filter(r => r.kind === 'save');
+    expect(saves.map(r => r.id).sort()).toEqual(['r1:0', 'r1:1']);       // the caster's phone can find them
+    expect(saves[0]).toMatchObject({ ok: false, dealt: 9, dc: 13 });
+    expect(outcome(saves[0])).toBe('Failed the save: 9 damage');
+    // Wolf 1 has +2 Dexterity: an 11 on the die is 13, a save for half; Wolf 3 without a bonus fails
+    const mixed = cast(11, [1, 2, 1, -4, 1, -2]);
+    expect(mixed.encounter.list.find(c => c.id === 'w1')!.hp).toBe(7);
+    expect(mixed.encounter.list.find(c => c.id === 'w3')!.hp).toBe(2);
+    expect(outcome(mixed.rolls.find(r => r.id === 'r1:0')!)).toBe('Saved: half damage, 4');
+    expect(publicView(mixed).encounter.list.every(c => !('sv' in c))).toBe(true);
+  });
+
+  it('settles healing and a save against a monster\'s breath the same way', () => {
+    let s = setup();
+    s = applyDm(s, { t: 'member-hp', id: 'p1', delta: -10 });            // 3 temp + 7 hit points
+    s = applyIntent(s, 'p1', { t: 'heal', rid: 'h1', name: 'Second Wind', target: 'h-p1', amount: 5, how: '1d10 + 3' }, 1);
+    let r = settle(s, die(10));
+    expect(r.state.members.p1.hp).toBe(26);
+    expect(outcome(r.state.rolls[0])).toBe('Maren Holt heals 5');
+    s = applyDm(r.state, { t: 'request', label: 'Wave', key: 'save:4', dc: 13, showDC: true, to: ['p2'], effect: { dmg: 9, half: true, type: 'psychic', source: 'Wave of Forgetting' } });
+    s = applyIntent(s, 'p2', { t: 'roll', roll: { hero: '', label: 'Wisdom save', how: '', total: 14, die: 20, flair: '', reqId: s.request!.id, rid: 'mine' } }, 2);
+    r = settle(s, die(10));
+    expect(r.state.members.p2.hp).toBe(16);
+    expect(r.state.rolls[0]).toMatchObject({ id: 'mine', ok: true, dealt: 4 });
+    expect(outcome(r.state.rolls[0])).toBe('Success: only 4 damage');
+  });
+
+  it('moves past fallen monsters, lets a hero end their own turn, and only their own', () => {
+    let s = setup();                                                     // Maren 20, Wolf 1 12, (Wolf 2 hidden) 12, Wolf 3 11, Moss 2
+    s = applyDm(s, { t: 'enc-hp', id: 'w1', hp: 0 });
+    s = applyDm(s, { t: 'enc-hp', id: 'w2', hp: 0 });
+    expect(applyIntent(s, 'p2', { t: 'end-turn' })).toBe(s);             // it isn't Moss's turn
+    s = applyIntent(s, 'p1', { t: 'end-turn' });
+    expect(s.encounter.list[s.encounter.turn].id).toBe('w3');            // both fallen wolves are passed over
+    s = applyDm(s, { t: 'enc-next' });
+    expect(s.encounter.list[s.encounter.turn].id).toBe('h-p2');
+    s = applyDm(s, { t: 'member-hp', id: 'p1', hp: 0 });                 // a hero at 0 still gets their turn (death saves)
+    s = applyDm(s, { t: 'enc-next' });
+    expect(s.encounter).toMatchObject({ round: 2 });
+    expect(s.encounter.list[s.encounter.turn].id).toBe('h-p1');
+    s = applyDm(s, { t: 'enc-next', dir: -1 });
+    expect(s.encounter.list[s.encounter.turn].id).toBe('h-p2');
+  });
+
+  it('starts the fight by itself when the last hero has rolled initiative', () => {
+    let s = freshState('x', 'R');
+    s = applyIntent(s, 'p1', { t: 'claim', hero: 'Maren Holt', cls: 'Fighter', hp: 28, max: 28, temp: 0, ac: 18, cond: '', pp: 11 }, 0);
+    s = applyIntent(s, 'p2', { t: 'claim', hero: 'Moss', cls: 'Druid', hp: 24, max: 24, temp: 0, ac: 12, cond: '', pp: 15 }, 0);
+    s = applyDm(s, { t: 'enc-add', name: 'The Pale Whisper', art: '/assets/dm.monster.whisper.portrait-DXKBOGDX.webp', list: [
+      { id: 'pw', name: 'The Pale Whisper', kind: 'monster', init: 14, hp: 50, max: 50, ac: 13 },
+      { id: 'h-p1', name: 'Maren Holt', kind: 'hero', init: 0, hp: 28, max: 28, ac: 18, ref: 'p1' },
+      { id: 'h-p2', name: 'Moss', kind: 'hero', init: 0, hp: 24, max: 24, ac: 12, ref: 'p2' }] });
+    s = applyDm(s, { t: 'request', label: 'Initiative', key: 'init', dc: 0, showDC: false, to: ['p1', 'p2'], fightInit: true, start: true });
+    const id = s.request!.id;
+    s = applyIntent(s, 'p1', { t: 'roll', roll: { hero: '', label: 'Initiative', how: '', total: 9, die: 20, flair: '', reqId: id } }, 1);
+    expect(s.encounter.on).toBe(false);
+    s = applyIntent(s, 'p2', { t: 'roll', roll: { hero: '', label: 'Initiative', how: '', total: 17, die: 20, flair: '', reqId: id } }, 2);
+    expect(s.encounter).toMatchObject({ on: true, round: 1, turn: 0, name: 'The Pale Whisper' });
+    expect(s.encounter.list.map(c => c.id)).toEqual(['h-p2', 'pw', 'h-p1']);
+    expect(s.request).toBeNull();
+    expect(s.check).toBeNull();                                          // initiative isn't a check to pass or fail
+    expect(s.recap.fights).toBe(1);
+    expect(publicView(s).encounter).toMatchObject({ name: 'The Pale Whisper', art: '/assets/dm.monster.whisper.portrait-DXKBOGDX.webp' });
+    expect(applyDm(freshState('x', 'R'), { t: 'enc-add', name: 'X', art: 'https://elsewhere.example/x.png', list: [] }).encounter.art).toBeUndefined();
+  });
+
+  it('clears a finished fight away when the story moves on, but never one still being fought', () => {
+    const live = applyDm(setup(), { t: 'act', act: 3 });
+    expect(live.encounter.list).toHaveLength(5);                         // wolves still standing: it stays
+    let s = setup();
+    for (const id of ['w1', 'w2', 'w3']) s = applyDm(s, { t: 'enc-hp', id, hp: 0 });
+    const r = applyDmUndoable(s, { t: 'act', act: 3 });
+    expect(r.state.encounter).toMatchObject({ on: false, list: [] });
+    expect(undoDm(r.state, r.undo!).encounter.list).toHaveLength(5);     // and Undo brings it back with the act
+  });
+
+  it('says what came of a roll in a few words', () => {
+    const r = (o: Partial<Roll>): Roll => ({ id: 'x', who: 'W', hero: '', label: '', how: '', total: 10, die: 20, flair: '', at: 0, ...o });
+    expect(outcome(r({}))).toBe('');
+    expect(outcome(r({ ok: true }))).toBe('Success');
+    expect(outcome(r({ ok: false, dealt: 8 }))).toBe('Failure: 8 damage');
+    expect(outcome(r({ kind: 'attack', ok: true }))).toBe('Hit!');
+    expect(outcome(r({ kind: 'attack', ok: true, flair: 'Critical hit!', dealt: 12, to: 'Wolf' }))).toBe('Critical hit: 12 damage to Wolf');
+    expect(outcome(r({ kind: 'save', ok: true, dealt: 0 }))).toBe('Saved: no damage');
+    expect(outcome(r({ kind: 'heal', total: 6, to: 'Moss' }))).toBe('Moss will heal 6');
   });
 
   it('keeps read-aloud text when the TV follows the fight\'s turns', () => {

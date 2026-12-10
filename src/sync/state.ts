@@ -19,12 +19,18 @@ export interface Roll {
   die: number; flair: string; at: number; secret?: boolean; reqId?: string; dc?: number; ok?: boolean;
   /** attack: ok means it hit. save: ok means the save succeeded. */
   kind?: 'attack' | 'save' | 'heal';
+  /** Who it was aimed at (an attack or healing), by name. */
+  to?: string;
+  /** What came of it once it landed: hit points taken off, or given back for healing. */
+  dealt?: number;
 }
 export interface Combatant {
   id: string; name: string; kind: 'hero' | 'monster' | 'ally'; init: number;
   hp: number; max: number; ac: number; ref?: string; hidden?: boolean; note?: string;
   /** Picture URL for this combatant (a monster token from the DM's art), same-origin path only. */
   art?: string;
+  /** DM-only: its six saving-throw bonuses (STR … CHA), so its saves can be rolled without the DM. */
+  sv?: number[];
 }
 export interface RollRequest {
   id: string; label: string; key: string; dc: number; showDC: boolean; to: 'all' | string[]; at: number;
@@ -32,7 +38,15 @@ export interface RollRequest {
   effect?: { dmg: number; half: boolean; type: string; source: string };
   /** An initiative roll for the fight: each answer sets that hero's place in the order. */
   fightInit?: boolean;
+  /** With fightInit: the fight starts by itself once everyone asked has rolled. */
+  start?: boolean;
+  /** Each answer counts for or against the talk (the challenge tally): a pass is a success, a miss a failure. */
+  tally?: boolean;
+  /** A group check: the party succeeds together if half or more pass. Otherwise each hero stands or falls alone. */
+  group?: boolean;
 }
+/** How the last roll request came out, for every screen: how many passed, and (for a group check) whether the party did. */
+export interface Check { id: string; label: string; ok: number; n: number; group: boolean; pass: boolean; who: string[] }
 /** Damage waiting for the DM to apply or skip. `save` means the target still has to roll a save (the DM rolls it). */
 export interface Pending {
   id: string; at: number;
@@ -41,6 +55,10 @@ export interface Pending {
   save?: { ab: number; dc: number; half: boolean; spell: string };
   /** Healing: Apply adds the amount instead of taking it away. */
   heal?: boolean;
+  /** The roll this came from: once it lands, that roll says what it did. */
+  rid?: string;
+  /** Kept for the DM to look at (an Undo put it back): never applied automatically. */
+  held?: boolean;
 }
 /** What the fighter whose turn it is has used up this turn. Only counts for the turn in `key`. */
 export interface Spent { key: string; actions: number; actionName: string; actionRolls: number; bonus: number; extra: number }
@@ -55,6 +73,9 @@ export interface Spotlight {
   name?: string; src?: string;
 }
 
+/** `name` is the fight's name from the guide, `art` a picture for the TV when it starts (same-origin path only). */
+export interface Encounter { on: boolean; round: number; turn: number; list: Combatant[]; spent?: Spent; name?: string; art?: string; /** Fights from the guide that were folded into this one before the one it is now named after. */ also?: string[] }
+
 export interface GameState {
   v: 1; campaign: string; room: string; started: number; rev: number;
   act: number;
@@ -64,7 +85,8 @@ export interface GameState {
   members: Record<string, Member>;
   rolls: Roll[];
   request: RollRequest | null;
-  encounter: { on: boolean; round: number; turn: number; list: Combatant[]; spent?: Spent };
+  check: Check | null;
+  encounter: Encounter;
   challenge: { on: boolean; s: number; f: number; label: string; need: number };
   ending: string | null;
   showJoin: boolean;
@@ -74,14 +96,16 @@ export interface GameState {
   tvSound: boolean;
   /** A running tally for the keepsake at the end: how much was rolled, and the moments worth remembering. */
   recap: Recap;
-  /** DM-only: damage from attacks, waiting for the DM's Apply. Never sent to players or the TV. */
+  /** DM-only: damage and healing waiting for the DM. Never sent to players or the TV. */
   pending: Pending[];
+  /** Hits, saves and healing are worked out and applied as they are rolled. Off: each one waits for the DM's Apply. */
+  auto: boolean;
 }
 
 /** What players and the TV receive: no monster HP, no hidden monsters, no secret rolls, no hidden DCs. */
 export interface PublicCombatant { id: string; name: string; kind: Combatant['kind']; init: number; status: string; ref?: string; hp?: number; max?: number; art?: string }
 export type PublicState = Omit<GameState, 'encounter' | 'rolls' | 'request' | 'pending'> & {
-  encounter: { on: boolean; round: number; turn: number; list: PublicCombatant[]; spent?: Spent };
+  encounter: { on: boolean; round: number; turn: number; list: PublicCombatant[]; spent?: Spent; name?: string; art?: string };
   rolls: Roll[];
   request: (Omit<RollRequest, 'dc' | 'effect'> & { dc: number | null }) | null;
 };
@@ -92,11 +116,14 @@ export type Intent =
   | { t: 'claim'; hero: string; name?: string; cls: string; hp: number; max: number; temp: number; ac: number; cond: string; pp: number }
   | { t: 'release' }
   | { t: 'me'; hp: number; max: number; temp: number; ac: number; cond: string; pp: number; rev: number }
-  | { t: 'roll'; roll: Omit<Roll, 'id' | 'at' | 'who'> & { who?: string } }
+  /** `rid`: an id the phone chose, so it can find its own roll again and show what came of it. */
+  | { t: 'roll'; roll: Omit<Roll, 'id' | 'at' | 'who'> & { who?: string; rid?: string } }
   /** A hero attacks a monster. The phone rolls; the DM's device judges against the monster's AC. */
   | { t: 'attack'; rid: string; name: string; target: string; targets?: string[]; total: number; nat: number; how: string; dmg: number; crit: number; type: string; save?: { ab: number; dc: number; half: boolean } }
   /** A hero heals someone in the fight (or themself). The phone rolls; the DM applies it. */
   | { t: 'heal'; rid: string; name: string; target: string; amount: number; how: string }
+  /** "I'm done": a hero ends their own turn, so the DM doesn't have to. */
+  | { t: 'end-turn' }
   | { t: 'bye' };
 
 export type DmAction =
@@ -108,10 +135,10 @@ export type DmAction =
   | { t: 'member-hp'; id: string; delta?: number; hp?: number }
   | { t: 'member-cond'; id: string; cond: string }
   | { t: 'kick'; id: string }
-  | { t: 'request'; label: string; key: string; dc: number; showDC: boolean; to: 'all' | string[]; effect?: RollRequest['effect']; fightInit?: boolean }
+  | { t: 'request'; label: string; key: string; dc: number; showDC: boolean; to: 'all' | string[]; effect?: RollRequest['effect']; fightInit?: boolean; start?: boolean; tally?: boolean; group?: boolean }
   | { t: 'request-clear' }
   | { t: 'rolls-clear' }
-  | { t: 'enc-add'; list: Combatant[] }
+  | { t: 'enc-add'; list: Combatant[]; name?: string; art?: string }
   | { t: 'enc-start' }
   | { t: 'enc-end' }
   | { t: 'enc-next'; dir?: 1 | -1 }
@@ -135,7 +162,9 @@ export type DmAction =
   /** An ally (Morwen) heals a hero: rolled on the DM's device, queued like a player's healing. */
   | { t: 'dm-heal'; healer: string; target: string; name: string; amount: number; how: string }
   /** Give whoever's turn it is one more action (Action Surge, Flurry of Blows, a reaction…). */
-  | { t: 'enc-extra' };
+  | { t: 'enc-extra' }
+  /** Work out and apply hits, saves and healing as they are rolled (on), or keep each one for the DM's Apply (off). */
+  | { t: 'auto'; on: boolean };
 
 export const MAX_ROLLS = 30;
 const s40 = (v: unknown, n = 40) => String(v ?? '').slice(0, n);
@@ -146,10 +175,10 @@ export const newId = () => Date.now().toString(36) + (idc++).toString(36) + Math
 export function freshState(campaign: string, room: string): GameState {
   return {
     v: 1, campaign, room, started: Date.now(), rev: 0, act: 1, reveals: {}, narration: null, spotlight: null,
-    members: {}, rolls: [], request: null,
+    members: {}, rolls: [], request: null, check: null,
     encounter: { on: false, round: 1, turn: 0, list: [] },
     challenge: { on: false, s: 0, f: 0, label: 'Talk to Morwen', need: 2 },
-    ending: null, showJoin: true, begun: false, tvSound: false, recap: freshRecap(), pending: []
+    ending: null, showJoin: true, begun: false, tvSound: false, recap: freshRecap(), pending: [], auto: true
   };
 }
 
@@ -226,8 +255,9 @@ function applyIntentInner(s: GameState, from: string, i: Intent, now = Date.now(
     }
     case 'roll': {
       const r = i.roll;
+      const rid = s40(r.rid, 30);
       const roll: Roll = {
-        id: newId(), at: now, who: m?.name || s40(r.who, 30) || 'Someone', hero: m?.hero || '', label: s40(r.label, 60), how: s40(r.how, 90),
+        id: rid && !s.rolls.some(x => x.id === rid) ? rid : newId(), at: now, who: m?.name || s40(r.who, 30) || 'Someone', hero: m?.hero || '', label: s40(r.label, 60), how: s40(r.how, 90),
         total: int(r.total, 0), die: int(r.die, 20, 1, 100), flair: s40(r.flair, 60), reqId: r.reqId ? s40(r.reqId) : undefined
       };
       // Only a player's first answer to a request counts: a re-roll is kept as an ordinary roll.
@@ -244,10 +274,16 @@ function applyIntentInner(s: GameState, from: string, i: Intent, now = Date.now(
         if (rq.effect && rq.dc > 0) {
           const amount = roll.ok ? (rq.effect.half ? Math.floor(rq.effect.dmg / 2) : 0) : rq.effect.dmg;
           const c = next.encounter.list.find(x => x.kind === 'hero' && x.ref === from);
-          if (amount > 0) next = queue(next, { target: c ? c.id : 'm:' + from, targetName: m.hero || m.name, amount, label: `${rq.effect.source}${rq.effect.type ? ` (${rq.effect.type})` : ''}, ${roll.ok ? 'saved for half' : 'failed the save'}` }, now);
+          if (amount > 0) next = queue(next, { target: c ? c.id : 'm:' + from, targetName: m.hero || m.name, amount, rid: roll.id, label: `${rq.effect.source}${rq.effect.type ? ` (${rq.effect.type})` : ''}, ${roll.ok ? 'saved for half' : 'failed the save'}` }, now);
+          else next = noted(next, roll.id, 0);
+        }
+        // The talk: each answer is a success or a failure on the tally, until it is settled either way.
+        if (rq.tally && roll.ok !== undefined) {
+          const ch = next.challenge;
+          if (ch.s < ch.need && ch.f < ch.need) next = { ...next, challenge: { ...ch, on: true, s: ch.s + (roll.ok ? 1 : 0), f: ch.f + (roll.ok ? 0 : 1) } };
         }
       }
-      return bump(next);
+      return bump(rq ? finishRequest(next) : next);
     }
     case 'attack': {
       if (!m || !m.hero || !myTurn(s, from)) return s;                // only on your own turn
@@ -261,10 +297,12 @@ function applyIntentInner(s: GameState, from: string, i: Intent, now = Date.now(
       let next = withSpent(s, useUp(sp, def));
       if (def.save) {
         const save = { ab: def.save.ab, dc: int(i.save?.dc, 10, 1, 30), half: def.save.half, spell: name };
-        for (const t of ts) next = queue(next, { target: t.id, targetName: t.name, amount: dmg, label: `${name}${type ? ` (${type})` : ''} from ${m.hero}`, save }, now);
+        // Each target's save, when it is rolled, takes an id the caster's phone can find again.
+        const base = s40(i.rid, 24);
+        ts.forEach((t, k) => { next = queue(next, { target: t.id, targetName: t.name, amount: dmg, label: `${name}${type ? ` (${type})` : ''} from ${m.hero}`, save, ...(base ? { rid: `${base}:${k}` } : {}) }, now); });
         return bump(next);
       }
-      return bump(resolveAttack(next, { rid: s40(i.rid, 30), who: m.name, hero: m.hero, attacker: m.hero, target: ts[0], name, total: int(i.total), nat: int(i.nat, 0, 0, 20), how: s40(i.how, 90), dmg, crit: int(i.crit, 0, 0, 999), type }, now));
+      return bump(resolveAttack(next, { rid: freeId(s, i.rid), who: m.name, hero: m.hero, attacker: m.hero, target: ts[0], name, total: int(i.total), nat: int(i.nat, 0, 0, 20), how: s40(i.how, 90), dmg, crit: int(i.crit, 0, 0, 999), type }, now));
     }
     case 'heal': {
       if (!m || !m.hero || !myTurn(s, from)) return s;
@@ -273,11 +311,13 @@ function applyIntentInner(s: GameState, from: string, i: Intent, now = Date.now(
       const t = s.encounter.list.find(x => x.id === i.target);
       if (!t || t.hidden || t.kind === 'monster' || (def.heal.self && t.ref !== from)) return s;
       const amount = def.heal.pool ? int(i.amount, 0, 1, def.heal.pool) : int(i.amount, 0, 0, 100);
-      const roll: Roll = { id: s40(i.rid, 30) || newId(), at: now, who: m.name, hero: m.hero, label: s40(`${def.name} → ${t.name}`, 60), how: s40(i.how, 90), total: amount, die: 0, flair: '', kind: 'heal' };
+      const roll: Roll = { id: freeId(s, i.rid), at: now, who: m.name, hero: m.hero, label: s40(`${def.name} → ${t.name}`, 60), how: s40(i.how, 90), total: amount, die: 0, flair: '', kind: 'heal', to: t.name };
       let next = withSpent({ ...s, rolls: [roll, ...s.rolls].slice(0, MAX_ROLLS) }, useUp(sp, def));
-      if (amount > 0) next = queue(next, { target: t.id, targetName: t.name, amount, label: `${def.name} from ${m.hero}`, heal: true }, now);
+      if (amount > 0) next = queue(next, { target: t.id, targetName: t.name, amount, label: `${def.name} from ${m.hero}`, heal: true, rid: roll.id }, now);
       return bump(next);
     }
+    case 'end-turn':
+      return myTurn(s, from) ? nextTurn(s, 1) : s;
     case 'bye':
       return m ? bump({ ...s, members: { ...s.members, [from]: { ...m, online: false } } }) : s;
   }
@@ -288,6 +328,53 @@ const syncHeroHp = (e: GameState['encounter'], ref: string, m: Member) =>
   e.list.some(c => c.ref === ref) ? { ...e, list: e.list.map(c => c.ref === ref ? { ...c, hp: m.hp, max: m.max, ac: m.ac } : c) } : e;
 
 function bump(s: GameState): GameState { return { ...s, rev: s.rev + 1 }; }
+/** The id a phone asked for, unless a roll already has it. */
+const freeId = (s: GameState, rid: unknown) => { const id = s40(rid, 30); return id && !s.rolls.some(x => x.id === id) ? id : newId(); };
+/** Write down on a roll what came of it. */
+const noted = (s: GameState, rid: string | undefined, dealt: number | undefined): GameState =>
+  rid && s.rolls.some(r => r.id === rid) ? { ...s, rolls: s.rolls.map(r => r.id === rid ? { ...r, dealt } : r) } : s;
+/** Has it fallen? Monsters and allies at 0 hit points are out of the fight; a hero at 0 still takes their turn. */
+const fallen = (c: Combatant) => c.kind !== 'hero' && c.hp <= 0;
+/** Are there monsters still standing? */
+export const foesLeft = (e: Pick<Encounter, 'list'>) => e.list.some(c => c.kind === 'monster' && c.hp > 0);
+
+/** Start the fight: highest initiative first. */
+function startFight(s: GameState): GameState {
+  const list = sortInit(s.encounter.list);
+  return { ...s, begun: true, recap: { ...s.recap, fights: s.recap.fights + 1 }, encounter: { ...s.encounter, on: true, round: 1, turn: 0, list, spent: undefined } };
+}
+/** Move the turn on (or back), passing over monsters that have fallen. */
+function nextTurn(s: GameState, dir: 1 | -1): GameState {
+  const list = s.encounter.list, n = list.length; if (!n) return s;
+  let { turn, round } = s.encounter;
+  for (let k = 0; k < n; k++) {
+    turn += dir;
+    if (turn >= n) { turn = 0; round++; } else if (turn < 0) { turn = n - 1; round = Math.max(1, round - 1); }
+    if (!fallen(list[turn])) break;
+  }
+  return bump({ ...s, encounter: { ...s.encounter, turn, round } });
+}
+/**
+ * A roll request is over once everyone asked (and at the table) has answered, or the talk it feeds is settled.
+ * An initiative request that was sent with `start` begins the fight as it closes.
+ */
+function finishRequest(s: GameState): GameState {
+  const rq = s.request; if (!rq) return s;
+  const got = new Set(s.rolls.filter(r => r.reqId === rq.id).map(r => r.hero));
+  const waiting = Object.values(s.members).some(m => m.online && (rq.to === 'all' || rq.to.includes(m.id)) && !got.has(m.hero));
+  const settled = !!rq.tally && (s.challenge.s >= s.challenge.need || s.challenge.f >= s.challenge.need);
+  if (waiting && !settled) return s;
+  const next = closeRequest(s);
+  return rq.fightInit && rq.start && next.encounter.list.length && !next.encounter.on ? startFight(next) : next;
+}
+/** Take the request off the table, keeping what it came to (when it had a DC and anyone answered). */
+function closeRequest(s: GameState): GameState {
+  const rq = s.request; if (!rq) return s;
+  const ans = s.rolls.filter(r => r.reqId === rq.id), n = ans.length, ok = ans.filter(r => r.ok).length;
+  if (!n || !rq.dc || rq.fightInit) return { ...s, request: null };
+  const group = !!rq.group;
+  return { ...s, request: null, check: { id: rq.id, label: rq.label, ok, n, group, pass: group ? ok * 2 >= n : ok === n, who: ans.filter(r => r.ok).map(r => r.hero || r.who).reverse() } };
+}
 
 /** Put damage in the DM's queue (newest last, at most 30). */
 function queue(s: GameState, p: Omit<Pending, 'id' | 'at'>, now: number): GameState {
@@ -302,11 +389,11 @@ function resolveAttack(s: GameState, x: { rid?: string; who: string; hero: strin
   const crit = x.nat === 20, hit = crit || (x.nat !== 1 && x.total >= acOf(s, x.target));
   const roll: Roll = {
     id: x.rid || newId(), at: now, who: x.who, hero: x.hero, label: s40(`${x.name} → ${x.target.name}`, 60), how: x.how, total: x.total, die: 20,
-    flair: crit ? 'Critical hit!' : x.nat === 1 ? 'Natural 1. Oh no.' : '', ok: hit, kind: 'attack'
+    flair: crit ? 'Critical hit!' : x.nat === 1 ? 'Natural 1. Oh no.' : '', ok: hit, kind: 'attack', to: x.target.name
   };
   let next: GameState = { ...s, rolls: [roll, ...s.rolls].slice(0, MAX_ROLLS) };
   const amount = crit ? x.crit : x.dmg;
-  if (hit && amount > 0) next = queue(next, { target: x.target.id, targetName: x.target.name, amount, label: `${x.name}${x.type ? ` (${x.type})` : ''} from ${x.attacker}${crit ? ', critical hit' : ''}` }, now);
+  if (hit && amount > 0) next = queue(next, { target: x.target.id, targetName: x.target.name, amount, rid: roll.id, label: `${x.name}${x.type ? ` (${x.type})` : ''} from ${x.attacker}${crit ? ', critical hit' : ''}` }, now);
   return next;
 }
 
@@ -338,14 +425,18 @@ const ABILITY = ['Strength', 'Dexterity', 'Constitution', 'Intelligence', 'Wisdo
 
 /** Apply something the DM did on their own device. The first thing shown or started also takes the TV out of the lobby. */
 export function applyDm(s: GameState, a: DmAction, now = Date.now()): GameState {
-  let n = tally(s, applyDmInner(s, a, now));
-  if (a.t === 'enc-start' && n !== s) n = { ...n, recap: { ...n.recap, fights: n.recap.fights + 1 } };
+  const n = tally(s, applyDmInner(s, a, now));
   const starts = a.t === 'narrate' || a.t === 'act' || a.t === 'enc-start' || a.t === 'request' || (a.t === 'spotlight' && !!a.s) || (a.t === 'ending' && !!a.id);
   return n !== s && !n.begun && starts ? { ...n, begun: true } : n;
 }
 function applyDmInner(s: GameState, a: DmAction, now = Date.now()): GameState {
   switch (a.t) {
-    case 'act': { const act = int(a.act, 1, 1, 5); return act === s.act ? s : bump({ ...s, act, narration: null, spotlight: null }); }
+    case 'act': {
+      const act = int(a.act, 1, 1, 5); if (act === s.act) return s;
+      // A fight that is over (nothing left standing) is cleared away as the story moves on.
+      const over = s.encounter.list.length > 0 && !foesLeft(s.encounter);
+      return bump({ ...s, act, narration: null, spotlight: null, ...(over ? { encounter: { on: false, round: 1, turn: 0, list: [] }, pending: [], request: s.request?.fightInit ? null : s.request } : {}) });
+    }
     case 'reveal': {
       const reveals = { ...s.reveals };
       if (a.on === null) delete reveals[a.key]; else reveals[a.key] = a.on;
@@ -385,7 +476,7 @@ function applyDmInner(s: GameState, a: DmAction, now = Date.now()): GameState {
     case 'request': return bump({ ...s, request: {
       id: newId(), label: s40(a.label, 80), key: s40(a.key, 40), dc: int(a.dc, 0, 0, 40), showDC: !!a.showDC, to: a.to, at: now,
       ...(a.effect ? { effect: { dmg: int(a.effect.dmg, 0, 0, 500), half: !!a.effect.half, type: s40(a.effect.type, 20), source: s40(a.effect.source, 60) } } : {}),
-      ...(a.fightInit ? { fightInit: true } : {})
+      ...(a.fightInit ? { fightInit: true } : {}), ...(a.fightInit && a.start ? { start: true } : {}), ...(a.tally ? { tally: true } : {}), ...(a.group ? { group: true } : {})
     } });
     case 'attack': {
       const att = s.encounter.list.find(x => x.id === a.attacker), t = s.encounter.list.find(x => x.id === a.target);
@@ -397,15 +488,15 @@ function applyDmInner(s: GameState, a: DmAction, now = Date.now()): GameState {
       const h = s.encounter.list.find(x => x.id === a.healer), t = s.encounter.list.find(x => x.id === a.target);
       if (!h || !t) return s;
       const amount = int(a.amount, 0, 0, 100);
-      const roll: Roll = { id: newId(), at: now, who: h.name, hero: '', label: s40(`${a.name} → ${t.name}`, 60), how: s40(a.how, 90), total: amount, die: 0, flair: '', kind: 'heal' };
+      const roll: Roll = { id: newId(), at: now, who: h.name, hero: '', label: s40(`${a.name} → ${t.name}`, 60), how: s40(a.how, 90), total: amount, die: 0, flair: '', kind: 'heal', to: t.name };
       const next = { ...s, rolls: [roll, ...s.rolls].slice(0, MAX_ROLLS) };
-      return bump(amount > 0 ? queue(next, { target: t.id, targetName: t.name, amount, label: `${s40(a.name, 40)} from ${h.name}`, heal: true }, now) : next);
+      return bump(amount > 0 ? queue(next, { target: t.id, targetName: t.name, amount, label: `${s40(a.name, 40)} from ${h.name}`, heal: true, rid: roll.id }, now) : next);
     }
     case 'pending-skip': return bump({ ...s, pending: s.pending.filter(p => p.id !== a.id) });
     case 'pending-apply': {
       const p = s.pending.find(x => x.id === a.id); if (!p || p.save) return s;
       const amount = int(a.amount ?? p.amount, 0, 0, 999);
-      const rest = { ...s, pending: s.pending.filter(x => x.id !== a.id) };
+      const rest = noted({ ...s, pending: s.pending.filter(x => x.id !== a.id) }, p.rid, amount);
       if (!amount) return bump(rest);
       const delta = p.heal ? amount : -amount;
       if (p.target.startsWith('m:')) return applyDm(rest, { t: 'member-hp', id: p.target.slice(2), delta });
@@ -414,12 +505,13 @@ function applyDmInner(s: GameState, a: DmAction, now = Date.now()): GameState {
     case 'pending-save': {
       const p = s.pending.find(x => x.id === a.id); if (!p || !p.save) return s;
       const total = int(a.total), saved = total >= p.save.dc;
-      const roll: Roll = { id: newId(), at: now, who: p.targetName, hero: '', label: s40(`${ABILITY[p.save.ab]} save vs ${p.save.spell}`, 60), how: s40(a.how, 90), total, die: 20, flair: '', dc: p.save.dc, ok: saved, kind: 'save' };
+      const roll: Roll = { id: p.rid ? freeId(s, p.rid) : newId(), at: now, who: p.targetName, hero: '', label: s40(`${ABILITY[p.save.ab]} save vs ${p.save.spell}`, 60), how: s40(a.how, 90), total, die: 20, flair: '', dc: p.save.dc, ok: saved, kind: 'save' };
       const amount = saved ? (p.save.half ? Math.floor(p.amount / 2) : 0) : p.amount;
-      const pending = s.pending.flatMap(x => x.id !== p.id ? [x] : amount > 0 ? [{ ...x, amount, save: undefined, label: `${x.label}, ${saved ? 'saved for half' : 'failed the save'}` }] : []);
+      if (!amount) roll.dealt = 0;
+      const pending = s.pending.flatMap(x => x.id !== p.id ? [x] : amount > 0 ? [{ ...x, amount, save: undefined, rid: roll.id, label: `${x.label}, ${saved ? 'saved for half' : 'failed the save'}` }] : []);
       return bump({ ...s, rolls: [roll, ...s.rolls].slice(0, MAX_ROLLS), pending });
     }
-    case 'request-clear': return bump({ ...s, request: null });
+    case 'request-clear': return s.request ? bump(closeRequest(s)) : s;
     case 'rolls-clear': return bump({ ...s, rolls: [] });
     case 'dm-roll': return bump({ ...s, rolls: [{ ...a.roll, id: newId(), at: now }, ...s.rolls].slice(0, MAX_ROLLS) });
     case 'enc-add': {
@@ -428,17 +520,14 @@ function applyDmInner(s: GameState, a: DmAction, now = Date.now()): GameState {
       // A late arrival slots into the order without taking the turn from whoever has it.
       const cur = s.encounter.on ? s.encounter.list[s.encounter.turn]?.id : undefined;
       const turn = cur ? Math.max(0, list.findIndex(x => x.id === cur)) : s.encounter.turn;
-      return bump({ ...s, encounter: { ...s.encounter, list, turn } });
+      const art = a.art && /^\/[\w./-]+$/.test(a.art) ? a.art : s.encounter.art;
+      const name = a.name ? s40(a.name, 60) : s.encounter.name, was = s.encounter.name;
+      const also = was && name !== was && s.encounter.list.length ? [...(s.encounter.also || []), was].slice(-6) : s.encounter.also;
+      return bump({ ...s, encounter: { ...s.encounter, list, turn, name, art, ...(also ? { also } : {}) } });
     }
-    case 'enc-start': return bump({ ...s, encounter: { ...s.encounter, on: true, round: 1, turn: 0, list: sortInit(s.encounter.list) } });
+    case 'enc-start': return s.encounter.list.length ? bump(startFight(s)) : s;
     case 'enc-end': return bump({ ...s, encounter: { on: false, round: 1, turn: 0, list: [] } });
-    case 'enc-next': {
-      const n = s.encounter.list.length; if (!n) return s;
-      let { turn, round } = s.encounter; const dir = a.dir ?? 1;
-      turn += dir;
-      if (turn >= n) { turn = 0; round++; } else if (turn < 0) { turn = n - 1; round = Math.max(1, round - 1); }
-      return bump({ ...s, encounter: { ...s.encounter, turn, round } });
-    }
+    case 'enc-next': return nextTurn(s, a.dir ?? 1);
     case 'enc-hp': {
       const c = s.encounter.list.find(x => x.id === a.id); if (!c) return s;
       if (c.kind === 'hero' && c.ref) return applyDm(s, { t: 'member-hp', id: c.ref, delta: a.delta, hp: a.hp });
@@ -467,6 +556,7 @@ function applyDmInner(s: GameState, a: DmAction, now = Date.now()): GameState {
     case 'show-join': return bump({ ...s, showJoin: a.on });
     case 'begin': return a.on === s.begun ? s : bump({ ...s, begun: a.on });
     case 'tv-sound': return a.on === s.tvSound ? s : bump({ ...s, tvSound: a.on });
+    case 'auto': return a.on === s.auto ? s : bump({ ...s, auto: a.on });
   }
   return s;
 }
@@ -487,6 +577,7 @@ export function publicView(s: GameState): PublicState {
     ...shared,
     encounter: {
       on: s.encounter.on, round: s.encounter.round, turn, spent: spentNow(s),
+      ...(s.encounter.name ? { name: s.encounter.name } : {}), ...(s.encounter.art ? { art: s.encounter.art } : {}),
       list: visible.map(c => ({
         id: c.id, name: c.name, kind: c.kind, init: c.init, ref: c.ref,
         status: healthWord(c.hp, c.max),
@@ -503,7 +594,7 @@ export function publicView(s: GameState): PublicState {
 /** The parts of the game an action changes. Undo puts back only these, so nothing a player did since is lost. */
 export type UndoKey = 'act' | 'narration' | 'spotlight' | 'ending' | 'encounter' | 'pending' | 'challenge' | 'hp';
 /** `quiet`: a frequent, small change (a turn, a few hit points): Undo is offered without a reminder popping up. */
-export interface Undo { label: string; keys: UndoKey[]; quiet?: boolean; before: GameState; after: GameState }
+export interface Undo { label: string; keys: UndoKey[]; quiet?: boolean; before: GameState; after: GameState; /** Applied by itself (see settle): undoing it hands the damage back to the DM to change or skip. */ auto?: boolean }
 
 const hpOf = (s: GameState) => Object.values(s.members).map(m => `${m.id}:${m.hp}:${m.temp}`).sort().join('|');
 const ACTS = ['', 'Act I', 'Act II', 'Act III', 'Act IV', 'Dawn'];
@@ -520,7 +611,7 @@ export function applyDmUndoable(s: GameState, a: DmAction): { state: GameState; 
   };
   let u: { label: string; keys: UndoKey[]; quiet?: boolean } | null = null;
   switch (a.t) {
-    case 'act': u = { label: `Moved the party to ${ACTS[state.act] || 'a new act'}`, keys: ['act', 'narration', 'spotlight'] }; break;
+    case 'act': u = { label: `Moved the party to ${ACTS[state.act] || 'a new act'}`, keys: ['act', 'narration', 'spotlight', 'encounter', 'pending'] }; break;
     case 'ending': if (a.id) u = { label: 'Showed the ending', keys: ['ending', 'act', 'narration', 'spotlight'] }; break;
     case 'enc-start': u = { label: 'Started the fight', keys: ['encounter'], quiet: true }; break;
     case 'enc-next': u = { label: a.dir === -1 ? 'Went back a turn' : `Next turn: ${state.encounter.list[state.encounter.turn]?.name || ''}`, keys: ['encounter'], quiet: true }; break;
@@ -551,7 +642,54 @@ export function undoDm(now: GameState, u: Undo): GameState {
         if (b && (b.hp !== m.hp || b.temp !== m.temp)) members[m.id] = { ...m, hp: b.hp, temp: b.temp, hpRev: m.hpRev + 1 };   // the player's sheet follows
       }
       next.members = members;
+    } else if (k === 'pending') {
+      // Whatever comes back is the DM's to deal with: it isn't applied by itself a second time.
+      const here = new Set(now.pending.map(p => p.id));
+      next.pending = u.before.pending.map(p => here.has(p.id) ? p : { ...p, held: true });
+      const back = new Set(next.pending.filter(p => p.held && p.rid).map(p => p.rid));
+      if (back.size) next.rolls = next.rolls.map(r => back.has(r.id) && r.dealt !== undefined ? { ...r, dealt: undefined } : r);
     } else (next as any)[k] = u.before[k];
   }
   return bump(next);
+}
+
+/* ---------------- hits, saves and healing that settle themselves ---------------- */
+/** How the DM's device rolls a d20 (kept out of here so the rules stay the same on every run of a test). */
+export type D20 = (mod: number) => { total: number; how: string };
+
+/**
+ * With `auto` on, deal with everything that is waiting: a monster's save against a hero's spell is rolled, then
+ * damage and healing are applied. Returns the new state and how to undo the applying (not the dice), so one Undo
+ * hands the numbers back to the DM. Things an Undo already handed back (`held`) are left alone.
+ */
+export function settle(s: GameState, d20: D20, now = Date.now()): { state: GameState; undo: Undo | null } {
+  if (!s.auto || !s.pending.some(p => !p.held)) return { state: s, undo: null };
+  let n = s;
+  // First the dice: every save that is still to be rolled.
+  for (const p of s.pending) {
+    if (p.held || !p.save) continue;
+    const r = d20(n.encounter.list.find(c => c.id === p.target)?.sv?.[p.save.ab] ?? 0);
+    n = applyDm(n, { t: 'pending-save', id: p.id, total: r.total, how: r.how }, now);
+  }
+  // Then what they come to.
+  const before = n, done: string[] = [];
+  for (const p of before.pending) {
+    if (p.held || p.save) continue;
+    const next = applyDm(n, { t: 'pending-apply', id: p.id }, now);
+    if (next !== n) done.push(`${p.targetName} ${p.heal ? 'healed' : 'took'} ${p.amount}: ${p.label}`);
+    n = next;
+  }
+  if (!done.length) return { state: n, undo: null };
+  return { state: n, undo: { label: done.length === 1 ? done[0] : `${done.length} results applied (${done.map(d => d.split(':')[0]).join(', ')})`, keys: ['pending', 'encounter', 'hp'], quiet: true, auto: true, before, after: n } };
+}
+
+/** What came of a roll, in a few words, for whoever is looking at it. '' if there is nothing to add to the number. */
+export function outcome(r: Roll): string {
+  const n = r.dealt;
+  if (r.kind === 'attack') return r.ok ? `${r.flair === 'Critical hit!' ? 'Critical hit' : 'Hit'}${n !== undefined ? `: ${n} damage${r.to ? ` to ${r.to}` : ''}` : '!'}` : 'Miss';
+  if (r.kind === 'heal') return `${r.to || 'They'} ${n !== undefined ? 'heals' : 'will heal'} ${n ?? r.total}`;
+  if (r.kind === 'save') return r.ok ? (n ? `Saved: half damage, ${n}` : 'Saved: no damage') : `Failed the save${n !== undefined ? `: ${n} damage` : ''}`;
+  if (r.ok === true) return n ? `Success: only ${n} damage` : 'Success';
+  if (r.ok === false) return n !== undefined ? `Failure: ${n} damage` : 'Failure';
+  return '';
 }

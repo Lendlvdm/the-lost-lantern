@@ -6,7 +6,7 @@
  */
 import { SKILLS, ABN } from '../world/rules.js';
 import type { Campaign } from '../campaigns/types';
-import type { PublicState } from '../sync/state';
+import { outcome, natOf, type PublicState, type Roll } from '../sync/state';
 import type { Book } from './book';
 import { isRevealed } from './book';
 import { $, $$, esc } from '../lib/dom';
@@ -37,17 +37,21 @@ export interface PlayApi {
   attacks(hero: string): Attack[];
   /** Change my hit points on my sheet and tell the table. */
   setHp(hp: number): void;
-  /** Send a roll that wasn't made with a d20 and a bonus (damage, for instance). */
-  sendRoll(label: string, how: string, total: number, die: number): void;
+  /** Send a roll that wasn't made with a d20 and a bonus (damage, for instance). `rid` lets the phone find it again. */
+  sendRoll(label: string, how: string, total: number, die: number, rid?: string): void;
 }
+/** A roll made on this phone, to show at once; what came of it is filled in when the table answers. */
+export interface Rolled { rid: string; big: string; label: string; how: string; note?: string }
 export interface Play {
   bar: HTMLElement;
   go(tab: PTab, sub?: Sub): void;
   update(s: PublicState): void;
   /** `text` is the short status for the top bar; `why` says what has happened and what to do, in a line under it. */
   setStatus(online: boolean, text: string, why?: string): void;
-  /** Show a roll made on this phone, whichever tab is open. */
-  rolled(r: DiceResult, label: string, extra?: string): void;
+  /** Show a roll made on this phone, whichever tab is open, and (once the table has judged it) what came of it. */
+  rolled(x: Rolled): void;
+  /** A fresh id for a roll made on this phone. */
+  rid(): string;
   /** Buzz (and chime, if the player switched sound on). */
   alert(kind: 'turn' | 'ask'): void;
 }
@@ -103,9 +107,10 @@ export function mountPlay(root: HTMLElement, c: Campaign, book: Book, dock: HTML
   root.appendChild(allDlg);
 
   /* ---- floating cards: your last roll, and things the party has just found ---- */
-  const resEl = document.createElement('div'); resEl.className = 'pres'; resEl.hidden = true; resEl.setAttribute('aria-live', 'polite');
+  const resEl = document.createElement('div'); resEl.className = 'pres'; resEl.hidden = true; resEl.setAttribute('role', 'status');
   const newEl = document.createElement('div'); newEl.className = 'pnew'; newEl.hidden = true;
-  dock.prepend(newEl, resEl);
+  dock.prepend(newEl);
+  root.appendChild(resEl);                                              // under the top bar, clear of the fight and roll cards
 
   /* ---- tabs ---- */
   let tab: PTab = 'me', sub: Sub = 'map', picking = false;
@@ -139,7 +144,8 @@ export function mountPlay(root: HTMLElement, c: Campaign, book: Book, dock: HTML
   let mode: Mode = 'n';
   const mine = () => api.state()?.members[api.me];
   const setMode = (m: Mode) => { mode = m; $$('.memode button', meSec).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mm === m))); };
-  const quick = (key: string, label: string, mod: number) => { book.rollWith(20, mod, mode, label); setMode('n'); };
+  const quick = (key: string, label: string, mod: number) => { void key; book.rollWith(20, mod, mode, label); setMode('n'); };
+  const rid = () => 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const options = () => { const m = mine(), x = m && api.sheet(m.hero); return x ? rollOptions(x.s) : []; };
   /** The rolls a hero is good at: initiative, the saves and skills they're proficient in. Everything else is one tap further. */
   const favourites = (s: Sheet) => rollOptions(s).filter(o => {
@@ -175,10 +181,10 @@ export function mountPlay(root: HTMLElement, c: Campaign, book: Book, dock: HTML
     if (b.dataset.more !== undefined) { openAll(); return; }
     if (b.dataset.atk) {
       const a = api.attacks(m.hero)[+b.dataset.atk]; if (!a) return;
-      const d = rollDamage([a.dice], a.dmgPlus);
-      if (a.heal) { const amt = a.heal.pool ? a.heal.pool : d.normal; api.sendRoll(a.name, a.heal.pool ? `up to ${a.heal.pool}` : d.how, amt, 20); show(String(amt), a.name, a.heal.pool ? `A pool of ${a.heal.pool} hit points to share out.` : `${d.how}: heals ${amt}.`); }
-      else if (a.save) { api.sendRoll(`${a.name} damage`, d.how, d.normal, 20); show(String(d.normal), `${a.name} damage`, `The target makes a DC ${a.dc} ${ABN[a.save.ab]} save${a.save.half ? ': half if it saves' : ': none if it saves'}.`); }
-      else { const r = book.rollWith(20, a.hit, mode, `${a.name} to hit`); setMode('n'); lastExtra = r.kept === 20 ? `Critical hit! ${d.crit} ${a.type} damage.` : `If it hits: ${d.normal} ${a.type} damage.`; drawRes(); }
+      const d = rollDamage([a.dice], a.dmgPlus), id = rid();
+      if (a.heal) { const amt = a.heal.pool ? a.heal.pool : d.normal; api.sendRoll(a.name, a.heal.pool ? `up to ${a.heal.pool}` : d.how, amt, 20, id); rolled({ rid: id, big: String(amt), label: a.name, how: a.heal.pool ? `A pool of ${a.heal.pool} hit points to share out.` : d.how, note: a.heal.pool ? '' : `Heals ${amt} hit points.` }); }
+      else if (a.save) { api.sendRoll(`${a.name} damage`, d.how, d.normal, 20, id); rolled({ rid: id, big: String(d.normal), label: `${a.name} damage`, how: d.how, note: `The target makes a DC ${a.dc} ${ABN[a.save.ab]} save${a.save.half ? ': half if it saves' : ': none if it saves'}.` }); }
+      else { const r = book.rollWith(20, a.hit, mode, `${a.name} to hit`); setMode('n'); if (res) { res.note = r.kept === 20 ? `Critical hit! ${d.crit} ${a.type} damage.` : `If it hits: ${d.normal} ${a.type} damage.`; drawRes(); } }
     }
   });
   const sound = $<HTMLInputElement>('#meSound', meSec);
@@ -219,22 +225,70 @@ export function mountPlay(root: HTMLElement, c: Campaign, book: Book, dock: HTML
   });
   void SKILLS;
 
-  /* ---- your last roll, shown on whatever tab you're on ---- */
-  let resT = 0 as unknown as ReturnType<typeof setTimeout>, lastRes: { big: string; label: string; how: string } | null = null, lastExtra = '';
-  const drawRes = () => {
-    if (!lastRes) { resEl.hidden = true; return; }
-    resEl.hidden = false;
-    resEl.innerHTML = `<b class="rbig">${esc(lastRes.big)}</b><div><span>${esc(lastRes.label || 'You rolled')}</span><small>${esc(lastRes.how)}</small>${lastExtra ? `<em>${esc(lastExtra)}</em>` : ''}</div><button type="button" class="nx" aria-label="Close">&times;</button>`;
-    clearTimeout(resT); resT = setTimeout(() => { lastRes = null; drawRes(); }, 7000);
+  /* ---- your roll and what came of it, on whatever tab you're on ---- */
+  let resT = 0 as unknown as ReturnType<typeof setTimeout>, res: (Rolled & { cls?: string; verdict?: string }) | null = null, resKey = '';
+  /** What the table made of the roll in the card: a hit or a miss, a pass or a fail, what it did. */
+  const judge = () => {
+    const st = api.state(); if (!res || !st) return;
+    const r = st.rolls.find(x => x.id === res!.rid), parts = st.rolls.filter(x => x.id.startsWith(res!.rid + ':')).reverse();
+    let verdict = res.verdict || '', cls = res.cls || '';
+    if (r) {
+      const nat = natOf(r);
+      verdict = outcome(r) || (nat === 20 ? 'Natural 20!' : nat === 1 ? 'Natural 1' : '');
+      cls = r.kind === 'heal' || r.ok === true ? 'ok' : r.ok === false ? 'no' : '';
+      if (nat === 20 && r.ok !== false) cls = 'ok crit';
+    } else if (parts.length) {                                         // a spell they save against: one line a target
+      verdict = parts.map(p => `${p.who}: ${p.ok ? (p.dealt ? `saved, ${p.dealt} damage` : 'saved, no damage') : `failed${p.dealt !== undefined ? `, ${p.dealt} damage` : ''}`}`).join(' · ');
+      cls = parts.some(p => !p.ok || p.dealt) ? 'ok' : 'no';
+    }
+    if (verdict !== res.verdict || cls !== res.cls) { res.verdict = verdict; res.cls = cls; return true; }
+    return false;
   };
-  const show = (big: string, label: string, how: string, extra = '') => { lastRes = { big, label, how }; lastExtra = extra; drawRes(); };
-  resEl.addEventListener('click', e => { if ((e.target as HTMLElement).closest('.nx')) { lastRes = null; drawRes(); } });
+  const drawRes = (keep = false) => {
+    if (!res) { resEl.hidden = true; resKey = ''; return; }
+    judge();
+    const key = JSON.stringify(res);
+    if (key === resKey) return;
+    resKey = key;
+    resEl.hidden = false;
+    resEl.className = 'pres ' + (res.cls || '');
+    // The explanation ("if it hits…") gives way to what actually happened, once the table has judged the roll.
+    resEl.innerHTML = `<b class="rbig">${esc(res.big)}</b><div><span>${esc(res.label || 'You rolled')}</span>${res.verdict ? `<strong class="rv">${esc(res.verdict)}</strong>` : ''}<small>${esc(res.how)}</small>${res.note && !res.verdict ? `<em>${esc(res.note)}</em>` : ''}</div><button type="button" class="nx" aria-label="Close">&times;</button>`;
+    if (!keep) { resEl.classList.remove('pop'); void resEl.offsetWidth; resEl.classList.add('pop'); }
+    clearTimeout(resT); resT = setTimeout(() => { res = null; drawRes(); }, 12000);
+  };
+  const rolled = (x: Rolled) => { res = { ...x }; resKey = ''; drawRes(); };
+  resEl.addEventListener('click', e => { if ((e.target as HTMLElement).closest('.nx')) { clearTimeout(resT); res = null; drawRes(); } });
+
+  /* ---- what happens to you: a monster's hit, a friend's healing, how a group check came out ---- */
+  let seenRolls: Set<string> | null = null, seenCheck = '';
+  const aboutMe = (s: PublicState) => {
+    const m = s.members[api.me];
+    const key = (r: Roll) => `${r.id}:${r.ok}:${r.dealt ?? ''}`;
+    const first = !seenRolls; seenRolls = seenRolls || new Set();
+    for (const r of s.rolls.slice().reverse()) {
+      const k = key(r); if (seenRolls.has(k)) continue;
+      seenRolls.add(k);
+      if (first || !m || r.to !== m.hero || r.hero === m.hero) continue;
+      const src = r.label.split(' → ')[0];
+      if (r.kind === 'attack' && r.ok === false) rolled({ rid: '', big: '✗', label: `${r.who}'s ${src} misses you`, how: `It rolled ${r.total} against your Armour Class.`, verdict: 'Missed!', cls: 'ok' } as Rolled);
+      else if (r.kind === 'attack' && r.dealt !== undefined) { rolled({ rid: '', big: `−${r.dealt}`, label: `${r.who}'s ${src} hits you`, how: `It rolled ${r.total} against your Armour Class.`, verdict: `You take ${r.dealt} damage${r.flair === 'Critical hit!' ? ': a critical hit' : ''}`, cls: 'no' } as Rolled); navigator.vibrate?.(200); }
+      else if (r.kind === 'heal' && r.dealt !== undefined) rolled({ rid: '', big: `+${r.dealt}`, label: `${r.who}'s ${src}`, how: 'Your hit points are already updated.', verdict: `You heal ${r.dealt} hit points`, cls: 'ok' } as Rolled);
+    }
+    if (seenRolls.size > 400) seenRolls = new Set(s.rolls.map(key));
+    // A group check the whole party made together
+    const ch = s.check;
+    if (ch && ch.id !== seenCheck) {
+      if (seenCheck !== '' && ch.group && m) setTimeout(() => rolled({ rid: '', big: `${ch.ok}/${ch.n}`, label: ch.label, how: `${ch.ok} of ${ch.n} passed. A group check needs half or more.`, verdict: ch.pass ? 'The party succeeds together' : 'The party fails together', cls: ch.pass ? 'ok' : 'no' } as Rolled), 2500);
+      seenCheck = ch.id;
+    } else if (!ch && seenCheck === '') seenCheck = '-';
+  };
 
   /* ---- "New": what the party has found since you last looked ---- */
   const seenKey = `seen:${api.room}`;
   let seen: Set<string> | null = (() => { const a = store.get<string[] | null>(seenKey, null); return a ? new Set(a) : null; })();
   /** `fresh`: found but not looked at yet (the badge and the dots). `carded`: already announced, so the card stays away. */
-  let fresh: string[] = [], carded = new Set<string>();
+  let fresh: string[] = [], carded = new Set<string>(), newT = 0 as unknown as ReturnType<typeof setTimeout>, newKey = '';
   const keys = () => [...c.faces.map(f => 'face:' + f.id), ...c.items.map(i => 'item:' + i.id), ...c.handouts.map(h => 'handout:' + h.id), 'tower'];
   const nameOf = (k: string) => { const [kind, id] = k.split(':'); return kind === 'face' ? c.faces.find(f => f.id === id)?.name : kind === 'item' ? c.items.find(i => i.id === id)?.name : kind === 'handout' ? c.handouts.find(h => h.id === id)?.name : 'The crooked tower'; };
   const subOf = (k: string): Sub => k.startsWith('face') ? 'faces' : k === 'tower' ? 'tower' : 'things';
@@ -251,6 +305,8 @@ export function mountPlay(root: HTMLElement, c: Campaign, book: Book, dock: HTML
     $$<HTMLElement>('button', ssub).forEach(x => x.classList.toggle('new', fresh.some(k => subOf(k) === x.dataset.sub)));
     const say = fresh.filter(k => !carded.has(k));
     newEl.hidden = !say.length;
+    // It announces itself, then steps aside: the dot on Story stays until it has been looked at.
+    if (say.join() !== newKey) { newKey = say.join(); clearTimeout(newT); if (say.length) newT = setTimeout(() => { carded = new Set(fresh); drawNew(); }, 12000); }
     if (say.length) newEl.innerHTML = `<div><span class="k">New</span><b>${say.map(k => esc(nameOf(k) || '')).join(', ')}</b></div><button type="button" class="psee" data-see>See ${say.length > 1 ? 'them' : 'it'}</button><button type="button" class="nx" aria-label="Close">&times;</button>${hintHtml('new', 'Everything the party finds is kept under Story.')}`;
   };
   newEl.addEventListener('click', e => {
@@ -307,6 +363,8 @@ export function mountPlay(root: HTMLElement, c: Campaign, book: Book, dock: HTML
       $('.pwho', bar).textContent = m ? m.hero : 'Choose your hero';
       $('.pact', bar).textContent = c.acts[s.act]?.short || '';
       drawMe(); drawStory(s); drawInstall(); paint();
+      aboutMe(s);
+      if (res && judge()) drawRes(true);                                // the verdict has arrived for the roll on show
     },
     setStatus(online, text, why = '') {
       $('.dotl', bar).classList.toggle('on', online); $('.pst', bar).textContent = online ? '' : text; bar.classList.toggle('off', !online);
@@ -316,7 +374,7 @@ export function mountPlay(root: HTMLElement, c: Campaign, book: Book, dock: HTML
       if (online || !why) { el.hidden = true; return; }
       whyT = setTimeout(() => { el.textContent = why; el.hidden = false; }, 1500);
     },
-    rolled(r, label, extra) { show(String(r.total), label, r.how + (r.flair ? ` · ${r.flair}` : ''), extra || ''); },
+    rolled, rid,
     alert(kind) { navigator.vibrate?.(kind === 'turn' ? [160, 80, 160] : 120); if (kind === 'turn' && store.get('turnSound', false)) chime(); }
   };
 }

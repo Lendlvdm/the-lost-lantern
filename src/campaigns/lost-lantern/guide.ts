@@ -162,7 +162,7 @@ export const acts: ActGuide[] = [
         text: 'The shadow tears free of the wall (read <i>The Whisper wakes</i>). Wolves leap out of the fog to help it.',
         read: [{ title: 'The Whisper wakes', text: 'The shadow peels off the wall: a tall shape of grey fog with a smooth, smiling face and long, cold fingers.' }],
         actions: [{ do: 'fight', name: 'The Pale Whisper' }],
-        rolls: [{ moment: 'Wave of Forgetting', roll: 'Wisdom saving throw', dc: '13', what: '2d8 psychic, half on a success', note: 'Use it from the Whisper\'s row in the Fight box: it sends the save to the heroes\' phones.' }],
+        rolls: [{ moment: 'Wave of Forgetting', roll: 'Wisdom saving throw', dc: '13', what: '2d8 psychic, half on a success', note: 'Use it from the Whisper\'s row in the fight: it sends the save to the heroes\' phones, and each takes the damage as they roll.' }],
         notes: [{ html: '<b>Monsters:</b> the Pale Whisper, plus one wolf per two players (minimum 1). Morwen (cult fanatic) only if the talk fails.' }],
         details: { summary: 'The Pale Whisper stat block', html: WHISPER_BLOCK }
       },

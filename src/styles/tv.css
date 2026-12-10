@@ -170,3 +170,34 @@
 .tv .tvjoin b{white-space:nowrap}
 .tv .tvside:has(.tvjoin[hidden]){padding-bottom:calc(var(--btn) + 24px)}
 .tv .spotcard.tower .tw{max-width:100%;width:auto;height:86cqh;justify-self:center}
+
+/* ---- the rail, a size down, with every roll in a list that scrolls ---- */
+.tv .tvside{font-size:.86em;gap:calc(var(--u)*.8)}
+.tv .tvroll{margin-top:0;flex:none}
+.tv .tvact,.tv .tvparty,.tv .tvchal,.tv .tvjoin{flex:none}
+.tv .tvenc{flex:0 1 auto}
+.tv .tvenc ol{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#7a4a22 transparent}
+/* The history takes what room is left: the turn order only gives way once the history is down to two rows */
+.tv .tvlog{flex:1 1 0;min-height:6.2em;display:flex;flex-direction:column;gap:.25em}
+.tv .tvlog[hidden]{display:none}
+.tv .tvlog .k{flex:none}
+/* ten rows show; older rolls are a scroll away */
+.tv .tvrolls{--row:1.95em;flex:0 1 auto;min-height:0;max-height:calc(var(--row)*10 + .22em*9);display:grid;grid-auto-rows:var(--row);gap:.22em;overflow-y:auto;padding-right:.3em}
+/* A scroll bar that is always drawn (a TV hides the usual kind until someone scrolls) */
+.tv .tvrolls::-webkit-scrollbar{width:.5em}
+.tv .tvrolls::-webkit-scrollbar-thumb{background:var(--gold);border-radius:.25em}
+.tv .tvrolls::-webkit-scrollbar-track{background:#13261f;border-radius:.25em}
+@supports not selector(::-webkit-scrollbar){.tv .tvrolls{scrollbar-width:thin;scrollbar-color:var(--gold) #13261f}}
+.tv .tvrolls li{grid-template-columns:2em minmax(0,1fr) auto;align-items:center;gap:.5em;height:var(--row);padding:0 .5em;font-size:1em}
+.tv .tvrolls li.new{border-color:var(--gold)}
+.tv .tvrolls .rt{font-size:1.25em;line-height:1}
+.tv .tvrolls li strong{font-size:1em;white-space:nowrap}
+.tv .tvjoin{margin-top:auto}
+.tv .tvroll[hidden]+.tvlog+.tvjoin{margin-top:auto}
+/* ---- moments: a fight begins; a group check is settled ---- */
+.tvmoment.fight{background:linear-gradient(rgba(20,8,4,.5),rgba(20,8,4,.88)),var(--bd,none) center/cover,#1b0a04}
+.tvmoment.fight .mk{color:var(--ember)}
+.tvmoment.pass{background:radial-gradient(circle at 50% 45%,#2f4a14,#101c08 62%,#070b04)}
+.tvmoment.pass h2{color:#c5e58a}
+.tvmoment.failm{background:radial-gradient(circle at 50% 45%,#5a1f0a,#1b0a04 62%,#0b0604)}
+.tvmoment.failm h2{color:var(--ember)}
