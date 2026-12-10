@@ -695,6 +695,12 @@ describe('fight dice', () => {
     expect(hpOf(s)).toBe(50 - 22);
     expect(s.rolls[0]).toMatchObject({ who: 'The lantern\'s light', dealt: 22, note: 'weak to radiant: doubled' });
     expect(turnWork(s)).toBeNull();                                      // once a turn, however often the screen redraws
+    // The light can bring it to its knees but never finishes it: that is left for a hero
+    let low = applyDm(s, { t: 'enc-hp', id: 'pw', hp: 9 });
+    for (let i = 0; i < 3; i++) low = applyDm(low, { t: 'enc-next' });
+    low = applyDm(low, { t: 'enc-turn', id: 'pw', burn: { amount: 13, how: '2d10: rolled 6, 7' } });
+    expect(hpOf(low)).toBe(1);
+    expect(low.rolls[0]).toMatchObject({ dealt: 8, note: 'weak to radiant: doubled; it clings on: one blow will finish it' });
     // …and however the order shifts: wolves leaping in mid-turn re-sort the list, and it is still the same turn
     const joined = applyDm(s, { t: 'enc-add', list: [{ id: 'w9', name: 'Wolf', kind: 'monster', init: 30, hp: 11, max: 11, ac: 13 }] });
     expect(joined.encounter.list[joined.encounter.turn].id).toBe('pw');

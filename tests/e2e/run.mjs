@@ -176,7 +176,13 @@ try {
   // ---- "Each player picks a game": one button puts the festival's three games on every phone, and each player
   // chooses their own. Sam arm-wrestles (20 + 5 against 14) and wins a free meal; Alex charms the crowd (a 20) and wins
   // a few coins, which are 3 gold on Moss's own sheet. Prizes are theirs to keep.
+  // What people say and what the app does are folded on the steps the DM isn't running, and open on the one they are
+  const folded = () => dm.evaluate(() => ({ games: document.querySelector('#p1 [data-step="1.2"] details.appn').open, snik: document.querySelector('#p1 [data-step="1.5"] details.saybox').open, now: document.querySelector('#p1 .stepc.now').dataset.step }));
+  const fold0 = await folded();
+  if (fold0.now !== '1.1' || fold0.games || fold0.snik) throw new Error('extras on steps that aren\'t current should start folded: ' + JSON.stringify(fold0));
   await dm.click('#p1 [data-pick]');
+  const fold1 = await folded();
+  if (fold1.now !== '1.2' || !fold1.games || fold1.snik) throw new Error('the step being run should open its extras: ' + JSON.stringify(fold1));
   for (const p of [sam, alex]) await p.waitForFunction(() => document.querySelectorAll('.preq:not([hidden]) .popts [data-opt]').length === 3);
   const games = await sam.$$eval('.preq .popts [data-opt]', l => l.map(b => b.textContent));
   if (!/Archery game/.test(games[0]) || !/Arm-wrestling.*Athletics.*\+ 5/.test(games[1]) || !/Win a free meal at the inn/.test(games[1]) || !/Charm the crowd/.test(games[2]) || /\d+ or more/.test(games.join())) throw new Error('each game should show this hero\'s bonus and its prize, and keep its DC to the DM: ' + games.join(' | '));
@@ -202,7 +208,7 @@ try {
   if (await alex.evaluate(() => /free meal/.test(document.querySelector('.gear')?.textContent || ''))) throw new Error('a prize belongs to the hero who won it, not the party');
   await sam.click('#pt-me');
   if (!/wins a free meal at the inn/.test(await dm.textContent('#reqNow')) || !/won a free meal at the inn/.test(await dm.locator('.tparty .pm', { hasText: 'Maren Holt' }).textContent())) throw new Error('the DM should see who won what: ' + await dm.textContent('#reqNow'));
-  await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 10000 });
+  await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });
   ok('festival prizes are real: the TV names the winners, Sam\'s free meal is announced and kept under What you carry on Sam\'s phone alone, Alex\'s coins are 3 gold on Moss\'s own sheet, and the DM sees who won what');
 
   // DM moves to Act II: map moves on every device
@@ -316,7 +322,7 @@ try {
   await tv.waitForFunction(() => /The party succeeds/.test(document.querySelector('.tvmoment.pass:not([hidden])')?.textContent || ''), null, { timeout: 8000 });
   await sam.waitForFunction(() => /The party succeeds together/.test(document.querySelector('.pres:not([hidden])')?.textContent || ''), null, { timeout: 8000 });
   ok('the TV and the phones announce how the group check came out');
-  await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 8000 });
+  await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });
   await tv.waitForSelector('.tvrolls li .rt');
   const log0 = await tv.$$eval('.tvrolls li', l => l.map(li => li.textContent));
   if (!/Alex|Moss/.test(log0[0]) || !/Fail/.test(log0[0]) || !/Pass/.test(log0[1]) || !log0.some(t => /Athletics/.test(t))) throw new Error('the TV should list every roll, newest first: ' + log0.join(' | '));
@@ -583,6 +589,8 @@ try {
 
   // Lay on Hands: a third player joins as Seraphine Vale and heals Moss on her turn.
   // She asks for 40 but her pool is 15, and the heal can't take Moss past full; it uses her action.
+  // The talk was settled a while ago and the fight goes on: its tally has left the TV's rail to make room
+  await tv.waitForSelector('.tvchal', { state: 'hidden', timeout: 20000 });
   const jo = await join('Jo', 'Seraphine Vale');
   // Someone who joins mid-fight is listed under the fight with one button to bring them in
   await dm.waitForFunction(() => /Not in the fight/.test(document.querySelector('#cParty:not([hidden]) h3')?.textContent || '') && /Seraphine Vale/.test(document.querySelector('.tparty')?.textContent || ''));
@@ -937,7 +945,7 @@ try {
   for (const p of [sam, alex, jo2]) { await p.waitForFunction(() => /Initiative/.test(document.querySelector('.preq:not([hidden])')?.textContent || '')); await p.click('.preq [data-roll]'); }
   await dm.waitForFunction(() => !!document.querySelector('ol.enc li.now') && document.querySelectorAll('ol.enc li.k-monster').length === 2);
   if (!/They give up once 1 is down \(0 so far\)/.test(await dm.textContent('.encyield'))) throw new Error('the DM should be told when these monsters give up: ' + await dm.textContent('#encList'));
-  await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 10000 });
+  await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });
   await pad(fightRow('Goblin 1'), 7, 'dmg');
   await dm.waitForFunction(() => !document.querySelector('ol.enc') && document.querySelector('#cFight').classList.contains('idle'));
   await tv.waitForFunction(() => { const m = document.querySelector('.tvmoment.pass:not([hidden])'); return m && /The goblins surrender!/.test(m.textContent) && /beg for mercy/.test(m.textContent); });
@@ -959,7 +967,7 @@ try {
   await padDo(dm.locator('.tparty .pm', { hasText: 'Seraphine Vale' }), 'kick');
   await dm.waitForFunction(() => document.querySelectorAll('.tparty .pm').length === 2);
   await jo2.context().close();
-  await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 10000 });
+  await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });
 
   // ---- "On to Act III" moves the party, not just the page ----
   await dm.click('#p2 .nextact [data-tab]');
@@ -983,7 +991,7 @@ try {
   await dm.waitForFunction(() => document.querySelector('.mini-acts [aria-pressed=true]')?.dataset.a === '4' && !document.querySelector('ol.enc'));
   const fightBtns = await dm.$$eval('#p4 [data-setup]', l => l.map(b => b.textContent));
   if (fightBtns.join('|') !== 'Start the fight: Morwen (if the talk fails)|Start the fight: The Pale Whisper') throw new Error('each fight\'s button should speak for its own fight: ' + fightBtns.join('|'));
-  await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 8000 });
+  await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });
   // In Act IV the talk fails, Morwen fights and falls, and again nobody ends her fight. (The tally is reset first: she
   // was talked round earlier in this run.) The Whisper's button still starts the Whisper's fight.
   await dm.click('#chReset');
@@ -1002,12 +1010,23 @@ try {
   await dm.waitForSelector('#encWon:not([hidden])');
   const whisperBtn = dm.locator('#p4 .stepc[data-step="4.4"] [data-setup]');
   if ((await whisperBtn.textContent()) !== 'Start the fight: The Pale Whisper') throw new Error('a finished fight should not take over the Whisper\'s button: ' + await whisperBtn.textContent());
-  await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 8000 });
+  await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });
   await whisperBtn.click();
   await dm.waitForFunction(() => /The Pale Whisper/.test(document.querySelector('ol.enc')?.textContent || '') && !/Morwen/.test(document.querySelector('ol.enc')?.textContent || '') && /Waiting for initiative/.test(document.querySelector('#encWait')?.textContent || ''));
-  await rollInit();
+  await tv.waitForFunction(() => /Victory/.test(document.querySelector('.tvmoment.pass:not([hidden])')?.textContent || ''));   // Morwen's fight gets its card as it is cleared away
+  await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });
+  // The TV's cards take turns. The last initiative roll is a natural 20, which starts the fight in the same moment:
+  // the dice card is shown, steps aside, and the fight's own card then has its full time. Neither is lost.
+  await tv.evaluate(() => { window.__cards = []; let t0 = 0, k = ''; const el = document.querySelector('.tvmoment'), kind = () => el.className.replace('tvmoment ', ''); new MutationObserver(() => { const now = performance.now(); if (el.hidden) { if (t0) window.__cards.push([k, Math.round(now - t0)]); t0 = 0; } else if (!t0) { t0 = now; k = kind(); } else if (kind() !== k) { window.__cards.push([k, Math.round(now - t0)]); t0 = now; k = kind(); } }).observe(el, { attributes: true, childList: true }); });
+  await sam.waitForFunction(() => /Initiative/.test(document.querySelector('.preq:not([hidden])')?.textContent || '')); await sam.click('.preq [data-roll]');
+  await alex.waitForFunction(() => /Initiative/.test(document.querySelector('.preq:not([hidden])')?.textContent || '')); await force(alex, 19); await alex.click('.preq [data-roll]'); await force(alex, null);
   await dm.waitForFunction(() => !!document.querySelector('ol.enc li.now') && /The Pale Whisper · round 1/.test(document.querySelector('.encname')?.textContent || ''));
   await tv.waitForFunction(() => { const m = document.querySelector('.tvmoment.fight:not([hidden])'); return m && /The Pale Whisper/.test(m.textContent) && /whisper\.portrait/.test(m.style.getPropertyValue('--bd')); });
+  await tv.waitForFunction(() => window.__cards.some(c => c[0] === 'fight'), null, { timeout: 10000 });
+  const cards = await tv.evaluate(() => window.__cards);
+  const nat = cards.findIndex(c => c[0] === 'nat20'), ft = cards.findIndex(c => c[0] === 'fight');
+  if (nat < 0 || ft < nat || cards[nat][1] > 1600 || cards[ft][1] < 3800) throw new Error('the natural 20 should show briefly, then the fight\'s card for its full time: ' + JSON.stringify(cards));
+  ok(`the TV's cards take turns: a natural 20 on the last initiative roll shows for ${(cards[nat][1] / 1000).toFixed(1)}s, then "Fight! The Pale Whisper" has its full ${(cards[ft][1] / 1000).toFixed(1)}s`);
   await toTurn('The Pale Whisper');
   await tv.waitForFunction(() => { const i = document.querySelector('.tvspot:not([hidden]) .spotcard.monster img'); return !!i && /dm\.monster\.whisper\.portrait/.test(i.src) && i.naturalWidth > 0; }, null, { timeout: 10000 });
   if (!/The fight is running/.test(await whisperBtn.textContent())) throw new Error('the Whisper\'s step should say its fight is running');
@@ -1026,7 +1045,7 @@ try {
   ok('between turns a player taps Huzzah! and it rises on the TV with their hero\'s name');
   // Friends made on the way: Pip was befriended in Act II, so he can drag a fallen hero clear, once. Cinder never was.
   const boons = dm.locator('#encBoons');
-  if (!/Cinder was never won over/.test(await boons.textContent()) || !(await boons.locator('[data-boon="pip"]').isDisabled()) || !/when a hero is down/.test(await boons.textContent())) throw new Error('the fight should offer Pip (once someone is down) and say Cinder isn\'t there: ' + await boons.textContent());
+  if (!/No help from Cinder this time/.test(await boons.textContent()) || !(await boons.locator('[data-boon="pip"]').isDisabled()) || !/when a hero is down/.test(await boons.textContent())) throw new Error('the fight should offer Pip (once someone is down) and say Cinder isn\'t there: ' + await boons.textContent());
   await pad(fightRow('Maren Holt'), 99, 'dmg');
   await tv.waitForFunction(() => /Maren Holt falls/.test(document.querySelector('.tvmoment.failm:not([hidden])')?.textContent || ''));
   await boons.locator('[data-boon="pip"]').click();
@@ -1035,7 +1054,7 @@ try {
   await sam.waitForFunction(() => /Pip to the rescue!/.test(document.querySelector('.pres:not([hidden]) .rv')?.textContent || ''));
   if (!(await boons.locator('[data-boon="pip"]').isDisabled()) || !/✓/.test(await boons.locator('[data-boon="pip"]').textContent())) throw new Error('Pip helps once only');
   await pad(fightRow('Maren Holt'), 20, 'heal');
-  await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 8000 });
+  await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });
   ok('a friend made in Act II comes back in the last fight: Maren falls, Pip drags her clear (0 to 1 hit point) and every screen says so, once; the raven the party never won over stays away');
   // Wave of Forgetting is used up until it recharges; the Hymn is sung (the DM's one button); then the Whisper's next
   // turn begins with dice fixed at 5: the d6 recharges the Wave, and 2d10 = 10 radiant from the light is doubled to 20.
@@ -1047,7 +1066,7 @@ try {
   await pw.locator('[data-lit="hymn"]').click();
   await tv.waitForFunction(() => /The lantern blazes!/.test(document.querySelector('.tvmoment.nat20:not([hidden])')?.textContent || ''));
   if (!(await flames()).lit || !/Blazing/.test(await dm.textContent('#encClock')) || !/Lit by the Hymn/.test(await pw.locator('.lit').textContent()) || !/The flame leaps up/.test(await tv.textContent('.tvnar'))) throw new Error('the Hymn should light the flame, mark the Whisper and put its read-aloud on the TV');
-  await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 8000 });
+  await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });
   await force(dm, 4);
   await dm.click('#encNext');
   await toTurn('The Pale Whisper');
@@ -1067,7 +1086,7 @@ try {
   await dm.waitForFunction(() => /Goblin/.test(document.querySelector('ol.enc')?.textContent || '') && /The Pale Whisper/.test(document.querySelector('ol.enc')?.textContent || '') && !!document.querySelector('ol.enc li.now'));
   if ((await pw.locator('.hp').textContent()).trim() !== '15/35') throw new Error('fighters joining mid-turn must not start the Whisper\'s turn again (the light would burn it twice): ' + await pw.locator('.hp').textContent());
   ok('a fight left open never blocks the next: moving to Act IV clears the armour\'s finished fight, Morwen\'s finished fight gives way to "Start the fight: The Pale Whisper", the TV shows the Whisper as its fight begins and on its turn, and a second fight started while one is running joins it');
-  await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 8000 });
+  await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });
   await shot(tv, 'tv-whisper');
   await shot(dm, 'dm-whisper');
   await dm.click('#encEnd'); await dm.click('#encEnd');
@@ -1078,7 +1097,7 @@ try {
   await tv.waitForFunction(() => /two places at supper/.test(document.querySelector('.tvspot')?.textContent || ''));
   await sam.click('#pt-story'); await sam.click('.ssub [data-sub="things"]');
   await sam.waitForSelector('.handouts .handout');
-  await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 8000 });
+  await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });
   await tvAudit('a handout');
   ok('a new act gets a title card on the TV; Morwen\'s diary is shown on the TV and unlocked on phones');
   await shot(tv, 'tv-handout');

@@ -80,13 +80,43 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
   /* ---- moments: a held beat that takes the main area for a few seconds (a new act, a natural 20 or 1) ---- */
   const momentEl = $('.tvmoment', root);
   let momentT = 0 as unknown as ReturnType<typeof setTimeout>;
-  const moment = (cls: string, html: string, ms: number) => {
-    momentEl.className = 'tvmoment ' + cls; momentEl.innerHTML = html; momentEl.hidden = false;
-    clearTimeout(momentT); momentT = setTimeout(() => { momentEl.hidden = true; }, ms);
+  /**
+   * Cards take turns. One that is showing is never cut off by the next: the next waits. Story cards (a new act, a
+   * fight beginning, the lantern blazing) go ahead of dice cards (a natural 20 or 1) in the line, and a dice card
+   * that is holding a story card up steps aside after a moment. A card that has waited too long is dropped: a
+   * natural 20 from ten seconds ago is old news.
+   */
+  interface Card { cls: string; html: string; ms: number; dice: boolean; bd?: string; at: number }
+  let showing: Card | null = null, shownAt = 0;
+  const waiting: Card[] = [];
+  const showCard = (m: Card) => {
+    showing = m; shownAt = Date.now();
+    momentEl.style.setProperty('--bd', m.bd ? `url("${m.bd}")` : 'none');
+    momentEl.className = 'tvmoment ' + m.cls; momentEl.innerHTML = m.html; momentEl.hidden = false;
+    // With others waiting, a card keeps to a shorter turn so a run of them doesn't hold the stage for long.
+    clearTimeout(momentT); momentT = setTimeout(nextCard, waiting.some(x => !x.dice || m.dice) ? Math.min(m.ms, least(m)) : m.ms);   // a dice card waiting never hurries a story card
+  };
+  /** The least time a card is on screen once something is waiting behind it: long enough to read. */
+  const least = (m: Card) => m.dice ? 1200 : 2600;
+  const nextCard = () => {
+    showing = null;
+    waiting.sort((x, y) => Number(x.dice) - Number(y.dice) || x.at - y.at);          // story first, then in order
+    for (let m; (m = waiting.shift());) if (Date.now() - m.at < (m.dice ? 6000 : 20000)) { showCard(m); return; }
+    momentEl.hidden = true;
+  };
+  const moment = (cls: string, html: string, ms: number, o: { dice?: boolean; bd?: string } = {}) => {
+    const m: Card = { cls, html, ms, dice: !!o.dice, bd: o.bd, at: Date.now() };
+    if (!showing) { showCard(m); return; }
+    if (m.dice) { const i = waiting.findIndex(x => x.dice); if (i >= 0) waiting.splice(i, 1); }   // only the latest dice card waits
+    waiting.push(m);
+    if (waiting.length > 4) waiting.splice(waiting.findIndex(x => x.dice) >= 0 ? waiting.findIndex(x => x.dice) : 0, 1);
+    // The card on screen finishes its shorter turn and lets the line move. (A dice card waiting never hurries a story card.)
+    if (!m.dice || showing.dice) { const on = Date.now() - shownAt, left = Math.max(0, Math.min(showing.ms - on, least(showing) - on)); clearTimeout(momentT); momentT = setTimeout(nextCard, left); }
   };
 
   /* ---- the last roll: it has its own place in the rail, so it never covers the scene ---- */
   let lastRoll = '', lastRollKey = '', lastFight: string | null = null, lastCheck: string | null = null;
+  let talkDoneAt = 0, talkT = 0 as unknown as ReturnType<typeof setTimeout>;
   let wasWon = false, downSeen: Set<string> | null = null, rendered = false, lastClock: string | null = null, bubbles = 0;
   const cheered = new Set<string>();
   const yields = new Set<string>(), beats = new Set<string>();                                       // surrenders already announced (an Undo can bring an old one back)
@@ -111,7 +141,7 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
     rollT = setTimeout(() => { el.hidden = true; }, 9000);               // then it joins the history underneath
     sound.dice();
     if (nat && tv.dataset.mode === 'stage') {
-      moment(nat === 20 ? 'nat20' : 'nat1', `<div class="mk">${esc(r.hero || r.who)}${r.label ? ` · ${esc(r.label)}` : ''}</div><h2>${nat === 20 ? 'Natural 20!' : 'Natural 1'}</h2><p>${nat === 20 ? 'Something amazing happens.' : 'Oh no.'}</p>`, 3200);
+      moment(nat === 20 ? 'nat20' : 'nat1', `<div class="mk">${esc(r.hero || r.who)}${r.label ? ` · ${esc(r.label)}` : ''}</div><h2>${nat === 20 ? 'Natural 20!' : 'Natural 1'}</h2><p>${nat === 20 ? 'Something amazing happens.' : 'Oh no.'}</p>`, 3200, { dice: true });
       if (nat === 20) sound.nat20(); else sound.nat1();
     }
   };
@@ -211,8 +241,7 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
     // A new act gets a title card for a few seconds
     if (lastAct && s.act !== lastAct && mode === 'stage' && !s.ending && A) {
       const bd = c.art[`act.${s.act}.backdrop`];
-      momentEl.style.setProperty('--bd', bd ? `url("${bd.src}")` : 'none');
-      moment('act', `<div class="mk">${ROMAN[s.act] || ''}</div><h2>${esc(A.n.replace(/^Act [IVX]+:\s*/, ''))}</h2><p>${esc(A.d)}</p>`, 4500);
+      moment('act', `<div class="mk">${ROMAN[s.act] || ''}</div><h2>${esc(A.n.replace(/^Act [IVX]+:\s*/, ''))}</h2><p>${esc(A.d)}</p>`, 4500, { bd: bd?.src });
       sound.scene();
     }
     lastAct = s.act;
@@ -296,8 +325,7 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
     const fname = fight ? s.encounter.name || '' : '';
     if (lastFight !== null && fight && fname && fname !== lastFight && mode === 'stage') {
       const first = s.encounter.list[s.encounter.turn];
-      momentEl.style.setProperty('--bd', s.encounter.art ? `url("${s.encounter.art}")` : 'none');
-      moment('fight', `<div class="mk">${lastFight ? 'Into the fight' : 'Fight!'}</div><h2>${esc(fname)}</h2>${first ? `<p>${esc(first.name)} goes first.</p>` : ''}`, 4200);
+      moment('fight', `<div class="mk">${lastFight ? 'Into the fight' : 'Fight!'}</div><h2>${esc(fname)}</h2>${first ? `<p>${esc(first.name)} goes first.</p>` : ''}`, 4200, { bd: s.encounter.art });
       sound.scene();
     }
     // …and when it is over with nothing left standing, the table gets its cheer
@@ -318,17 +346,21 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
     // prizes won (the festival games): the winners get their names up
     if (s.check && s.check.id !== lastCheck && lastCheck !== null && s.check.wins?.length && mode === 'stage') {
       const w = s.check.wins;
-      setTimeout(() => { moment('pass', `<div class="mk">${esc(s.check!.label)}</div><h2>${w.length === 1 ? 'A winner!' : 'The winners!'}</h2><p>${w.slice(0, 5).map(x => `<b>${esc(x.hero)}</b>: ${esc(x.prize.replace(/^A /, 'a '))}`).join('<br>')}</p>`, 5200); sound.nat20(); }, 2400);
+      moment('pass', `<div class="mk">${esc(s.check!.label)}</div><h2>${w.length === 1 ? 'A winner!' : 'The winners!'}</h2><p>${w.slice(0, 5).map(x => `<b>${esc(x.hero)}</b>: ${esc(x.prize.replace(/^A /, 'a '))}`).join('<br>')}</p>`, 5200); sound.nat20();
     }
     // a group check: everyone sees whether the party made it together
     const ck = s.check;
     if (ck && ck.id !== lastCheck) {
-      if (lastCheck !== null && ck.group && mode === 'stage') setTimeout(() => moment(ck.pass ? 'pass' : 'failm', `<div class="mk">${esc(ck.label)}</div><h2>${ck.pass ? 'The party succeeds' : 'The party fails'}</h2><p>${ck.ok} of ${ck.n} passed. ${ck.pass ? 'Half or more: everyone makes it.' : 'Fewer than half.'}</p>`, 4200), 2400);
+      if (lastCheck !== null && ck.group && mode === 'stage') moment(ck.pass ? 'pass' : 'failm', `<div class="mk">${esc(ck.label)}</div><h2>${ck.pass ? 'The party succeeds' : 'The party fails'}</h2><p>${ck.ok} of ${ck.n} passed. ${ck.pass ? 'Half or more: everyone makes it.' : 'Fewer than half.'}</p>`, 4200);
       lastCheck = ck.id;
     } else if (!ck && lastCheck === null) lastCheck = '';
     // skill challenge
     const ch = $('.tvchal', root);
-    ch.hidden = !s.challenge.on;
+    // Once the talk is settled and a fight is on, its tally has done its job: it stays a little while, then makes room.
+    const talkDone = s.challenge.s >= s.challenge.need || s.challenge.f >= s.challenge.need;
+    if (!talkDone || !s.challenge.on) talkDoneAt = 0; else if (!talkDoneAt) talkDoneAt = Date.now();
+    ch.hidden = !s.challenge.on || (talkDone && fight && Date.now() - talkDoneAt > 15000);
+    if (talkDone && fight && !ch.hidden) { clearTimeout(talkT); talkT = setTimeout(() => { if (latest) render(latest); }, 15200 - (Date.now() - talkDoneAt)); }
     if (s.challenge.on) ch.innerHTML = `<div class="k">${esc(s.challenge.label)}</div><div class="marks"><span>For</span>${Array.from({ length: s.challenge.need }, (_, i) => `<i class="ok${i < s.challenge.s ? ' on' : ''}"></i>`).join('')}<span>Against</span>${Array.from({ length: s.challenge.need }, (_, i) => `<i class="no${i < s.challenge.f ? ' on' : ''}"></i>`).join('')}</div>`;
     // the join code, small, once the game has begun
     const j = $('.tvjoin', root);

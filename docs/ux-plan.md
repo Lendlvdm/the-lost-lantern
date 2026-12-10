@@ -311,6 +311,20 @@ The festival's prizes were only words on the winner's phone for a few seconds. T
 under What you carry for that hero alone, gold on the winner's own sheet for the crowd's coins, the winners
 named on the TV, and all of it on the keepsake.
 
+A third pass, at a five-player table, found smaller things, all fixed:
+
+| Measure | Before | Now |
+| --- | --- | --- |
+| A story card on the TV when a dice card arrives | cut off ("The lantern blazes!" lasted 0.5 s) | cards take turns: story first, a dice card steps aside in 1.2 s |
+| The Whisper's last hit point | could be taken by the lantern's automatic light | the light stops at 1; a hero lands the last blow |
+| Act I in the guide | 4.4 screens, 872 words | 3.9 screens, 711 words: lines to say and app notes fold on steps that aren't current |
+| Tallest step in Act IV | 974 px (screen 839) | 840 px |
+| Above the turn order in the DM's last fight | 318 px | 222 px |
+| The TV's rail in the last fight | the settled talk's tally still there; 2 rows of rolls | the tally leaves; the whole turn order and 3 rows |
+
+The pass's own conclusion was that building had reached the point of small returns: what is left to learn
+(is the Hymn too strong, are the TV's cards lively or interrupting, does the new writing land) needs a table.
+
 Still not built:
 
 - **Private prompts.** A hero's moment goes to the DM, who asks the player out loud. Sending "only you know

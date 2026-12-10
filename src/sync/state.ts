@@ -750,8 +750,10 @@ function applyDmInner(s: GameState, a: DmAction, now = Date.now()): GameState {
       const b = c.lit && c.react?.burn && a.burn ? c.react.burn : null;
       if (b && a.burn) {
         const y = typed(c, int(a.burn.amount, 0, 0, 500), b.type);
-        n.hp = Math.max(0, c.hp - y.amount);
-        rolls = [{ id: newId(), at: now, who: b.name, hero: '', label: s40(`burns ${c.name}`, 60), how: s40(a.burn.how, 90), total: int(a.burn.amount, 0, 0, 500), die: 0, flair: '', kind: 'attack' as const, ok: true, to: c.name, dealt: y.amount, ...(y.note ? { note: y.note } : {}) }, ...rolls].slice(0, MAX_ROLLS);
+        // It can bring a monster to its knees but not finish it: the last blow belongs to a hero.
+        n.hp = Math.max(Math.min(1, c.hp), c.hp - y.amount);
+        const dealt = c.hp - n.hp, note = [y.note, dealt < y.amount ? 'it clings on: one blow will finish it' : ''].filter(Boolean).join('; ');
+        rolls = [{ id: newId(), at: now, who: b.name, hero: '', label: s40(`burns ${c.name}`, 60), how: s40(a.burn.how, 90), total: int(a.burn.amount, 0, 0, 500), die: 0, flair: '', kind: 'attack' as const, ok: true, to: c.name, dealt, ...(note ? { note } : {}) }, ...rolls].slice(0, MAX_ROLLS);
       }
       return bump({ ...s, rolls, encounter: { ...s.encounter, list: s.encounter.list.map(x => x.id === a.id ? n : x) } });
     }

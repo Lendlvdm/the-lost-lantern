@@ -124,7 +124,7 @@ Each act is a **run sheet**: one numbered list of steps to work down in order. E
 
 **Moments for your heroes.** A purple box marked *For Seraphine Vale · Sam* is a moment that belongs to one hero: something from their backstory that matters in this step, with a question to ask their player or a small reward for playing to it. Seraphine was a child at the mill fire; Brother Odo is Bram's oldest friend and said nothing that night; Lark knows the tune of the Hymn. Every hero has one in the last act. You only see the ones for heroes at your table tonight, under the step's buttons; with three or more in a step they fold to one line (*Moments for Maren, Grug and Odo*) that opens when you tap it. They are offers, not rules: use the ones that fit.
 
-**What people say.** Where the party meets someone, the step has a few lines in their voice: Old Bram, Snik, Pip, Cinder. Read them out, or tap **Show on TV** to put one under their picture in their name.
+**What people say.** Where the party meets someone, the step has a few lines in their voice: Old Bram, Snik, Pip, Cinder. Read them out, or tap **Show on TV** to put one under their picture in their name. These lines, and the green *What the app does here* notes, are open on the step you are running and folded to a heading on the others, to keep the sheet short. Tap a heading to open it.
 
 **Friends.** *Pip is their friend* and *Cinder is won over* are green buttons on the steps where the party meets them. Tap one if the heroes earned it (a success on *Win over Cinder* does it for you). It matters later: see *Friends made on the way* in [The last fight](#the-last-fight-dm), and the talk with Morwen.
 
@@ -211,9 +211,9 @@ The fight with the Pale Whisper has three things of its own, and the app runs al
 
 - **Damage is weighed.** The Whisper takes double from radiant and half from cold and necrotic. The animated armour takes nothing from poison or psychic. The app does the sums, even for a hit of two kinds (a longsword's slashing with a Divine Smite's radiant), and every screen says why: *Hit: 25 damage to The Pale Whisper (weak to radiant: doubled)*. That is how the players find its weakness.
 - **The Hearthlantern's flame.** The TV, the phones and your fight show five lights. One goes out at the end of each round. It is the table's reminder that the Hymn exists. At three left the TV warns that it gutters; if the last goes out, the Whisper grows bold and its attacks are rolled with Advantage (the app picks it for you). **−** and **+** beside the lights move it by hand.
-- **The Hymn.** **Ask for it** on *The Keeper's Hymn* step sends the roll to every phone. The first hero to pass lights the lantern: the read-aloud goes on the TV, the flame blazes and stops counting down, the Whisper loses its resistances, and from then on the light burns it for 2d10 radiant (doubled) at the start of each of its turns. If your table sings it out loud and you'd rather not roll, tap **The Hymn is sung** on the Whisper's row. On its next turn it has something to say about it.
+- **The Hymn.** **Ask for it** on *The Keeper's Hymn* step sends the roll to every phone. The first hero to pass lights the lantern: the read-aloud goes on the TV, the flame blazes and stops counting down, the Whisper loses its resistances, and from then on the light burns it for 2d10 radiant (doubled) at the start of each of its turns. The light can bring it down to 1 hit point but never finishes it: the last blow is left for a hero. If your table sings it out loud and you'd rather not roll, tap **The Hymn is sung** on the Whisper's row. On its next turn it has something to say about it.
 - **Wave of Forgetting recharges.** Once used, its button reads *recharging*. At the start of each of the Whisper's turns the app rolls a d6 and tells you: *rolled 5, ready again*.
-- **Friends made on the way.** Under the flame are the friends the party made, each good for one rescue. **Cinder dives at its eyes:** the Whisper's next attack is rolled with Disadvantage. **Pip drags a fallen hero clear:** a hero at 0 hit points is back on 1 (this is the handbook's safety net, in one tap). The TV and the phones say what happened. A friend the party never made is named too, with why they aren't there.
+- **Friends made on the way.** Under the flame are the friends the party made, each good for one rescue. **Cinder dives at its eyes:** the Whisper's next attack is rolled with Disadvantage. **Pip drags a fallen hero clear:** a hero at 0 hit points is back on 1 (this is the handbook's safety net, in one tap). The TV and the phones say what happened. Friends the party never made are named in one line, so the table can see what it missed.
 
 **One fight at a time, and none left behind.** Each **Start the fight** button belongs to its own fight. If an earlier fight was never ended:
 
@@ -284,7 +284,7 @@ In a fight, the rail shows the turn order instead of the party, with the current
 
 **Rolls.** A roll made just now gets a large card in the rail for a few seconds, with what came of it: *Hit: 7 damage to Wolf 1*, *Miss*, *Saved: half damage, 4*, *Moss heals 6*. Under it is **every roll, newest at the top**: ten rows show, and the list scrolls for the older ones (it has a scroll bar, for a TV with a mouse or a remote). In a long fight the turn order keeps its room and the list shows fewer rows.
 
-**Moments.** Some things take the stage for a few seconds:
+**Moments.** Some things take the stage for a few seconds. They take turns: a card that is showing is never cut off by the next one, story cards go ahead of dice cards, and when several are waiting each keeps to a shorter turn. A natural 20 that has waited more than a few seconds is dropped as old news.
 
 - a new act gets a title card;
 - **a fight beginning** shows its name over its picture, and who goes first. This is where the Pale Whisper makes its entrance;
@@ -295,7 +295,7 @@ In a fight, the rail shows the turn order instead of the party, with the current
 
 **What they say.** When a monster has a line on its turn, or Morwen answers in the talk, it shows in the read-aloud band under the scene, in their name.
 
-**The flame.** In the fight with the Pale Whisper the rail shows the Hearthlantern's flame above the turn order: five lights, one fewer each round, blazing once the Hymn is sung.
+**The flame.** In the fight with the Pale Whisper the rail shows the Hearthlantern's flame above the turn order: five lights, one fewer each round, blazing once the Hymn is sung. The talk's tally leaves the rail a few seconds after the talk is settled, to make room for the fight.
 
 **Cheers.** A player's cheer rises up the left of the scene with their hero's picture and fades after a few seconds.
 

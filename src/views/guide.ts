@@ -39,10 +39,10 @@ function stepHtml(c: Campaign, g: DmGuide, act: ActGuide, s: GuideStep, i: numbe
   // One button that offers every player the step's rolls to choose from (the festival's three games)
   const pick = s.pick ? `<div class="pickrow"><button class="pri" data-pick="${id}" data-label="${esc(s.pick.button)}">${esc(s.pick.button)}</button><div class="rres" data-rres-pick="${esc(s.pick.label)}" hidden></div></div>` : '';
   // Lines to say in someone's voice: each is a small read-aloud that goes on the TV in their name.
-  const says = (s.says || []).map(v => `<div class="saybox"><b>${esc(v.who)} says</b>${v.lines.map(l => `<div class="sayl"><q>${esc(l)}</q><button class="ontv" data-title="${esc(v.who)}" data-text="${esc(l)}">Show on TV</button></div>`).join('')}</div>`).join('');
+  const says = (s.says || []).map(v => `<details class="saybox autofold"><summary>What ${esc(v.who)} says</summary>${v.lines.map(l => `<div class="sayl"><q>${esc(l)}</q><button class="ontv" data-title="${esc(v.who)}" data-text="${esc(l)}">Show on TV</button></div>`).join('')}</details>`).join('');
   const endings = s.endings ? `<div class="endlist">${c.endings.map(e => `<div class="endrow"><div><b>${esc(e.name)}</b><p>${esc(e.text)}</p></div><button data-end="${e.id}">Show this ending</button></div>`).join('')}</div>` : '';
   const notes = (s.notes || []).map(x => `<div class="box${x.warn ? ' warn' : ''}">${x.html}</div>`).join('')
-    + (s.app || []).map(h => `<div class="box app">${h}</div>`).join('');
+    + (s.app?.length ? `<details class="appn autofold"><summary>What the app does here</summary>${s.app.map(h => `<div class="box app">${h}</div>`).join('')}</details>` : '');
   const details = s.details ? `<details class="sbx"><summary>${esc(s.details.summary)}</summary><div class="sb">${s.details.html}</div></details>` : '';
   // Hidden until that hero is at the table (see updateGuide), so the DM only reads what applies tonight.
   const hooks = (s.hooks || []).map(h => `<div class="hook" data-hook="${esc(h.hero)}" hidden><b>${esc(h.hero)}<span class="hkp"></span></b><p>${esc(h.text)}</p></div>`).join('');
@@ -117,7 +117,13 @@ export function updateGuide(el: HTMLElement, c: Campaign, g: DmGuide, s: GameSta
       li.querySelector('.tick')!.setAttribute('aria-pressed', String(d));
       if (!d && !current) current = li;
     }
-    steps.forEach(li => li.classList.toggle('now', li === current));
+    steps.forEach(li => {
+      const now = li === current;
+      li.classList.toggle('now', now);
+      // What people say and what the app does are open on the step being run and folded on the rest, so the sheet
+      // stays short. They follow the step as it becomes current; in between, the DM's own opening and closing stands.
+      if (li.dataset.was !== String(now)) { li.dataset.was = String(now); li.querySelectorAll<HTMLDetailsElement>('details.autofold').forEach(d => { d.open = now; }); }
+    });
     const nDone = steps.filter(li => li.classList.contains('done')).length;
     const prog = el.querySelector(`#t${i + 1} .prog`);
     if (prog) prog.textContent = nDone ? ` ${nDone}/${steps.length}` : '';

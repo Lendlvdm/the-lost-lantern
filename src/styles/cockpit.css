@@ -353,3 +353,17 @@ body.cockpit{overflow:hidden}
 .ckguide .rwho button.ghost{background:transparent;color:var(--gold)}
 .ck .reqnow li span small{display:block;font-size:12px;font-weight:400;color:var(--dim);line-height:1.1}
 .ck .prow .pn .won{font-style:normal;color:#f3dd8a}
+
+/* ---- polish: the flame's buttons keep to its line; folded "what they say" and "what the app does" ---- */
+.ck .clock .ckt{flex:1 1 90px;min-width:0}
+.ck .clock .ckb{flex:none;display:flex;gap:6px}
+.ckguide details.saybox{display:block;padding:0 10px 0 12px}
+.ckguide details.saybox[open]{padding-bottom:10px}
+.ckguide details.saybox>summary{font:700 12px "Alegreya Sans",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#d9c8ff;cursor:pointer}
+.ckguide details.saybox .sayl+.sayl{margin-top:6px}
+.ckguide details.appn{display:block;border:1px solid #3f5a2a;border-radius:10px;background:#14261a;padding:0 10px}
+.ckguide details.appn[open]{padding-bottom:10px}
+.ckguide details.appn>summary{font:700 12px "Alegreya Sans",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#a9cf5e;cursor:pointer}
+.ckguide details.appn .box.app{border:0;background:transparent;padding:0;margin:0}
+.ckguide details.appn .box.app+.box.app{margin-top:8px}
+.ckguide details.appn .box.app::before{content:none}
