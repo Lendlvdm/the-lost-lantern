@@ -279,3 +279,22 @@ body.cockpit{overflow:hidden}
   .ck[data-side=live] #ckLive,.ck[data-side=tools] #ckTools{display:block!important}
   .cktabs{grid-template-columns:repeat(2,1fr)}
 }
+
+/* ---- a hero's own moment in a step: only for heroes at the table ---- */
+.ckguide .hooks{display:grid;gap:8px}
+.ckguide .hooks[hidden]{display:none}
+.ckguide .hook{padding:10px 12px;border-radius:10px;border:1px solid #4a3f63;border-left:4px solid #b79cf2;background:#201b2b}
+.ckguide .hook[hidden]{display:none}
+.ckguide .hook b{display:block;font:700 14px "Alegreya Sans",sans-serif;color:#d9c8ff;letter-spacing:.02em}
+.ckguide .hook b::before{content:"For ";font-weight:400;color:#b3a5d6}
+.ckguide .hook .hkp{font-weight:400;color:#b3a5d6}
+.ckguide .hook p{margin:3px 0 0;font-size:16px;line-height:1.45}
+/* ---- voices: what a monster says this round, what Morwen says as the talk turns ---- */
+.ck .says{margin:6px 0 0;padding:8px 10px 8px 12px;border-radius:10px;border-left:4px solid #b79cf2;background:#201b2b;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.ck .says>div{flex:1 1 220px;min-width:0}
+.ck .says .k2{display:block;font:700 12px "Alegreya Sans",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#d9c8ff}
+.ck .says q{display:block;font:italic 18px/1.35 "IM Fell English",serif;color:var(--ink);quotes:"“" "”"}
+.ck .says.aside q{font-size:16px;color:#cfc6e6}
+.ck .says button{flex:none;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid #4a3f63;background:#2b2440;color:#e7d9ff;font:700 14px "Alegreya Sans",sans-serif;cursor:pointer}
+.ck .says button.on{background:var(--gold);border-color:var(--gold);color:#1b1607}
+.ck ol.enc li .says{grid-column:1/-1}

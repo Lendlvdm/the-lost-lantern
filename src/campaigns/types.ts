@@ -13,7 +13,13 @@ export interface MonsterDef {
   attacks?: MonsterAttack[];
   /** One line to keep in mind while running it (what it resists, how it behaves), shown with its attacks. */
   tip?: string;
+  /** Things it says in a fight, one a round, for the DM to voice (and for the TV to show under its picture). */
+  taunts?: string[];
+  /** The same, once it has been talked round and fights beside the heroes. */
+  tauntsAlly?: string[];
 }
+/** What someone says as a talk goes for or against the heroes: line n after the nth success, or the nth failure. */
+export interface TalkVoices { who: string; success: string[]; failure: string[]; /** Another voice that cuts in between attempts. */ aside?: { who: string; lines: string[] } }
 export interface EncounterPreset {
   act: number; name: string; make: (players: number) => { key: string; count: number }[];
   /** These monsters give up once this share of them is down (0.5: half): the fight ends by itself and the TV says so. */
@@ -39,6 +45,8 @@ export interface GuideStep {
   sub?: boolean;
   /** What to do, as HTML. Read-alouds are named in <i>…</i> so the DM can find them. */
   text: string;
+  /** A moment that belongs to one hero. The DM sees it only when that hero is at the table. */
+  hooks?: { hero: string; text: string }[];
   read?: { title: string; text: string }[];
   actions?: GuideAction[];
   rolls?: GuideRoll[];
@@ -55,7 +63,7 @@ export interface ActGuide {
   /** What comes next, and the act its button opens. */
   next?: { text: string; tab: number; label: string };
 }
-export interface DmGuide { secretHtml: string; acts: ActGuide[]; monsters: Record<string, MonsterDef>; encounters: EncounterPreset[]; rolls: RollPreset[]; /** DM-only art (monsters), by slot. */ art: ArtSet }
+export interface DmGuide { secretHtml: string; acts: ActGuide[]; monsters: Record<string, MonsterDef>; encounters: EncounterPreset[]; rolls: RollPreset[]; /** The voices for the adventure's talk (the challenge tally). */ talk?: TalkVoices; /** DM-only art (monsters), by slot. */ art: ArtSet }
 
 /** One painted asset from an art pack (see docs/asset-pack/). Coordinates are in the slot's frame units. */
 export interface ArtAsset {

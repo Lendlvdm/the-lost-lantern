@@ -38,6 +38,8 @@ function stepHtml(c: Campaign, g: DmGuide, act: ActGuide, s: GuideStep, i: numbe
   const endings = s.endings ? `<div class="endlist">${c.endings.map(e => `<div class="endrow"><div><b>${esc(e.name)}</b><p>${esc(e.text)}</p></div><button data-end="${e.id}">Show this ending</button></div>`).join('')}</div>` : '';
   const notes = (s.notes || []).map(x => `<div class="box${x.warn ? ' warn' : ''}">${x.html}</div>`).join('');
   const details = s.details ? `<details class="sbx"><summary>${esc(s.details.summary)}</summary><div class="sb">${s.details.html}</div></details>` : '';
+  // Hidden until that hero is at the table (see updateGuide), so the DM only reads what applies tonight.
+  const hooks = (s.hooks || []).map(h => `<div class="hook" data-hook="${esc(h.hero)}" hidden><b>${esc(h.hero)}<span class="hkp"></span></b><p>${esc(h.text)}</p></div>`).join('');
   return `<li class="stepc${s.sub ? ' sub' : ''}" data-step="${id}">
     <div class="sh">
       <button class="tick" data-tick="${id}" aria-pressed="false" aria-label="Mark step ${s.sub ? '' : n + ' '}done"><span aria-hidden="true"></span></button>
@@ -47,6 +49,7 @@ function stepHtml(c: Campaign, g: DmGuide, act: ActGuide, s: GuideStep, i: numbe
     </div>
     <div class="sbody">
       <p class="what">${s.text}</p>
+      ${hooks ? `<div class="hooks">${hooks}</div>` : ''}
       ${actions ? `<div class="sacts">${actions}</div>` : ''}
       ${read}${rolls}${endings}${notes}${details}
     </div>
@@ -135,6 +138,14 @@ export function updateGuide(el: HTMLElement, c: Campaign, g: DmGuide, s: GameSta
   el.querySelectorAll<HTMLElement>('[data-chal]').forEach(b => on(b, s.challenge.on));
   el.querySelectorAll<HTMLElement>('[data-end]').forEach(b => on(b, s.ending === b.dataset.end, 'On the TV'));
   el.querySelectorAll<HTMLElement>('[data-req]').forEach(b => on(b, !!s.request && s.request.label === g.rolls[+b.dataset.req!]?.label, 'Asking…'));
+  // A hero's own moments: only for the heroes at the table tonight, with who plays them.
+  const seated = new Map(Object.values(s.members).map(m => [m.hero, m.name]));
+  el.querySelectorAll<HTMLElement>('[data-hook]').forEach(d => {
+    const here = seated.has(d.dataset.hook!);
+    d.hidden = !here;
+    if (here) { const who = seated.get(d.dataset.hook!), sp = d.querySelector('.hkp')!, txt = who ? ` · ${who}` : ''; if (sp.textContent !== txt) sp.textContent = txt; }
+  });
+  el.querySelectorAll<HTMLElement>('.hooks').forEach(h => { h.hidden = !h.querySelector('.hook:not([hidden])'); });
   // The answers, in the step that asked: who rolled what, and what it comes to.
   el.querySelectorAll<HTMLElement>('[data-rres]').forEach(d => {
     const r = g.rolls[+d.dataset.rres!], show = !!ask && !!r && ask.label === r.label && r.act === Math.min(4, s.act);

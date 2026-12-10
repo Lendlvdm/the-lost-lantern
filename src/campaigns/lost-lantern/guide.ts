@@ -1,7 +1,8 @@
 /**
  * The Lost Lantern's DM guide as a run sheet: each act is one ordered list of steps, and each step holds its
- * read-aloud text, the buttons it needs and its rolls. The wording is the artifact's DM guide; the only
- * additions are a short title on every read-aloud, so a step can name the one to read.
+ * read-aloud text, the buttons it needs and its rolls. The wording is the artifact's DM guide. Two things are
+ * added: a short title on every read-aloud, so a step can name the one to read, and `hooks`, a moment for one
+ * hero that ties their backstory to this step (shown only when that hero is at the table).
  * DM-only: imported by ./dm.ts, which only the DM screen loads.
  */
 import type { ActGuide } from '../types';
@@ -22,12 +23,19 @@ export const acts: ActGuide[] = [
     steps: [
       {
         title: 'Set the scene', min: 5,
+        hooks: [
+          { hero: 'Ember', text: 'Ember lights the festival fireworks with a snap of the fingers. Ask the player to describe tonight\'s finale: it is the last bright thing anyone in Thornwick sees before the dark.' },
+          { hero: 'Lark Merriweather', text: 'Lark is on the bandstand with a fiddle when the adventure opens. Ask what tune the square is dancing to. When the lanterns die, the last note is Lark\'s.' }
+        ],
         text: 'Read <i>The Lantern Festival</i>. Ask each player to say their hero\'s name and one thing about them.',
         actions: [{ do: 'act', act: 1 }],
         read: [{ title: 'The Lantern Festival', text: 'Lanterns of every colour hang from the rooftops of Thornwick. Fiddles squeal, chestnuts roast, and the great Hearthlantern glows like a small, friendly sun. Beyond the last cottage, the Grey Mist waits.' }]
       },
       {
         title: 'Festival games', min: 5,
+        hooks: [
+          { hero: 'Maren Holt', text: 'Maren is the undefeated arm-wrestling champion of the festival. A miller\'s lad twice her size calls her out in front of everyone. If she wins again the crowd chants her name; if she loses, he is the first to follow her into the dark.' }
+        ],
         text: 'Each player picks a game and rolls. This teaches the d20 roll before anything is at stake. Winners get a small prize and a cheer.',
         rolls: [
           { moment: 'Archery game', roll: 'Dexterity', dc: '13', what: 'Win a silver arrow pin', ask: 'Archery game' },
@@ -37,11 +45,18 @@ export const acts: ActGuide[] = [
       },
       {
         title: 'The lights go out', min: 5,
+        hooks: [
+          { hero: 'Tess Quickfingers', text: 'Tess had a hand in the prize basket when the lights went out, so she was looking the other way from everyone else. She alone saw a shape in a feathered cloak cross the rooftops, heading north. Ask the player what Tess was pocketing.' },
+          { hero: 'Sister Juniper', text: 'Juniper sweeps the temple steps every dawn. She has swept up black feathers there three mornings running. Whoever did this has been watching the lantern for days.' }
+        ],
         text: 'Read <i>Darkness falls</i>. Let players look around: the empty pillar, Bram on the ground, a frost trail, a black feather. No rolls needed to find these.',
         read: [{ title: 'Darkness falls', text: 'An icy wind sweeps the square. Every lantern gutters out. A crash, a shout, darkness. When torches are relit, the pillar stands empty, Old Bram lies beside it, and the Mist is curling over the rooftops.' }]
       },
       {
         title: 'Goblin fight', min: 10,
+        hooks: [
+          { hero: 'Grug Ashfoot', text: 'The goblins are making off with the mill\'s flour sacks, the ones Grug carried to the square himself. He is gentle until something threatens the village. When he roars, the nearest goblin drops its sack: let it skip its first turn.' }
+        ],
         text: 'Goblins rush in from the Mist to grab food. Have everyone roll initiative. Teach attacks on the first turn. When half the goblins are down, the rest surrender.',
         actions: [{ do: 'fight', name: 'Goblins in the square' }],
         rolls: [{ moment: 'Start of the fight', roll: 'Initiative (d20 + Dexterity)', dc: 'none', what: 'Highest goes first' }],
@@ -52,11 +67,19 @@ export const acts: ActGuide[] = [
       },
       {
         title: 'The clue', min: 5,
+        hooks: [
+          { hero: 'Faelin Ashwood', text: 'When Snik says "crooked tower", Faelin goes still. Faelin has seen it, once, from the edge of the Mistwood, with a gold light at the top. Ask the player to describe it. Nobody in the village believed a word.' }
+        ],
         text: 'A captured goblin, Snik, says he saw a lady in a black feather cloak carrying a little sun towards the crooked tower in the fen.',
         actions: [{ do: 'face', id: 'snik' }]
       },
       {
         title: 'The quest', min: 5,
+        hooks: [
+          { hero: 'Brother Odo', text: 'Bram is Odo\'s oldest friend, and takes his hand before anyone else\'s. Odo was in the square the night Morwen was driven out, and like Bram he said nothing. Ask the player: why didn\'t you speak up?' },
+          { hero: 'Seraphine Vale', text: 'Seraphine was a child at the mill fire. She swore her oath to protect Thornwick that same night. When Bram says "Morwen", she knows the name. Ask the player what she remembers: an arsonist, or a frightened girl?' },
+          { hero: 'Pemberton Fizzlewick', text: 'Pemberton has read the Keeper\'s Hymn before, in a book about the first lantern-keepers. The book says they lit the flame to hold something in, a thing of cold and forgetting. Pemberton has always thought that was a story.' }
+        ],
         text: 'Bram wakes up, says the thief is Morwen, his old apprentice, and asks the heroes to bring the light back (read <i>Bram\'s plea</i>). He gives them the Ember Shard and the Keeper\'s Hymn. Make sure a player writes the Hymn down.',
         read: [{ title: 'Bram\'s plea', text: '"Black feathers. It\'s Morwen. My old apprentice. We drove her out for an accident, and I said nothing. Bring the light back. And if she\'ll listen, tell her the door\'s still open."' }],
         actions: [{ do: 'face', id: 'bram' }, { do: 'item', id: 'shard' }, { do: 'item', id: 'hymn' }]
@@ -70,6 +93,9 @@ export const acts: ActGuide[] = [
     steps: [
       {
         title: 'Into the fog', min: 2,
+        hooks: [
+          { hero: 'Faelin Ashwood', text: 'Faelin scouts these paths. While Faelin leads, counting the steps between the marker stones out loud, nobody rolls for wandering from the light.' }
+        ],
         text: 'Read <i>Into the Mistwood</i>. Remind players the Ember Shard keeps them safe within 10 feet. Anyone who wanders off gets lost for a minute.',
         actions: [{ do: 'act', act: 2 }],
         read: [{ title: 'Into the Mistwood', text: 'The Ember Shard throws a circle of warm light around you. Beyond it, the world is grey. Trees loom out of the fog and vanish again. Somewhere, water drips. Somewhere else, something breathes.' }],
@@ -77,12 +103,19 @@ export const acts: ActGuide[] = [
       },
       {
         title: 'Meet Pip', min: 8,
+        hooks: [
+          { hero: 'Wren Blackthorn', text: 'Pip sniffs at Wren and sits down. "You smell of the Old Bargain. Does your patron know you\'re out in the Mist?" Pip treats Wren as family: friendly from the first word, whatever the others say.' },
+          { hero: 'Moss', text: 'Pip knows Moss as "the bird-talker from the edge of the wood" and has been meaning to complain about a noisy jay. Moss can ask Pip one extra question and get a straight answer.' }
+        ],
         text: 'A talking fox wants news and cheese (read <i>A fox with one white ear</i>). If the heroes are friendly, Pip guides them and warns them about the wolves. If not, Pip still points the way but gives no warning.',
         read: [{ title: 'A fox with one white ear', text: 'A red fox with one white ear trots into the light. "Oh, thank goodness, a light! Do you have any news? Or cheese? News first, cheese second."' }],
         actions: [{ do: 'face', id: 'pip' }]
       },
       {
         title: 'The wolves', min: 15,
+        hooks: [
+          { hero: 'Moss', text: 'Moss can see these wolves aren\'t hunting. Their eyes are silver with the Mist: something is driving them. If Moss tries to distract or calm the pack, the roll has Advantage.' }
+        ],
         text: 'Silver-eyed wolves circle the light. Ask the players: "What do you do?" Let them choose to fight, sneak past or distract the pack with food. Any plan that makes sense can work.',
         rolls: [
           { moment: 'Sneak past the wolves', roll: 'Dexterity (Stealth), everyone', dc: '12', what: 'If half or more succeed, the whole party slips by. Pip\'s warning gives advantage.', ask: 'Sneak past the wolves' },
@@ -109,6 +142,10 @@ export const acts: ActGuide[] = [
       },
       {
         title: 'The door', min: 13,
+        hooks: [
+          { hero: 'Tess Quickfingers', text: 'Tess knows a trap when she sees one: the armour\'s gauntlet is a finger\'s width off its hook. She can warn the others before anyone touches the handle. Whoever acts first against the armour has Advantage.' },
+          { hero: 'Sister Juniper', text: 'Juniper can run three steps up the tower wall before she needs a handhold. Her climb has Advantage, and she can lower a rope for the others.' }
+        ],
         text: 'A suit of animated armour guards it and attacks when someone touches the handle. Players can fight it or climb the outside wall to a second-floor window. If they climb, the armour never wakes.',
         rolls: [{ moment: 'Climb the tower wall', roll: 'Strength (Athletics)', dc: '13', what: 'Fail: slip, take 1d6 damage, try again. A rope from the first climber gives everyone else advantage.', ask: 'Climb the tower wall' }],
         actions: [{ do: 'fight', name: 'Animated armour at the door' }],
@@ -119,12 +156,21 @@ export const acts: ActGuide[] = [
       },
       {
         title: 'Morwen\'s rooms', min: 10,
+        hooks: [
+          { hero: 'Seraphine Vale', text: 'The diary is the mill fire from the other side. Seraphine swore her oath because of that night. Ask the player whether it still feels like the right oath.' },
+          { hero: 'Brother Odo', text: '"I set two places at supper again." Odo knows that Bram still sets a second place too. He has never asked who it is for.' },
+          { hero: 'Pemberton Fizzlewick', text: 'On Morwen\'s shelf is the other half of the book Pemberton has at home. It names the thing the first keepers bound in the flame: the Pale Whisper. And it says what weakens it: the Keeper\'s Hymn, sung beside the lantern.' }
+        ],
         text: 'Describe a cosy, lonely home: one cup, one plate, herbs, books. The diary lies open. Read out <i>Morwen\'s diary</i>. This is the most important clue in the game.',
         read: [{ title: 'Morwen\'s diary', text: 'The diary reads: "I set two places at supper again. Silly." ... "The Whisper says if I take the lantern, they\'ll finally need me." ... "The Whisper wants the flame to die completely. But Bram tended it for forty years. I\'m not sure anymore."' }],
         actions: [{ do: 'handout', id: 'diary' }]
       },
       {
         title: 'Cinder the raven', min: 5,
+        hooks: [
+          { hero: 'Moss', text: 'Moss can simply talk to Cinder: no roll. The raven says, "She cries at night. The shadow lies."' },
+          { hero: 'Lark Merriweather', text: 'If Lark whistles the tune of the Keeper\'s Hymn, Cinder whistles it back. Morwen hums it when she thinks nobody is listening. Cinder is won over at once.' }
+        ],
         text: 'The raven blocks the stairs. Food or kindness wins it over, and it sits on a hero\'s shoulder.',
         rolls: [{ moment: 'Win over Cinder', roll: 'Wisdom (Animal Handling), or offer food', dc: '12', what: 'Food works automatically. A friendly raven helps in Act IV.', ask: 'Win over Cinder' }],
         actions: [{ do: 'face', id: 'cinder' }]
@@ -143,6 +189,13 @@ export const acts: ActGuide[] = [
     steps: [
       {
         title: 'Talk to Morwen', min: 10,
+        hooks: [
+          { hero: 'Maren Holt', text: 'If Maren lays her sword on the floor before anyone speaks, Morwen\'s shoulders drop. The first player to try has Advantage.' },
+          { hero: 'Grug Ashfoot', text: 'Grug works at the mill. It was rebuilt years ago, and the old millers still say the girl meant no harm. If Grug tells her so, his attempt has Advantage.' },
+          { hero: 'Brother Odo', text: 'If Odo admits that he stood in the square that night and said nothing, and asks her to forgive him, his attempt has Advantage.' },
+          { hero: 'Seraphine Vale', text: 'If Seraphine says what she saw at the fire, a girl trying to put it out, her attempt has Advantage.' },
+          { hero: 'Wren Blackthorn', text: 'Wren knows what it is to listen to a voice in the dark. "A patron who asks you to put out a light is no friend." Wren\'s attempt has Advantage.' }
+        ],
         text: 'She is scared, not attacking (read <i>Morwen speaks</i>). The heroes need <b>2 successes before 2 failures</b>. Each player gets one attempt with whatever skill fits what they say (DC 13). These count as automatic successes: Bram\'s message ("the door\'s still open"), quoting her diary, or Cinder landing on her shoulder. Meanwhile the shadow whispers: "They\'re lying. They\'ll leave you, just like before."',
         actions: [{ do: 'act', act: 4 }, { do: 'face', id: 'morwen' }, { do: 'talk' }],
         read: [{ title: 'Morwen speaks', text: '"Did they send you to drag me back in chains?"' }],
@@ -159,6 +212,9 @@ export const acts: ActGuide[] = [
       },
       {
         title: 'Fight the Pale Whisper', min: 20,
+        hooks: [
+          { hero: 'Maren Holt', text: 'Maren stands in front and protects everyone. If she puts herself between the Whisper and the lantern, its first Cold Touch each round has to be aimed at her.' }
+        ],
         text: 'The shadow tears free of the wall (read <i>The Whisper wakes</i>). Wolves leap out of the fog to help it.',
         read: [{ title: 'The Whisper wakes', text: 'The shadow peels off the wall: a tall shape of grey fog with a smooth, smiling face and long, cold fingers.' }],
         actions: [{ do: 'fight', name: 'The Pale Whisper' }],
@@ -168,6 +224,11 @@ export const acts: ActGuide[] = [
       },
       {
         title: 'The Keeper\'s Hymn',
+        hooks: [
+          { hero: 'Lark Merriweather', text: 'Lark knows every song in Thornwick, and this is the lullaby half the village hums without the words. Lark sings it with Advantage, with or without help.' },
+          { hero: 'Ember', text: 'The flame is no bigger than a candle. If Ember feeds it a little fire while someone sings, the singer has Advantage.' },
+          { hero: 'Pemberton Fizzlewick', text: 'Pemberton knows from the old books that the Hymn is what the Whisper fears. If nobody else remembers it, Pemberton does.' }
+        ],
         text: 'A hero next to the lantern uses their action to sing it. On a success the flame blazes (read <i>The lantern blazes</i>), the Whisper loses its resistances and takes 2d10 radiant at the start of each of its turns. If nobody remembers, make the flame flicker when someone acts bravely, or have Morwen gasp, "The Hymn! Bram used to sing it!"',
         read: [{ title: 'The lantern blazes', text: 'The flame leaps up, bright as noon. Gold light floods the room and pours out of every window. The Mist screams.' }],
         rolls: [{ moment: 'Sing the Hymn', roll: 'Charisma (Performance) or Intelligence (Religion)', dc: '13', what: 'Allies singing along (Help action) give advantage', ask: 'Sing the Hymn' }]
@@ -188,3 +249,21 @@ export const acts: ActGuide[] = [
     ]
   }
 ];
+
+/** What Morwen says as the talk goes for or against the heroes, and what the shadow on the wall says between attempts. */
+export const talk = {
+  who: 'Morwen Vell',
+  success: [
+    'You… you came all this way to talk? Nobody from Thornwick has said a word to me in twenty years.',
+    'No more. NO MORE! You lied to me, shadow. You never wanted them to need me. You only wanted the dark.'
+  ],
+  failure: [
+    'That\'s what they said the night they drove me out. Kind words first. Then the stones.',
+    'You\'re just like the rest of them! If Thornwick wants its light, let Thornwick come and beg!'
+  ],
+  aside: { who: 'The shadow on the wall', lines: [
+    'They\'re lying. They\'ll leave you, just like before.',
+    'Twenty winters alone. Where were they then?',
+    'Let the little flame sleep, and they will need you at last.'
+  ] }
+};

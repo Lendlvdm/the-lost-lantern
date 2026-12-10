@@ -81,7 +81,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
       <div id="encList"></div>
       <div class="fightbar"><button id="encPrev" title="Back a turn (B)">◀ Back</button><button class="pri" id="encStart">Start now</button><button class="pri" id="encNext" title="Next turn (N)">Next turn ▶</button><button class="pri" id="encWon" hidden>The fight is won: end it</button></div>
       <div class="chips" id="encShow"></div>
-      <div class="crow wrapr encopts"><button id="encExtra" title="Action Surge, Flurry of Blows, a reaction: one more action this turn">Give an extra action</button><button id="encEnd">End the fight</button><label class="chk"><input type="checkbox" id="encTv"> TV follows the turn</label></div>
+      <div class="crow wrapr encopts"><button id="encExtra" title="Action Surge, Flurry of Blows, a reaction: one more action this turn">Give an extra action</button><button id="encEnd">End the fight</button><label class="chk"><input type="checkbox" id="encTv"> TV follows the turn</label><label class="chk" title="What a monster says this round goes on the TV under its picture, and on the phones"><input type="checkbox" id="encVoice"> and says what the monsters say</label></div>
       <div id="encBlocks"></div>
       <details class="encadd"><summary>Add to the fight</summary>
         <div class="chips" id="encPresets"></div>
@@ -385,6 +385,22 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
   };
   /** Monsters whose attacks the DM has opened out of turn (a reaction, an opportunity attack). */
   const openRows = new Set<string>();
+
+  /* ---- voices: what a monster says this round, and what Morwen says as the talk turns ---- */
+  const voicesOn = () => store.get('tvVoices', true);
+  /** The last line this screen put on the TV by itself (so it can take it down again, and never touches the DM's own text). */
+  let voiced = '';
+  const speak = (who: string, text: string) => { voiced = text; host.dm({ t: 'narrate', title: who, text }); };
+  const hush = () => { if (voiced && S.narration?.text === voiced) host.dm({ t: 'narrate-clear' }); voiced = ''; };
+  /** Free to speak: nothing of the DM's own is on the TV's read-aloud band. */
+  const quiet = () => !S.narration || S.narration.text === voiced;
+  const tauntFor = (x: Combatant) => {
+    const md = monsterOf(x), list = x.kind === 'ally' ? md?.tauntsAlly : md?.taunts;
+    return x.kind === 'hero' || x.hp <= 0 || !list?.length ? '' : list[(Math.max(1, S.encounter.round) - 1) % list.length];
+  };
+  const saysHtml = (label: string, text: string, key: string, cls = '') => `<div class="says ${cls}"><div><span class="k2">${esc(label)}</span><q>${esc(text)}</q></div><button type="button" data-say="${key}" class="${S.narration?.text === text ? 'on' : ''}" data-text="${esc(text)}">${S.narration?.text === text ? 'On the TV · hide' : 'Show on TV'}</button></div>`;
+  /** A "Show on TV" button beside a line somebody says: puts it on the read-aloud band, or takes it down. */
+  const sayButton = (b: HTMLElement, who: string) => { const text = b.dataset.text!; if (S.narration?.text === text) host.dm({ t: 'narrate-clear' }); else speak(who, text); };
   const saveMod = (target: string, ab: number) => { const c = S.encounter.list.find(x => x.id === target); const md = c && monsterOf(c); return md?.ab ? Math.floor((md.ab[ab] - 10) / 2) : 0; };
   /** "Action used · bonus action free" for whoever's turn it is. */
   const turnUse = () => { const sp = spentNow(S); return ` · action ${sp.actions >= 1 + sp.extra ? 'used' : 'free'}${sp.extra ? ` (+${sp.extra} given)` : ''} · bonus action ${sp.bonus ? 'used' : 'free'}`; };
@@ -454,6 +470,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     const b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (!b) return;
     const id = b.closest<HTMLElement>('[data-cid]')!.dataset.cid!;
     if (b.dataset.pad !== undefined) { openPad({ kind: 'enc', id }); return; }
+    if (b.dataset.say) { sayButton(b, S.encounter.list.find(c => c.id === id)?.name || ''); return; }
     if (b.dataset.open !== undefined) { openRows.has(id) ? openRows.delete(id) : openRows.add(id); if (pick?.cid === id) pick = null; drawConsole(); return; }
     if (b.dataset.atk !== undefined) { const j = +b.dataset.atk; pick = pick?.cid === id && pick.ai === j ? null : { cid: id, ai: j }; drawConsole(); return; }
     if (b.dataset.mode) { pickMode = b.dataset.mode as Mode; drawConsole(); return; }
@@ -491,6 +508,9 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
   const tvFollow = $<HTMLInputElement>('#encTv', con);
   tvFollow.checked = store.get('tvFollow', true);
   tvFollow.addEventListener('change', () => { store.set('tvFollow', tvFollow.checked); lastTurn = null; draw(); });
+  const tvVoice = $<HTMLInputElement>('#encVoice', con);
+  tvVoice.checked = voicesOn();
+  tvVoice.addEventListener('change', () => { store.set('tvVoices', tvVoice.checked); if (!tvVoice.checked) hush(); });
   $('#encAuto', con).addEventListener('change', e => host.dm({ t: 'auto', on: (e.target as HTMLInputElement).checked }));
   $('#liveLast', con).addEventListener('click', e => { if ((e.target as HTMLElement).closest('[data-change]')) doUndo(true); });
   const pendEl = $('#encPending', con);
@@ -515,6 +535,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
   $('#chS', con).addEventListener('click', () => host.dm({ t: 'chal', on: true, s: Math.min(S.challenge.need, S.challenge.s + 1) }));
   $('#chF', con).addEventListener('click', () => host.dm({ t: 'chal', on: true, f: Math.min(S.challenge.need, S.challenge.f + 1) }));
   $('#chReset', con).addEventListener('click', () => host.dm({ t: 'chal', s: 0, f: 0 }));
+  $('#cChal', con).addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-say]'); if (b && g.talk) sayButton(b, b.dataset.say === 'aside' ? g.talk.aside?.who || '' : g.talk.who); });
 
   /* ---------------- quick dice ---------------- */
   $('#qGo', con).addEventListener('click', () => {
@@ -621,7 +642,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
         <input data-init="1" type="number" inputmode="numeric" value="${x.init}" aria-label="Initiative for ${esc(x.name)}">
         ${can && !now ? `<button type="button" class="nm" data-open aria-expanded="${open}" title="Its attacks, out of turn">${inner}</button>` : `<span class="nm">${inner}</span>`}
         <button class="hp hpb" data-pad title="Damage, healing${mon ? ', hide' : ''} or remove" aria-label="${esc(x.name)}: ${x.hp}/${x.max} hit points. Damage, healing or remove"><b>${x.hp}</b>/${x.max}</button>
-        ${open ? atkRow(x) : ''}</li>`;
+        ${open ? atkRow(x) : ''}${open && tauntFor(x) ? saysHtml('It says', tauntFor(x), 'taunt') : ''}</li>`;
     }).join('')}</ol>${(() => { const y = giveUpCount(e); return y && y.need > y.down ? `<p class="hint encyield"><b>They give up</b> once ${y.need} ${y.need === 1 ? 'is' : 'are'} down (${y.down} so far): the fight ends by itself and the TV says so.</p>` : ''; })()}<p class="hint encsee">Players and the TV see monsters as Unhurt, Hurt, Bloodied or Down, never their numbers.</p>` : '<p class="hint">No fight on. <b>Start the fight</b> on a step in the guide sets one up in one tap.</p>';
     ($('#encStart', con) as HTMLButtonElement).hidden = e.on || !e.list.length;
     ($('#encNext', con) as HTMLButtonElement).hidden = ($('#encPrev', con) as HTMLButtonElement).hidden = !e.on;
@@ -643,7 +664,9 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     const ch = S.challenge;
     $('#cChal', con).hidden = !(ch.on || (S.act === 4 && !S.ending));
     $('#chOn', con).textContent = ch.on ? 'Hide from the TV' : 'Show on the TV';
-    $('.chal', con).innerHTML = `<div class="marks"><span>Successes</span>${Array.from({ length: ch.need }, (_, i) => `<i class="ok${i < ch.s ? ' on' : ''}"></i>`).join('')}<span>Failures</span>${Array.from({ length: ch.need }, (_, i) => `<i class="no${i < ch.f ? ' on' : ''}"></i>`).join('')}</div><p class="hint">${ch.s >= ch.need ? '<b>Morwen is convinced.</b> She shouts "No more!" and fights with the heroes.' : ch.f >= ch.need ? '<b>The talk failed.</b> Morwen attacks (cult fanatic). At 0 hit points she falls unconscious.' : '2 successes before 2 failures. Each player gets one attempt, DC 13: <b>Ask for it</b> on the step counts the answers here. Bram\'s message, quoting her diary or Cinder on her shoulder are automatic successes.'}</p>`;
+    const tk = g.talk, tried = ch.s + ch.f, settled = ch.s >= ch.need || ch.f >= ch.need;
+    const talkSays = (tk && talkNow ? saysHtml(`${tk.who} says`, talkNow, 'main') : '') + (tk?.aside && !settled ? saysHtml(`${tk.aside.who} whispers`, tk.aside.lines[tried % tk.aside.lines.length], 'aside', 'aside') : '');
+    $('.chal', con).innerHTML = `${talkSays}<div class="marks"><span>Successes</span>${Array.from({ length: ch.need }, (_, i) => `<i class="ok${i < ch.s ? ' on' : ''}"></i>`).join('')}<span>Failures</span>${Array.from({ length: ch.need }, (_, i) => `<i class="no${i < ch.f ? ' on' : ''}"></i>`).join('')}</div><p class="hint">${ch.s >= ch.need ? '<b>Morwen is convinced.</b> She shouts "No more!" and fights with the heroes.' : ch.f >= ch.need ? '<b>The talk failed.</b> Morwen attacks (cult fanatic). At 0 hit points she falls unconscious.' : '2 successes before 2 failures. Each player gets one attempt, DC 13: <b>Ask for it</b> on the step counts the answers here. Bram\'s message, quoting her diary or Cinder on her shoulder are automatic successes.'}</p>`;
     // the ending that is showing
     const end = S.ending ? c.endings.find(x => x.id === S.ending) : null;
     $('#cEndNow', con).hidden = !end;
@@ -655,24 +678,43 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
   const keepsake = async () => { const { openKeepsake } = await import('../components/keepsake'); void openKeepsake(root, c, S); };
   con.addEventListener('click', e => { if ((e.target as HTMLElement).closest('[data-keep]')) void keepsake(); });
 
-  /** When the fight's turn moves, show that fighter on the TV (a hero's portrait, or a visible monster's picture). */
+  /**
+   * When the fight's turn moves, show that fighter on the TV (a hero's portrait, or a visible monster's picture), and
+   * put what a monster says this round under it. Each kind of monster speaks once a round, not once a goblin.
+   */
   let lastTurn: string | null = null;
+  const spoke = new Set<string>();
   const followTurn = () => {
     const e = S.encounter, cur = e.on ? e.list[e.turn] : undefined;
     const key = cur ? `${e.round}:${e.turn}:${cur.id}` : '';
     if (key === lastTurn) return;
     const first = lastTurn === null; lastTurn = key;
-    if (first || !store.get('tvFollow', true)) return;          // a reload doesn't override what the DM put up
-    const turnPic = S.spotlight?.kind === 'hero' || S.spotlight?.kind === 'monster';
-    if (!cur) { if (turnPic) queueMicrotask(() => host.dm({ t: 'spotlight', s: null })); return; }
-    if (cur.hidden) return;                                    // a hidden monster stays a secret
-    const key2 = cur.ref?.startsWith('mon:') ? cur.ref.slice(4) : '';
-    const s = cur.kind === 'hero' ? { kind: 'hero' as const, id: cur.name }
+    if (first) return;                                                   // a reload doesn't override what the DM put up
+    if (!e.on) spoke.clear();
+    const follow = store.get('tvFollow', true), turnPic = S.spotlight?.kind === 'hero' || S.spotlight?.kind === 'monster';
+    const key2 = cur?.ref?.startsWith('mon:') ? cur.ref.slice(4) : '';
+    const pic = !cur || cur.hidden ? null : cur.kind === 'hero' ? { kind: 'hero' as const, id: cur.name }
       : { kind: 'monster' as const, id: key2 || cur.id, name: cur.name, src: key2 ? portraitOf(key2)?.src : undefined };
+    const line = cur && !cur.hidden && voicesOn() ? tauntFor(cur) : '', said = `${e.round}:${cur?.ref || cur?.id}:${cur?.kind}`;
     // Straight after this redraw, not on a timer: a browser may hold timers back (a tab in the background), and a late
     // turn picture would then replace whatever the DM has put on the TV by hand in the meantime.
-    queueMicrotask(() => host.dm({ t: 'spotlight', s }));
+    queueMicrotask(() => {
+      hush();                                                            // last turn's line comes down with the turn
+      if (follow) { if (!cur) { if (turnPic) host.dm({ t: 'spotlight', s: null }); } else if (pic) host.dm({ t: 'spotlight', s: pic }); }
+      if (line && cur && !spoke.has(said) && quiet()) { spoke.add(said); speak(cur.name, line); }
+    });
   };
+  /** The talk: when a success or a failure is counted, what Morwen says to it. */
+  let talkWas = { s: S.challenge.s, f: S.challenge.f }, talkNow = '';
+  const followTalk = () => {
+    const ch = S.challenge, tk = g.talk;
+    if (ch.s === talkWas.s && ch.f === talkWas.f) return;
+    const up = ch.s > talkWas.s ? tk?.success[Math.min(ch.s, tk.success.length) - 1] : ch.f > talkWas.f ? tk?.failure[Math.min(ch.f, tk.failure.length) - 1] : '';
+    talkWas = { s: ch.s, f: ch.f };
+    talkNow = up || '';
+    if (up && tk && voicesOn()) queueMicrotask(() => { if (quiet()) speak(tk.who, up); });
+  };
+
   /* ---------------- the party: one line a hero ---------------- */
   const partyHtml = (p: Member) => {
     const tok = heroToken(c, p.hero), pct = Math.max(0, Math.min(100, p.hp / Math.max(1, p.max) * 100));
@@ -934,6 +976,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
   const draw = () => {
     S = host.state;
     followTurn();
+    followTalk();
     if (S.act !== guideAct) { guideAct = S.act; showGuideTab(Math.min(4, S.act - 1)); }
     // Keep the last roll request in view after it has closed, until the next one (or the DM closes it).
     if (S.request) { if (S.request.id !== ask?.id && !S.request.fightInit) needLive(); ask = S.request; }
