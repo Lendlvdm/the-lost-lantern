@@ -127,6 +127,12 @@ describe('the DM guide run sheet', () => {
     expect(dm.monsters.whisper.react).toMatchObject({ flag: 'hymn', dropResist: true });
     expect(dm.rolls.find(r => r.label === 'Sing the Hymn')!.flag).toBe('hymn');
     expect(dm.encounters.find(e => e.name === 'The Pale Whisper')!.clock).toMatchObject({ flag: 'hymn', max: 5 });
+    // Everyone the party meets has something to say, and what they earn on the way points at something real
+    const speakers = dm.acts.flatMap(a => a.steps.flatMap(s => (s.says || []).map(v => v.who)));
+    expect(speakers.sort()).toEqual(['Cinder', 'Old Bram', 'Pip', 'Snik']);
+    const bonds = dm.acts.flatMap(a => a.steps.flatMap(s => (s.actions || []).flatMap(x => x.do === 'bond' ? [x.id] : [])));
+    for (const b of dm.boons) { expect(bonds, b.id).toContain(b.bond); expect(dm.encounters.some(e => e.name === b.fight), b.fight).toBe(true); }
+    for (const g of dm.gifts) if (g.needs?.startsWith('bond:')) expect(bonds).toContain(g.needs.slice(5)); else if (g.needs) expect(lostLantern.handouts.some(h => 'handout:' + h.id === g.needs), g.needs).toBe(true);
   });
   it('points every button at something real', () => {
     for (const a of dm.acts) for (const s of a.steps) {

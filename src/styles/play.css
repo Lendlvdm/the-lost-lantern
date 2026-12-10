@@ -188,3 +188,17 @@ details.fold[open]>summary{margin-bottom:6px}
 .pfight .pflame{flex:none;padding:3px 10px;border-radius:999px;border:1px solid #7a6a30;color:#f3dd8a;font:700 13px "Alegreya Sans",sans-serif;white-space:nowrap}
 .pfight .pflame.low{border-color:var(--ember);color:#ffb38a}
 .pfight .pflame.lit{background:var(--gold);border-color:var(--gold);color:#1b1607}
+/* ---- your own turn: the panel leaves room at the top for the result card, and everything else steps aside ---- */
+body.playmode .pfight{max-height:calc(100dvh / var(--tz,1) - var(--barh,52px) - 70px - env(safe-area-inset-bottom,0px) - 112px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.pdock.acting .pnar.mini,.pdock.acting .pnew{display:none}
+.patk .row.amd>span{flex:1;font-size:15px;color:var(--ink);font-weight:700}
+.patk .row.tg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.patk .row.tg>span,.patk .row.tg>em{grid-column:1/-1}
+.patk .row.tg button{min-height:48px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.patk .row.tg button:only-of-type{grid-column:1/-1}
+/* ---- the ending: write your hero's last moment ---- */
+.lastf{display:grid;gap:6px;margin:10px 0}
+.lastf label{font:700 15px "Alegreya Sans",sans-serif;color:var(--gold)}
+.lastf textarea{width:100%;min-height:64px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:#0b1a16;color:var(--ink);font:17px/1.35 "Alegreya Sans",sans-serif;resize:vertical}
+.lastf .go{min-height:48px;border-radius:10px;border:0;background:var(--gold);color:#1b1607;font:700 16px "Alegreya Sans",sans-serif;cursor:pointer}
+.lastf .lasts{font-size:13px;color:var(--dim)}

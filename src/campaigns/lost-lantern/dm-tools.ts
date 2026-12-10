@@ -32,7 +32,7 @@ export const encounters: EncounterPreset[] = [
     { act: 2, name: 'The silver-eyed wolves', make: n => [{ key: 'wolf', count: Math.max(2, n - 1) }] },
     { act: 3, name: 'Animated armour at the door', make: () => [{ key: 'armour', count: 1 }] },
     { act: 4, name: 'The Pale Whisper', make: n => [{ key: 'whisper', count: 1 }, { key: 'wolf', count: Math.max(1, Math.floor(n / 2)) }],
-      clock: { name: 'The Hearthlantern\'s flame', max: 5, low: 2, flag: 'hymn', lowText: 'The flame gutters. The room grows colder.', outText: 'The flame is a single spark. The Whisper grows bold.' } },
+      clock: { name: 'The Hearthlantern\'s flame', max: 5, low: 3, flag: 'hymn', lowText: 'The flame gutters. The room grows colder.', outText: 'The flame is a single spark. The Whisper grows bold.' } },
     { act: 4, name: 'Morwen (if the talk fails)', make: () => [{ key: 'morwen', count: 1 }] }
 ];
 /** The "Rolls in this act" tables, as one-tap roll requests. Keys tell player sheets which bonus to add. */
@@ -46,7 +46,7 @@ export const rolls: RollPreset[] = [
     { act: 2, label: 'Distract the wolves', key: 'skill:Animal Handling', dc: 13 },
     { act: 2, label: 'Initiative', key: 'init', dc: 0 },
     { act: 3, label: 'Climb the tower wall', key: 'skill:Athletics', dc: 13 },
-    { act: 3, label: 'Win over Cinder', key: 'skill:Animal Handling', dc: 12 },
+    { act: 3, label: 'Win over Cinder', key: 'skill:Animal Handling', dc: 12, bond: 'cinder' },
     { act: 3, label: 'Initiative', key: 'init', dc: 0 },
     { act: 4, label: 'Convince Morwen', key: 'best:Persuasion,Insight,Deception,Performance', dc: 13, tally: true },
     { act: 4, label: 'Sing the Hymn', key: 'best:Performance,Religion', dc: 13, flag: 'hymn' },

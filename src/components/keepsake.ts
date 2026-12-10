@@ -19,7 +19,8 @@ export function keepsakeText(c: Campaign, s: S) {
     `${c.title}${e ? `: ${e.name}` : ''}`,
     ms.length ? `Heroes: ${ms.map(m => `${m.hero}${m.name ? ` (${m.name})` : ''}`).join(', ')}` : '',
     `${r.rolls} ${r.rolls === 1 ? 'roll' : 'rolls'}, ${r.nat20} natural ${r.nat20 === 1 ? '20' : '20s'}, ${r.nat1} natural ${r.nat1 === 1 ? '1' : '1s'}, ${r.fights} ${r.fights === 1 ? 'fight' : 'fights'}`,
-    best
+    best,
+    ...ms.filter(m => m.last).map(m => `${m.hero}: ${m.last}`)
   ].filter(Boolean).join('\n');
 }
 const bestMoment = (s: S) => {
@@ -83,6 +84,14 @@ export async function drawKeepsake(c: Campaign, s: S): Promise<Blob | null> {
     });
     y += size + 130;
   }
+  // each hero's last moment, in their player's words, as many as there is room for
+  g.textAlign = 'center';
+  for (const m of ms.filter(m => m.last)) {
+    if (y > H - 300) break;
+    g.fillStyle = '#e7d9ff'; g.font = `italic 28px ${serif}`;
+    y = wrap(g, `${m.hero}: ${m.last}`, W / 2, y, W - 150, 36, 2) + 8;
+  }
+  if (ms.some(m => m.last)) y += 22;
   // the tally
   g.fillStyle = '#ffc94a'; g.font = `700 34px ${sans}`;
   g.fillText(`${r.rolls} ${r.rolls === 1 ? 'roll' : 'rolls'}  ·  ${r.nat20} natural ${r.nat20 === 1 ? '20' : '20s'}  ·  ${r.nat1} natural ${r.nat1 === 1 ? '1' : '1s'}  ·  ${r.fights} ${r.fights === 1 ? 'fight' : 'fights'}`, W / 2, Math.min(y, H - 190));

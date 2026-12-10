@@ -24,6 +24,7 @@ function actionHtml(c: Campaign, g: DmGuide, a: GuideAction) {
     case 'tower': return '<button data-spot="tower:tower">Show the tower on the TV</button>';
     case 'fight': { const i = g.encounters.findIndex(x => x.name === a.name); return i < 0 ? '' : `<button class="fight" data-setup="${i}" title="Adds the monsters and the heroes, asks everyone for initiative, and starts when they have rolled">Start the fight: ${esc(a.name)}</button>`; }
     case 'talk': return '<button data-chal="1">Start the talk with Morwen</button>';
+    case 'bond': return `<button class="bond" data-bond="${esc(a.id)}" aria-pressed="false">${esc(a.label)}</button>`;
   }
 }
 
@@ -35,6 +36,8 @@ function stepHtml(c: Campaign, g: DmGuide, act: ActGuide, s: GuideStep, i: numbe
     return `<div class="rollrow"><div><b>${esc(r.moment)}</b><span>${esc(r.roll)}${r.dc !== 'none' ? ` · DC ${esc(r.dc)}` : ''}</span><em>${esc(r.what)}</em>${r.note ? `<small>${esc(r.note)}</small>` : ''}</div>${k >= 0 ? `<button data-req="${k}">Ask for it</button><div class="rres" data-rres="${k}" hidden></div>` : ''}</div>`;
   }).join('');
   const actions = (s.actions || []).map(a => actionHtml(c, g, a)).filter(Boolean).join('');
+  // Lines to say in someone's voice: each is a small read-aloud that goes on the TV in their name.
+  const says = (s.says || []).map(v => `<div class="saybox"><b>${esc(v.who)} says</b>${v.lines.map(l => `<div class="sayl"><q>${esc(l)}</q><button class="ontv" data-title="${esc(v.who)}" data-text="${esc(l)}">Show on TV</button></div>`).join('')}</div>`).join('');
   const endings = s.endings ? `<div class="endlist">${c.endings.map(e => `<div class="endrow"><div><b>${esc(e.name)}</b><p>${esc(e.text)}</p></div><button data-end="${e.id}">Show this ending</button></div>`).join('')}</div>` : '';
   const notes = (s.notes || []).map(x => `<div class="box${x.warn ? ' warn' : ''}">${x.html}</div>`).join('')
     + (s.app || []).map(h => `<div class="box app">${h}</div>`).join('');
@@ -50,9 +53,10 @@ function stepHtml(c: Campaign, g: DmGuide, act: ActGuide, s: GuideStep, i: numbe
     </div>
     <div class="sbody">
       <p class="what">${s.text}</p>
-      ${hooks ? `<div class="hooks">${hooks}</div>` : ''}
       ${actions ? `<div class="sacts">${actions}</div>` : ''}
-      ${read}${rolls}${endings}${notes}${details}
+      ${read}${says}${rolls}${endings}
+      ${hooks ? `<details class="hooks" hidden><summary></summary>${hooks}</details>` : ''}
+      ${notes}${details}
     </div>
   </li>`;
 }
@@ -137,6 +141,7 @@ export function updateGuide(el: HTMLElement, c: Campaign, g: DmGuide, s: GameSta
     if (b.textContent !== txt) b.textContent = txt;
   });
   el.querySelectorAll<HTMLElement>('[data-chal]').forEach(b => on(b, s.challenge.on));
+  el.querySelectorAll<HTMLElement>('[data-bond]').forEach(b => { const yes = (s.bonds || []).includes(b.dataset.bond!); b.classList.toggle('on', yes); b.setAttribute('aria-pressed', String(yes)); });
   el.querySelectorAll<HTMLElement>('[data-end]').forEach(b => on(b, s.ending === b.dataset.end, 'On the TV'));
   el.querySelectorAll<HTMLElement>('[data-req]').forEach(b => on(b, !!s.request && s.request.label === g.rolls[+b.dataset.req!]?.label, 'Asking…'));
   // A hero's own moments: only for the heroes at the table tonight, with who plays them.
@@ -146,7 +151,15 @@ export function updateGuide(el: HTMLElement, c: Campaign, g: DmGuide, s: GameSta
     d.hidden = !here;
     if (here) { const who = seated.get(d.dataset.hook!), sp = d.querySelector('.hkp')!, txt = who ? ` · ${who}` : ''; if (sp.textContent !== txt) sp.textContent = txt; }
   });
-  el.querySelectorAll<HTMLElement>('.hooks').forEach(h => { h.hidden = !h.querySelector('.hook:not([hidden])'); });
+  // They sit under the step's buttons, open while there are one or two and folded to a line of names beyond that,
+  // so a full table doesn't push the buttons off the screen. The DM's own opening and closing is left alone.
+  el.querySelectorAll<HTMLDetailsElement>('details.hooks').forEach(h => {
+    const names = [...h.querySelectorAll<HTMLElement>('.hook:not([hidden])')].map(d => d.dataset.hook!.split(' ')[0]);
+    h.hidden = !names.length;
+    const sum = h.querySelector('summary')!, txt = names.length === 1 ? `A moment for ${names[0]}` : `Moments for ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+    if (sum.textContent !== txt) sum.textContent = txt;
+    if (h.dataset.n !== String(names.length)) { h.dataset.n = String(names.length); h.open = names.length > 0 && names.length <= 2; }
+  });
   // The answers, in the step that asked: who rolled what, and what it comes to.
   el.querySelectorAll<HTMLElement>('[data-rres]').forEach(d => {
     const r = g.rolls[+d.dataset.rres!], show = !!ask && !!r && ask.label === r.label && r.act === Math.min(4, s.act);

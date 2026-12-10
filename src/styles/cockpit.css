@@ -315,3 +315,31 @@ body.cockpit{overflow:hidden}
 .ck .clock.out{border-color:var(--ember);background:#2a160e}.ck .clock.out .ckt{color:#ffb38a;font-weight:700}
 .ck .clock.lit{border-color:var(--gold);box-shadow:0 0 0 2px rgba(255,201,74,.3)}.ck .clock.lit .ckt{color:var(--gold);font-weight:700}
 .stepc .box.app{border-color:#3f5a2a;background:#14261a}.stepc .box.app::before{content:"The app ";font:700 12px "Alegreya Sans",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#a9cf5e;margin-right:6px}
+/* hero moments fold to one line under the step's buttons when there are more than two */
+.ckguide details.hooks{display:block;border:1px solid #4a3f63;border-radius:10px;background:#1b1725;padding:0 10px}
+.ckguide details.hooks[hidden]{display:none}
+.ckguide details.hooks>summary{cursor:pointer;font:700 14px "Alegreya Sans",sans-serif;color:#d9c8ff}
+.ckguide details.hooks[open]{padding-bottom:10px}
+.ckguide details.hooks .hook+.hook{margin-top:8px}
+/* ---- what people say in a step; friends; earned successes; last moments ---- */
+.ckguide .saybox{padding:8px 10px 10px 12px;border-radius:10px;border-left:4px solid #b79cf2;background:#201b2b;display:grid;gap:6px}
+.ckguide .saybox>b{font:700 12px "Alegreya Sans",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#d9c8ff}
+.ckguide .sayl{display:flex;align-items:center;gap:10px}
+.ckguide .sayl q{flex:1;font:italic 17px/1.35 "IM Fell English",serif;quotes:"“" "”"}
+.ckguide .sayl .ontv{flex:none;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid #4a3f63;background:#2b2440;color:#e7d9ff;font:700 14px "Alegreya Sans",sans-serif;cursor:pointer}
+.ckguide .sayl .ontv.on{background:var(--gold);border-color:var(--gold);color:#1b1607}
+.stepc .sacts button.bond{border-color:#3f5a2a;color:#cfe8a0}
+.stepc .sacts button.bond.on{background:#a9cf5e;border-color:#a9cf5e;color:#14302a}
+.stepc .sacts button.bond.on::before{content:"✓ "}
+.ck .gifts,.ck .boons{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}
+.ck .gifts .k2,.ck .boons .k2{flex-basis:100%;font:700 12px "Alegreya Sans",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#a9cf5e}
+.ck .gifts button,.ck .boons button{min-height:44px;padding:4px 12px;border-radius:10px;border:1px solid #3f5a2a;background:#14261a;color:#cfe8a0;font:700 14px "Alegreya Sans",sans-serif;cursor:pointer;text-align:left}
+.ck .boons button small{display:block;font-weight:400;font-size:12px;color:var(--dim)}
+.ck .gifts button:disabled,.ck .boons button:disabled{cursor:default;opacity:.75}
+.ck .gifts button.lack{border-style:dashed;border-color:var(--line);background:transparent;color:var(--dim);font-weight:400}
+.ck .gifts button.used,.ck .boons button.used{border-color:var(--line);background:transparent;color:var(--dim)}
+.ck .boons .lack{flex-basis:100%;margin:0;font-size:13px}
+.ck .lasts{margin:8px 0}
+.ck .lasts .k2{display:block;font:700 12px "Alegreya Sans",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--gold)}
+.ck .lasts p{margin:4px 0 0}
+.ck .lasts p b{color:var(--gold);margin-right:6px}

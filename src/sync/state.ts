@@ -11,6 +11,8 @@ export interface Member {
   pp: number;           // passive perception, handy for the DM
   online: boolean; at: number;
   hpRev: number;        // bumped when the DM changes this hero's HP, so the player's sheet follows
+  /** Their hero's last moment, in the player's own words, once the ending is showing. */
+  last?: string;
 }
 import { attackDef } from '../world/attacks';
 
@@ -73,7 +75,11 @@ export interface RollRequest {
   group?: boolean;
   /** The first success makes a story moment happen (see React): the Hymn is sung. */
   flag?: string;
+  /** The first success makes a friend of someone the party has met (Cinder the raven). */
+  bond?: string;
 }
+/** Something that has just happened in the story, for every screen to say (a friend comes to the rescue). */
+export interface Beat { id: string; title: string; text: string }
 /** How the last roll request came out, for every screen: how many passed, and (for a group check) whether the party did. */
 export interface Check { id: string; label: string; ok: number; n: number; group: boolean; pass: boolean; who: string[] }
 /** Damage waiting for the DM to apply or skip. `save` means the target still has to roll a save (the DM rolls it). */
@@ -132,6 +138,12 @@ export interface GameState {
   yielded: Yielded | null;
   /** The last few cheers from the players' phones. */
   cheers: Cheer[];
+  /** Friends the party has made along the way ('pip', 'cinder'): they come back at the end. */
+  bonds: string[];
+  /** Things that can only be done once and have been ('gift:diary', 'boon:pip'). */
+  used: string[];
+  /** The last story beat, for every screen. */
+  beat: Beat | null;
   encounter: Encounter;
   challenge: { on: boolean; s: number; f: number; label: string; need: number };
   ending: string | null;
@@ -172,6 +184,8 @@ export type Intent =
   | { t: 'cheer'; kind: string }
   /** A hero heals someone in the fight (or themself). The phone rolls; the DM applies it. */
   | { t: 'heal'; rid: string; name: string; target: string; amount: number; how: string }
+  /** A hero's last moment, written by their player once the ending is on the table. */
+  | { t: 'epilogue'; text: string }
   /** "I'm done": a hero ends their own turn, so the DM doesn't have to. */
   | { t: 'end-turn' }
   | { t: 'bye' };
@@ -185,7 +199,13 @@ export type DmAction =
   | { t: 'member-hp'; id: string; delta?: number; hp?: number }
   | { t: 'member-cond'; id: string; cond: string }
   | { t: 'kick'; id: string }
-  | { t: 'request'; label: string; key: string; dc: number; showDC: boolean; to: 'all' | string[]; effect?: RollRequest['effect']; fightInit?: boolean; start?: boolean; tally?: boolean; group?: boolean; flag?: string }
+  | { t: 'request'; label: string; key: string; dc: number; showDC: boolean; to: 'all' | string[]; effect?: RollRequest['effect']; fightInit?: boolean; start?: boolean; tally?: boolean; group?: boolean; flag?: string; bond?: string }
+  /** The party has made a friend (or the DM takes it back). */
+  | { t: 'bond'; id: string; on: boolean }
+  /** Something the party earned earlier counts as a success in the talk, once (Bram's message, the diary, Cinder). */
+  | { t: 'gift'; id: string }
+  /** A friend comes to the rescue, once: `revive` puts a hero at 0 hit points back on 1; `hinder` is the DM's to apply. */
+  | { t: 'boon'; id: string; title: string; text: string; effect: 'revive' | 'hinder'; target?: string }
   | { t: 'request-clear' }
   | { t: 'rolls-clear' }
   | { t: 'enc-add'; list: Combatant[]; name?: string; art?: string; giveUp?: GiveUp; clock?: Omit<Clock, 'v' | 'lit'> }
@@ -233,7 +253,7 @@ export const newId = () => Date.now().toString(36) + (idc++).toString(36) + Math
 export function freshState(campaign: string, room: string): GameState {
   return {
     v: 1, campaign, room, started: Date.now(), rev: 0, act: 1, reveals: {}, narration: null, spotlight: null,
-    members: {}, rolls: [], request: null, check: null, yielded: null, cheers: [],
+    members: {}, rolls: [], request: null, check: null, yielded: null, cheers: [], bonds: [], used: [], beat: null,
     encounter: { on: false, round: 1, turn: 0, list: [] },
     challenge: { on: false, s: 0, f: 0, label: 'Talk to Morwen', need: 2 },
     ending: null, showJoin: true, begun: false, tvSound: false, recap: freshRecap(), pending: [], auto: true
@@ -335,6 +355,8 @@ function applyIntentInner(s: GameState, from: string, i: Intent, now = Date.now(
           if (amount > 0) next = queue(next, { target: c ? c.id : 'm:' + from, targetName: m.hero || m.name, amount, rid: roll.id, label: `${rq.effect.source}${rq.effect.type ? ` (${rq.effect.type})` : ''}, ${roll.ok ? 'saved for half' : 'failed the save'}` }, now);
           else next = noted(next, roll.id, 0);
         }
+        // A friend made on a success (Cinder won over): remembered for the end of the story.
+        if (rq.bond && roll.ok === true && !(next.bonds || []).includes(rq.bond)) next = { ...next, bonds: [...(next.bonds || []), rq.bond] };
         // A story moment that waits on one success (the Hymn is sung): it happens the moment someone passes.
         if (rq.flag && roll.ok === true) next = light(next, rq.flag, now);
         // The talk: each answer is a success or a failure on the tally, until it is settled either way.
@@ -385,6 +407,11 @@ function applyIntentInner(s: GameState, from: string, i: Intent, now = Date.now(
     }
     case 'end-turn':
       return myTurn(s, from) ? nextTurn(s, 1) : s;
+    case 'epilogue': {
+      if (!m || !s.ending) return s;                                    // only once the ending is on the table
+      const last = String(i.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 140);
+      return last === (m.last || '') ? s : bump({ ...s, members: { ...s.members, [from]: { ...m, last } } });
+    }
     case 'bye':
       return m ? bump({ ...s, members: { ...s.members, [from]: { ...m, online: false } } }) : s;
   }
@@ -566,8 +593,29 @@ function applyDmInner(s: GameState, a: DmAction, now = Date.now()): GameState {
     case 'request': return bump({ ...s, request: {
       id: newId(), label: s40(a.label, 80), key: s40(a.key, 40), dc: int(a.dc, 0, 0, 40), showDC: !!a.showDC, to: a.to, at: now,
       ...(a.effect ? { effect: { dmg: int(a.effect.dmg, 0, 0, 500), half: !!a.effect.half, type: s40(a.effect.type, 20), source: s40(a.effect.source, 60) } } : {}),
-      ...(a.fightInit ? { fightInit: true } : {}), ...(a.fightInit && a.start ? { start: true } : {}), ...(a.tally ? { tally: true } : {}), ...(a.group ? { group: true } : {}), ...(a.flag ? { flag: s40(a.flag, 20) } : {})
+      ...(a.fightInit ? { fightInit: true } : {}), ...(a.fightInit && a.start ? { start: true } : {}), ...(a.tally ? { tally: true } : {}), ...(a.group ? { group: true } : {}), ...(a.flag ? { flag: s40(a.flag, 20) } : {}), ...(a.bond ? { bond: s40(a.bond, 20) } : {})
     } });
+    case 'bond': {
+      const id = s40(a.id, 20), has = (s.bonds || []).includes(id);
+      if (!id || has === !!a.on) return s;
+      return bump({ ...s, bonds: a.on ? [...(s.bonds || []), id] : s.bonds.filter(b => b !== id) });
+    }
+    case 'gift': {
+      const key = 'gift:' + s40(a.id, 20), ch = s.challenge;
+      if ((s.used || []).includes(key) || ch.s >= ch.need || ch.f >= ch.need) return s;
+      return bump({ ...s, used: [...(s.used || []), key], challenge: { ...ch, on: true, s: ch.s + 1 } });
+    }
+    case 'boon': {
+      const key = 'boon:' + s40(a.id, 20);
+      if ((s.used || []).includes(key)) return s;
+      let n: GameState = { ...s, used: [...(s.used || []), key], beat: { id: newId(), title: s40(a.title, 60), text: s40(a.text, 160) } };
+      if (a.effect === 'revive') {
+        const who = a.target && s.members[a.target]?.hp <= 0 ? a.target : Object.values(s.members).find(m => m.hp <= 0)?.id;
+        if (!who) return s;                                              // nobody is down: keep it for when someone is
+        n = applyDm(n, { t: 'member-hp', id: who, hp: 1 }, now);
+      }
+      return bump(n);
+    }
     case 'attack': {
       const att = s.encounter.list.find(x => x.id === a.attacker), t = s.encounter.list.find(x => x.id === a.target);
       if (!att || !t) return s;
@@ -722,7 +770,7 @@ export function publicView(s: GameState): PublicState {
 
 /* ---------------- undo (the DM's last action) ---------------- */
 /** The parts of the game an action changes. Undo puts back only these, so nothing a player did since is lost. */
-export type UndoKey = 'act' | 'narration' | 'spotlight' | 'ending' | 'encounter' | 'pending' | 'challenge' | 'hp' | 'yielded';
+export type UndoKey = 'act' | 'narration' | 'spotlight' | 'ending' | 'encounter' | 'pending' | 'challenge' | 'hp' | 'yielded' | 'used' | 'beat' | 'bonds';
 /** `quiet`: a frequent, small change (a turn, a few hit points): Undo is offered without a reminder popping up. */
 export interface Undo { label: string; keys: UndoKey[]; quiet?: boolean; before: GameState; after: GameState; /** Applied by itself (see settle): undoing it hands the damage back to the DM to change or skip. */ auto?: boolean }
 
@@ -751,6 +799,9 @@ export function applyDmUndoable(s: GameState, a: DmAction): { state: GameState; 
     case 'pending-apply': { const p = s.pending.find(x => x.id === a.id); u = { label: p ? `${p.heal ? 'Healed' : 'Applied damage to'} ${p.targetName}` : 'Applied', keys: ['pending', 'encounter', 'hp'], quiet: true }; break; }
     case 'pending-skip': u = { label: 'Skipped it', keys: ['pending'], quiet: true }; break;
     case 'enc-lit': u = { label: 'The moment happened', keys: ['encounter', 'narration'] }; break;
+    case 'gift': u = { label: 'Counted it as a success in the talk', keys: ['challenge', 'used'], quiet: true }; break;
+    case 'boon': u = { label: state.beat?.title || 'A friend helped', keys: ['used', 'beat', 'hp', 'encounter'] }; break;
+    case 'bond': u = { label: a.on ? 'Made a friend' : 'Took the friendship back', keys: ['bonds'], quiet: true }; break;
     case 'clock': u = { label: 'Changed the count-down', keys: ['encounter'], quiet: true }; break;
     case 'chal': if (a.s !== undefined || a.f !== undefined) u = { label: 'Changed the talk\'s tally', keys: ['challenge'], quiet: true }; break;
   }

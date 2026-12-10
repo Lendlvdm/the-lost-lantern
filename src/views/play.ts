@@ -52,6 +52,8 @@ export interface Play {
   rolled(x: Rolled): void;
   /** A fresh id for a roll made on this phone. */
   rid(): string;
+  /** Take the result card down (a new turn starts with a clear screen). */
+  clearResult(): void;
   /** Buzz (and chime, if the player switched sound on). */
   alert(kind: 'turn' | 'ask'): void;
 }
@@ -262,7 +264,7 @@ export function mountPlay(root: HTMLElement, c: Campaign, book: Book, dock: HTML
 
   /* ---- what happens to you: a monster's hit, a friend's healing, how a group check came out ---- */
   let seenRolls: Set<string> | null = null, seenCheck = '';
-  const seenYield = new Set<string>();
+  const seenYield = new Set<string>(), seenBeat = new Set<string>();
   const aboutMe = (s: PublicState) => {
     const m = s.members[api.me];
     const key = (r: Roll) => `${r.id}:${r.ok}:${r.dealt ?? ''}`;
@@ -277,6 +279,9 @@ export function mountPlay(root: HTMLElement, c: Campaign, book: Book, dock: HTML
       else if (r.kind === 'heal' && r.dealt !== undefined) rolled({ rid: '', big: `+${r.dealt}`, label: `${r.who}'s ${src}`, how: 'Your hit points are already updated.', verdict: `You heal ${r.dealt} hit points`, cls: 'ok' } as Rolled);
     }
     if (seenRolls.size > 400) seenRolls = new Set(s.rolls.map(key));
+    // A friend made earlier comes to the rescue
+    const bt = s.beat;
+    if (bt && !seenBeat.has(bt.id)) { if (!first && m) rolled({ rid: '', big: '★', label: 'A friend made on the way', how: bt.text, verdict: bt.title, cls: 'ok crit' } as Rolled); seenBeat.add(bt.id); }
     // The monsters gave up: say so, since the fight has just vanished from the bottom of the screen
     const yd = s.yielded;
     if (yd && !seenYield.has(yd.id)) { if (!first && m) setTimeout(() => rolled({ rid: '', big: '✓', label: yd.names[0] || 'The fight is over', how: yd.text, verdict: yd.title, cls: 'ok' } as Rolled), 1800); seenYield.add(yd.id); }
@@ -379,6 +384,7 @@ export function mountPlay(root: HTMLElement, c: Campaign, book: Book, dock: HTML
       whyT = setTimeout(() => { el.textContent = why; el.hidden = false; }, 1500);
     },
     rolled, rid,
+    clearResult() { clearTimeout(resT); res = null; drawRes(); },
     alert(kind) { navigator.vibrate?.(kind === 'turn' ? [160, 80, 160] : 120); if (kind === 'turn' && store.get('turnSound', false)) chime(); }
   };
 }

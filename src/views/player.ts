@@ -3,7 +3,7 @@ import { classOf, heroByName, IC } from '../world/rules.js';
 import type { Campaign } from '../campaigns/types';
 import type { PublicState } from '../sync/state';
 import { Client, type ClientStatus } from '../sync/client';
-import { $, esc, num } from '../lib/dom';
+import { $, esc, num, editing } from '../lib/dom';
 import { store, deviceId, fmtCode } from '../lib/store';
 import { buildBook } from './book';
 import { getSheet, putSheet, passive, bonusFor, setSheetCampaign } from '../components/handbook';
@@ -122,8 +122,8 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
       for (const id of [...areaPick]) if (!foes.some(f => f.id === id)) areaPick.delete(id);
       aim = a.area
         ? `<div class="row tg"><span>Caught in it:</span>${foes.map(t => `<button data-aarea="${t.id}" aria-pressed="${areaPick.has(t.id)}">${esc(t.name)}</button>`).join('') || '<em>No monsters to aim at.</em>'}</div>${foes.length ? `<div class="row"><button class="go" data-acast ${areaPick.size ? '' : 'disabled'}>Cast ${esc(a.name)}${areaPick.size ? ` on ${areaPick.size}` : ''}</button></div>` : ''}`
-        : `${a.save ? '' : `<div class="row amd">${([['n', 'Normal'], ['a', 'Advantage'], ['d', 'Disadvantage']] as [Mode, string][]).map(([m, l]) => `<button data-amode="${m}" aria-pressed="${atkMode === m}">${l}</button>`).join('')}</div>`}
-           <div class="row tg"><span>${a.save ? 'Cast at' : 'Roll to hit'}:</span>${foes.map(t => `<button class="go" data-atgt="${t.id}">${esc(t.name)}</button>`).join('') || '<em>No monsters to aim at.</em>'}</div>`;
+        : `<div class="row amd"><span>${a.save ? 'Cast at' : 'Roll to hit'}:</span>${a.save ? '' : ([['a', 'Advantage'], ['d', 'Disadvantage']] as [Mode, string][]).map(([m, l]) => `<button data-amode="${m}" aria-pressed="${atkMode === m}">${l}</button>`).join('')}</div>
+           <div class="row tg">${foes.map(t => `<button class="go" data-atgt="${t.id}">${esc(t.name)}</button>`).join('') || '<em>No monsters to aim at.</em>'}</div>`;
     }
     return `<div class="patk">
       ${hintHtml('turn', 'Pick an attack, then tap who to aim at. You get one action and one bonus action each turn.')}
@@ -145,7 +145,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
     if (b.dataset.aend !== undefined) { client.send({ t: 'end-turn' }); hintDone('turn'); return; }
     if (b.dataset.asel) { atkSel = +b.dataset.asel; atkExtras.clear(); areaPick.clear(); drawFight(); return; }
     if (b.dataset.aext) { const n = b.dataset.aext; atkExtras.has(n) ? atkExtras.delete(n) : atkExtras.add(n); drawFight(); return; }
-    if (b.dataset.amode) { atkMode = b.dataset.amode as Mode; drawFight(); return; }
+    if (b.dataset.amode) { atkMode = atkMode === b.dataset.amode ? 'n' : b.dataset.amode as Mode; drawFight(); return; }   // tap again for a plain roll
     if (b.dataset.aarea) { const id = b.dataset.aarea; areaPick.has(id) ? areaPick.delete(id) : areaPick.add(id); drawFight(); return; }
     const a = myAttacks(hero)[atkSel]; if (!a) return;
     const rid = 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -183,7 +183,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
   });
 
   /** The fight as the TV shows it: turn order, tokens, health words for monsters (never their numbers). */
-  let fightTurn = '';
+  let fightTurn = '', stripAt = 0;
   // The attack panel: open on your turn (or when you tap Attack), remembering your choices between redraws.
   let atkOpen = false, atkSel = 0, atkMode: Mode = 'n', lastMine = false;
   const atkExtras = new Set<string>();
@@ -202,19 +202,25 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
     };
     fightEl.hidden = false;
     fightEl.classList.toggle('mine', myTurn);
-    if (myTurn !== lastMine) { atkOpen = myTurn; lastMine = myTurn; if (myTurn) play?.alert('turn'); }
+    if (myTurn !== lastMine) { atkOpen = myTurn; lastMine = myTurn; if (myTurn) { play?.alert('turn'); play?.clearResult(); } }   // your turn starts with a clear screen
+    // A roll the DM is asking for comes first: the attacks fold away until it is answered.
+    const asked = !reqEl.hidden, showAtk = atkOpen && !asked;
+    dock.classList.toggle('acting', myTurn && showAtk);
     const meIn = !!myHero && e.list.some(x => x.kind === 'hero' && x.name === myHero && x.status !== 'Down');
     const ck = e.clock, flame = ck ? `<span class="pflame${ck.lit ? ' lit' : ck.v <= ck.low ? ' low' : ''}" title="${esc(ck.name)}">${ck.lit ? 'The lantern blazes' : `${esc(ck.name)}: ${ck.v} of ${ck.max}`}</span>` : '';
     // Between your turns there is something to do: a cheer that lands on the TV for everyone.
     const cheer = !myTurn && meIn ? `<div class="pcheer" role="group" aria-label="Cheer on the TV">${CHEERS.map(([k, l]) => `<button type="button" data-cheer="${k}">${l}</button>`).join('')}</div>` : '';
-    fightEl.innerHTML = `<div class="fh"><div class="k">${myTurn ? 'Your turn!' : `Fight · round ${e.round}${cur ? ` · ${esc(cur.name)}'s turn` : ''}`}</div>${flame}${meIn ? `<button class="atkt" data-atkt aria-expanded="${atkOpen}">${atkOpen ? 'Close' : 'Attack'}</button>` : ''}</div><ol tabindex="0" aria-label="Turn order">${e.list.map((x, i) => `<li class="${i === e.turn ? 'now' : ''} k-${x.kind}${x.status === 'Down' ? ' out' : ''}${x.kind === 'hero' && x.name === myHero ? ' me' : ''}">${pic(x)}<span>${esc(x.name)}</span><em>${x.kind === 'hero' && x.max ? `${x.hp}/${x.max} HP` : esc(x.status)}</em></li>`).join('')}</ol>${cheer}${meIn && atkOpen ? attackPanel(myHero, e.list, myTurn) : ''}`;
-    // Keep whoever's turn it is in view in the strip.
+    fightEl.innerHTML = `<div class="fh"><div class="k">${myTurn ? 'Your turn!' : `Fight · round ${e.round}${cur ? ` · ${esc(cur.name)}'s turn` : ''}`}</div>${flame}${meIn ? `<button class="atkt" data-atkt aria-expanded="${showAtk}">${showAtk ? 'Close' : 'Attack'}</button>` : ''}</div><ol tabindex="0" aria-label="Turn order">${e.list.map((x, i) => `<li class="${i === e.turn ? 'now' : ''} k-${x.kind}${x.status === 'Down' ? ' out' : ''}${x.kind === 'hero' && x.name === myHero ? ' me' : ''}">${pic(x)}<span>${esc(x.name)}</span><em>${x.kind === 'hero' && x.max ? `${x.hp}/${x.max} HP` : esc(x.status)}</em></li>`).join('')}</ol>${cheer}${meIn && showAtk ? attackPanel(myHero, e.list, myTurn) : ''}`;
+    // Keep whoever's turn it is in view in the strip. The strip is redrawn with every update, so it is put back
+    // where it was first; it only glides when the turn itself has moved.
     const key = `${e.round}:${e.turn}`;
-    if (key !== fightTurn) {
-      fightTurn = key;
-      const ol = fightEl.querySelector('ol')!, now = fightEl.querySelector<HTMLElement>('li.now');
-      if (now) ol.scrollLeft = now.offsetLeft - (ol.clientWidth - now.offsetWidth) / 2;
+    const ol = fightEl.querySelector('ol')!, now = fightEl.querySelector<HTMLElement>('li.now');
+    ol.style.scrollBehavior = 'auto'; ol.scrollLeft = stripAt;
+    if (now) {
+      if (key !== fightTurn) ol.style.scrollBehavior = '';
+      ol.scrollLeft = stripAt = Math.max(0, now.offsetLeft - ol.offsetLeft - (ol.clientWidth - now.offsetWidth) / 2);
     }
+    fightTurn = key;
   };
   const showNar = () => store.get('phoneNarration', true);
   let closedNar = store.get<string>('closedNar:' + room, '');
@@ -238,6 +244,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
     };
   };
   const drawNarration = () => {
+    if (editing(narEl)) return;                                         // someone is writing their hero's last moment
     const n = state?.narration;
     const end = state?.ending ? c.endings.find(e => e.id === state!.ending) : null;
     const id = end ? 'end:' + end.id : n?.id || '';
@@ -245,7 +252,13 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
     narEl.hidden = false;
     narEl.classList.toggle('mini', !end && (!reqEl.hidden || !fightEl.hidden));   // the ending is never tucked away
     const endArt = end ? c.art['ending.' + end.id] : undefined;
-    narEl.innerHTML = `<button class="nx" aria-label="Close">&times;</button>${endArt && !narEl.classList.contains('mini') ? img({ a: endArt, cls: 'endpic' }) : ''}<div class="k">${end ? 'The end' : 'The DM reads'}</div>${end ? `<h3>${esc(end.name)}</h3>` : n!.title ? `<h3>${esc(n!.title)}</h3>` : ''}<p>${end ? esc(end.text) + `<br><br><b>Rewards:</b> ${esc(c.rewards)}` : esc(n!.text)}</p>${end && !narEl.classList.contains('mini') ? '<button type="button" class="keepbtn" data-keep>Make a keepsake</button>' : ''}`;
+    narEl.innerHTML = `<button class="nx" aria-label="Close">&times;</button>${endArt && !narEl.classList.contains('mini') ? img({ a: endArt, cls: 'endpic' }) : ''}<div class="k">${end ? 'The end' : 'The DM reads'}</div>${end ? `<h3>${esc(end.name)}</h3>` : n!.title ? `<h3>${esc(n!.title)}</h3>` : ''}<p>${end ? esc(end.text) + `<br><br><b>Rewards:</b> ${esc(c.rewards)}` : esc(n!.text)}</p>${end && !narEl.classList.contains('mini') ? `${mine() ? `<form class="lastf"><label for="lastIn">One last moment: what does ${esc(mine()!.hero)} do as the story ends?</label><textarea id="lastIn" rows="2" maxlength="140" placeholder="A sentence is plenty.">${esc(mine()!.last || '')}</textarea><button class="go">${mine()!.last ? 'Change it' : 'Add it to the ending'}</button><span class="lasts" role="status">${mine()!.last ? 'It is on the TV, and in the keepsake.' : ''}</span></form>` : ''}<button type="button" class="keepbtn" data-keep>Make a keepsake</button>` : ''}`;
+    narEl.querySelector('.lastf')?.addEventListener('submit', ev => {
+      ev.preventDefault();
+      const ta = narEl.querySelector<HTMLTextAreaElement>('#lastIn')!;
+      client?.send({ t: 'epilogue', text: ta.value });
+      ta.blur();                                                         // so the card redraws when the table answers
+    });
     narEl.querySelector('[data-keep]')?.addEventListener('click', async () => { const { openKeepsake } = await import('../components/keepsake'); if (state) void openKeepsake(root, c, state); });
     $('.nx', narEl).onclick = () => { closedNar = id; store.set('closedNar:' + room, id); narEl.hidden = true; };
   };
@@ -278,7 +291,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
       play?.update(s);
       const here = Object.values(s.members).filter(x => x.online).length;
       root.querySelector('.tHere')!.textContent = `${here} ${here === 1 ? 'hero' : 'heroes'} at the table`;
-      drawFight(); drawRequest(); drawNarration();
+      drawRequest(); drawFight(); drawNarration();                       // the request first: the fight panel makes room for it
     });
     client.start();
     wakeLock(true);

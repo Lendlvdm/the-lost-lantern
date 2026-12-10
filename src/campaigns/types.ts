@@ -31,7 +31,7 @@ export interface EncounterPreset {
   /** A count-down everyone can see, dropping one a round until the story moment `flag` happens (the lantern's flame). */
   clock?: { name: string; max: number; low: number; flag?: string; lowText: string; outText: string };
 }
-export interface RollPreset { act: number; label: string; key: string; dc: number; /** Each answer counts on the talk's tally (a pass for, a miss against). */ tally?: boolean; /** A group check: half or more must pass. */ group?: boolean; /** The first success makes this story moment happen. */ flag?: string }
+export interface RollPreset { act: number; label: string; key: string; dc: number; /** Each answer counts on the talk's tally (a pass for, a miss against). */ tally?: boolean; /** A group check: half or more must pass. */ group?: boolean; /** The first success makes this story moment happen. */ flag?: string; /** The first success makes this friend. */ bond?: string }
 /* ---- The DM's run sheet: each act as one ordered list of steps (see views/guide.ts) ---- */
 /** A button inside a step. Each one does what its console twin does. */
 export type GuideAction =
@@ -41,7 +41,8 @@ export type GuideAction =
   | { do: 'handout'; id: string }         // show a handout
   | { do: 'tower' }                       // show the tower drawing
   | { do: 'fight'; name: string }         // set up a fight preset: monsters, heroes, initiative
-  | { do: 'talk' };                       // start the Talk to Morwen tracker
+  | { do: 'talk' }                        // start the Talk to Morwen tracker
+  | { do: 'bond'; id: string; label: string };   // the party has made a friend, who comes back at the end
 /** One row of an act's roll table, shown in the step it belongs to. `ask` names the roll preset to send. */
 export interface GuideRoll { moment: string; roll: string; dc: string; what: string; ask?: string; note?: string }
 export interface GuideStep {
@@ -51,6 +52,8 @@ export interface GuideStep {
   sub?: boolean;
   /** What to do, as HTML. Read-alouds are named in <i>…</i> so the DM can find them. */
   text: string;
+  /** Things someone in this step says, for the DM to voice: each can go on the TV in their name. */
+  says?: { who: string; lines: string[] }[];
   /** A moment that belongs to one hero. The DM sees it only when that hero is at the table. */
   hooks?: { hero: string; text: string }[];
   read?: { title: string; text: string }[];
@@ -71,7 +74,11 @@ export interface ActGuide {
   /** What comes next, and the act its button opens. */
   next?: { text: string; tab: number; label: string };
 }
-export interface DmGuide { secretHtml: string; acts: ActGuide[]; monsters: Record<string, MonsterDef>; encounters: EncounterPreset[]; rolls: RollPreset[]; /** The voices for the adventure's talk (the challenge tally). */ talk?: TalkVoices; /** DM-only art (monsters), by slot. */ art: ArtSet }
+export interface DmGuide { secretHtml: string; acts: ActGuide[]; monsters: Record<string, MonsterDef>; encounters: EncounterPreset[]; rolls: RollPreset[]; /** The voices for the adventure's talk (the challenge tally). */ talk?: TalkVoices;
+  /** What the party may have earned earlier that counts as a success in the talk, once each. `needs` is a friend ("bond:cinder") or something found ("handout:diary"). */
+  gifts?: { id: string; label: string; needs?: string; lacking?: string }[];
+  /** Friends who come to the rescue once in a named fight, if the party made them. */
+  boons?: { id: string; bond: string; who: string; fight: string; label: string; title: string; text: string; effect: 'revive' | 'hinder'; hint: string; lacking: string }[]; /** DM-only art (monsters), by slot. */ art: ArtSet }
 
 /** One painted asset from an art pack (see docs/asset-pack/). Coordinates are in the slot's frame units. */
 export interface ArtAsset {

@@ -121,6 +121,9 @@ try {
   const hooksAll = await dm.$$eval('.ckguide .hook:not([hidden])', l => [...new Set(l.map(d => d.dataset.hook))].sort());
   if (hooks1.join() !== 'Maren Holt · Sam' || hooksAll.join() !== 'Maren Holt,Moss' || !(await dm.$$eval('#p1 .hook[hidden]', l => l.length))) throw new Error('hero moments should show for Maren and Moss only: ' + JSON.stringify({ hooks1, hooksAll }));
   if (!/arm-wrestling champion/.test(await dm.textContent('#p1 .hook:not([hidden])'))) throw new Error('Maren\'s moment should be the arm-wrestling');
+  // They sit under the step's buttons (so a full table never pushes the buttons down), open while there are only one or two
+  const fold = await dm.evaluate(() => { const st = document.querySelector('#p4 [data-step="4.1"]'), h = st.querySelector('details.hooks'); return { after: !!(st.querySelector('.sacts').compareDocumentPosition(h) & Node.DOCUMENT_POSITION_FOLLOWING) && !!(st.querySelector('.rollrow').compareDocumentPosition(h) & Node.DOCUMENT_POSITION_FOLLOWING), open: h.open, sum: h.querySelector('summary').textContent }; });
+  if (!fold.after || !fold.open || fold.sum !== 'A moment for Maren') throw new Error('hero moments should follow the step\'s buttons and rolls: ' + JSON.stringify(fold));
   ok('the guide shows a story moment for each hero at the table (Maren\'s arm-wrestling, Moss and the wolves) with who plays them, and none for heroes nobody chose');
   // Someone else's hero can't be claimed
   await alex.click('[data-me="change"]');
@@ -213,6 +216,18 @@ try {
   if (!together) throw new Error('the current step and the party should be on screen together, with no page scroll');
   if (!/Into the Mistwood/.test(await dm.textContent('.tvnow'))) throw new Error('the On the TV strip should name the read-aloud: ' + await dm.textContent('.tvnow'));
   ok('the cockpit shows the current step beside the party with no page scrolling, and "On the TV" names the read-aloud');
+  // Everyone the party meets has something to say: Pip's line goes on the TV in his name. The heroes were kind to
+  // him, so the DM marks him a friend; that comes back in the last fight.
+  await dm.locator('#p2 .saybox .sayl', { hasText: 'News first' }).locator('.ontv').click();
+  await tv.waitForFunction(() => document.querySelector('.tvnar:not([hidden]) .k')?.textContent === 'Pip' && /News first, cheese second/.test(document.querySelector('.tvnar')?.textContent || ''));
+  await dm.click('#p2 [data-bond="pip"]');
+  await dm.waitForFunction(() => document.querySelector('#p2 [data-bond="pip"]').getAttribute('aria-pressed') === 'true');
+  await dm.keyboard.press('/');
+  await dm.waitForSelector('dialog.ckpal[open]');
+  await dm.keyboard.type('into the mistwood');
+  await dm.keyboard.press('Enter');
+  await tv.waitForFunction(() => /Ember Shard throws a circle/.test(document.querySelector('.tvnar')?.textContent || ''));
+  ok('Pip speaks: one of his lines goes on the TV under his name, and the DM marks him a friend of the party');
   await shot(tv, 'tv-narration');
 
   // The Me tab: a hero's own rolls are one tap, with the bonus from the sheet, and hit points are right there
@@ -350,6 +365,10 @@ try {
   await tv.waitForFunction(() => document.querySelector('.tvspot:not([hidden]) .spotcard.herocard h2')?.textContent === 'Maren Holt');
   await sam.waitForSelector('.pfight.mine');
   if (!(await sam.evaluate(() => window.__buzz.some(p => Array.isArray(p) && p.length === 3)))) throw new Error('the phone should buzz when it is your turn');
+  // On your own turn the panel leaves the top of the phone free for the result card, and shows whose turn it is
+  await sam.waitForTimeout(600);
+  const panel = await sam.evaluate(() => { const d = document.querySelector('.pfight').getBoundingClientRect(), bar = document.querySelector('.pbar').getBoundingClientRect(), n = document.querySelector('.pfight li.now').getBoundingClientRect(), o = document.querySelector('.pfight ol').getBoundingClientRect(); return { gap: Math.round(d.top - bar.bottom), share: +(d.height / innerHeight).toFixed(2), clear: !document.querySelector('.pres:not([hidden])'), now: n.left >= o.left - 1 && n.right <= o.right + 1 }; });
+  if (panel.gap < 100 || panel.share > 0.8 || !panel.clear || !panel.now) throw new Error('the turn panel should leave room at the top, start with no old roll showing, and keep the current fighter in view: ' + JSON.stringify(panel));
   ok('on Maren\'s turn the TV shows her, and her phone buzzes and says Your turn!');
   await tv.waitForTimeout(700);
   await tvAudit('a hero\'s turn in a fight');
@@ -924,6 +943,13 @@ try {
   // In Act IV the talk fails, Morwen fights and falls, and again nobody ends her fight. (The tally is reset first: she
   // was talked round earlier in this run.) The Whisper's button still starts the Whisper's fight.
   await dm.click('#chReset');
+  // What the party earned on the way is in the talk's card: Bram's message always; the diary and Cinder only if they got them
+  const gifts = await dm.$$eval('#cChal .gifts button', l => l.map(b => `${b.disabled ? 'x' : 'o'} ${b.textContent}`));
+  if (!/^o \+ They give Bram's message/.test(gifts[0]) || !/^x They never found her diary/.test(gifts[1]) || !/^x Cinder was never won over/.test(gifts[2])) throw new Error('the talk should show what was earned and what was missed: ' + gifts.join(' | '));
+  await dm.click('#cChal [data-gift="bram"]');
+  await dm.waitForFunction(() => document.querySelectorAll('#cChal .marks i.ok.on').length === 1 && document.querySelector('#cChal [data-gift="bram"]').disabled && /✓/.test(document.querySelector('#cChal [data-gift="bram"]').textContent));
+  await tv.waitForFunction(() => /Morwen Vell/.test(document.querySelector('.tvnar:not([hidden]) .k')?.textContent || '') && /came all this way to talk/.test(document.querySelector('.tvnar')?.textContent || ''));
+  ok('the talk shows what the party earned on the way: Bram\'s message counts as a success in one tap and Morwen answers it on the TV; the diary they never found and the raven they never won over are shown as missed');
   await dm.locator('#p4 [data-setup]', { hasText: 'Morwen' }).click();
   await rollInit();
   await dm.waitForSelector('ol.enc li.now');
@@ -954,6 +980,19 @@ try {
   await tv.waitForFunction(() => { const c = document.querySelector('.tvcheers .cheer'); return c && /Huzzah!/.test(c.textContent) && /Moss/.test(c.textContent); });
   await tv.waitForSelector('.tvcheers .cheer', { state: 'detached', timeout: 8000 });
   ok('between turns a player taps Huzzah! and it rises on the TV with their hero\'s name');
+  // Friends made on the way: Pip was befriended in Act II, so he can drag a fallen hero clear, once. Cinder never was.
+  const boons = dm.locator('#encBoons');
+  if (!/Cinder was never won over/.test(await boons.textContent()) || !(await boons.locator('[data-boon="pip"]').isDisabled()) || !/when a hero is down/.test(await boons.textContent())) throw new Error('the fight should offer Pip (once someone is down) and say Cinder isn\'t there: ' + await boons.textContent());
+  await pad(fightRow('Maren Holt'), 99, 'dmg');
+  await tv.waitForFunction(() => /Maren Holt falls/.test(document.querySelector('.tvmoment.failm:not([hidden])')?.textContent || ''));
+  await boons.locator('[data-boon="pip"]').click();
+  await sam.waitForFunction(() => +((document.querySelector('.you .youc span')?.textContent || '').match(/(\d+) \/ \d+ HP/) || [])[1] === 1);
+  await tv.waitForFunction(() => { const m = document.querySelector('.tvmoment.pass:not([hidden])'); return m && /Pip to the rescue!/.test(m.textContent) && /hauls Maren Holt back into the light/.test(m.textContent); });
+  await sam.waitForFunction(() => /Pip to the rescue!/.test(document.querySelector('.pres:not([hidden]) .rv')?.textContent || ''));
+  if (!(await boons.locator('[data-boon="pip"]').isDisabled()) || !/✓/.test(await boons.locator('[data-boon="pip"]').textContent())) throw new Error('Pip helps once only');
+  await pad(fightRow('Maren Holt'), 20, 'heal');
+  await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 8000 });
+  ok('a friend made in Act II comes back in the last fight: Maren falls, Pip drags her clear (0 to 1 hit point) and every screen says so, once; the raven the party never won over stays away');
   // Wave of Forgetting is used up until it recharges; the Hymn is sung (the DM's one button); then the Whisper's next
   // turn begins with dice fixed at 5: the d6 recharges the Wave, and 2d10 = 10 radiant from the light is doubled to 20.
   const pw = fightRow('The Pale Whisper');
@@ -1012,10 +1051,19 @@ try {
   // The keepsake: a picture of how it ended, made on the phone
   await sam.click('#pt-me');
   await sam.waitForSelector('.pnar [data-keep]');
+  // One last moment: Sam writes what Maren does as the story ends. It goes on the TV, to the DM, and into the keepsake.
+  if (!/what does Maren Holt do as the story ends/.test(await sam.textContent('.pnar .lastf label'))) throw new Error('the ending card should ask for the hero\'s last moment');
+  await sam.fill('.pnar #lastIn', 'She lets the miller\'s lad win, just this once.');
+  await sam.click('.pnar .lastf .go');
+  await tv.waitForFunction(() => /Maren Holt/.test(document.querySelector('.spotcard.ending .lasts')?.textContent || '') && /lets the miller's lad win/.test(document.querySelector('.spotcard.ending .lasts')?.textContent || ''));
+  await dm.waitForFunction(() => /lets the miller's lad win/.test(document.querySelector('#cEndNow')?.textContent || '') && /Still to come: Moss/.test(document.querySelector('#cEndNow')?.textContent || ''));
+  await sam.waitForFunction(() => /Change it/.test(document.querySelector('.pnar .lastf .go')?.textContent || ''));
+  await tvAudit('the ending with a last moment');
+  ok('one last moment: Sam writes what Maren does as the story ends, and it appears on the TV\'s ending and on the DM\'s screen, which says whose is still to come');
   await sam.click('.pnar [data-keep]');
   await sam.waitForSelector('.keeppic');
   const keep = await sam.evaluate(async () => { const i = document.querySelector('.keeppic'); await i.decode(); return { w: i.naturalWidth, h: i.naturalHeight, alt: i.alt, save: document.querySelector('.keepdlg a[download]')?.getAttribute('download') }; });
-  if (keep.w !== 1080 || keep.h !== 1350 || !/Morwen helped/.test(keep.alt) || !/Maren Holt \(Sam\)/.test(keep.alt) || !/natural 20/.test(keep.alt) || keep.save !== 'lost-lantern-keepsake.png') throw new Error('keepsake: ' + JSON.stringify(keep));
+  if (keep.w !== 1080 || keep.h !== 1350 || !/Morwen helped/.test(keep.alt) || !/Maren Holt \(Sam\)/.test(keep.alt) || !/natural 20/.test(keep.alt) || !/Maren Holt: She lets the miller's lad win/.test(keep.alt) || keep.save !== 'lost-lantern-keepsake.png') throw new Error('keepsake: ' + JSON.stringify(keep));
   await sam.keyboard.press('Escape');
   if (!(await dm.locator('#endChips [data-keep]').count())) throw new Error('the DM should be offered the keepsake too');
   ok(`the keepsake is a 1080×1350 picture of the ending, the heroes and their players, and the table's tally ("${keep.alt.split('. ').slice(2, 3)}")`);

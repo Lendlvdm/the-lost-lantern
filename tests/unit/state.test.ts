@@ -712,6 +712,51 @@ describe('fight dice', () => {
     expect(s.cheers).toHaveLength(8);                                    // only the last few are kept
   });
 
+  it('remembers the friends the party made, and lets each help once at the end', () => {
+    let s = lastFight();
+    // Cinder is won over by the first hero to pass the roll; Pip by the DM's say-so
+    s = applyDm(s, { t: 'request', label: 'Win over Cinder', key: 'skill:Animal Handling', dc: 12, showDC: false, to: 'all', bond: 'cinder' });
+    const id = s.request!.id;
+    s = applyIntent(s, 'p1', { t: 'roll', roll: { label: 'Win over Cinder', how: '', total: 6, die: 20, flair: '', hero: '', reqId: id } }, 1);
+    expect(s.bonds).toEqual([]);
+    s = applyIntent(s, 'p2', { t: 'roll', roll: { label: 'Win over Cinder', how: '', total: 14, die: 20, flair: '', hero: '', reqId: id } }, 2);
+    expect(s.bonds).toEqual(['cinder']);
+    s = applyDm(s, { t: 'bond', id: 'pip', on: true });
+    expect(publicView(s).bonds).toEqual(['cinder', 'pip']);
+    expect(applyDm(s, { t: 'bond', id: 'pip', on: false }).bonds).toEqual(['cinder']);
+    // In the talk each thing they earned is one success, once
+    let t = applyDm(s, { t: 'gift', id: 'diary' });
+    expect(t.challenge).toMatchObject({ on: true, s: 1 });
+    expect(applyDm(t, { t: 'gift', id: 'diary' })).toBe(t);
+    t = applyDm(t, { t: 'gift', id: 'cinder' });
+    expect(t.challenge.s).toBe(2);
+    expect(applyDm(t, { t: 'gift', id: 'bram' })).toBe(t);               // the talk is already won
+    // Pip drags a fallen hero clear: nothing to do while everyone stands, then once, and Undo takes it back
+    const pip = { t: 'boon' as const, id: 'pip', title: 'Pip to the rescue!', text: 'The fox hauls Wren clear.', effect: 'revive' as const };
+    expect(applyDm(s, pip)).toBe(s);
+    s = applyDm(s, { t: 'member-hp', id: 'p2', hp: 0 });
+    const r = applyDmUndoable(s, pip);
+    expect(r.state.members.p2.hp).toBe(1);
+    expect(r.state.encounter.list.find(c => c.ref === 'p2')!.hp).toBe(1);
+    expect(r.state.beat).toMatchObject({ title: 'Pip to the rescue!' });
+    expect(applyDm(applyDm(r.state, { t: 'member-hp', id: 'p2', hp: 0 }), pip).members.p2.hp).toBe(0);   // only once
+    const back = undoDm(r.state, r.undo!);
+    expect(back.members.p2.hp).toBe(0);
+    expect(back.used).toEqual([]);
+  });
+
+  it('takes each hero\'s last moment from their player once the ending is showing', () => {
+    let s = lastFight();
+    const say = (text: string) => applyIntent(s, 'p1', { t: 'epilogue', text }, 9);
+    expect(say('Too early.')).toBe(s);                                   // no ending yet
+    s = applyDm(s, { t: 'ending', id: 'helped' });
+    s = say('  She hangs up her\n sword   and opens a bakery.  ');
+    expect(s.members.p1.last).toBe('She hangs up her sword and opens a bakery.');
+    expect(publicView(s).members.p1.last).toBe('She hangs up her sword and opens a bakery.');
+    expect(say('x'.repeat(400)).members.p1.last).toHaveLength(140);
+    expect(applyIntent(s, 'stranger', { t: 'epilogue', text: 'Hello' }, 9)).toBe(s);
+  });
+
   it('says what came of a roll in a few words', () => {
     const r = (o: Partial<Roll>): Roll => ({ id: 'x', who: 'W', hero: '', label: '', how: '', total: 10, die: 20, flair: '', at: 0, ...o });
     expect(outcome(r({}))).toBe('');

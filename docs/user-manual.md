@@ -77,7 +77,7 @@ From the top, each part showing only when there is something to show:
   - a save against a monster's attack says what each hero took.
   **Stop asking** ends it early and judges what has come in. **Close** puts the result away.
 - **The fight:** see [Fights](#fights) below.
-- **Talk to Morwen** (through Act IV, or whenever the talk is on): the tally of successes and failures. Asking for *Convince Morwen* from its step counts each answer for you. **+ Success** and **+ Failure** are for the automatic successes (Bram's message, her diary, Cinder). **She answers back:** each success and each failure has a line for Morwen, shown in the card and put on the TV in her name as it is counted. Between attempts the card has what the shadow on the wall whispers, with **Show on TV**.
+- **Talk to Morwen** (through Act IV, or whenever the talk is on): the tally of successes and failures. Asking for *Convince Morwen* from its step counts each answer for you. **+ Success** and **+ Failure** are for the automatic successes (Bram's message, her diary, Cinder). **Earned on the way:** the card lists what the party did earlier that counts as a success now, each a one-tap button: Bram's message always, *They quote her diary* if they found it, *Cinder lands on her shoulder* if the raven was won over. What they missed is shown too, greyed out, so the table can see that it mattered. **She answers back:** each success and each failure has a line for Morwen, shown in the card and put on the TV in her name as it is counted. Between attempts the card has what the shadow on the wall whispers, with **Show on TV**.
 - **The party:** one line a hero, with who plays them, their Armour Class, what they notice without rolling (*sees 13* is passive Perception 13), any condition, and their hit points. Tap the hit points for a number pad: type an amount, then **Damage**, **Heal** or **Set HP**. **Remove from the table** is in the same place (tap it twice). During a fight the heroes are in the turn order instead, and only someone who isn't in the fight is listed here, with **Add them to the fight**.
 - **Rolls:** every roll at the table, newest first, with what came of it (*Hit: 7 damage to Wolf 1*, *Success*, *Moss heals 6*). **Ask for a roll…** jumps to Tools for a roll that isn't in the guide.
 
@@ -90,7 +90,7 @@ From the top, each part showing only when there is something to show:
   - **What players can see:** faces, items and handouts unlock with the act. Tap one to reveal it early or hide it again.
   - **Sound on the TV** and **Back to the lobby** (see [On the TV](#on-the-tv)).
 - **Dice that settle themselves:** the switch for applying hits, saves and healing automatically (see [Fights](#fights)).
-- **Ending:** choose the ending that matches what happened. It appears on every screen, and a card in Live has **Hide the ending** and **Make a keepsake**, a picture of it to share (players get the same button on their ending card).
+- **Ending:** choose the ending that matches what happened. It appears on every screen, and a card in Live has **Hide the ending** and **Make a keepsake**, a picture of it to share (players get the same button on their ending card). The same card collects each hero's **last moment** as the players write them on their phones, and says whose is still to come.
 - **Quick dice** (roll anything, like `2d6+2`; tick *Secret* to keep it to yourself) and your **Notes**.
 - **This session:** export or import a save, a new room code, or restart the adventure.
 
@@ -118,7 +118,11 @@ Each act is a **run sheet**: one numbered list of steps to work down in order. E
 - its **rolls**, each with **Ask for it**, which sends the roll card to the players' phones. The answers come back **into the step**: who rolled what, pass or fail, and what it adds up to, so on a phone you never leave the guide to read them;
 - any notes: the monsters, what to skip if you're running late, and (in green, marked *The app*) what the app does for you in that step.
 
-**Moments for your heroes.** A purple box marked *For Seraphine Vale · Sam* is a moment that belongs to one hero: something from their backstory that matters in this step, with a question to ask their player or a small reward for playing to it. Seraphine was a child at the mill fire; Brother Odo is Bram's oldest friend and said nothing that night; Lark knows the tune of the Hymn. You only see the ones for heroes at your table tonight. They are offers, not rules: use the ones that fit.
+**Moments for your heroes.** A purple box marked *For Seraphine Vale · Sam* is a moment that belongs to one hero: something from their backstory that matters in this step, with a question to ask their player or a small reward for playing to it. Seraphine was a child at the mill fire; Brother Odo is Bram's oldest friend and said nothing that night; Lark knows the tune of the Hymn. Every hero has one in the last act. You only see the ones for heroes at your table tonight, under the step's buttons; with three or more in a step they fold to one line (*Moments for Maren, Grug and Odo*) that opens when you tap it. They are offers, not rules: use the ones that fit.
+
+**What people say.** Where the party meets someone, the step has a few lines in their voice: Old Bram, Snik, Pip, Cinder. Read them out, or tap **Show on TV** to put one under their picture in their name.
+
+**Friends.** *Pip is their friend* and *Cinder is won over* are green buttons on the steps where the party meets them. Tap one if the heroes earned it (a success on *Win over Cinder* does it for you). It matters later: see *Friends made on the way* in [The last fight](#the-last-fight-dm), and the talk with Morwen.
 
 The guide keeps its own place:
 
@@ -158,6 +162,8 @@ Cards open at the bottom of the screen, whichever tab you're on:
 **Notes** at the top is your notepad. It's saved on your phone.
 
 **Connection.** The dot beside your hero's name is green while you're connected. If the connection drops, the top bar says what has happened on whichever tab you're on: the DM's screen is asleep or closed, the room isn't open yet, or your phone is offline. Your hero is safe, and the phone reconnects on its own.
+
+**One last moment.** When the ending appears, your phone asks what your hero does as the story ends. Write a sentence and tap **Add it to the ending**: it appears under the ending on the TV for everyone to read out, and goes into the keepsake. You can change it.
 
 **At the end,** the ending card has **Make a keepsake**: a picture of how it ended, with the heroes, who played them, and the table's tally (rolls, natural 20s and 1s, fights). **Share** sends it with your phone's share sheet, **Save the picture** downloads it. It's made on your phone; nothing is uploaded.
 
@@ -199,9 +205,10 @@ Now and then:
 The fight with the Pale Whisper has three things of its own, and the app runs all of them.
 
 - **Damage is weighed.** The Whisper takes double from radiant and half from cold and necrotic. The animated armour takes nothing from poison or psychic. The app does the sums, even for a hit of two kinds (a longsword's slashing with a Divine Smite's radiant), and every screen says why: *Hit: 25 damage to The Pale Whisper (weak to radiant: doubled)*. That is how the players find its weakness.
-- **The Hearthlantern's flame.** The TV, the phones and your fight show five lights. One goes out at the end of each round. It is the table's reminder that the Hymn exists. At two left the TV warns that it gutters; if the last goes out, the Whisper grows bold and its attacks are rolled with Advantage (the app picks it for you). **−** and **+** beside the lights move it by hand.
+- **The Hearthlantern's flame.** The TV, the phones and your fight show five lights. One goes out at the end of each round. It is the table's reminder that the Hymn exists. At three left the TV warns that it gutters; if the last goes out, the Whisper grows bold and its attacks are rolled with Advantage (the app picks it for you). **−** and **+** beside the lights move it by hand.
 - **The Hymn.** **Ask for it** on *The Keeper's Hymn* step sends the roll to every phone. The first hero to pass lights the lantern: the read-aloud goes on the TV, the flame blazes and stops counting down, the Whisper loses its resistances, and from then on the light burns it for 2d10 radiant (doubled) at the start of each of its turns. If your table sings it out loud and you'd rather not roll, tap **The Hymn is sung** on the Whisper's row. On its next turn it has something to say about it.
 - **Wave of Forgetting recharges.** Once used, its button reads *recharging*. At the start of each of the Whisper's turns the app rolls a d6 and tells you: *rolled 5, ready again*.
+- **Friends made on the way.** Under the flame are the friends the party made, each good for one rescue. **Cinder dives at its eyes:** the Whisper's next attack is rolled with Disadvantage. **Pip drags a fallen hero clear:** a hero at 0 hit points is back on 1 (this is the handbook's safety net, in one tap). The TV and the phones say what happened. A friend the party never made is named too, with why they aren't there.
 
 **One fight at a time, and none left behind.** Each **Start the fight** button belongs to its own fight. If an earlier fight was never ended:
 
@@ -253,7 +260,7 @@ Everything is worked out from your character sheet, so if you change an ability 
 4. **Tap the monster** you're aiming at. The card at the top of your screen shows your roll, then whether it hit and what it did: *Hit: 7 damage to Wolf 1*. You never see a monster's Armour Class.
 5. **Tap End my turn** when you're done. Moving and talking are free: just say them.
 
-**Between your turns** the strip has four buttons: **Huzzah! · Oh no! · Ha! · Careful!** Tap one and it rises on the TV with your hero's name, for the whole table. In the last fight the strip also shows the Hearthlantern's flame.
+**On your turn** the panel leaves the top of the screen free, so the card with your roll never covers it; a roll the DM asks for takes its place until you've answered. **Between your turns** the strip has four buttons: **Huzzah! · Oh no! · Ha! · Careful!** Tap one and it rises on the TV with your hero's name, for the whole table. In the last fight the strip also shows the Hearthlantern's flame.
 
 - **Spells a monster saves against** (Sacred Flame, Vicious Mockery, Moonbeam) show the save and DC. The monster's save is rolled for you, and your card says how it went: *The Pale Whisper: failed, 20 damage*.
 - **Burning Hands:** tap every monster caught in the cone, then **Cast**.

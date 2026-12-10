@@ -89,7 +89,7 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
   let lastRoll = '', lastRollKey = '', lastFight: string | null = null, lastCheck: string | null = null;
   let wasWon = false, downSeen: Set<string> | null = null, rendered = false, lastClock: string | null = null, bubbles = 0;
   const cheered = new Set<string>();
-  const yields = new Set<string>();                                       // surrenders already announced (an Undo can bring an old one back)
+  const yields = new Set<string>(), beats = new Set<string>();                                       // surrenders already announced (an Undo can bring an old one back)
   const rollKey = (r: Roll) => `${r.id}:${r.ok}:${r.dealt ?? ''}`;
   let rollT = 0 as unknown as ReturnType<typeof setTimeout>;
   const natOf = (r: Roll) => r.die === 20 && /rolled 20\b|kept 20\b/.test(r.how) ? 20 : r.die === 20 && /rolled 1\b|kept 1\b/.test(r.how) ? 1 : 0;
@@ -120,7 +120,7 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
     const sp = s.spotlight;
     if (s.ending) {
       const e = c.endings.find(x => x.id === s.ending);
-      if (e) return `<div class="spotcard ending"><div class="k">The end</div><h2>${esc(e.name)}</h2><p>${esc(e.text)}</p><p class="rw"><b>Rewards:</b> ${esc(c.rewards)}</p><p class="rw tally">${s.recap.rolls} rolls · ${s.recap.nat20} natural ${s.recap.nat20 === 1 ? '20' : '20s'} · ${s.recap.nat1} natural ${s.recap.nat1 === 1 ? '1' : '1s'} · ${s.recap.fights} ${s.recap.fights === 1 ? 'fight' : 'fights'}</p></div>`;
+      if (e) return `<div class="spotcard ending"><div class="k">The end</div><h2>${esc(e.name)}</h2><p>${esc(e.text)}</p><p class="rw"><b>Rewards:</b> ${esc(c.rewards)}</p><p class="rw tally">${s.recap.rolls} rolls · ${s.recap.nat20} natural ${s.recap.nat20 === 1 ? '20' : '20s'} · ${s.recap.nat1} natural ${s.recap.nat1 === 1 ? '1' : '1s'} · ${s.recap.fights} ${s.recap.fights === 1 ? 'fight' : 'fights'}</p>${(() => { const ls = Object.values(s.members).filter(m => m.last).sort((a, b) => a.hero.localeCompare(b.hero)); return ls.length ? `<ul class="lasts">${ls.map(m => `<li><b>${esc(m.hero)}</b><span>${esc(m.last)}</span></li>`).join('')}</ul>` : ''; })()}</div>`;
     }
     if (!sp || sp.kind === 'map') return '';
     if (sp.kind === 'hero') {
@@ -288,7 +288,7 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
     const newest = s.rolls[0];
     if (newest && newest.id !== lastRoll) { showRoll(newest, !!lastRoll); lastRoll = newest.id; lastRollKey = rollKey(newest); }
     else if (newest && rollKey(newest) !== lastRollKey) { lastRollKey = rollKey(newest); $('.tvroll', root).innerHTML = rollHtml(newest); }   // what it did has just come in
-    if (!newest) { lastRoll = '-'; $('.tvroll', root).hidden = true; }
+    if (!newest || s.ending) { if (!newest) lastRoll = '-'; clearTimeout(rollT); $('.tvroll', root).hidden = true; }   // the ending has the screen to itself
     const log = $('.tvlog', root), ul = $('.tvrolls', root), lh = logHtml(s.rolls);
     log.hidden = !s.rolls.length;
     if (ul.dataset.h !== lh) { ul.innerHTML = lh; ul.dataset.h = lh; ul.scrollTop = 0; }
@@ -304,6 +304,9 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
     if (lastFight && !fight && wasWon && mode === 'stage') { moment('pass', `<div class="mk">${esc(lastFight)}</div><h2>Victory!</h2><p>The fight is won.</p>`, 3600); sound.nat20(); }
     wasWon = fight && s.encounter.list.some(x => x.kind === 'monster') && !s.encounter.list.some(x => x.kind === 'monster' && x.status !== 'Down');
     lastFight = fname;
+    // a friend made earlier comes to the rescue
+    const bt = s.beat;
+    if (bt && !beats.has(bt.id)) { if (rendered && mode === 'stage') { moment('pass', `<div class="mk">A friend</div><h2>${esc(bt.title)}</h2><p>${esc(bt.text)}</p>`, 4200); sound.nat20(); } beats.add(bt.id); }
     // the monsters give up: the fight is over, and the table hears why
     const yd = s.yielded;
     if (yd && !yields.has(yd.id)) { if (rendered && mode === 'stage') { moment('pass', `<div class="mk">${esc(yd.names[0] || 'The fight is over')}</div><h2>${esc(yd.title)}</h2><p>${esc(yd.text)}</p>`, 5200); sound.scene(); } yields.add(yd.id); }

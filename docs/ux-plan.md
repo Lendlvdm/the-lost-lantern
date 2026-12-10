@@ -280,6 +280,27 @@ The handbook gives pronouns for six heroes; the moments for the other six use no
 
 Not measured: whether any of this is more fun. That needs a table.
 
+A second overview pass after this was built measured two things it had made worse, both fixed:
+
+| Measure | After Phase 7 | Now |
+| --- | --- | --- |
+| The talk's step in the guide with five heroes | 993 px, taller than the screen, with the hero moments above the buttons | 565 px: moments sit under the buttons and fold to one line beyond two |
+| A phone on its own turn | the panel covered 99% of the screen, and the result card sat on "Your turn!" | 73%, with the top left free; an old roll is cleared as the turn starts; a roll the DM asks for comes first |
+| The current fighter in the phone's turn strip | scrolled out of view whenever the screen updated | stays centred |
+
+And four more things from that pass:
+
+- **Everyone the party meets speaks.** Bram, Snik, Pip and Cinder have lines in their steps, each one tap from the TV.
+- **Earlier choices come back.** Friends made on the way (Pip, Cinder) each give one rescue in the last fight; the
+  diary, Cinder and Bram's message are one-tap successes in the talk; what was missed is shown as missed.
+- **One last moment.** Each player writes what their hero does as the story ends, on their phone. It goes under
+  the ending on the TV and into the keepsake.
+- **The Whisper's hit points were checked, not changed.** Four thousand simulated fights per table, with the
+  heroes' real attacks: about 3.5 to 4.5 rounds without the Hymn at three to five players, a round shorter with
+  it and about half as many heroes down. A party that is mostly radiant ends it in about 2.5. The printed
+  numbers hold. The flame's warning moved from two lights left to three, so it comes while there is still a
+  round to sing in. The model is rough: nobody moves, heals or uses a Divine Smite in it.
+
 Still not built:
 
 - **Private prompts.** A hero's moment goes to the DM, who asks the player out loud. Sending "only you know

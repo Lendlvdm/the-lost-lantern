@@ -9,4 +9,4 @@ export const secretHtml = `<div class="secret">
         <p><b>Morwen isn't evil, just hurt and being used.</b> The best ending comes when the heroes talk her round and fight the Whisper together.</p>
       </div>`;
 // Each act as a run sheet of steps (read-alouds, buttons and rolls in the step that uses them).
-export { acts, talk } from './guide';
+export { acts, talk, gifts, boons } from './guide';

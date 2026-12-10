@@ -67,6 +67,7 @@ export const acts: ActGuide[] = [
       },
       {
         title: 'The clue', min: 5,
+        says: [{ who: 'Snik', lines: ['Snik saw! Lady in black feathers, carrying a little sun. She went to the crooked tower in the wet place.', 'Goblins not bad! Goblins hungry. The Mist ate all the mushrooms.', 'You let Snik go? Then Snik tells a secret. The wolves have silver eyes now. Not right. Not right.'] }],
         hooks: [
           { hero: 'Faelin Ashwood', text: 'When Snik says "crooked tower", Faelin goes still. Faelin has seen it, once, from the edge of the Mistwood, with a gold light at the top. Ask the player to describe it. Nobody in the village believed a word.' }
         ],
@@ -75,6 +76,7 @@ export const acts: ActGuide[] = [
       },
       {
         title: 'The quest', min: 5,
+        says: [{ who: 'Old Bram', lines: ['Forty years I have trimmed that wick. I never once let it go out.', 'She was fourteen. It was an accident, and I let them drive her out. I said nothing.', 'Take the Shard and keep close to it. The Mist can\'t abide even a chip of that glass.'] }],
         hooks: [
           { hero: 'Brother Odo', text: 'Bram is Odo\'s oldest friend, and takes his hand before anyone else\'s. Odo was in the square the night Morwen was driven out, and like Bram he said nothing. Ask the player: why didn\'t you speak up?' },
           { hero: 'Seraphine Vale', text: 'Seraphine was a child at the mill fire. She swore her oath to protect Thornwick that same night. When Bram says "Morwen", she knows the name. Ask the player what she remembers: an arsonist, or a frightened girl?' },
@@ -103,13 +105,15 @@ export const acts: ActGuide[] = [
       },
       {
         title: 'Meet Pip', min: 8,
+        says: [{ who: 'Pip', lines: ['News first, cheese second. Those are the rules.', 'The wolves have gone strange. Silver eyes. They don\'t hunt any more. They just circle.', 'The lady in the tower? She leaves crumbs out for the birds. Bad people don\'t do that.'] }],
         hooks: [
           { hero: 'Wren Blackthorn', text: 'Pip sniffs at Wren and sits down. "You smell of the Old Bargain. Does your patron know you\'re out in the Mist?" Pip treats Wren as family: friendly from the first word, whatever the others say.' },
           { hero: 'Moss', text: 'Pip knows Moss as "the bird-talker from the edge of the wood" and has been meaning to complain about a noisy jay. Moss can ask Pip one extra question and get a straight answer.' }
         ],
         text: 'A talking fox wants news and cheese (read <i>A fox with one white ear</i>). If the heroes are friendly, Pip guides them and warns them about the wolves. If not, Pip still points the way but gives no warning.',
         read: [{ title: 'A fox with one white ear', text: 'A red fox with one white ear trots into the light. "Oh, thank goodness, a light! Do you have any news? Or cheese? News first, cheese second."' }],
-        actions: [{ do: 'face', id: 'pip' }]
+        actions: [{ do: 'face', id: 'pip' }, { do: 'bond', id: 'pip', label: 'Pip is their friend' }],
+        app: ['Tap <b>Pip is their friend</b> if the heroes were kind to him. He comes back in the last fight.']
       },
       {
         title: 'The wolves', min: 15,
@@ -167,13 +171,15 @@ export const acts: ActGuide[] = [
       },
       {
         title: 'Cinder the raven', min: 5,
+        says: [{ who: 'Cinder', lines: ['Krrk. Who goes? Who goes?', 'Two cups. One drinker. Krrk.', 'Shadow lies. Shadow LIES.'] }],
         hooks: [
           { hero: 'Moss', text: 'Moss can simply talk to Cinder: no roll. The raven says, "Morwen cries at night. The shadow lies."' },
           { hero: 'Lark Merriweather', text: 'If Lark whistles the tune of the Keeper\'s Hymn, Cinder whistles it back. Morwen hums it when she thinks nobody is listening. Cinder is won over at once.' }
         ],
         text: 'The raven blocks the stairs. Food or kindness wins it over, and it sits on a hero\'s shoulder.',
         rolls: [{ moment: 'Win over Cinder', roll: 'Wisdom (Animal Handling), or offer food', dc: '12', what: 'Food works automatically. A friendly raven helps in Act IV.', ask: 'Win over Cinder' }],
-        actions: [{ do: 'face', id: 'cinder' }]
+        actions: [{ do: 'face', id: 'cinder' }, { do: 'bond', id: 'cinder', label: 'Cinder is won over' }],
+        app: ['A success on <b>Ask for it</b> wins Cinder over by itself; for food or kindness with no roll, tap <b>Cinder is won over</b>. The raven counts in the talk with Morwen and helps once in the last fight.']
       },
       {
         title: 'The door at the top', min: 1,
@@ -241,7 +247,8 @@ export const acts: ActGuide[] = [
       },
       {
         title: 'Safety net',
-        text: 'If a hero is about to die, Pip drags them out of the fog or Morwen leaps in the way. Use this once only.'
+        text: 'If a hero is about to die, Pip drags them out of the fog or Morwen leaps in the way. Use this once only.',
+        app: ['If Pip is their friend, the fight has <b>Pip drags a fallen hero clear</b>: one tap puts a hero at 0 hit points back on 1, and the TV says so. Without Pip it is still yours to narrate.']
       }
     ],
     next: { text: 'Leads to the ending: which one depends on Morwen.', tab: 5, label: 'On to the ending' }
@@ -273,3 +280,15 @@ export const talk = {
     'Let the little flame sleep, and they will need you at last.'
   ] }
 };
+
+/** What the party may have earned on the way that counts as a success in the talk, once each. */
+export const gifts = [
+  { id: 'bram', label: 'They give Bram\'s message: "the door\'s still open"' },
+  { id: 'diary', label: 'They quote her diary', needs: 'handout:diary', lacking: 'They never found her diary.' },
+  { id: 'cinder', label: 'Cinder lands on her shoulder', needs: 'bond:cinder', lacking: 'Cinder was never won over.' }
+];
+/** Friends made earlier who come to the rescue once in the last fight. */
+export const boons = [
+  { id: 'cinder', bond: 'cinder', who: 'Cinder', fight: 'The Pale Whisper', label: 'Cinder dives at its eyes', title: 'Cinder dives at the Whisper!', text: 'The raven rakes at its smiling face. Its next attack goes wide.', effect: 'hinder' as const, hint: 'Once: its next attack is rolled with Disadvantage.', lacking: 'Cinder was never won over, so the raven stays on its perch.' },
+  { id: 'pip', bond: 'pip', who: 'Pip', fight: 'The Pale Whisper', label: 'Pip drags a fallen hero clear', title: 'Pip to the rescue!', text: 'A red blur out of the fog: the fox hauls a fallen hero back into the light.', effect: 'revive' as const, hint: 'Once: a hero at 0 hit points is back on 1.', lacking: 'Pip was never made a friend, so nobody comes out of the fog.' }
+];
