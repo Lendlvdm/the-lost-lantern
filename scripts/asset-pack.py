@@ -38,6 +38,7 @@ add('map.tower', 'map', (160, 260), 'webp', True, 300 * K)
 add('tower.cutaway', 'tower', (640, 800), 'webp', False, 300 * K)
 add('tower.fog', 'tower', (640, 800), 'webp', True, 300 * K)
 add('tower.glow', 'tower', (640, 800), 'webp', True, 300 * K)
+for n in range(1, 5): add(f'tower.floor.{n}', 'tower', (1200, 600), 'webp', False, 300 * K)
 for f in FACES:
     add(f'face.{f}.portrait', 'faces', (1200, 900), 'webp', False, 300 * K)
     add(f'face.{f}.avatar', 'faces', (256, 256), 'webp', False, 60 * K)
