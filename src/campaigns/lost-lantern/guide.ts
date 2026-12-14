@@ -190,9 +190,9 @@ export const acts: ActGuide[] = [
     steps: [
       {
         title: 'Arrive', min: 2,
-        text: 'Read <i>The crooked tower</i> and show the tower on the TV. A causeway of slippery stones leads to the door.',
+        text: 'Read <i>The crooked tower</i> and show the tower on the TV: its front door, the only floor the heroes have seen so far. Each floor goes on the TV as they climb to it. A causeway of slippery stones leads to the door.',
         rolls: [{ moment: 'Cross the causeway in a hurry', roll: 'Dexterity (Acrobatics)', dc: '10', what: 'Fail: a cold, muddy dunk, nothing worse', ask: 'Cross the causeway in a hurry' }],
-        actions: [{ do: 'act', act: 3 }, { do: 'tower' }],
+        actions: [{ do: 'act', act: 3 }, { do: 'floor', n: 1 }],
         read: [{ title: 'The crooked tower', text: 'The forest gives way to marsh. Black pools steam in the cold. On an island in the middle, a crooked stone tower rises into the fog. A single window glows gold at the very top.' }]
       },
       {
@@ -223,7 +223,7 @@ export const acts: ActGuide[] = [
         ],
         text: 'Describe a cosy, lonely home: two plates on the table (one used), herbs, books, a child\'s drawing of a girl and an old man by a lantern, and her old apprentice badge on a nail. The diary lies open. Read out <i>Morwen\'s diary</i>. This is the most important clue in the game.',
         read: [{ title: 'Morwen\'s diary', text: 'The diary reads: "I set two places at supper again. Silly." ... "The Whisper says if I take the lantern, they\'ll finally need me." ... "The Whisper wants the flame to die completely. But Bram tended it for forty years. I\'m not sure anymore."' }],
-        actions: [{ do: 'handout', id: 'diary' }, { do: 'item', id: 'drawing', label: 'Show: A child\'s drawing' }, { do: 'item', id: 'badge', label: 'Show: An apprentice badge' }],
+        actions: [{ do: 'floor', n: 2 }, { do: 'handout', id: 'diary' }, { do: 'item', id: 'drawing', label: 'Show: A child\'s drawing' }, { do: 'item', id: 'badge', label: 'Show: An apprentice badge' }],
         app: ['Show the drawing and the badge when the heroes pick them up. If someone takes the badge to the top room, holding it out to Morwen gives one attempt in the talk Advantage: the talk\'s card reminds you once it is shown.']
       },
       {
@@ -235,12 +235,13 @@ export const acts: ActGuide[] = [
         ],
         text: 'The raven blocks the stairs. Food (cheese!) or kindness wins it over, and it sits on a hero\'s shoulder.',
         rolls: [{ moment: 'Win over Cinder', roll: 'Wisdom (Animal Handling), or offer food', dc: '12', what: 'Food works automatically. A friendly raven helps in Act IV.', ask: 'Win over Cinder' }],
-        actions: [{ do: 'face', id: 'cinder' }, { do: 'bond', id: 'cinder', label: 'Cinder is won over' }],
+        actions: [{ do: 'floor', n: 3 }, { do: 'face', id: 'cinder' }, { do: 'bond', id: 'cinder', label: 'Cinder is won over' }],
         app: ['A success on <b>Ask for it</b> wins Cinder over by itself; for food or kindness with no roll, tap <b>Cinder is won over</b>. The raven counts in the talk with Morwen and helps once in the last fight.']
       },
       {
         title: 'The door at the top', min: 1,
-        text: 'Read <i>The top room</i>, and stop for a dramatic pause before Act IV.',
+        text: 'Show the top floor on the TV, read <i>The top room</i>, and stop for a dramatic pause before Act IV.',
+        actions: [{ do: 'floor', n: 4 }],
         read: [{ title: 'The top room', text: 'The Hearthlantern stands in the middle of a round room, its flame shrunk to a candle. A thin woman in a black feather cloak kneels before it, whispering. Her shadow on the wall is far too large, and it is smiling.' }]
       }
     ],

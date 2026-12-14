@@ -103,6 +103,7 @@ export type GuideAction =
   | { do: 'shop'; id: string }            // sell from a shop's price list (Tamsin's stall, Hobb's rooms)
   | { do: 'handout'; id: string }         // show a handout
   | { do: 'tower' }                       // show the tower drawing
+  | { do: 'floor'; n: number }            // the heroes reach a floor of the tower: show it, and the tower, on the TV
   | { do: 'fight'; name: string }         // set up a fight preset: monsters, heroes, initiative
   | { do: 'talk' }                        // start the talk's tracker
   | { do: 'bond'; id: string; label: string };   // the party has made a friend, who comes back at the end

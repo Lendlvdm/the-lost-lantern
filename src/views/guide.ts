@@ -23,6 +23,7 @@ function actionHtml(c: DmCampaign, g: DmGuide, a: GuideAction) {
     case 'shop': { const sh = g.shops?.find(x => x.id === a.id); return sh ? `<button class="shopb" data-shop="${esc(sh.id)}" aria-haspopup="dialog">${esc(sh.button)}…</button>` : ''; }
     case 'handout': { const h = c.handouts.find(x => x.id === a.id); return h ? `<button data-handout="${h.id}">Show ${esc(h.name)} on the TV</button>` : ''; }
     case 'tower': return '<button data-spot="tower:tower">Show the tower on the TV</button>';
+    case 'floor': { const f = c.floors.find(x => x.n === a.n); return f ? `<button data-floor="${f.n}">Show floor ${f.n} on the TV: ${esc(f.t)}</button>` : ''; }
     case 'fight': { const i = g.encounters.findIndex(x => x.name === a.name); return i < 0 ? '' : `<button class="fight" data-setup="${i}" title="Adds the monsters and the heroes, asks everyone for initiative, and starts when they have rolled">Start the fight: ${esc(a.name)}</button>`; }
     case 'talk': return '<button data-chal="1">Start the talk with Morwen</button>';
     case 'bond': return `<button class="bond" data-bond="${esc(a.id)}" aria-pressed="false">${esc(a.label)}</button>`;
@@ -138,6 +139,7 @@ export function updateGuide(el: HTMLElement, c: Campaign, g: DmGuide, s: GameSta
   el.querySelectorAll<HTMLElement>('.ontv').forEach(b => on(b, s.narration?.text === b.dataset.text, 'On the TV · tap to hide'));
   el.querySelectorAll<HTMLElement>('[data-spot]').forEach(b => { const [k, id] = b.dataset.spot!.split(':'); on(b, !!sp && sp.kind === k && (k === 'tower' || sp.id === id)); });
   el.querySelectorAll<HTMLElement>('[data-handout]').forEach(b => on(b, sp?.kind === 'handout' && sp.id === b.dataset.handout));
+  el.querySelectorAll<HTMLElement>('[data-floor]').forEach(b => on(b, s.reveals['floor:' + b.dataset.floor] === true));
   el.querySelectorAll<HTMLElement>('[data-give]').forEach(b => on(b, s.reveals['item:' + b.dataset.give] === true || (sp?.kind === 'item' && sp.id === b.dataset.give)));
   el.querySelectorAll<HTMLElement>('.goact').forEach(b => on(b, s.act === +b.dataset.go!, +b.dataset.go! === 5 ? 'Dawn is on the map' : 'The party is here on the map'));
   // Each fight's button speaks for its own fight. While another is still going, a new one joins it.

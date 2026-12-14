@@ -307,6 +307,13 @@ describe('the DM guide run sheet', () => {
     const shown = dm.acts.flatMap(a => a.steps.flatMap(s => (s.actions || []).flatMap(x => x.do === 'item' || x.do === 'handout' ? [`${x.do}:${x.id}`] : [])));
     for (const g of [...dm.gifts, ...dm.edges]) if (g.needs && !g.needs.startsWith('bond:')) expect(shown, g.needs).toContain(g.needs);
   });
+  it('shows the tower floor by floor as the heroes climb in Act III, each floor once', () => {
+    const act3 = dm.acts.find(a => a.act === 3)!;
+    const climb = act3.steps.flatMap(s => (s.actions || []).flatMap(x => x.do === 'floor' ? [`${s.title}: ${x.n}`] : []));
+    expect(climb).toEqual(['Arrive: 1', 'Morwen\'s rooms: 2', 'Cinder the raven: 3', 'The door at the top: 4']);
+    // No other act, and no step, shows every floor at once
+    expect(dm.acts.flatMap(a => a.steps.flatMap(s => (s.actions || []).filter(x => x.do === 'tower' || (x.do === 'floor' && a.act !== 3))))).toEqual([]);
+  });
   it('points every button at something real', () => {
     for (const a of dm.acts) for (const s of a.steps) {
       for (const x of s.actions || []) {
@@ -315,6 +322,7 @@ describe('the DM guide run sheet', () => {
         if (x.do === 'handout') expect(secrets.handouts.some(f => f.id === x.id), x.id).toBe(true);
         if (x.do === 'fight') expect(dm.encounters.some(e => e.name === x.name), x.name).toBe(true);
         if (x.do === 'shop') expect(dm.shops.some(e => e.id === x.id), x.id).toBe(true);
+        if (x.do === 'floor') expect(secrets.floors.some(f => f.n === x.n), String(x.n)).toBe(true);
       }
       for (const r of s.rolls || []) if (r.ask) { const p = dm.rolls.find(p => p.act === a.act && p.label === r.ask); expect(p, r.ask).toBeTruthy(); expect(String(p!.dc), r.ask).toBe(r.dc); }
     }

@@ -427,6 +427,8 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
   /** Shared handler for chip buttons in the guide and in Live and Tools. */
   function quick(t: HTMLElement) {
     if (t.dataset.spot) { const [kind, id] = t.dataset.spot.split(':'); if (kind === 'face') revealOn('face:' + id); if (kind === 'tower') showTower(); host.dm({ t: 'spotlight', s: { kind: kind as any, id } }); flash(t, 'On the TV'); }
+    // A floor the heroes have climbed to: it joins the floors already shown, and the tower goes on the TV.
+    else if (t.dataset.floor) { const k = 'floor:' + t.dataset.floor; if (!isRevealed(c, S, k)) revealOn(k); host.dm({ t: 'spotlight', s: { kind: 'tower', id: 'tower' } }); flash(t, 'On the TV'); }
     else if (t.dataset.give) { revealOn('item:' + t.dataset.give); host.dm({ t: 'spotlight', s: { kind: 'item', id: t.dataset.give } }); flash(t, 'Given'); }
     else if (t.dataset.handout) { revealOn('handout:' + t.dataset.handout); host.dm({ t: 'spotlight', s: { kind: 'handout', id: t.dataset.handout } }); flash(t, 'On the TV'); }
     else if (t.dataset.end !== undefined) { host.dm({ t: 'ending', id: t.dataset.end || null }); if (t.dataset.end) flash(t, 'On the TV'); }
