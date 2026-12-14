@@ -74,11 +74,11 @@ export const acts: ActGuide[] = [
         hooks: [
           { hero: 'Grug Ashfoot', text: 'The goblins are making off with the mill\'s flour sacks, the ones Grug carried to the square himself. He is gentle until something threatens the village. When he roars, the nearest goblin drops its sack: let it skip its first turn.' }
         ],
-        text: 'Goblins rush in from the Mist to grab food. Have everyone roll initiative. Teach attacks on the first turn. When 2 goblins are down, or after 3 rounds, the rest surrender.',
+        text: 'Four goblins rush in from the Mist to grab food. At the start of round 2, four more arrive with their boss, Chief Grizzlenose (big bent nose, a teacup-handle crown). Have everyone roll initiative (the goblins share one roll). In the first round the goblins are busy grabbing pies, so <b>every hero gets a free turn before anything attacks them</b>. Teach attacks on that turn. When Grizzlenose drops, 5 goblins are down, or after 3 rounds, the rest surrender.',
         actions: [{ do: 'fight', name: 'Goblins in the square' }],
         rolls: [{ moment: 'Start of the fight', roll: 'Initiative (d20 + Dexterity)', dc: 'none', what: 'Highest goes first' }],
         notes: [
-          { html: '<b>Monsters:</b> 4 goblins. Goblins are scared, not evil. They beg for mercy once 2 are down, or after 3 rounds.' },
+          { html: '<b>Monsters:</b> two waves for 6 players. First 4 goblins; then, at the start of round 2, 4 more and Chief Grizzlenose, their boss (21 hit points, AC 17: two scimitar swings a turn, and he shoves a nearby goblin into the way of an attack). The second wave starts hidden on the map: shift-click them and tap <b>Reveal them to the table</b>. One fewer goblin in each wave for each player under 6. Goblins are scared, not evil. They beg for mercy when Grizzlenose drops, 5 are down, or after 3 rounds.' },
           { warn: true, html: '<b>Running late?</b> Skip the fight. Snik runs up on his own and gives the clue.' }
         ]
       },
@@ -148,14 +148,14 @@ export const acts: ActGuide[] = [
         hooks: [
           { hero: 'Moss', text: 'Moss can see these wolves aren\'t hunting. Their eyes are silver with the Mist: something is driving them. If Moss tries to distract or calm the pack, the roll has Advantage.' }
         ],
-        text: 'Silver-eyed wolves circle the light. Ask the players: "What do you do?" Let them choose to fight, sneak past or distract the pack with food. Any plan that makes sense can work.',
+        text: 'Silver-eyed wolves circle the light: 3 for 5 players, 4 for 6, and their leader, Old Silvereye, a huge dire wolf with a torn ear. Ask the players: "What do you do?" Let them choose to fight, sneak past or distract the pack with food. Any plan that makes sense can work.',
         rolls: [
           { moment: 'Sneak past the wolves', roll: 'Dexterity (Stealth), everyone', dc: '12', what: 'If half or more succeed, the whole party slips by. Pip\'s warning gives advantage.', ask: 'Sneak past the wolves' },
           { moment: 'Distract the wolves', roll: 'Wisdom (Animal Handling)', dc: '13', what: 'Throw food and the pack runs off to fight over it', ask: 'Distract the wolves' }
         ],
         actions: [{ do: 'fight', name: 'The silver-eyed wolves' }],
         notes: [
-          { html: '<b>Monsters:</b> 3 wolves for 5 players, 4 for 6 (one fewer for each player under 5, minimum 2), and a pack leader with 16 hit points. Wolves have Pack Tactics: advantage on attacks when another wolf is next to the target. Explain this when it first happens.' },
+          { html: '<b>Monsters:</b> 3 wolves for 5 players, 4 for 6 (one fewer for each player under 5, minimum 2), and Old Silvereye, a dire wolf (AC 14, 37 hit points, bite +5 for 2d6+3, DC 13 Strength save or knocked prone). Don\'t send him at the weakest hero in round 1. The pack flees when he drops or half the wolves are down. Wolves have Pack Tactics: advantage on attacks when another wolf is next to the target. Explain this when it first happens.' },
           { warn: true, html: '<b>Running late?</b> The wolves snarl at the Ember Shard and back away into the fog.' }
         ]
       },
@@ -191,7 +191,7 @@ export const acts: ActGuide[] = [
         rolls: [{ moment: 'Climb the tower wall', roll: 'Strength (Athletics)', dc: '13', what: 'Fail: slip, take 1d6 damage, try again. A rope from the first climber gives everyone else advantage.', ask: 'Climb the tower wall' }],
         actions: [{ do: 'fight', name: 'Animated armour at the door' }],
         notes: [
-          { html: '<b>Monsters:</b> one animated armour (AC 18, so remind spellcasters that saving-throw spells ignore armour). Once the party spots its rusty joints its AC is 15: tap <b>Rusty joints spotted</b> under the fight. Skip it if the party climbs.' },
+          { html: '<b>Monsters:</b> one animated armour and two flying swords, Morwen\'s old fencing blades from the wall (AC 17, 17 hit points, longsword +3 for 1d8+1). The armour has AC 18, so remind spellcasters that saving-throw spells ignore armour). Once the party spots its rusty joints its AC is 15: tap <b>Rusty joints spotted</b> under the fight. Skip it if the party climbs.' },
           { warn: true, html: '<b>Running late?</b> The door is unlocked and the armour is just decoration. Go straight to the diary. Don\'t skip the diary.' }
         ]
       },

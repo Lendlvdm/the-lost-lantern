@@ -52,7 +52,8 @@ export interface MonsterDef {
  */
 export interface TalkVoices { who: string; need?: number; success: string[]; failure: string[]; /** Another voice that cuts in between attempts. */ aside?: { who: string; lines: string[] } }
 export interface EncounterPreset {
-  act: number; name: string; make: (players: number) => { key: string; count: number }[];
+  act: number; name: string; /** `lead`: the band's leader (the rest give up when it drops). `hide`: starts hidden, a second wave the DM reveals. */
+  make: (players: number) => { key: string; count: number; lead?: boolean; hide?: boolean }[];
   /** These monsters give up once this share of them is down (0.5: half), or once `rounds` rounds are over: the fight
    * ends by itself and the TV says so. */
   surrender?: { at: number; rounds?: number; title: string; text: string };

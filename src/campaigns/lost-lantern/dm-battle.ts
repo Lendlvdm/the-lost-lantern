@@ -19,7 +19,7 @@ export const scenes: Record<string, BattleScene> = {
     ${[[8, 8], [57, 8], [8, 44], [57, 44]].map(([x, y]) => `<rect x="${x}" y="${y}" width="15" height="7" rx="1" fill="#6b4a2a" stroke="#2a1c10" stroke-width=".4"/>${lbl(x + 7.5, y + 4.5, 'stall')}`).join('')}
     <rect x="0" y="24" width="5" height="12" fill="#1c1c16"/><rect x="75" y="24" width="5" height="12" fill="#1c1c16"/>${lbl(2.5, 22.5, 'alley')}${lbl(77.5, 22.5, 'alley')}
     <circle cx="40" cy="30" r="6" fill="#f2c14e" opacity=".18"/><circle cx="40" cy="30" r="2.5" fill="#c9a24a" stroke="#5a4515" stroke-width=".4"/>${lbl(40, 36, 'lantern pillar')}`,
-    foe: [[2.5, 57.5], [117.5, 57.5], [7.5, 62.5], [112.5, 52.5], [52.5, 32.5], [62.5, 32.5]], hero: [[52.5, 97.5], [57.5, 97.5], [62.5, 97.5], [52.5, 102.5], [57.5, 102.5], [62.5, 102.5]] },
+    foe: [[57.5, 37.5], [2.5, 57.5], [117.5, 57.5], [7.5, 62.5], [112.5, 52.5], [52.5, 32.5], [62.5, 32.5], [47.5, 32.5], [67.5, 32.5]], hero: [[52.5, 97.5], [57.5, 97.5], [62.5, 97.5], [52.5, 102.5], [57.5, 102.5], [62.5, 102.5]] },
   clearing: { n: 'Mistwood clearing (wolves)', w: 14, h: 14, img: clearing, art: `<rect width="70" height="70" fill="#1f3326"/>
     ${Array.from({ length: 14 }, (_, i) => { const a = i / 14 * Math.PI * 2; return `<circle cx="${(35 + 31 * Math.cos(a)).toFixed(1)}" cy="${(35 + 31 * Math.sin(a)).toFixed(1)}" r="4" fill="#12241a" stroke="#0a160f" stroke-width=".5"/>`; }).join('')}
     <circle cx="35" cy="35" r="10" fill="#f2c14e" opacity=".12" stroke="#f2c14e" stroke-dasharray="1 1" stroke-width=".3"/>${lbl(35, 23.5, 'Shard light, 10 ft')}
@@ -30,7 +30,7 @@ export const scenes: Record<string, BattleScene> = {
     <rect x="20" y="7" width="10" height="5" fill="#4a2f18" stroke="#24160a" stroke-width=".4"/>${lbl(25, 10.5, 'door')}
     <rect x="18" y="12" width="14" height="3" fill="#6a665c"/><rect x="19.5" y="15" width="11" height="3" fill="#77736a"/>${lbl(25, 21, 'steps')}
     ${lbl(8, 4.5, 'climbable wall')}<rect y="40" width="50" height="10" fill="#26413d"/>${lbl(25, 46, 'marsh edge')}`,
-    foe: [[57.5, 47.5]], hero: [42.5, 47.5, 52.5, 57.5, 62.5, 67.5].map(x => [x, 72.5]) },
+    foe: [[57.5, 47.5], [47.5, 52.5], [67.5, 52.5]], hero: [42.5, 47.5, 52.5, 57.5, 62.5, 67.5].map(x => [x, 72.5]) },
   lantern: { n: 'Lantern room (the Whisper)', w: 12, h: 12, img: lantern, art: `<rect width="60" height="60" fill="#0e1513"/>
     <circle cx="30" cy="30" r="29" fill="#2b2e2a" stroke="#4d4a40" stroke-width=".8"/>
     <circle cx="30" cy="30" r="7" fill="#f2c14e" opacity=".15"/><circle cx="30" cy="30" r="2.5" fill="#e0b24a"/>${lbl(30, 36, 'the Hearthlantern')}

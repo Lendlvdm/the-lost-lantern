@@ -89,10 +89,9 @@ export function mountBattle(box: HTMLElement, o: BattleOpts): BattleMap {
     <button type="button" class="bmtclear">${dm ? 'Clear all templates' : 'Clear my template'}</button>
     <button type="button" data-z="1" aria-label="Zoom in">+</button><button type="button" data-z="-1" aria-label="Zoom out">−</button>
     ${player ? '<button type="button" class="bmme">Centre on me</button>' : '<button type="button" class="bmfit">Whole map</button>'}
-  </div>
-  <div class="bmsel" hidden></div>`}
+  </div>`}
   <svg class="bmsvg" tabindex="0" aria-label="Battle map" preserveAspectRatio="xMidYMid meet"><defs><filter id="${'f' + o.role}" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation=".9"/></filter></defs><g class="bmscn"></g><g class="bmgrid"></g><g class="bmfog" filter="url(#${'f' + o.role})"></g><g class="bmtpls"></g><g class="bmrul"></g><g class="bmtoks"></g><g class="bmover"></g></svg>
-  ${tv ? '' : `<p class="hint bmtip" aria-live="polite"></p><div class="chips bmtlist"></div>
+  ${tv ? '' : `<div class="bmsel" hidden></div><p class="hint bmtip" aria-live="polite"></p><div class="chips bmtlist"></div>
   <details class="bmlist"><summary>Tokens as a list</summary><p class="hint">Pick one, then use the arrow keys on the map to move it 5 ft at a time.${dm ? ' Shift-click to pick several.' : ''}</p><div class="chips"></div></details>${dm ? '<div class="bmpp"></div>' : ''}`}`;
   const svg = box.querySelector('svg')!, L = (c: string) => svg.querySelector('.' + c)!;
   const q = <T extends Element>(c: string) => box.querySelector('.' + c) as T | null;
@@ -162,11 +161,12 @@ export function mountBattle(box: HTMLElement, o: BattleOpts): BattleMap {
       L('bmfog').innerHTML = h; }
     L('bmtoks').innerHTML = live.map((t, i) => {
       const R = t.s / 2, caught = tpls.some(x => inTpl(x, t)), clip = `${uid}${i}`;
-      return `<g class="btok ${t.kind}${t.hidden ? ' hid' : ''}${t.mine ? ' mine' : ''}${t.mine && asked ? ' asked' : ''}${t.id === turnId ? ' turn' : ''}${t.id === sel || many.has(t.id) ? ' sel' : ''}${canMove(t) ? ' can' : ''}" data-id="${esc(t.id)}" transform="translate(${r1(t.x)} ${r1(t.y)})">
+      const down = t.kind !== 'hero' && t.status === 'Down';
+      return `<g class="btok ${t.kind}${down ? ' down' : ''}${t.hidden ? ' hid' : ''}${t.mine ? ' mine' : ''}${t.mine && asked ? ' asked' : ''}${t.id === turnId ? ' turn' : ''}${t.id === sel || many.has(t.id) ? ' sel' : ''}${canMove(t) ? ' can' : ''}" data-id="${esc(t.id)}" transform="translate(${r1(t.x)} ${r1(t.y)})">
         ${caught ? `<circle class="caught" r="${R + .9}"/>` : ''}<circle class="body" r="${R - .3}" fill="${t.col}"/>
         ${t.art ? `<clipPath id="${clip}"><circle r="${R - .3}"/></clipPath><image href="${esc(t.art)}" x="${-R}" y="${-R}" width="${2 * R}" height="${2 * R}" clip-path="url(#${clip})" preserveAspectRatio="xMidYMid slice"/><circle class="rim" r="${R - .3}"/><text class="ini" x="${R * .6}" y="${R * .85}">${esc(t.label)}</text>`
           : t.icon ? `<g transform="scale(${(R * .9 / 12).toFixed(3)}) translate(-12 -12)" class="ico">${t.icon}</g><text class="ini" x="${R * .55}" y="${R * .85}">${esc(t.label)}</text>` : `<text class="mlab" y="${R * .3}" style="font-size:${Math.min(2.6, R * .8)}px">${esc(t.label)}</text>`}
-        ${t.cond ? `<text class="cnd" y="${-R - .6}">${esc(t.cond)}</text>` : ''}${t.status ? `<text class="st" y="${R + 2}">${esc(t.status)}</text>` : ''}<title>${esc(t.name)}${t.status ? ' · ' + esc(t.status) : ''}${t.cond ? ' · ' + esc(t.cond) : ''}</title></g>`;
+        ${t.cond ? `<text class="cnd" y="${-R - .6}">${esc(t.cond)}</text>` : ''}${down ? `<path class="dead" d="M${-R * .6} ${-R * .6}L${R * .6} ${R * .6}M${R * .6} ${-R * .6}L${-R * .6} ${R * .6}"/>` : ''}${t.hidden ? `<text class="st" y="${R + 2}">Hidden</text>` : ''}<title>${esc(t.name)}${t.status ? ' · ' + esc(t.status) : ''}${t.cond ? ' · ' + esc(t.cond) : ''}</title></g>`;
     }).join('');
     // While dragging: a line from where the move is measured from, and how far, against the hero's speed on their turn.
     const st = sel && live.find(x => x.id === sel);

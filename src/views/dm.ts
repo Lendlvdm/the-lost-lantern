@@ -15,7 +15,7 @@ import { fmtCode, store } from '../lib/store';
 import { qrSvg, joinUrl } from '../lib/qr';
 import { rollsHtml } from './book';
 import { wakeLock } from '../lib/wake';
-import { rollExpr, rollDice, rollDamage, type Mode } from '../lib/dice';
+import { rollExpr, rollDice, askDice, askDamage, realDice, type Mode } from '../lib/dice';
 import { heroToken, applyArtVars, img, warmArt, warmDmCode } from '../components/art';
 import { runTour, firstVisit } from '../components/tour';
 import { DM as TOUR, VERSION } from './tours';
@@ -100,6 +100,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
       <div id="encList"></div>
       <div class="fightbar"><button id="encPrev" title="Back a turn (B)">◀ Back</button><button class="pri" id="encStart">Start now</button><button class="pri" id="encNext" title="Next turn (N)">Next turn ▶</button><button class="pri" id="encWon" hidden>The fight is won: end it</button></div>
       <div class="chips" id="encShow"></div>
+      <label class="chk realdice"><input type="checkbox" id="encReal"> I roll real dice: the app asks what I rolled</label>
       <div class="crow wrapr encopts"><button id="encExtra" title="Action Surge, Flurry of Blows, a reaction: one more action this turn">Give an extra action</button><button id="encEnd">End the fight</button><label class="chk"><input type="checkbox" id="encTv"> TV follows the turn</label><label class="chk" title="What a monster says this round goes on the TV under its picture, and on the phones"><input type="checkbox" id="encVoice"> and says what the monsters say</label></div>
       <div id="encBlocks"></div>
       <details class="encadd"><summary>Add to the fight</summary>
@@ -556,10 +557,10 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     const p = g.encounters[i]; const n = playersN();
     const list: Combatant[] = [], packs: Record<string, number> = {};
     const made = p.make(n);
-    for (const { key, count } of made) {
+    for (const { key, count, lead, hide } of made) {
       const m = g.monsters[key];
       const hp = hpFor(m, n);
-      const roll = () => 1 + Math.floor(Math.random() * 20) + m.init;
+      const roll = () => rollDice(20, 'n', m.init).total;
       const mods = Object.fromEntries([...(m.immune || []).map(t => [t, 0]), ...(m.resist || []).map(t => [t, 0.5]), ...(m.weak || []).map(t => [t, 2])]);
       const rech = Object.fromEntries((m.attacks || []).filter(a => a.recharge).map(a => [a.name, a.recharge!]));
       const base = { hp, max: hp, ac: m.ac, ref: 'mon:' + key, art: tokenOf(key), sv: savesOf(key), ...(Object.keys(mods).length ? { mods } : {}), ...(m.react ? { react: m.react } : {}), ...(Object.keys(rech).length ? { rech } : {}) };
@@ -569,8 +570,8 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
       const pack = m.looks || key;
       if (pack === 'wolf' || pack === 'goblin') {
         const init = packs[pack] ??= roll(); // a pack acts together, its leader with it
-        for (let k = 0; k < count; k++) list.push({ id: newId(), name: nameFor(k), kind: 'monster', init, ...base });
-      } else for (let k = 0; k < count; k++) list.push({ id: newId(), name: nameFor(k), kind: key === 'morwen' && S.challenge.s >= S.challenge.need ? 'ally' : 'monster', init: roll(), ...base });
+        for (let k = 0; k < count; k++) list.push({ id: newId(), name: nameFor(k), kind: 'monster', init, ...base, ...(lead ? { lead: true } : {}), ...(hide ? { hidden: true } : {}) });
+      } else for (let k = 0; k < count; k++) list.push({ id: newId(), name: nameFor(k), kind: key === 'morwen' && S.challenge.s >= S.challenge.need ? 'ally' : 'monster', init: roll(), ...base, ...(hide ? { hidden: true } : {}) });
     }
     host.dm({ t: 'enc-add', list, ...(named ? { name: p.name, art: portraitOf(made[0]?.key)?.src, giveUp: p.surrender, clock: p.clock } : {}) });
   }
@@ -585,6 +586,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     const init = 1 + Math.floor(Math.random() * 20) + num(($('#encInit', con) as HTMLInputElement).value, 0);
     host.dm({ t: 'enc-add', list: [{ id: newId(), name, kind: 'monster', init, hp, max: hp, ac }] });
   });
+  realDice.bind($<HTMLInputElement>('#encReal', con));
   $('#encStart', con).addEventListener('click', startFight);
   $('#encNext', con).addEventListener('click', () => { hintDone('fight'); moveTurn(1); });
   $('#encPrev', con).addEventListener('click', () => moveTurn(-1));
@@ -606,7 +608,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     host.dm({ t: 'enc-end' }); if (S.request?.fightInit) host.dm({ t: 'request-clear' });
   }
   const encList = $('#encList', con);
-  encList.addEventListener('click', e => {
+  encList.addEventListener('click', async e => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (!b) return;
     const id = b.closest<HTMLElement>('[data-cid]')!.dataset.cid!;
     if (b.dataset.pad !== undefined) { openPad({ kind: 'enc', id }); return; }
@@ -630,20 +632,24 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     if (b.dataset.tgt && x && a) {
       const mode: Mode = hindered && x.kind === 'monster' ? 'd' : pickMode;   // a friend in its face spoils one attack
       if (hindered && x.kind === 'monster') hindered = false;
-      const r = rollDice(20, mode, a.hit ?? 0), { dice, plus } = splitDice(a.dice), d = rollDamage([dice], plus);
+      // With real dice, damage is only asked for when the attack can hit (a natural 1 or a total under the AC misses).
+      const r = await askDice(20, mode, a.hit ?? 0, 1, `${x.name}: ${a.name} to hit`); if (!r) return;
+      const { dice, plus } = splitDice(a.dice), t = S.encounter.list.find(c => c.id === b.dataset.tgt);
+      const miss = realDice.on && r.kept !== 20 && (r.kept === 1 || (!!t && r.total < (acOf(t) ?? 0)));
+      const d = miss ? { normal: 0, crit: 0 } : await askDamage([dice], plus, `${x.name}: ${a.name} damage${r.kept === 20 ? ' (a natural 20: the app doubles the dice)' : ''}`); if (!d) return;
       host.dm({ t: 'attack', attacker: id, target: b.dataset.tgt, name: a.name, total: r.total, nat: r.kept, how: r.how, dmg: d.normal, crit: d.crit, type: a.type });
       pickMode = 'n'; return;
     }
     if (b.dataset.healt && x && a?.heal) {
-      const { dice, plus } = splitDice(a.dice), d = rollDamage([dice], plus);
+      const { dice, plus } = splitDice(a.dice), d = await askDamage([dice], plus, `${x.name}: ${a.name}`); if (!d) return;
       host.dm({ t: 'dm-heal', healer: id, target: b.dataset.healt, name: a.name, amount: d.normal, how: d.how });
       pick = null; drawConsole(); return;
     }
     if (b.dataset.savego !== undefined && x && a?.save) {
       const to = $$<HTMLInputElement>('[data-savet]', encList).filter(i => i.checked).map(i => i.dataset.savet!);
       if (!to.length) return;
-      const { dice, plus } = splitDice(a.dice);
-      host.dm({ t: 'request', label: `${a.name} (${x.name}): ${ABN[a.save.ab]} save`, key: 'save:' + a.save.ab, dc: a.save.dc, showDC: true, to, effect: { dmg: rollDamage([dice], plus).normal, half: a.save.half, type: a.type, source: `${a.name} from ${x.name}` } });
+      const { dice, plus } = splitDice(a.dice), dmg = await askDamage([dice], plus, `${x.name}: ${a.name} damage (each who fails takes it)`); if (!dmg) return;
+      host.dm({ t: 'request', label: `${a.name} (${x.name}): ${ABN[a.save.ab]} save`, key: 'save:' + a.save.ab, dc: a.save.dc, showDC: true, to, effect: { dmg: dmg.normal, half: a.save.half, type: a.type, source: `${a.name} from ${x.name}` } });
       if (a.recharge) host.dm({ t: 'enc-used', id, name: a.name });
       pick = null; drawConsole(); return;
     }
@@ -669,7 +675,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
   $('#encAuto', con).addEventListener('change', e => host.dm({ t: 'auto', on: (e.target as HTMLInputElement).checked }));
   $('#liveLast', con).addEventListener('click', e => { if ((e.target as HTMLElement).closest('[data-change]')) doUndo(true); });
   const pendEl = $('#encPending', con);
-  pendEl.addEventListener('click', e => {
+  pendEl.addEventListener('click', async e => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (!b) return;
     const amountOf = (li: Element) => num((li.querySelector('[data-pamt]') as HTMLInputElement | null)?.value ?? '', 0);
     if (b.dataset.papplyall !== undefined) {
@@ -681,7 +687,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     hintDone('apply');
     if (b.dataset.pskip !== undefined) host.dm({ t: 'pending-skip', id });
     if (b.dataset.papply !== undefined) host.dm({ t: 'pending-apply', id, amount: amountOf(li) });
-    if (b.dataset.psave !== undefined && p.save) { const r = rollDice(20, 'n', saveMod(p.target, p.save.ab)); host.dm({ t: 'pending-save', id, total: r.total, how: r.how }); }
+    if (b.dataset.psave !== undefined && p.save) { const r = await askDice(20, 'n', saveMod(p.target, p.save.ab), 1, `${p.targetName || 'The target'}: ${ABN[p.save.ab]} save`); if (r) host.dm({ t: 'pending-save', id, total: r.total, how: r.how }); }
   });
   pendEl.addEventListener('keydown', e => { const i = e.target as HTMLInputElement; if (e.key === 'Enter' && i.dataset.pamt !== undefined) i.closest('li')?.querySelector<HTMLButtonElement>('[data-papply]')?.click(); });
 
@@ -1174,7 +1180,13 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
   /* ---------------- the battle map: full screen over the cockpit, and kept up with the game while closed ---------------- */
   const bmDlg = $<HTMLDialogElement>('.bmdlg', root);
   const bm = mountBattle($('.bmhost', bmDlg), { role: 'dm', dm: a => host.dm(a), sizeOf: ref => (ref?.startsWith('mon:') && g.monsters[ref.slice(4)]?.size) || 5, scenes: g.scenes, dmTemplates: g.templates });
-  $('.ckbattle', bar).addEventListener('click', () => { bmDlg.showModal(); bm.fit(); });
+  // While the map is open, the Fight panel itself moves into its side panel (same buttons, same handlers), and back on close.
+  const fightBox = $('#cFight', con), fightHome = document.createComment('fight'), bmFight = document.createElement('details');
+  fightBox.before(fightHome);
+  bmFight.className = 'bmfight'; bmFight.open = true; bmFight.innerHTML = '<summary>Fight controls</summary>';
+  $('.bm', bmDlg).prepend(bmFight);
+  bmDlg.addEventListener('close', () => fightHome.after(fightBox));
+  $('.ckbattle', bar).addEventListener('click', () => { bmFight.append(fightBox); bmDlg.showModal(); bm.fit(); });
   $('.bmclose', bmDlg).addEventListener('click', () => bmDlg.close());
   /** A fight's scene goes on the map as the fight is set up (Undo puts the old one back, with everyone where they stood). */
   function sceneFor(key?: string) {

@@ -7,7 +7,7 @@ import type { Campaign, Secrets } from '../campaigns/types';
 import { outcome, shownFor, floorsOf, NOTHING_SHOWN, type Member, type PublicState, type Roll, type Shown } from '../sync/state';
 import { $, $$, esc, num, armed, editing } from '../lib/dom';
 import { store } from '../lib/store';
-import { rollDice, parseDice, type DiceResult, type Mode } from '../lib/dice';
+import { askDice, parseDice, realDice, type DiceResult, type Mode } from '../lib/dice';
 import { mountMap, type MapView } from '../components/map';
 import { mountHandbook, getSheet, rollOptions, setSheetPicture, type Handbook } from '../components/handbook';
 import { sceneHtml, decorateSceneIn, facePortrait, itemPicture, handoutPage, towerInner, setTowerOpen, floorsList, towerOpen, undiscovered, warmRevealed, heroBadge, heroPortrait, heroToken, applyArtVars, img } from '../components/art';
@@ -36,7 +36,7 @@ export interface Book {
   setRollFor(key: string, label: string, reqId?: string): void;
   rollNow(): void;
   /** Roll straight away, without touching the dice section's controls. */
-  rollWith(die: number, mod: number, mode: Mode, label: string, reqId?: string): DiceResult;
+  rollWith(die: number, mod: number, mode: Mode, label: string, reqId?: string): Promise<DiceResult | null>;
 }
 
 const NAV = [
@@ -177,6 +177,7 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
           <button data-m="n" aria-pressed="true">Normal</button><button data-m="a" aria-pressed="false">Advantage</button><button data-m="d" aria-pressed="false">Disadvantage</button>
         </div></div>
         <button class="go">Roll</button>
+        <label class="chk realdice"><input type="checkbox" class="realbox"> I roll real dice: the app asks what I rolled</label>
       </div>
       <div class="res" aria-live="polite">
         <div><div class="big">13</div><div class="how">d20 rolled 13</div><div class="flair"></div></div>
@@ -428,25 +429,27 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
     ladder(d === 20 ? r.total : null);
     if (!state) { localRolls.unshift({ id: String(Date.now()), who: 'You', hero: '', label: lbl, how: r.how, total: r.total, die: d, flair: r.flair, at: Date.now() }); localRolls.length = Math.min(localRolls.length, 12); drawRolls(); }
   };
-  const doRoll = () => {
-    let r: DiceResult;
+  const doRoll = async () => {
+    let r: DiceResult | null;
     if (expr.value.trim()) {
       const p = parseDice(expr.value);
       if (!p) { expr.setAttribute('aria-invalid', 'true'); say('Dice look like 2d6+3, d8-1 or 3d6: up to 10 dice, d2 to d100, then any bonus.', true); expr.focus(); return; }
       // Advantage and Disadvantage are for one d20: anything else rolls normally, and the buttons say so.
       if (mode !== 'n' && !(p.n === 1 && p.die === 20)) { setMode('n'); say('Advantage and Disadvantage only work on a single d20, so this was a normal roll.'); }
-      r = rollDice(p.die, mode, p.mod, p.n);                 // several dice come back as die 0: never a natural 20
+      r = await askDice(p.die, mode, p.mod, p.n, label || undefined);                 // several dice come back as die 0: never a natural 20
     } else {
       let m = parseInt(modIn.value, 10); if (isNaN(m)) m = 0;
       const n = count(); cntIn.value = String(n);
       if (mode !== 'n' && n > 1) { setMode('n'); say('Advantage and Disadvantage only work on a single d20, so this was a normal roll.'); }
-      r = rollDice(die, mode, m, n);
+      r = await askDice(die, mode, m, n, label || undefined);
     }
+    if (!r) return;
     showRoll(r, r.die, label);
     o.onRoll(r, label, reqId);
     reqId = undefined;
   };
   $('.go', root).addEventListener('click', doRoll);
+  realDice.bind($<HTMLInputElement>('.realbox', root));
 
   /* ---- notepad (ported) ---- */
   const npad = $('.npad', root), ntab = $('.ntab', root), notes = $<HTMLTextAreaElement>('#notes', root), nstat = $('.nstat', root);
@@ -506,7 +509,7 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
       label = l; reqId = rid;
     },
     rollNow: doRoll,
-    rollWith(d, m, md, lbl, rid) { const r = rollDice(d, md, m); showRoll(r, d, lbl); o.onRoll(r, lbl, rid); return r; }
+    async rollWith(d, m, md, lbl, rid) { const r = await askDice(d, md, m, 1, lbl); if (r) { showRoll(r, d, lbl); o.onRoll(r, lbl, rid); } return r; }
   };
 }
 

@@ -12,7 +12,7 @@ import { $, $$, esc } from '../lib/dom';
 import { store } from '../lib/store';
 import { rollOptions, setSheetFold, type Sheet } from '../components/handbook';
 import type { Attack } from '../world/attacks';
-import { rollDamage, type DiceResult, type Mode } from '../lib/dice';
+import { askDamage, type DiceResult, type Mode } from '../lib/dice';
 import { hintHtml, hintDone } from '../components/hint';
 import { canInstall, promptInstall, isIos, isInstalled, onInstallChange } from '../lib/install';
 import { textSizeControl } from '../lib/textsize';
@@ -176,7 +176,7 @@ export function mountPlay(root: HTMLElement, c: Campaign, book: Book, dock: HTML
     $('.meatk', meSec).innerHTML = atks.map((a, i) => `<button type="button" data-atk="${i}"${e?.on ? ' disabled' : ''}><b>${esc(a.name)}</b><span>${esc(a.label.replace(a.name, '').replace(/^[ ·]+/, ''))}${a.cost === 'bonus' ? ' · bonus action' : ''}</span></button>`).join('') || '<p class="hint">No attack rolls: use your spells and tricks from the full sheet.</p>';
     $('#meAtk .hint', meSec).textContent = !atks.length ? '' : e?.on ? 'In a fight these open at the bottom of the screen on your turn.' : 'Tap one to roll it. In a fight they open at the bottom of the screen on your turn.';
   };
-  meSec.addEventListener('click', e => {
+  meSec.addEventListener('click', async e => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button'); if (!b || b.disabled) return;
     const m = mine(), x = m && api.sheet(m.hero);
     if (b.dataset.mm) { setMode(mode === b.dataset.mm ? 'n' : b.dataset.mm as Mode); return; }
@@ -187,10 +187,13 @@ export function mountPlay(root: HTMLElement, c: Campaign, book: Book, dock: HTML
     if (b.dataset.more !== undefined) { openAll(); return; }
     if (b.dataset.atk) {
       const a = api.attacks(m.hero)[+b.dataset.atk]; if (!a) return;
-      const d = rollDamage([a.dice], a.dmgPlus), id = rid();
+      const id = rid();
+      // To hit first (real dice: roll the d20, then the damage), healing and save spells straight to their dice.
+      const r = a.heal || a.save ? null : await book.rollWith(20, a.hit, mode, `${a.name} to hit`); if (!a.heal && !a.save && !r) return;
+      const d = await askDamage([a.dice], a.dmgPlus, `${a.name}${a.heal ? '' : ' damage'}${r ? (r.kept === 20 ? ' (a natural 20: the app doubles the dice)' : ' (counts if it hits)') : ''}`); if (!d) return;
       if (a.heal) { const amt = a.heal.pool ? a.heal.pool : d.normal; api.sendRoll(a.name, a.heal.pool ? `up to ${a.heal.pool}` : d.how, amt, 20, id); rolled({ rid: id, big: String(amt), label: a.name, how: a.heal.pool ? `A pool of ${a.heal.pool} hit points to share out.` : d.how, note: a.heal.pool ? '' : `Heals ${amt} hit points.` }); }
       else if (a.save) { api.sendRoll(`${a.name} damage`, d.how, d.normal, 20, id); rolled({ rid: id, big: String(d.normal), label: `${a.name} damage`, how: d.how, note: `The target makes a DC ${a.dc} ${ABN[a.save.ab]} save${a.save.half ? ': half if it saves' : ': none if it saves'}.` }); }
-      else { const r = book.rollWith(20, a.hit, mode, `${a.name} to hit`); setMode('n'); if (res) { res.note = r.kept === 20 ? `Critical hit! ${d.crit} ${a.type} damage.` : `If it hits: ${d.normal} ${a.type} damage.`; drawRes(); } }
+      else if (r) { setMode('n'); if (res) { res.note = r.kept === 20 ? `Critical hit! ${d.crit} ${a.type} damage.` : `If it hits: ${d.normal} ${a.type} damage.`; drawRes(); } }
     }
   });
   const sound = $<HTMLInputElement>('#meSound', meSec);
