@@ -45,9 +45,20 @@ export interface React {
   read?: { title: string; text: string };
   /** What it says on its next turn. */
   says?: string;
+  /** A card for every screen when it happens ("The Whisper unravels"). */
+  beat?: { title: string; text: string };
+  /** These used-up attacks come back at once. */
+  recharge?: string[];
+  /** It goes for whoever made it happen (the singer): named on the DM's row. */
+  aim?: boolean;
+  /** It switches sides and becomes this monster, fighting beside the heroes (Morwen talked round), on `ally`'s hit
+   * points and Armour Class (the DM's screen fills them in from that monster's stat block). */
+  becomes?: string; ally?: { hp: number; ac: number };
 }
 /** A count-down the whole table can see (the lantern's flame): it drops one each round until `flag` happens. */
-export interface Clock { name: string; v: number; max: number; low: number; flag?: string; lit?: boolean; lowText: string; outText: string }
+export interface Clock { name: string; v: number; max: number; low: number; flag?: string; lit?: boolean; lowText: string; outText: string;
+  /** DM-only: after this many rounds with no `flag`, the DM is given a hint to voice: `ally`'s words if that ally is fighting, else `hint`'s. */
+  hintAfter?: number; hint?: { who: string; text: string }; ally?: { key: string; who: string; text: string } }
 /** A cheer from a player's phone, for the TV. */
 export interface Cheer { id: string; hero: string; who: string; kind: string; at: number }
 export const CHEERS: [string, string][] = [['huzzah', 'Huzzah!'], ['ohno', 'Oh no!'], ['ha', 'Ha!'], ['careful', 'Careful!']];
@@ -66,11 +77,13 @@ export interface Combatant {
   rech?: Record<string, number>; used?: string[]; rechNote?: string;
   /** DM-only: the turn its start-of-turn work was last done for. */
   tk?: string;
+  /** DM-only: the leader of its pack. The rest flee once it drops. */
+  lead?: boolean;
 }
 export interface RollRequest {
   id: string; label: string; key: string; dc: number; showDC: boolean; to: 'all' | string[]; at: number;
   /** A save against damage (e.g. a monster's breath): each answer queues full, half or no damage for the DM. */
-  effect?: { dmg: number; half: boolean; type: string; source: string };
+  effect?: { dmg: number; half: boolean; type: string; source: string; /** What else a failed save does (Disadvantage on the next attack). */ fail?: string };
   /** An initiative roll for the fight: each answer sets that hero's place in the order. */
   fightInit?: boolean;
   /** With fightInit: the fight starts by itself once everyone asked has rolled. */
@@ -156,6 +169,8 @@ export interface GameState {
   used: string[];
   /** The last story beat, for every screen. */
   beat: Beat | null;
+  /** DM-only: the story moments that have happened (the Hymn), so a monster that joins later still answers to them. */
+  moments?: string[];
   encounter: Encounter;
   challenge: { on: boolean; s: number; f: number; label: string; need: number };
   ending: string | null;
@@ -206,7 +221,7 @@ export const fromOlderDm = (s: { shown?: Partial<Shown> }) => !s.shown || !Array
 
 /** What players and the TV receive: no reveal switches (only what they reveal, in `shown`), no monster HP, no hidden monsters, no secret rolls, no hidden DCs. */
 export interface PublicCombatant { id: string; name: string; kind: Combatant['kind']; init: number; status: string; ref?: string; hp?: number; max?: number; art?: string }
-export type PublicState = Omit<GameState, 'encounter' | 'rolls' | 'request' | 'pending' | 'reveals'> & {
+export type PublicState = Omit<GameState, 'encounter' | 'rolls' | 'request' | 'pending' | 'reveals' | 'moments'> & {
   /** Always empty: kept only so phones and TVs on an older app don't crash. */
   reveals: Record<string, never>;
   shown: Shown;
@@ -261,11 +276,13 @@ export type DmAction =
   | { t: 'gift-all'; ids: string[] }
   /** A friend comes to the rescue, once: `revive` puts a hero at 0 hit points back on 1; `hinder` is the DM's to apply. */
   | { t: 'boon'; id: string; title: string; text: string; effect: 'revive' | 'hinder'; target?: string }
+  /** An ally's healing for several heroes at once, once a fight (Morwen's Lantern's Mercy): `to` are member ids; anyone at 0 gets up. */
+  | { t: 'mercy'; id: string; title: string; text: string; amount: number; to: string[] }
   | { t: 'request-clear' }
   | { t: 'rolls-clear' }
   | { t: 'enc-add'; list: Combatant[]; name?: string; art?: string; giveUp?: GiveUp; clock?: Omit<Clock, 'v' | 'lit'> }
   /** A story moment happens (the Hymn is sung): every monster that reacts to it changes, and the fight's clock stops. */
-  | { t: 'enc-lit'; flag: string }
+  | { t: 'enc-lit'; flag: string; /** The hero who made it happen (the singer). */ by?: string }
   /** A monster has used an attack that has to recharge. */
   | { t: 'enc-used'; id: string; name: string }
   /** The start of a monster's turn, with the dice the DM's device rolled for it: what burns it, and what recharges. */
@@ -439,6 +456,8 @@ function applyIntentInner(s: GameState, from: string, i: Intent, now = Date.now(
         }
         if (rq.effect && rq.dc > 0) {
           const amount = roll.ok ? (rq.effect.half ? Math.floor(rq.effect.dmg / 2) : 0) : rq.effect.dmg;
+          // A failed save can do more than damage (Wave of Forgetting: Disadvantage on the next attack): the roll says so.
+          if (roll.ok === false && rq.effect.fail) next = { ...next, rolls: next.rolls.map(r => r.id === roll.id ? { ...r, note: s40(rq!.effect!.fail, 90) } : r) };
           const c = next.encounter.list.find(x => x.kind === 'hero' && x.ref === from);
           if (amount > 0) next = queue(next, { target: c ? c.id : 'm:' + from, targetName: m.hero || m.name, amount, rid: roll.id, label: `${rq.effect.source}${rq.effect.type ? ` (${rq.effect.type})` : ''}, ${roll.ok ? 'saved for half' : 'failed the save'}` }, now);
           else next = noted(next, roll.id, 0);
@@ -446,7 +465,7 @@ function applyIntentInner(s: GameState, from: string, i: Intent, now = Date.now(
         // A friend made on a success (Cinder won over): remembered for the end of the story.
         if (rq.bond && roll.ok === true && !(next.bonds || []).includes(rq.bond)) next = { ...next, bonds: [...(next.bonds || []), rq.bond] };
         // A story moment that waits on one success (the Hymn is sung): it happens the moment someone passes.
-        if (rq.flag && roll.ok === true) next = light(next, rq.flag, now);
+        if (rq.flag && roll.ok === true) next = light(next, rq.flag, now, roll.hero);
         // The talk: each answer is a success or a failure on the tally, until it is settled either way.
         if (rq.tally && roll.ok !== undefined) {
           const ch = next.challenge;
@@ -515,21 +534,42 @@ const freeId = (s: GameState, rid: unknown) => { const id = s40(rid, 30); return
 /** Write down on a roll what came of it. */
 const noted = (s: GameState, rid: string | undefined, dealt: number | undefined): GameState =>
   rid && s.rolls.some(r => r.id === rid) ? { ...s, rolls: s.rolls.map(r => r.id === rid ? { ...r, dealt } : r) } : s;
-/** Damage of one kind against one target: nothing if it is immune, half if it resists, double if it is weak to it. */
+/**
+ * Damage of one kind against one target: nothing if it is immune, half if it resists, double if it is weak to it.
+ * '*' is every kind it doesn't name (the Whisper: half from everything until the Hymn, but still nothing from poison).
+ */
 function typed(t: Combatant | undefined, amount: number, type: string): { amount: number; note: string } {
-  const m = t?.mods?.[String(type).toLowerCase()];
+  const own = t?.mods?.[String(type).toLowerCase()], m = own ?? t?.mods?.['*'];
   if (m === undefined || m === 1 || amount <= 0) return { amount, note: '' };
+  if (own === undefined && m > 0 && m < 1) return { amount: Math.floor(amount * m), note: 'it passes through cold fog: halved' };
   return m <= 0 ? { amount: 0, note: `immune to ${type}` } : m < 1 ? { amount: Math.floor(amount * m), note: `resists ${type}: halved` } : { amount: Math.round(amount * m), note: `weak to ${type}: doubled` };
 }
-/** A story moment happens: monsters that react to it change, the fight's clock stops at full, its read-aloud goes up. */
-function light(s: GameState, flag: string, now: number): GameState {
-  const e = s.encounter, hit = e.list.filter(c => c.react?.flag === flag && !c.lit);
+/** What a story moment does to one fighter that answers to it: lit (the Hymn), or talked round to the heroes' side. */
+function lit(c: Combatant, by: string): Combatant {
+  const r = c.react!;
+  // Talked round: it fights beside the heroes now, as the monster it becomes, on that one's hit points and AC (less what it has taken).
+  if (r.becomes) return { ...c, kind: 'ally', ref: 'mon:' + r.becomes, react: undefined, note: undefined,
+    ...(r.ally ? { hp: Math.max(1, r.ally.hp - (c.max - c.hp)), max: r.ally.hp, ac: r.ally.ac } : {}) };
+  return { ...c, lit: true,
+    mods: r.dropResist && c.mods ? Object.fromEntries(Object.entries(c.mods).filter(([, v]) => !(v > 0 && v < 1))) : c.mods,
+    ...(r.recharge && c.used ? { used: c.used.filter(u => !r.recharge!.includes(u)), rechNote: '' } : {}),
+    ...(r.aim && by ? { note: `Goes for ${s40(by, 30)} next` } : {}) };
+}
+/** Does this fighter answer to `flag` now? Not once it has, and not while it is down. */
+const answers = (c: Combatant, flag: string) => c.react?.flag === flag && !c.lit && c.hp > 0;
+/**
+ * A story moment happens: monsters that react to it change, the fight's clock stops at full, its read-aloud and its
+ * card go up. It is remembered, so a monster that joins the fight later (the Whisper tearing free) answers to it too.
+ */
+function light(s: GameState, flag: string, now: number, by = ''): GameState {
+  const e = s.encounter, hit = e.list.filter(c => answers(c, flag));
   const clock = e.clock && e.clock.flag === flag && !e.clock.lit ? { ...e.clock, lit: true, v: e.clock.max } : e.clock;
-  if (!hit.length && clock === e.clock) return s;
-  const list = e.list.map(c => c.react?.flag === flag && !c.lit
-    ? { ...c, lit: true, mods: c.react.dropResist && c.mods ? Object.fromEntries(Object.entries(c.mods).filter(([, v]) => !(v > 0 && v < 1))) : c.mods } : c);
-  const read = hit.find(c => c.react?.read)?.react?.read;
-  return { ...s, encounter: { ...e, list, clock }, narration: read ? { id: newId(), title: s40(read.title, 80), text: String(read.text).slice(0, 2000), at: now } : s.narration };
+  const moments = (s.moments || []).includes(flag) ? s.moments : [...(s.moments || []), flag].slice(-10);
+  if (!hit.length && clock === e.clock && moments === s.moments) return s;
+  const list = e.list.map(c => answers(c, flag) ? lit(c, by) : c);
+  const read = hit.find(c => c.react?.read)?.react?.read, beat = hit.find(c => c.react?.beat)?.react?.beat;
+  return { ...s, moments, encounter: { ...e, list, clock }, narration: read ? { id: newId(), title: s40(read.title, 80), text: String(read.text).slice(0, 2000), at: now } : s.narration,
+    beat: beat ? { id: newId(), title: s40(beat.title, 60), text: s40(beat.text, 200) } : s.beat };
 }
 /** Has it fallen? Monsters and allies at 0 hit points are out of the fight; a hero at 0 still takes their turn. */
 const fallen = (c: Combatant) => c.kind !== 'hero' && c.hp <= 0;
@@ -715,7 +755,7 @@ function applyDmInner(s: GameState, a: DmAction, now = Date.now()): GameState {
       return bump({ ...s, used: (s.used || []).filter(k => !k.startsWith('gift:')), challenge: { on: true, s: 0, f: 0, label: a.label ? s40(a.label) : s.challenge.label, need } });
     }
     case 'boon': {
-      const key = 'boon:' + s40(a.id, 20);
+      const key = 'boon:' + s40(a.id, 40);
       if ((s.used || []).includes(key)) return s;
       let n: GameState = { ...s, used: [...(s.used || []), key], beat: { id: newId(), title: s40(a.title, 60), text: s40(a.text, 160) } };
       if (a.effect === 'revive') {
@@ -723,6 +763,14 @@ function applyDmInner(s: GameState, a: DmAction, now = Date.now()): GameState {
         if (!who) return s;                                              // nobody is down: keep it for when someone is
         n = applyDm(n, { t: 'member-hp', id: who, hp: 1 }, now);
       }
+      return bump(n);
+    }
+    case 'mercy': {
+      const key = 'boon:mercy:' + s40(a.id, 30), amount = int(a.amount, 0, 0, 100);
+      const to = (Array.isArray(a.to) ? a.to : []).filter(id => s.members[id]);
+      if ((s.used || []).includes(key) || !to.length || amount <= 0) return s;
+      let n: GameState = { ...s, used: [...(s.used || []), key], beat: { id: newId(), title: s40(a.title, 60), text: s40(a.text, 160) } };
+      for (const id of to) n = applyDm(n, { t: 'member-hp', id, delta: amount }, now);
       return bump(n);
     }
     case 'attack': {
@@ -777,11 +825,14 @@ function applyDmInner(s: GameState, a: DmAction, now = Date.now()): GameState {
       const giveUp = joined ? undefined : s.encounter.list.length ? s.encounter.giveUp : fresh;
       // A clock comes with the fight that brings it (the Whisper's), even when that fight joins one already running.
       const k = a.clock, clock = k && k.max > 0 && !s.encounter.clock?.lit
-        ? { name: s40(k.name, 40), v: int(k.max, 5, 1, 12), max: int(k.max, 5, 1, 12), low: int(k.low, 2, 0, 12), flag: k.flag ? s40(k.flag, 20) : undefined, lowText: s40(k.lowText, 120), outText: s40(k.outText, 120) } : s.encounter.clock;
+        ? { name: s40(k.name, 40), v: int(k.max, 5, 1, 12), max: int(k.max, 5, 1, 12), low: int(k.low, 2, 0, 12), flag: k.flag ? s40(k.flag, 20) : undefined, lowText: s40(k.lowText, 120), outText: s40(k.outText, 120),
+          ...(k.hintAfter ? { hintAfter: int(k.hintAfter, 2, 1, 12) } : {}), ...(k.hint ? { hint: { who: s40(k.hint.who, 40), text: s40(k.hint.text, 160) } } : {}), ...(k.ally ? { ally: { key: s40(k.ally.key), who: s40(k.ally.who, 40), text: s40(k.ally.text, 160) } } : {}) } : s.encounter.clock;
       // Fighters added to an empty list are a new fight: its rounds count from 1 (a surrender "after 3 rounds" must not
       // read the round a fight emptied by hand had reached).
       const anew = !s.encounter.list.length ? { on: false, round: 1, turn: 0, spent: undefined } : { turn };
-      return bump({ ...s, encounter: { ...s.encounter, ...anew, list, name, art, giveUp, ...(clock ? { clock } : {}), ...(also ? { also } : {}) } });
+      const added = bump({ ...s, encounter: { ...s.encounter, ...anew, list, name, art, giveUp, ...(clock ? { clock } : {}), ...(also ? { also } : {}) } });
+      // A moment that has already happened (the Hymn sung before the Whisper tore free) holds for whoever joins now.
+      return (s.moments || []).reduce((n, f) => a.list.some(c => answers(c, f)) || n.encounter.clock?.flag === f ? light(n, f, now) : n, added);
     }
     case 'enc-start': return s.encounter.list.length ? bump(startFight(s)) : s;
     case 'enc-end': return bump({ ...s, encounter: { on: false, round: 1, turn: 0, list: [] } });
@@ -826,7 +877,7 @@ function applyDmInner(s: GameState, a: DmAction, now = Date.now()): GameState {
     case 'begin': return a.on === s.begun ? s : bump({ ...s, begun: a.on });
     case 'tv-sound': return a.on === s.tvSound ? s : bump({ ...s, tvSound: a.on });
     case 'auto': return a.on === s.auto ? s : bump({ ...s, auto: a.on });
-    case 'enc-lit': { const n = light(s, s40(a.flag, 20), now); return n === s ? s : bump(n); }
+    case 'enc-lit': { const n = light(s, s40(a.flag, 20), now, a.by); return n === s ? s : bump(n); }
     case 'enc-used': {
       const c = s.encounter.list.find(x => x.id === a.id), name = s40(a.name, 40);
       if (!c || !c.rech?.[name] || c.used?.includes(name)) return s;
@@ -926,13 +977,15 @@ export function shownFor(sec: Secrets, s: RevealState & { ending?: string | null
   return sh;
 }
 
+/** The flame as the table sees it: the hint for the DM to voice, and the ally who would say it, stay on the DM's device. */
+const publicClock = ({ hint: _h, ally: _a, hintAfter: _n, ...k }: Clock): Clock => k;
 /** `show` adds what the DM has revealed (see shownFor); without it, nothing is. */
 export function publicView(s: GameState, show: (s: GameState) => Shown = () => NOTHING_SHOWN): PublicState {
   const visible = s.encounter.list.filter(c => !c.hidden);
   const cur = s.encounter.list[s.encounter.turn];
   const turn = Math.max(0, visible.findIndex(c => c.id === cur?.id));
   // The DM's damage queue and reveal switches never leave the DM's device ("face:morwen": false would name her).
-  const { pending: _dmOnly, reveals: _switches, ...shared } = s;
+  const { pending: _dmOnly, reveals: _switches, moments: _moments, ...shared } = s;
   const sh = show(s);
   // A face, item, handout, ending or the tower stays named in the spotlight, or as a friend, only while it is revealed.
   const seen = (kind: string, id: string) =>
@@ -951,7 +1004,7 @@ export function publicView(s: GameState, show: (s: GameState) => Shown = () => N
     challenge: s.challenge.on ? s.challenge : { ...s.challenge, label: 'The talk' },
     encounter: {
       on: s.encounter.on, round: s.encounter.round, turn, spent: spentNow(s),
-      ...(s.encounter.name ? { name: s.encounter.name } : {}), ...(s.encounter.art ? { art: s.encounter.art } : {}), ...(s.encounter.clock ? { clock: s.encounter.clock } : {}),
+      ...(s.encounter.name ? { name: s.encounter.name } : {}), ...(s.encounter.art ? { art: s.encounter.art } : {}), ...(s.encounter.clock ? { clock: publicClock(s.encounter.clock) } : {}),
       list: visible.map(c => ({
         id: c.id, name: c.name, kind: c.kind, init: c.init, ref: c.ref,
         status: healthWord(c.hp, c.max),
@@ -966,7 +1019,7 @@ export function publicView(s: GameState, show: (s: GameState) => Shown = () => N
 
 /* ---------------- undo (the DM's last action) ---------------- */
 /** The parts of the game an action changes. Undo puts back only these, so nothing a player did since is lost. */
-export type UndoKey = 'reveals' | 'act' | 'narration' | 'spotlight' | 'ending' | 'encounter' | 'pending' | 'challenge' | 'hp' | 'yielded' | 'used' | 'beat' | 'bonds';
+export type UndoKey = 'reveals' | 'act' | 'narration' | 'spotlight' | 'ending' | 'encounter' | 'pending' | 'challenge' | 'hp' | 'yielded' | 'used' | 'beat' | 'bonds' | 'moments';
 /** `quiet`: a frequent, small change (a turn, a few hit points): Undo is offered without a reminder popping up. */
 export interface Undo { label: string; keys: UndoKey[]; quiet?: boolean; before: GameState; after: GameState; /** Applied by itself (see settle): undoing it hands the damage back to the DM to change or skip. */ auto?: boolean }
 
@@ -994,9 +1047,10 @@ export function applyDmUndoable(s: GameState, a: DmAction): { state: GameState; 
     case 'enc-hp': case 'member-hp': u = { label: hpWords(a.id), keys: ['encounter', 'hp'], quiet: true }; break;
     case 'pending-apply': { const p = s.pending.find(x => x.id === a.id); u = { label: p ? `${p.heal ? 'Healed' : 'Applied damage to'} ${p.targetName}` : 'Applied', keys: ['pending', 'encounter', 'hp'], quiet: true }; break; }
     case 'pending-skip': u = { label: 'Skipped it', keys: ['pending'], quiet: true }; break;
-    case 'enc-lit': u = { label: 'The moment happened', keys: ['encounter', 'narration'] }; break;
+    case 'enc-lit': u = { label: 'The moment happened', keys: ['encounter', 'narration', 'beat', 'moments'] }; break;
     case 'gift': u = { label: 'Counted it as a success in the talk', keys: ['challenge', 'used'], quiet: true }; break;
     case 'boon': u = { label: state.beat?.title || 'A friend helped', keys: ['used', 'beat', 'hp', 'encounter'] }; break;
+    case 'mercy': u = { label: state.beat?.title || 'Healed them', keys: ['used', 'beat', 'hp', 'encounter'] }; break;
     case 'bond': u = { label: a.on ? 'Made a friend' : 'Took the friendship back', keys: ['bonds'], quiet: true }; break;
     case 'clock': u = { label: 'Changed the count-down', keys: ['encounter'], quiet: true }; break;
     case 'enc-ac': u = { label: `${nameOf(a.id)}'s Armour Class is now ${state.encounter.list.find(c => c.id === a.id)?.ac}`, keys: ['encounter'] }; break;
@@ -1098,7 +1152,9 @@ export function surrender(s: GameState): { state: GameState; undo: Undo | null }
   const e = s.encounter, g = e.on ? e.giveUp : undefined, n = g ? giveUpCount(e) : null;
   // The round limit, like the share, needs a group: a lone monster left standing has nobody to give up with.
   const late = !!g?.rounds && e.round > g.rounds && e.list.filter(c => c.kind === 'monster' && c.hp > 0).length >= 2;
-  if (!g || !foesLeft(e) || (!late && (!n || n.down < n.need))) return { state: s, undo: null };
+  // The pack's leader has dropped: the rest flee, however many are left.
+  const led = e.list.some(c => c.lead && c.hp <= 0);
+  if (!g || !foesLeft(e) || (!late && !led && (!n || n.down < n.need))) return { state: s, undo: null };
   const before: GameState = { ...s, encounter: { ...e, giveUp: undefined } };
   const after = bump({
     ...s, encounter: { on: false, round: 1, turn: 0, list: [] }, pending: [], request: s.request?.fightInit ? null : s.request,
@@ -1115,6 +1171,6 @@ export function outcome(r: Roll): string {
   if (r.kind === 'heal') return `${r.to || 'They'} ${n !== undefined ? 'heals' : 'will heal'} ${n ?? r.total}`;
   if (r.kind === 'save') return r.ok ? (n ? `Saved: half damage, ${n}${why}` : `Saved: no damage${n === 0 && r.note?.startsWith('immune') ? why : ''}`) : `Failed the save${n !== undefined ? `: ${n} damage${why}` : ''}`;
   if (r.ok === true) return n ? `Success: only ${n} damage` : 'Success';
-  if (r.ok === false) return n !== undefined ? `Failure: ${n} damage` : 'Failure';
+  if (r.ok === false) return n !== undefined ? `Failure: ${n} damage${why}` : `Failure${why}`;
   return '';
 }

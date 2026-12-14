@@ -760,11 +760,12 @@ describe('fight dice', () => {
     expect(later.encounter.giveUp).toBeUndefined();
   });
 
-  /** The last fight: the Whisper (weak to radiant, resists cold and necrotic until the Hymn), two heroes, and the flame. */
+  /** The last fight: the Whisper (half damage from everything but poison, which does nothing, until the Hymn), two heroes, and the flame. */
   const lastFight = () => {
     const whisper: Combatant = { id: 'pw', name: 'The Pale Whisper', kind: 'monster', init: 12, hp: 50, max: 50, ac: 13, sv: [0, 3, 2, 2, 1, 3],
-      mods: { radiant: 2, cold: 0.5, necrotic: 0.5 }, rech: { 'Wave of Forgetting': 5 },
-      react: { flag: 'hymn', label: 'The Hymn is sung', done: '', dropResist: true, burn: { dice: '2d10', type: 'radiant', name: 'The lantern\'s light' }, read: { title: 'The lantern blazes', text: 'The flame leaps up.' }, says: 'NOT THAT SONG.' } };
+      mods: { '*': 0.5, poison: 0 }, rech: { 'Wave of Forgetting': 5 },
+      react: { flag: 'hymn', label: 'The Hymn is sung', done: '', dropResist: true, burn: { dice: '2d10', type: 'radiant', name: 'The lantern\'s light' }, read: { title: 'The lantern blazes', text: 'The flame leaps up.' }, says: 'NOT THAT SONG.',
+        beat: { title: 'The Whisper unravels', text: 'It tears at the seams.' }, recharge: ['Wave of Forgetting'], aim: true } };
     let s = freshState('x', 'R');
     s = applyIntent(s, 'p1', { t: 'claim', hero: 'Seraphine Vale', cls: 'Paladin', hp: 28, max: 28, temp: 0, ac: 18, cond: '', pp: 11 }, 0);
     s = applyIntent(s, 'p2', { t: 'claim', hero: 'Wren Blackthorn', cls: 'Warlock', hp: 21, max: 21, temp: 0, ac: 13, cond: '', pp: 11 }, 0);
@@ -775,18 +776,30 @@ describe('fight dice', () => {
   const hpOf = (s: GameState, id = 'pw') => s.encounter.list.find(c => c.id === id)!.hp;
 
   it('weighs each kind of damage in a hit: double for a weakness, half for a resistance, none for an immunity', () => {
-    // Seraphine's longsword (slashing 7) with a Divine Smite (radiant 9): the smite alone is doubled
+    // Until the Hymn the Whisper takes half of everything (#18): Seraphine's longsword (slashing 7) with a Divine Smite
+    // (radiant 9) is 3 + 4, each part rounded down, and radiant is no longer doubled
     let s = applyIntent(lastFight(), 'p1', { t: 'attack', rid: 'a1', name: 'Longsword', target: 'pw', total: 18, nat: 13, how: '', dmg: 7, crit: 14, type: 'slashing', more: [{ type: 'radiant', dmg: 9, crit: 18 }] }, 1);
-    expect(s.pending[0]).toMatchObject({ amount: 7 + 18 });
+    expect(s.pending[0]).toMatchObject({ amount: 3 + 4 });
     s = settle(s, die(10)).state;
-    expect(hpOf(s)).toBe(25);
-    expect(outcome(s.rolls[0])).toBe('Hit: 25 damage to The Pale Whisper (weak to radiant: doubled)');
-    // Wren's Eldritch Blast (force 8) with Hex (necrotic 5): the hex is halved, rounded down
+    expect(hpOf(s)).toBe(43);
+    expect(outcome(s.rolls[0])).toBe('Hit: 7 damage to The Pale Whisper (it passes through cold fog: halved)');
+    // Wren's Eldritch Blast (force 8) with Hex (necrotic 5): 4 + 2; and a 1 still halves to nothing
     s = applyDm(s, { t: 'enc-next' }); s = applyDm(s, { t: 'enc-turn', id: 'pw' });
     while (s.encounter.list[s.encounter.turn].id !== 'h-p2') s = applyDm(s, { t: 'enc-next' });
     s = applyIntent(s, 'p2', { t: 'attack', rid: 'a2', name: 'Eldritch Blast', target: 'pw', total: 18, nat: 12, how: '', dmg: 8, crit: 16, type: 'force', more: [{ type: 'necrotic', dmg: 5, crit: 10 }] }, 2);
-    expect(s.pending[0].amount).toBe(8 + 2);
-    expect(s.rolls[0].note).toBe('resists necrotic: halved');
+    expect(s.pending[0].amount).toBe(4 + 2);
+    expect(s.rolls[0].note).toBe('it passes through cold fog: halved');
+    // Poison is named on its own: nothing, even though everything else is halved
+    const poison = applyDm(lastFight(), { t: 'attack', attacker: 'h-p1', target: 'pw', name: 'Poisoned dagger', total: 20, nat: 15, how: '', dmg: 9, crit: 18, type: 'poison' });
+    const p = settle(poison, die(2)).state;
+    expect(p.rolls[0]).toMatchObject({ dealt: 0, note: 'immune to poison' });
+    expect(hpOf(p)).toBe(50);
+    // A weakness still doubles, for a monster that has one
+    let w = applyDm(freshState('x', 'R'), { t: 'enc-add', list: [{ id: 'wt', name: 'Wight', kind: 'monster', init: 1, hp: 40, max: 40, ac: 12, mods: { radiant: 2 } }] });
+    w = applyIntent(w, 'p1', { t: 'claim', hero: 'Seraphine Vale', cls: 'Paladin', hp: 28, max: 28, temp: 0, ac: 18, cond: '', pp: 11 }, 0);
+    w = applyDm(applyDm(w, { t: 'enc-add', list: [{ id: 'h-p1', name: 'Seraphine Vale', kind: 'hero', init: 20, hp: 28, max: 28, ac: 18, ref: 'p1' }] }), { t: 'enc-start' });
+    w = settle(applyIntent(w, 'p1', { t: 'attack', rid: 'b1', name: 'Longsword', target: 'wt', total: 18, nat: 13, how: '', dmg: 7, crit: 14, type: 'slashing', more: [{ type: 'radiant', dmg: 9, crit: 18 }] }, 1), die(10)).state;
+    expect(outcome(w.rolls[0])).toBe('Hit: 25 damage to Wight (weak to radiant: doubled)');
     // An immunity: the hit lands and does nothing, and the roll says why. Heroes have no such thing.
     let a = applyDm(freshState('x', 'R'), { t: 'enc-add', list: [{ id: 'arm', name: 'Animated armour', kind: 'monster', init: 1, hp: 33, max: 33, ac: 18, mods: { psychic: 0, poison: 0 } }] });
     a = applyIntent(a, 'p1', { t: 'claim', hero: 'Lark Merriweather', cls: 'Bard', hp: 21, max: 21, temp: 0, ac: 14, cond: '', pp: 11 }, 0);
@@ -807,23 +820,26 @@ describe('fight dice', () => {
     s = sing('p2', 15);
     const pw = s.encounter.list.find(c => c.id === 'pw')!;
     expect(pw.lit).toBe(true);
-    expect(pw.mods).toEqual({ radiant: 2 });                              // the resistances are gone, the weakness stays
+    expect(pw.mods).toEqual({ poison: 0 });                               // half from everything is gone; still nothing from poison
+    expect(pw.note).toBe('Goes for Wren Blackthorn next');               // it turns on the singer, on the DM's row only
+    expect(s.beat).toMatchObject({ title: 'The Whisper unravels' });     // every screen is told
     expect(s.encounter.clock).toMatchObject({ lit: true, v: 5 });
     expect(s.narration).toMatchObject({ title: 'The lantern blazes' });
     expect(s.request).toBeNull();                                        // nobody else needs to roll
-    // At the start of its turn the DM's device rolls 2d10 for the light: radiant, so doubled
+    // At the start of its turn the DM's device rolls 2d10 for the light: radiant, in full now
     while (s.encounter.list[s.encounter.turn].id !== 'pw') s = applyDm(s, { t: 'enc-next' });
     expect(turnWork(s)).toMatchObject({ id: 'pw', burn: { dice: '2d10' }, rech: [] });
     s = applyDm(s, { t: 'enc-turn', id: 'pw', burn: { amount: 11, how: '2d10: rolled 4, 7' } });
-    expect(hpOf(s)).toBe(50 - 22);
-    expect(s.rolls[0]).toMatchObject({ who: 'The lantern\'s light', dealt: 22, note: 'weak to radiant: doubled' });
+    expect(hpOf(s)).toBe(50 - 11);
+    expect(s.rolls[0]).toMatchObject({ who: 'The lantern\'s light', dealt: 11 });
+    expect(s.rolls[0].note).toBeUndefined();
     expect(turnWork(s)).toBeNull();                                      // once a turn, however often the screen redraws
     // The light can bring it to its knees but never finishes it: that is left for a hero
     let low = applyDm(s, { t: 'enc-hp', id: 'pw', hp: 9 });
     for (let i = 0; i < 3; i++) low = applyDm(low, { t: 'enc-next' });
     low = applyDm(low, { t: 'enc-turn', id: 'pw', burn: { amount: 13, how: '2d10: rolled 6, 7' } });
     expect(hpOf(low)).toBe(1);
-    expect(low.rolls[0]).toMatchObject({ dealt: 8, note: 'weak to radiant: doubled; it clings on: one blow will finish it' });
+    expect(low.rolls[0]).toMatchObject({ dealt: 8, note: 'it clings on: one blow will finish it' });
     // …and however the order shifts: wolves leaping in mid-turn re-sort the list, and it is still the same turn
     const joined = applyDm(s, { t: 'enc-add', list: [{ id: 'w9', name: 'Wolf', kind: 'monster', init: 30, hp: 11, max: 11, ac: 13 }] });
     expect(joined.encounter.list[joined.encounter.turn].id).toBe('pw');

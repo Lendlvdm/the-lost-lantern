@@ -22,7 +22,7 @@ export interface Secrets {
   defaultReveal(key: string, act: number): boolean;
 }
 /** A monster's attack: to hit and damage dice (e.g. "2d4+2"), or a save its targets make. */
-export interface MonsterAttack { name: string; hit?: number; dice: string; type: string; save?: { ab: number; dc: number; half: boolean }; note?: string; /** Healing a hero (allies only). */ heal?: boolean; /** Used once, then it comes back on this or higher on a d6 at the start of its turn (5: "recharge 5–6"). */ recharge?: number }
+export interface MonsterAttack { name: string; hit?: number; dice: string; type: string; save?: { ab: number; dc: number; half: boolean }; note?: string; /** Healing a hero (allies only). */ heal?: boolean; /** Used once, then it comes back on this or higher on a d6 at the start of its turn (5: "recharge 5–6"). */ recharge?: number; /** What else a failed save does, said on the hero's roll. */ fail?: string }
 export interface MonsterDef {
   name: string; ac: number; hp: number; init: number; block: string; scale?: Record<number, number>;
   /** Ability scores (STR … CHA), for its saving throws. */
@@ -30,7 +30,7 @@ export interface MonsterDef {
   attacks?: MonsterAttack[];
   /** One line to keep in mind while running it (what it resists, how it behaves), shown with its attacks. */
   tip?: string;
-  /** Kinds of damage it takes double from, half from, and none from. The app does the sums. */
+  /** Kinds of damage it takes double from, half from, and none from ('*': every kind not named). The app does the sums. */
   weak?: string[]; resist?: string[]; immune?: string[];
   /** What changes it when a story moment happens (the Hymn is sung): see React in sync/state. */
   react?: import('../sync/state').React;
@@ -42,6 +42,10 @@ export interface MonsterDef {
   looks?: string;
   /** A weak spot the party can find (the armour's rusty joints): the DM flips it in the fight, and its AC drops to `ac`. */
   flaw?: { label: string; ac: number };
+  /** Fighting beside the heroes, once a fight: every hero it can see within `range` feet is healed and anyone down gets up (Morwen's Lantern's Mercy). */
+  mercy?: { name: string; dice: string; range: number; hint: string; says: string };
+  /** Fighting beside the heroes, once: it throws itself in front of a blow meant for a hero (the DM's call). */
+  blow?: { label: string; title: string; text: string; hint: string };
 }
 /**
  * The adventure's talk: how many successes win it (as many failures lose it), and what someone says as it goes for or
@@ -49,12 +53,18 @@ export interface MonsterDef {
  */
 export interface TalkVoices { who: string; need?: number; success: string[]; failure: string[]; /** Another voice that cuts in between attempts. */ aside?: { who: string; lines: string[] } }
 export interface EncounterPreset {
-  act: number; name: string; make: (players: number) => { key: string; count: number }[];
+  act: number; name: string;
+  /** What goes in, for this many players. `lead`: the pack's leader (the rest flee when it drops). `ally`: it fights beside the heroes. */
+  make: (players: number) => { key: string; count: number; lead?: boolean; ally?: boolean }[];
+  /** A reminder for the DM while this fight is on ("Heroes get a free first turn"). */
+  note?: string;
   /** These monsters give up once this share of them is down (0.5: half), or once `rounds` rounds are over: the fight
    * ends by itself and the TV says so. */
   surrender?: { at: number; rounds?: number; title: string; text: string };
   /** A count-down everyone can see, dropping one a round until the story moment `flag` happens (the lantern's flame). */
-  clock?: { name: string; max: number; low: number; flag?: string; lowText: string; outText: string };
+  clock?: { name: string; max: number; low: number; flag?: string; lowText: string; outText: string;
+    /** After this many rounds with no `flag`, the DM is given a hint to voice: `ally`'s words if that ally is fighting, else `hint`'s. */
+    hintAfter?: number; hint?: { who: string; text: string }; ally?: { key: string; who: string; text: string } };
 }
 export interface RollPreset { act: number; label: string; key: string; dc: number; /** Each answer counts on the talk's tally (a pass for, a miss against). */ tally?: boolean; /** A group check: half or more must pass. */ group?: boolean; /** The first success makes this story moment happen. */ flag?: string; /** The first success makes this friend. */ bond?: string; /** One hero does this, not the table: Ask for it asks who. */ one?: boolean; /** What a success wins: a memento for that hero, and gold if it says so. */ award?: { name: string; gold?: number } }
 /* ---- The DM's run sheet: each act as one ordered list of steps (see views/guide.ts) ---- */
