@@ -9,7 +9,7 @@ import { SKILLS, ABN, heroByName } from '../world/rules.js';
 import type { Campaign, DmCampaign, DmGuide } from '../campaigns/types';
 import { hpFor } from '../campaigns/scale';
 import { Host } from '../sync/host';
-import { newId, healthWord, spentNow, foesLeft, giveUpCount, outcome, isRevealed, shownFor, earnedGifts, talkCounted, talkSettled, revealKeys, migrateReveals, type Combatant, type GameState, type Member, type RollRequest } from '../sync/state';
+import { reach, newId, healthWord, spentNow, foesLeft, giveUpCount, outcome, isRevealed, shownFor, earnedGifts, talkCounted, talkSettled, revealKeys, migrateReveals, type Combatant, type GameState, type Member, type RollRequest } from '../sync/state';
 import { $, $$, esc, num, armed, editing } from '../lib/dom';
 import { fmtCode, store } from '../lib/store';
 import { qrSvg, joinUrl } from '../lib/qr';
@@ -501,21 +501,14 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
   };
   /** The ally whose Lantern's Mercy is being aimed: the DM ticks who it reaches. */
   let mercyFor = '';
-  /** Where a fighter stands on the battle map, if the map is showing and it has a place (heroes by member id, the rest by fight id). */
-  const placeOf = (x: Combatant) => {
-    const b = (S as { battle?: { show?: boolean; pos?: Record<string, { x: number; y: number } | undefined> } }).battle;
-    if (!b?.show || !b.pos) return undefined;
-    const p = b.pos[x.id] ?? (x.ref ? b.pos[x.ref] : undefined);
-    return p && Number.isFinite(p.x) && Number.isFinite(p.y) ? p : undefined;
-  };
   /**
    * Who Lantern's Mercy reaches: with the battle map on and both in place, the heroes within its range; anyone the map
    * can't place is the DM's call (ticked, to untick). One tap then heals them all, and one Undo takes it all back.
    */
   const mercyPick = (x: Combatant, range: number) => {
-    const me = placeOf(x), heroes = S.encounter.list.filter(t => t.kind === 'hero' && t.ref && S.members[t.ref]);
-    const rows = heroes.map(t => { const p = placeOf(t), far = me && p ? Math.round(Math.hypot(p.x - me.x, p.y - me.y)) : null;
-      return `<label class="chk"><input type="checkbox" data-mercyt="${esc(t.ref!)}"${far === null || far <= range ? ' checked' : ''}> ${esc(t.name)} <small>${far === null ? 'not on the map: your call' : `${far} ft${far > range ? ', too far' : ''}`}</small></label>`; }).join('');
+    const far = reach(S, x.id), heroes = S.encounter.list.filter(t => t.kind === 'hero' && t.ref && S.members[t.ref]);
+    const rows = heroes.map(t => { const ft = far[t.id] ?? null;
+      return `<label class="chk"><input type="checkbox" data-mercyt="${esc(t.ref!)}"${ft === null || ft <= range ? ' checked' : ''}> ${esc(t.name)} <small>${ft === null ? 'not on the map: your call' : `${ft} ft${ft > range ? ', too far' : ''}`}</small></label>`; }).join('');
     return `<div class="pick mercy"><span>Who does it reach? Every hero she can see within ${range} ft.</span>${rows || '<em>No heroes in the fight.</em>'}${rows ? '<button class="pri" data-mercygo>Cast it</button>' : ''}</div>`;
   };
   /** A switch for each weak spot the party can find (the armour's rusty joints): on, its AC drops; off, it goes back. */
