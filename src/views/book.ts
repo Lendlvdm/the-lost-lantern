@@ -169,9 +169,10 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
     <div class="dice">
       <div class="roller">
         <div class="dz" role="group" aria-label="Die">${[4, 6, 8, 10, 12, 20].map(d => `<button data-d="${d}" aria-pressed="${d === 20}">d${d}</button>`).join('')}</div>
+        <div class="row"><label for="cnt">How many</label><div class="step"><button type="button" data-cnt="-1" aria-label="One die fewer">−</button><input id="cnt" type="number" inputmode="numeric" value="1" min="1" max="10"><button type="button" data-cnt="1" aria-label="One die more">+</button><span class="sronly" id="cntSay" aria-live="polite"></span></div></div>
         <div class="row typed"><label for="expr">Or type dice</label><input id="expr" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="2d6+3" aria-describedby="exprHint"><p class="hint" id="exprHint" aria-live="polite"></p></div>
         <div class="row rollfor"><label for="rollFor">Roll for</label><select id="rollFor"><option value="">Anything (type a bonus)</option></select></div>
-        <div class="row"><label for="mod">Bonus</label><div class="step"><button type="button" data-step="-1" aria-label="Bonus down 1">−</button><input id="mod" type="number" value="0" min="-5" max="15"><button type="button" data-step="1" aria-label="Bonus up 1">+</button><span class="sronly" aria-live="polite"></span></div>${dm ? '<label class="secretbox"><input type="checkbox" id="secret"> Secret roll (only you see it)</label>' : ''}</div>
+        <div class="row"><label for="mod">Bonus</label><div class="step"><button type="button" data-step="-1" aria-label="Bonus down 1">−</button><input id="mod" type="number" value="0" min="-5" max="15"><button type="button" data-step="1" aria-label="Bonus up 1">+</button><span class="sronly" id="modSay" aria-live="polite"></span></div>${dm ? '<label class="secretbox"><input type="checkbox" id="secret"> Secret roll (only you see it)</label>' : ''}</div>
         <div class="row"><div class="md" role="group" aria-label="Roll mode">
           <button data-m="n" aria-pressed="true">Normal</button><button data-m="a" aria-pressed="false">Advantage</button><button data-m="d" aria-pressed="false">Disadvantage</button>
         </div></div>
@@ -385,10 +386,20 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
   const modIn = $<HTMLInputElement>('#mod', root);
   modIn.addEventListener('input', untype);
   // The new bonus is read out after a -/+ tap (the button's own name doesn't change), and only then.
-  const modSay = $('.step .sronly', root);
-  $$('.step button', root).forEach(b => b.addEventListener('click', () => {
+  const modSay = $('#modSay', root);
+  $$('[data-step]', root).forEach(b => b.addEventListener('click', () => {
     untype(); const v = Math.max(-5, Math.min(15, (parseInt(modIn.value, 10) || 0) + +b.dataset.step!));
     modIn.value = String(v); modSay.textContent = `Bonus ${v >= 0 ? '+' : '−'}${Math.abs(v)}`;
+  }));
+  // How many of the chosen die (a Fireball's 8d6 without typing it), with − and + beside it like Bonus.
+  const cntIn = $<HTMLInputElement>('#cnt', root), cntSay = $('#cntSay', root);
+  const count = () => Math.max(1, Math.min(10, parseInt(cntIn.value, 10) || 1));
+  // A skill, a save or a roll the DM asked for is one d20: several dice let go of it.
+  const many = () => { untype(); if (count() > 1 && (sel.value || reqId)) { sel.value = ''; label = ''; reqId = undefined; } };
+  cntIn.addEventListener('input', many);
+  $$('[data-cnt]', root).forEach(b => b.addEventListener('click', () => {
+    const v = Math.max(1, Math.min(10, count() + +b.dataset.cnt!));
+    cntIn.value = String(v); cntSay.textContent = `${v} ${v === 1 ? 'die' : 'dice'}`; many();
   }));
   const sel = $<HTMLSelectElement>('#rollFor', root);
   const mySheet = () => {
@@ -407,7 +418,7 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
     const opt = sel.selectedOptions[0];
     reqId = undefined; untype();
     label = sel.value ? opt.textContent!.replace(/ \([+-]\d+\)$/, '') : '';
-    if (sel.value) { modIn.value = opt.dataset.mod!; die = 20; pressDie(); }
+    if (sel.value) { modIn.value = opt.dataset.mod!; die = 20; cntIn.value = '1'; pressDie(); }
   });
   const showRoll = (r: DiceResult, d: number, lbl: string) => {
     const big = $('.big', root);
@@ -427,7 +438,9 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
       r = rollDice(p.die, mode, p.mod, p.n);                 // several dice come back as die 0: never a natural 20
     } else {
       let m = parseInt(modIn.value, 10); if (isNaN(m)) m = 0;
-      r = rollDice(die, mode, m);
+      const n = count(); cntIn.value = String(n);
+      if (mode !== 'n' && n > 1) { setMode('n'); say('Advantage and Disadvantage only work on a single d20, so this was a normal roll.'); }
+      r = rollDice(die, mode, m, n);
     }
     showRoll(r, r.die, label);
     o.onRoll(r, label, reqId);

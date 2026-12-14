@@ -273,7 +273,7 @@ body.tvmode{overflow:hidden}
 .mbody b{color:var(--gold)}
 .mbody code{background:#0a1613;border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:.9em}
 
-/* ---------- TV: what the party has seen, beside the map ---------- */
+/* ---------- TV: the people the party has met, beside the map ---------- */
 .tvknown{position:absolute;right:clamp(10px,1.2vw,22px);top:clamp(10px,1.6vh,20px);z-index:2;display:grid;justify-items:end;gap:clamp(5px,.7vh,9px);max-height:calc(100% - 40px);overflow:hidden;animation:fadein .6s ease}
 .tvknown .k{font-size:clamp(12px,.85vw,16px);letter-spacing:.04em;padding:2px 10px;border-radius:999px;background:rgba(10,22,19,.75)}
 .kn{display:flex;align-items:center;gap:9px;width:max-content;max-width:min(300px,26vw);padding:3px 13px 3px 3px;border-radius:999px;background:rgba(10,22,19,.85);border:1px solid var(--line);color:var(--ink);font:700 clamp(13px,.95vw,18px)/1.15 "Alegreya Sans",sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.35)}

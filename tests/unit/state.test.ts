@@ -456,6 +456,24 @@ describe('what the TV shows', () => {
   });
 });
 
+describe('the TV\'s "People you\'ve met" panel', () => {
+  it('is on for a new game and for a game saved before it had a switch', () => {
+    expect(freshState('x', 'R').showKnown).toBe(true);
+    const { showKnown: _, ...old } = freshState('x', 'R');
+    expect(restore(old, 'x', 'R').showKnown).toBe(true);
+    expect(restore({ ...freshState('x', 'R'), showKnown: false }, 'x', 'R').showKnown).toBe(false);
+  });
+  it('is switched on and off by the DM, and the switch goes to the TV', () => {
+    const s = freshState('x', 'R');
+    const off = applyDm(s, { t: 'show-known', on: false });
+    expect(off.showKnown).toBe(false);
+    expect(off.rev).toBeGreaterThan(s.rev);
+    expect(publicView(off).showKnown).toBe(false);
+    expect(applyDm(s, { t: 'show-known', on: true })).toBe(s);                 // already on: nothing changes
+    expect(applyDm(off, { t: 'show-known', on: true }).showKnown).toBe(true);
+  });
+});
+
 describe('input from phones', () => {
   it('only accepts heroes from this adventure and trims long text', () => {
     const s0 = freshState('x', 'R');
