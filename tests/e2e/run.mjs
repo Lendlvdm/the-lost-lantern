@@ -247,9 +247,9 @@ try {
   await sam.click('#pt-me');
   ok(`Act I on a phone: the three faces not met yet, the tower, both items and the diary are each "Not discovered yet", with no name, picture or hint, and none of their words are in the ${leaks.n} scripts the phone loaded`);
   // …nor in anything the app downloads to keep for offline play (the service worker's precache list), apart from
-  // DM-only chunks (dm-*, which phones skip) and the players' manual (help-*, being cleaned of spoilers in PR #27).
+  // DM-only chunks (dm-*), which phones skip. The players' manual (help-*) is in that list and is checked too.
   const precached = [...readFileSync(new URL('../../dist/sw.js', import.meta.url), 'utf8').matchAll(/url:"([^"]+)"/g)].map(m => m[1]);
-  const offline = precached.filter(u => /\.(js|css|html|svg|json|webmanifest)$/.test(u) && !/(^|\/)(dm-|help-)/.test(u.split('/').pop()));
+  const offline = precached.filter(u => /\.(js|css|html|svg|json|webmanifest)$/.test(u) && !/^dm-/.test(u.split('/').pop()));
   const kept = offline.flatMap(u => { const t = readFileSync(new URL('../../dist/' + u, import.meta.url), 'utf8').toLowerCase(); return SECRET.filter(m => t.includes(m)).map(m => `${u}: ${m}`); });
   if (offline.length < 10 || kept.length) throw new Error(`the offline download should hold no unrevealed text (${offline.length} files): ${kept.join(', ')}`);
   ok(`none of it is in the ${offline.length} files every device keeps for offline play either`);
