@@ -84,6 +84,9 @@ body.playmode .youc .btn{grid-column:auto;min-height:44px;padding:0 10px;font-si
 .mehpv{display:grid;justify-items:center;align-content:center;border-radius:10px;background:#0b1a16;border:1px solid var(--line);color:var(--dim);line-height:1}
 .mehpv b{font:26px/1 "IM Fell English",serif;color:var(--ink)}
 .mehpv small{display:block;font-size:11px;margin-top:2px}
+/* Armour, speed and initiative: the hero card's stat boxes, edged like the hit points beside them */
+.mestats div{background:#0b1a16;border:1px solid var(--line);border-radius:10px;padding:5px 4px}
+.mestats b{font-size:20px}
 .mecard{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px 12px}
 .mecard h3{font-size:19px;color:var(--gold);margin:0 0 8px}
 .mehead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
