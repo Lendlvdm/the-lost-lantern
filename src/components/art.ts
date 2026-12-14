@@ -85,7 +85,7 @@ export function faceAvatar(art: ArtSet, f: Face) {
 
 /**
  * The block that stands in for anything not revealed yet (a face, an item, a handout, the tower): the same for
- * all of them, with no name, picture or hint of when it comes, so it gives nothing away.
+ * all of them, with no name, identifying picture or hint of when it comes, so it gives nothing away.
  */
 export const undiscovered = (cls = '') => `<div class="undiscovered${cls ? ' ' + cls : ''}"><span class="mist" aria-hidden="true"></span><p>Not discovered yet</p></div>`;
 
@@ -135,12 +135,14 @@ export function heroBadge(c: Campaign, name: string, icon: string, cls = '') {
 
 /* ---------------- whole-page touches ---------------- */
 
-/** Parchment and paper grain, as CSS variables the stylesheet picks up. */
+/** Shared textures, as CSS variables the stylesheet picks up. */
 export function applyArtVars(c: Campaign) {
   const s = document.documentElement.style;
   const p = c.art['paper.parchment'], g = c.art['ui.grain'];
+  const mist = c.art['ui.undiscovered'];
   if (p) { s.setProperty('--art-parchment', `url("${p.src}")`); document.documentElement.classList.add('has-parchment'); }
   if (g) { s.setProperty('--art-grain', `url("${g.src}")`); document.documentElement.classList.add('grain'); }
+  s.setProperty('--art-undiscovered', mist ? `url("${mist.src}")` : '');
 }
 
 /**

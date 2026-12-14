@@ -47,6 +47,7 @@ import a_scene_sky from './art/scene.sky.webp';
 import a_scene_village from './art/scene.village.webp';
 import a_ui_d20 from './art/ui.d20.svg';
 import a_ui_grain from './art/ui.grain.png';
+import a_ui_undiscovered from './art/ui.undiscovered.webp';
 
 export const art: ArtSet = {
   "act.1.backdrop": { src: a_act_1_backdrop, ...{"w": 1920, "h": 1080, "alt": "Dark cottages flank an emptied festival square and a bare stone lantern post.", "vis": "on-reveal", "z": 0} },
@@ -95,4 +96,5 @@ export const art: ArtSet = {
   "scene.village": { src: a_scene_village, ...{"w": 2400, "h": 1120, "alt": "Six steep-roofed cottages flank a brass lantern on a stone post.", "vis": "public", "z": 30, "anim": {"preset": "parallax", "depth": 0.6}, "frame": {"w": 1200, "h": 560}} },
   "ui.d20": { src: a_ui_d20, ...{"w": 100, "h": 100, "alt": "A twenty-sided die has dark green triangular faces and a brass rim.", "vis": "public", "z": 0} },
   "ui.grain": { src: a_ui_grain, ...{"w": 512, "h": 512, "alt": "Subtle paper fibres form a transparent repeating overlay.", "vis": "public", "z": 0} },
+  "ui.undiscovered": { src: a_ui_undiscovered, ...{"w": 1200, "h": 900, "alt": "Soft layers of grey-green mist.", "vis": "public", "z": 0} },
 };

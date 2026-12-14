@@ -60,6 +60,7 @@ add('map.token', 'ui', (64, 64), 'svg', True, 60 * K)
 add('map.compass', 'ui', (120, 140), 'svg', True, 60 * K)
 add('ui.d20', 'ui', (100, 100), 'svg', True, 60 * K)
 add('ui.grain', 'ui', (512, 512), 'png', True, 600 * K)
+add('ui.undiscovered', 'ui', (1200, 900), 'webp', False, 300 * K)
 add('app.icon', 'ui', (1024, 1024), 'png', False, 1900 * K)
 add('scene.village.blink', 'scene', (2400, 1120), 'webp', True, 600 * K)
 
