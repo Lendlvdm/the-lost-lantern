@@ -683,7 +683,8 @@ function applyDmInner(s: GameState, a: DmAction, now = Date.now()): GameState {
       const act = int(a.act, 1, 1, 5); if (act === s.act) return s;
       // A fight that is over (nothing left standing) is cleared away as the story moves on.
       const over = s.encounter.list.length > 0 && !foesLeft(s.encounter);
-      return bump({ ...s, act, narration: null, spotlight: null, ...(over ? { encounter: { on: false, round: 1, turn: 0, list: [] }, pending: [], request: s.request?.fightInit ? null : s.request } : {}) });
+      // The story moments of one act (the Hymn, Morwen talked round) don't carry into another.
+      return bump({ ...s, act, narration: null, spotlight: null, happened: undefined, ...(over ? { encounter: { on: false, round: 1, turn: 0, list: [] }, pending: [], request: s.request?.fightInit ? null : s.request } : {}) });
     }
     case 'reveal': {
       const reveals = { ...s.reveals };
@@ -1038,7 +1039,7 @@ export function applyDmUndoable(s: GameState, a: DmAction): { state: GameState; 
   };
   let u: { label: string; keys: UndoKey[]; quiet?: boolean } | null = null;
   switch (a.t) {
-    case 'act': u = { label: `Moved the party to ${ACTS[state.act] || 'a new act'}`, keys: ['act', 'narration', 'spotlight', 'encounter', 'pending'] }; break;
+    case 'act': u = { label: `Moved the party to ${ACTS[state.act] || 'a new act'}`, keys: ['act', 'narration', 'spotlight', 'encounter', 'pending', 'happened'] }; break;
     case 'ending': if (a.id) u = { label: 'Showed the ending', keys: ['ending', 'act', 'narration', 'spotlight'] }; break;
     case 'enc-start': u = { label: 'Started the fight', keys: ['encounter'], quiet: true }; break;
     case 'enc-next': u = { label: a.dir === -1 ? 'Went back a turn' : `Next turn: ${state.encounter.list[state.encounter.turn]?.name || ''}`, keys: ['encounter'], quiet: true }; break;
