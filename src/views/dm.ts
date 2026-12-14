@@ -569,7 +569,9 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
       const base = { hp, max: hp, ac: m.ac, ref: 'mon:' + key, art: tokenOf(key), sv: savesOf(key), ...(Object.keys(mods).length ? { mods } : {}), ...(m.react ? { react: m.react } : {}), ...(Object.keys(rech).length ? { rech } : {}), ...talkRoundFor(key) };
       // Don't reuse a name that's already in the fight ("Wolf 1" from earlier): number on from there.
       const taken = (name: string) => S.encounter.list.some(x => x.name === name) || list.some(x => x.name === name);
-      const nameFor = (k: number) => { if (count === 1 && !taken(m.name)) return m.name; let q = k + 1; while (taken(`${m.name} ${q}`)) q++; return `${m.name} ${q}`; };
+      // A second wave of the same monster (the goblins' reinforcements) numbers on from the first: "Goblin 3", not "Goblin".
+      const alone = made.filter(o => o.key === key).length === 1;
+      const nameFor = (k: number) => { if (count === 1 && alone && !taken(m.name)) return m.name; let q = k + 1; while (taken(`${m.name} ${q}`)) q++; return `${m.name} ${q}`; };
       const pack = m.looks || key;
       if (pack === 'wolf' || pack === 'goblin') {
         const init = packs[pack] ??= roll(); // a pack acts together, its leader with it
