@@ -112,7 +112,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     </div>
     <div class="cbox" id="cEndNow" hidden></div>
     <div class="cbox" id="cParty"><div class="cbh"><h3>The party</h3>${g.shops?.length ? '<button type="button" data-shop="" aria-haspopup="dialog" title="Sell from a price list: the money comes off the hero\'s sheet">Sell…</button>' : ''}</div><div class="tparty"></div></div>
-    <div class="cbox" id="cRolls"><div class="cbh"><h3>Rolls</h3><button type="button" id="askMore" title="Ask for any roll, with any DC">Ask for a roll…</button></div><ul class="rolls" aria-live="polite"></ul></div>
+    <div class="cbox" id="cRolls"><div class="cbh"><h3>Rolls</h3><button type="button" id="askMore" title="Ask for any roll, with any DC">Ask for a roll…</button></div><ul class="rolls" aria-live="polite" tabindex="0" aria-label="Rolls, newest first"></ul></div>
   </section>
 
   <section class="ckp" id="ckTools" data-p="tools" role="tabpanel" aria-labelledby="ckt-tools">
@@ -127,6 +127,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
       <label class="fld">Read-aloud text<textarea id="narText" rows="3" placeholder="Type, or use the Show on TV buttons in the guide"></textarea></label>
       <div class="crow"><input id="narTitle" placeholder="Heading (optional)" aria-label="Heading"><button class="pri" id="narGo">Show on TV</button><button id="narClear">Hide text</button></div>
       <label class="chk"><input type="checkbox" id="showJoin"> Show the join code on the TV</label>
+      <label class="chk"><input type="checkbox" id="showKnown"> Show known characters on the TV: the people the party has met, beside the map</label>
       <label class="chk"><input type="checkbox" id="tvSound"> Sound on the TV: dice, a turn chime and quiet ambience</label>
       <p class="hint">The TV only makes sound after someone has tapped it once. It asks when it needs to.</p>
       <div class="crow"><button id="tvLobby">Back to the lobby</button></div>
@@ -444,6 +445,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
   $('#narGo', con).addEventListener('click', () => { const tx = ($('#narText', con) as HTMLTextAreaElement).value.trim(); if (tx) host.dm({ t: 'narrate', title: ($('#narTitle', con) as HTMLInputElement).value.trim(), text: tx }); });
   $('#narClear', con).addEventListener('click', () => host.dm({ t: 'narrate-clear' }));
   $('#showJoin', con).addEventListener('change', e => host.dm({ t: 'show-join', on: (e.target as HTMLInputElement).checked }));
+  $('#showKnown', con).addEventListener('change', e => host.dm({ t: 'show-known', on: (e.target as HTMLInputElement).checked }));
   $('#tvSound', con).addEventListener('change', e => host.dm({ t: 'tv-sound', on: (e.target as HTMLInputElement).checked }));
   $('#tvLobby', con).addEventListener('click', () => host.dm({ t: 'begin', on: false }));
 
@@ -769,6 +771,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     $('#spotChips', con).innerHTML = spots.join('');
     drawRev();
     ($('#showJoin', con) as HTMLInputElement).checked = S.showJoin;
+    ($('#showKnown', con) as HTMLInputElement).checked = S.showKnown;
     ($('#tvSound', con) as HTMLInputElement).checked = S.tvSound;
     ($('#tvLobby', con) as HTMLButtonElement).disabled = !S.begun;
     // requests
@@ -908,7 +911,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     const tok = heroToken(c, p.hero), pct = Math.max(0, Math.min(100, p.hp / Math.max(1, p.max) * 100));
     return `<article class="pm prow${p.hp <= 0 ? ' down' : ''}${p.online ? '' : ' away'}" data-id="${esc(p.id)}">
       <i class="dotl${p.online ? ' on' : ''}" title="${p.online ? 'Here now' : 'Away'}"></i>${tok ? img({ a: tok, cls: 'tok', alt: '' }) : '<span class="tok"></span>'}
-      <div class="pn"><b>${esc(p.hero)}</b><span>${esc(p.name || 'A player')}${p.online ? '' : ' · away'} · AC ${p.ac} · sees ${p.pp}${p.cond ? ` · <em>${esc(p.cond)}</em>` : ''}${kitLine(S, p)}${p.prizes?.length ? ` · <i class="won" title="${esc(p.prizes.map(x => x.name).join(', '))}">won ${p.prizes.length === 1 ? esc(p.prizes[0].name.replace(/^A /, 'a ')) : `${p.prizes.length} prizes`}</i>` : ''}</span></div>
+      <div class="pn"><b>${esc(p.hero)}</b><span>${esc(p.name || 'A player')}${p.online ? '' : ' · away'} · AC ${p.ac} · Passive Perception ${p.pp}${p.cond ? ` · <em>${esc(p.cond)}</em>` : ''}${kitLine(S, p)}${p.prizes?.length ? ` · <i class="won" title="${esc(p.prizes.map(x => x.name).join(', '))}">won ${p.prizes.length === 1 ? esc(p.prizes[0].name.replace(/^A /, 'a ')) : `${p.prizes.length} prizes`}</i>` : ''}</span></div>
       <button class="hpb" data-pad title="Damage, healing or remove" aria-label="${esc(p.hero)}: ${p.hp}/${p.max}${p.temp ? ` +${p.temp} temp` : ''} hit points. Damage, healing or remove"><b>${p.hp}</b>/${p.max}${p.temp ? ` <small>+${p.temp}</small>` : ''}</button>
       <div class="hpbar"><i style="width:${pct}%"></i></div>
     </article>`;
@@ -1083,6 +1086,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     add('Tick this step', tickStep, 'Guide', 'Space', 0);
     add('Clear the TV', clearTv, 'Back to the map', '', 0);
     if (!S.begun) add('Begin the adventure', () => host.dm({ t: 'begin', on: true }), 'The TV leaves the lobby', '', 0);
+    add(S.showKnown ? 'Hide known characters on the TV' : 'Show known characters on the TV', () => host.dm({ t: 'show-known', on: !S.showKnown }), 'The people the party has met', '', 3);
     add(S.tvSound ? 'Switch the TV\'s sound off' : 'Switch the TV\'s sound on', () => host.dm({ t: 'tv-sound', on: !S.tvSound }), 'Dice, turn chime, ambience', '', 3);
     g.acts.filter(a => a.act === here).concat(g.acts.filter(a => a.act !== here)).forEach(a => a.steps.forEach(st => (st.read || []).forEach(r => add(`Read: ${r.title}`, () => host.dm({ t: 'narrate', title: r.title, text: r.text }), `${a.tab} · on the TV`, '', a.act === here ? 0 : 1))));
     g.rolls.filter(r => r.act === here).concat(g.rolls.filter(r => r.act !== here)).forEach(r => add(`Ask: ${r.label}`, () => { askPreset(g.rolls.indexOf(r)); needLive(); }, `${keyName(r.key)}${r.dc ? ' · DC ' + r.dc : ''}`, '', r.act === here ? 0 : 1));

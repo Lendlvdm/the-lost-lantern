@@ -174,6 +174,8 @@ export interface GameState {
   challenge: { on: boolean; s: number; f: number; label: string; need: number };
   ending: string | null;
   showJoin: boolean;
+  /** The TV's "People you've met" panel (faces the party has met) beside the map. Missing on older games: on. */
+  showKnown: boolean;
   /** False while the table is gathering: the TV shows the lobby (a big join code and who has sat down). */
   begun: boolean;
   /** The DM has switched sound on for the TV (dice, a turn chime, quiet ambience). */
@@ -304,6 +306,8 @@ export type DmAction =
   | { t: 'chal'; on?: boolean; s?: number; f?: number; label?: string; need?: number }
   | { t: 'ending'; id: string | null }
   | { t: 'show-join'; on: boolean }
+  /** Show or hide the TV's "People you've met" panel. */
+  | { t: 'show-known'; on: boolean }
   /** Leave the lobby (or go back to it). Showing or starting anything leaves it too. */
   | { t: 'begin'; on: boolean }
   | { t: 'tv-sound'; on: boolean }
@@ -337,7 +341,7 @@ export function freshState(campaign: string, room: string): GameState {
     members: {}, rolls: [], request: null, check: null, yielded: null, cheers: [], bonds: [], used: [], beat: null,
     encounter: { on: false, round: 1, turn: 0, list: [] },
     challenge: { on: false, s: 0, f: 0, label: 'The talk', need: 3 },   // the DM's screen names it and sets its tally from its guide
-    ending: null, showJoin: true, begun: false, tvSound: false, recap: freshRecap(), pending: [], auto: true, kit: {}
+    ending: null, showJoin: true, showKnown: true, begun: false, tvSound: false, recap: freshRecap(), pending: [], auto: true, kit: {}
   };
 }
 
@@ -892,6 +896,7 @@ function applyDmInner(s: GameState, a: DmAction, now = Date.now()): GameState {
     }
     case 'ending': return bump({ ...s, ending: a.id, act: a.id ? 5 : s.act, narration: a.id ? null : s.narration, spotlight: a.id ? null : s.spotlight });
     case 'show-join': return bump({ ...s, showJoin: a.on });
+    case 'show-known': return !!a.on === s.showKnown ? s : bump({ ...s, showKnown: !!a.on });
     case 'begin': return a.on === s.begun ? s : bump({ ...s, begun: a.on });
     case 'tv-sound': return a.on === s.tvSound ? s : bump({ ...s, tvSound: a.on });
     case 'auto': return a.on === s.auto ? s : bump({ ...s, auto: a.on });
