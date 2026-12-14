@@ -176,7 +176,12 @@ function whenControlled(fn: () => void) {
  * its own copy for offline play by fetching what this page loaded again once the service worker can keep it.
  */
 export function warmDmCode() {
-  whenControlled(() => performance.getEntriesByType('resource').map(e => e.name)
+  const sw = navigator.serviceWorker;
+  if (!sw) return;
+  // Unlike pictures, there's no point fetching before the worker is in charge: nothing else would keep the code.
+  // If it never takes over (a hard reload), the next visit does this; a new version fetches it as it installs.
+  const go = () => performance.getEntriesByType('resource').map(e => e.name)
     .filter(u => /^\/assets\/dm-[^/]*\.(js|css)$/.test(new URL(u).pathname))
-    .forEach(u => fetch(u, { priority: 'low' } as RequestInit).catch(() => { /* offline: next time */ })));
+    .forEach(u => fetch(u, { priority: 'low' } as RequestInit).catch(() => { /* offline: next time */ }));
+  if (sw.controller) go(); else sw.addEventListener('controllerchange', go, { once: true });
 }
