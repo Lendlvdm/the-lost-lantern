@@ -276,6 +276,9 @@ export interface Shown {
   labels?: ShownLabel[];
   /** The pictures of what is revealed, by slot (face.pip.portrait, tower.cutaway…): nothing else's. */
   art: ArtSet;
+  /** The battle map's scene is hidden: publicView sends its grid and tokens without the picture. Read by publicView
+   * on the DM's device and never sent (see shownFor). */
+  hideScene?: boolean;
 }
 /** A same-origin picture path (in dev, Vite adds ?no-inline to the DM art). */
 const ART_PATH = /^\/[\w./-]+(\?no-inline)?$/;
@@ -1186,9 +1189,11 @@ function seenOnMap(s: GameState): Set<string> {
  * picture of the tower can't be fetched early); then the scene's picture, its grid and fog, and only the tokens the
  * table can see, with templates that name nothing else. The DM's own (`dm`): everything, with what Undo can put back.
  */
-export function battleView(s: GameState, dm = false): BattleView {
+export function battleView(s: GameState, dm = false, hideScene = false): BattleView {
   const b = s.battle, fog = b.fog?.[b.scene] || '';
   if (!dm && !b.show) return { show: false, scene: '', w: b.w, h: b.h, pos: {}, tpl: [], rulers: [], locked: b.locked, fog: '' };
+  // A scene the DM has hidden (or whose act hasn't come) is a bare grid on the table: no picture, no address, no key.
+  const bare = !dm && hideScene;
   const seen = dm ? null : seenOnMap(s), ok = (id: string) => !seen || seen.has(id);
   const pos = seen ? Object.fromEntries(Object.entries(b.pos).filter(([k]) => seen.has(k))) : b.pos;
   const tpl = seen ? b.tpl.filter(t => !t.on || ok(t.on)).map(({ incl, excl, ...t }) => {
@@ -1198,7 +1203,7 @@ export function battleView(s: GameState, dm = false): BattleView {
   const cur = s.encounter.on ? s.encounter.list[s.encounter.turn] : undefined, who = cur?.kind === 'hero' ? cur.ref || '' : '', mv = who ? b.mv?.[who] : undefined;
   const from = mv?.start && mv.turn === turnKey(s) && ok(who) ? { id: who, ...mv.start } : undefined;
   return {
-    show: b.show, scene: b.scene, ...(b.art ? { art: b.art } : {}), w: b.w, h: b.h, pos, tpl, rulers: b.rulers, locked: b.locked, fog, ...(from ? { from } : {}),
+    show: b.show, scene: bare ? '' : b.scene, ...(b.art && !bare ? { art: b.art } : {}), w: b.w, h: b.h, pos, tpl, rulers: b.rulers, locked: b.locked, fog, ...(from ? { from } : {}),
     ...(dm ? { ...(b.last ? { last: b.last } : {}), undo: Object.entries(b.mv || {}).filter(([id, m]) => m.from && m.to && b.pos[id] && sameSpot(b.pos[id], m.to)).map(([id]) => id) } : {})
   };
 }
@@ -1310,10 +1315,10 @@ export function healthWord(hp: number, max: number) {
 type RevealState = Pick<GameState, 'act' | 'reveals'>;
 /** Whether `key` is showing: the DM's switch if they have touched it, otherwise the act's default. */
 export const isRevealed = (sec: Secrets, s: RevealState, key: string) => s.reveals[key] ?? sec.defaultReveal(key, s.act);
-/** Every switch the DM can flip, by key: the faces, items, handouts, each floor of the tower and each place on the map. */
+/** Every switch the DM can flip, by key: the faces, items, handouts, each floor of the tower, each place on the map and each battle map scene. */
 export const revealKeys = (sec: Secrets) => ({
   faces: sec.faces.map(f => 'face:' + f.id), items: sec.items.map(i => 'item:' + i.id), handouts: sec.handouts.map(h => 'handout:' + h.id),
-  floors: sec.floors.map(f => 'floor:' + f.n), labels: sec.labels.map(l => 'label:' + l.id)
+  floors: sec.floors.map(f => 'floor:' + f.n), labels: sec.labels.map(l => 'label:' + l.id), scenes: (sec.scenes || []).map(x => 'scene:' + x.id)
 });
 /**
  * Games saved before each floor had its own switch kept one for the whole tower ("tower"). Its value becomes the
@@ -1327,7 +1332,7 @@ export function migrateReveals(sec: Secrets, s: GameState): DmAction[] {
 }
 
 /** The revealed content for a game, built on the DM's device (or by the solo handbook from its own act). */
-export function shownFor(sec: Secrets, s: RevealState & { ending?: string | null }): Shown {
+export function shownFor(sec: Secrets, s: RevealState & { ending?: string | null; battle?: Pick<Battle, 'scene'> }): Shown {
   const on = (key: string) => isRevealed(sec, s, key);
   const A = sec.revealArt, art: ArtSet = {};
   /** Its pictures go too: the slot `base` and anything under it (face.pip → face.pip.portrait, face.pip.avatar). */
@@ -1357,7 +1362,9 @@ export function shownFor(sec: Secrets, s: RevealState & { ending?: string | null
     hiddenAt: fl.length ? hiddenAt : [],
     labels: sec.labels.filter(l => on('label:' + l.id)).map(({ a: _, ...l }) => l),
     ending: ending && take('ending.' + ending.id) ? ending : null,
-    art
+    art,
+    // Only the adventure's own scenes have a switch: the blank grid has no picture to hide.
+    ...(s.battle && sec.scenes?.some(x => x.id === s.battle!.scene) && !on('scene:' + s.battle.scene) ? { hideScene: true } : {})
   };
   return sh;
 }
@@ -1371,7 +1378,8 @@ export function publicView(s: GameState, show: (s: GameState) => Shown = () => N
   const turn = Math.max(0, visible.findIndex(c => c.id === cur?.id));
   // The DM's damage queue and reveal switches never leave the DM's device ("face:morwen": false would name her).
   const { pending: _dmOnly, reveals: _switches, happened: _happened, ...shared } = s;
-  const sh = show(s), canTalk = talkOpen(s);
+  // Whether the battle map's scene is hidden stays here: it shapes `battle`, and the table needn't know it.
+  const { hideScene, ...sh } = show(s), canTalk = talkOpen(s);
   // A face, item, handout, ending or the tower stays named in the spotlight, or as a friend, only while it is revealed.
   const seen = (kind: string, id: string) =>
     kind === 'tower' ? !!floorsOf(sh) : kind === 'ending' ? sh.ending?.id === id : (kind === 'face' ? sh.faces : kind === 'item' ? sh.items : kind === 'handout' ? sh.handouts : null)?.some(x => x?.id === id) ?? true;
@@ -1401,7 +1409,7 @@ export function publicView(s: GameState, show: (s: GameState) => Shown = () => N
       }))
     },
     rolls: s.rolls.filter(r => !r.secret),
-    battle: battleView(s),
+    battle: battleView(s, false, hideScene),
     request: s.request ? (({ effect: _dmg, options, ...r }) => ({ ...r, dc: r.showDC ? r.dc : null, ...(options ? { options: options.map(o => ({ ...o, dc: r.showDC ? o.dc : null })) } : {}) }))(s.request) : null
   };
 }
