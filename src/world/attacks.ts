@@ -69,6 +69,14 @@ export const ATTACKS: Record<string, AttackDef[]> = {
   ]
 };
 
+/**
+ * Every hero starts with one Potion of Healing (more at the stall): it takes the action, on yourself or a friend at 0.
+ * It isn't one of the attacks above: the DM's device counts each hero's potions, so it is drunk with its own intent
+ * ('drink'), never as healing a phone could send as often as it liked.
+ */
+export const POTION: AttackDef = { name: 'Drink a potion', ab: 0, dice: '2d4', plus: 2, type: 'healing', cost: 'action', heal: {}, note: 'Potion of Healing: drink it, or pour it into a friend at 0 hit points' };
+/** The least and the most a potion can heal (2d4 + 2: 4 to 10). */
+export const POTION_HEALS = (() => { const [k, d] = POTION.dice.split('d').map(Number); return { lo: k + (POTION.plus || 0), hi: k * d + (POTION.plus || 0) }; })();
 /** Look up a hero's attack by name (the DM's device uses this to check what a phone sends). */
 export const attackDef = (hero: string, name: string) => (ATTACKS[hero] || []).find(a => a.name === name);
 

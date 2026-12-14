@@ -155,7 +155,7 @@ const SKILLS = [['Athletics',0],['Acrobatics',1],['Sleight of Hand',1],['Stealth
 const ABN = ['Strength','Dexterity','Constitution','Intelligence','Wisdom','Charisma'];
 const defSk = c => { const o = {}; SKILLS.forEach(([n, a]) => { const m = c.skills.match(new RegExp(n.replace(/ /g, '\\s') + ' ([+-]\\d+)')); if (m) { const base = Math.floor((c.ab[a] - 10) / 2); o[n] = +m[1] >= base + 4 ? 2 : 1; } }); return o; };
 const defSv = c => ABN.map(n => c.save.includes(n));
-const defSheet = c => ({hp: c.hp, max: c.hp, temp: 0, ac: c.ac, spd: c.spd, init: Math.floor((c.ab[1] - 10) / 2), gold: c.gold || 0, ab: c.ab.slice(), slots: [], res: [], dss: 0, dsf: 0, cond: '', prof: 2, sk: defSk(c), sv: defSv(c)});
+const defSheet = c => ({hp: c.hp, max: c.hp, temp: 0, ac: c.ac, spd: c.spd, init: Math.floor((c.ab[1] - 10) / 2), gold: c.gold || 0, sp: 0, cp: 0, ab: c.ab.slice(), slots: [], res: [], dss: 0, dsf: 0, cond: '', prof: 2, sk: defSk(c), sv: defSv(c)});
 const sgn = n => (n >= 0 ? '+' : '') + n;
 const skB = (st, n, a) => Math.floor((st.ab[a] - 10) / 2) + (st.sk[n] || 0) * st.prof;
 const svB = (st, i) => Math.floor((st.ab[i] - 10) / 2) + (st.sv[i] ? st.prof : 0);

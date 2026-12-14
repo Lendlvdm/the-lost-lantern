@@ -36,7 +36,7 @@ const dmArt = {};
 let step = 0;
 const ok = (msg) => console.log(`  ✓ ${++step}. ${msg}`);
 // Words and picture names that must not reach a phone or the TV before the DM reveals them (matched in lower case).
-const SECRET = ['morwen', 'two places at supper', 'glows behind the door', 'bram watches the forest', 'face.cinder', 'face.pip', 'handout.diary', 'ending.helped'];
+const SECRET = ['morwen', 'two places at supper', 'glows behind the door', 'bram watches the forest', 'face.cinder', 'face.pip', 'handout.diary', 'ending.helped', 'hobb reedly', 'fen-edge kitchen', 'door\'s still open', 'hero\'s discount'];
 // waitForFunction doesn't wait for an async check (it takes the promise itself as a yes), so poll an evaluate instead.
 const until = async (p, fn, arg, timeout = 30000) => { const t0 = Date.now(); while (!(await p.evaluate(fn, arg))) { if (Date.now() - t0 > timeout) throw new Error('timed out waiting for ' + String(fn).slice(0, 120)); await new Promise(r => setTimeout(r, 250)); } };
 async function device(name, viewport, { tours = false } = {}) {
@@ -194,12 +194,12 @@ try {
   // chooses their own. Sam arm-wrestles (20 + 5 against 14) and wins a free meal; Alex charms the crowd (a 20) and wins
   // a few coins, which are 3 gold on Moss's own sheet. Prizes are theirs to keep.
   // What people say and what the app does are folded on the steps the DM isn't running, and open on the one they are
-  const folded = () => dm.evaluate(() => ({ games: document.querySelector('#p1 [data-step="1.2"] details.appn').open, snik: document.querySelector('#p1 [data-step="1.5"] details.saybox').open, now: document.querySelector('#p1 .stepc.now').dataset.step }));
+  const folded = () => dm.evaluate(() => ({ games: document.querySelector('#p1 [data-step="1.3"] details.appn').open, snik: document.querySelector('#p1 [data-step="1.6"] details.saybox').open, now: document.querySelector('#p1 .stepc.now').dataset.step }));
   const fold0 = await folded();
   if (fold0.now !== '1.1' || fold0.games || fold0.snik) throw new Error('extras on steps that aren\'t current should start folded: ' + JSON.stringify(fold0));
   await dm.click('#p1 [data-pick]');
   const fold1 = await folded();
-  if (fold1.now !== '1.2' || !fold1.games || fold1.snik) throw new Error('the step being run should open its extras: ' + JSON.stringify(fold1));
+  if (fold1.now !== '1.3' || !fold1.games || fold1.snik) throw new Error('the step being run should open its extras: ' + JSON.stringify(fold1));
   for (const p of [sam, alex]) await p.waitForFunction(() => document.querySelectorAll('.preq:not([hidden]) .popts [data-opt]').length === 3);
   const games = await sam.$$eval('.preq .popts [data-opt]', l => l.map(b => b.textContent));
   if (!/Archery game/.test(games[0]) || !/Arm-wrestling.*Athletics.*\+ 5/.test(games[1]) || !/Win a free meal at the inn/.test(games[1]) || !/Charm the crowd/.test(games[2]) || /\d+ or more/.test(games.join())) throw new Error('each game should show this hero\'s bonus and its prize, and keep its DC to the DM: ' + games.join(' | '));
@@ -239,9 +239,9 @@ try {
     things: [document.querySelectorAll('.gear .undiscovered').length, document.querySelectorAll('.handouts .undiscovered').length],
     page: document.documentElement.outerHTML
   }));
-  if (act1.faces.join() !== 'bram,snik,? Not discovered yet 0,? Not discovered yet 0,? Not discovered yet 0' || /Pip|Cinder|Morwen|not met/.test(act1.faceText)) throw new Error('hidden faces should each be a bare "Not discovered yet": ' + act1.faces.join(' | '));
+  if (act1.faces.join() !== 'bram,snik,tamsin,? Not discovered yet 0,? Not discovered yet 0,? Not discovered yet 0,? Not discovered yet 0' || /Pip|Hobb|Cinder|Morwen|not met/.test(act1.faceText)) throw new Error('hidden faces should each be a bare "Not discovered yet": ' + act1.faces.join(' | '));
   if (act1.tower[0] !== 1 || act1.tower[1] !== 0 || /Act III|floor|front door/i.test(act1.tower[2])) throw new Error('the hidden tower should be the placeholder alone, with no floors or hint: ' + act1.tower.join(' | '));
-  if (act1.things.join() !== '2,1') throw new Error('the two items and the diary should be placeholders at Act I: ' + act1.things);
+  if (act1.things.join() !== '4,1') throw new Error('the four items (the potion is known from the start) and the diary should be placeholders at Act I: ' + act1.things);
   if (/morwen|silhouette|two places at supper|face\.(pip|cinder)|handout\.|ending\./i.test(act1.page)) throw new Error('the phone\'s page should hold nothing the DM hasn\'t revealed');
   const leaks = await sam.evaluate(async secret => {
     const js = [...new Set(performance.getEntriesByType('resource').map(e => e.name).filter(u => /\.js(\?|$)/.test(u)))];
@@ -251,7 +251,7 @@ try {
   }, SECRET);
   if (leaks.n < 3 || leaks.hits.length) throw new Error(`the phone's code should hold no unrevealed text (${leaks.n} scripts): ${leaks.hits.join(', ')}`);
   await sam.click('#pt-me');
-  ok(`Act I on a phone: the three faces not met yet, the tower, both items and the diary are each "Not discovered yet", with no name, picture or hint, and none of their words are in the ${leaks.n} scripts the phone loaded`);
+  ok(`Act I on a phone: the four faces not met yet, the tower, four items (Bram's message and Tamsin's price list among them) and the diary are each "Not discovered yet", with no name, picture or hint, and none of their words are in the ${leaks.n} scripts the phone loaded`);
   // …nor in anything the app downloads to keep for offline play (the service worker's precache list), apart from
   // DM-only chunks (dm-*), which phones skip. The players' manual (help-*) is in that list and is checked too.
   const precached = [...readFileSync(new URL('../../dist/sw.js', import.meta.url), 'utf8').matchAll(/url:"([^"]+)"/g)].map(m => m[1]);
@@ -268,12 +268,12 @@ try {
   // Items and the tower unlock in Act II; Pip is revealed
   await sam.waitForSelector('.pnew:not([hidden])');
   const news = await sam.textContent('.pnew');
-  if (!/Pip/.test(news) || !/Ember Shard/.test(news) || !/The crooked tower/.test(news) || (await sam.textContent('#pt-story .badge')) !== '4') throw new Error('the phone should announce Pip, the Ember Shard, the Hymn and the tower: ' + news);
+  if (!/Pip/.test(news) || !/Hobb Reedly/.test(news) || !/Ember Shard/.test(news) || !/The crooked tower/.test(news) || (await sam.textContent('#pt-story .badge')) !== '5') throw new Error('the phone should announce Pip, Hobb, the Ember Shard, the Hymn and the tower: ' + news);
   if ((await sam.evaluate(() => window.__buzz.length)) < 1) throw new Error('the phone should buzz when something new is found');
   await sam.click('.pnew [data-see]');
   await sam.waitForSelector('.gear .item');
   await sam.waitForSelector('.pnew', { state: 'hidden' });
-  if (!(await sam.locator('.ssub [data-sub="faces"].new').count()) || !(await sam.locator('.ssub [data-sub="tower"].new').count()) || (await sam.textContent('#pt-story .badge')) !== '2') throw new Error('Faces and the tower should still be marked new until they are opened');
+  if (!(await sam.locator('.ssub [data-sub="faces"].new').count()) || !(await sam.locator('.ssub [data-sub="tower"].new').count()) || (await sam.textContent('#pt-story .badge')) !== '3') throw new Error('Faces and the tower should still be marked new until they are opened');
   await sam.click('.ssub [data-sub="faces"]');
   await sam.waitForSelector('.face[data-face="pip"]');
   if (await sam.locator('.faces .undiscovered').count() !== 2) throw new Error('Cinder and Morwen should still be "Not discovered yet"');
@@ -281,13 +281,13 @@ try {
   await sam.waitForFunction(() => document.querySelectorAll('#towerSec .floors li').length === 4 && !document.querySelector('#towerSec .undiscovered') && document.querySelector('#towerSec .towerart.open, #towerSec .tw svg'));
   if (await sam.locator('#pt-story .badge').isVisible()) throw new Error('nothing should be marked new once it has been looked at');
   await sam.click('#pt-me');
-  ok('Act II unlocks the Ember Shard, Pip and the tower with its four floors: the phone says "New", See them opens What you carry, and Faces and the tower stay marked until they are opened');
+  ok('Act II unlocks the Ember Shard, Pip, Hobb and the tower with its four floors: the phone says "New", See them opens What you carry, and Faces and the tower stay marked until they are opened');
   // What players can see: the DM shows a place on the map early and hides a floor of the tower, and Act default puts
   // both back. Each switch says in words what it is doing; the phone and the TV follow, and get nothing else.
   const place = p => p.evaluate(() => [...document.querySelectorAll('.lbl:not(.off)')].map(l => l.dataset.l).join());
   const revSays = k => dm.evaluate(k => { const r = document.querySelector(`[data-revrow="${k}"]`); return `${r.querySelector('.revsw').getAttribute('aria-pressed')} ${r.querySelector('.revst').textContent} ${r.querySelector('.revreset').hidden ? '' : 'reset'}`.trim(); }, k);
-  await until(sam, () => [...document.querySelectorAll('.lbl:not(.off)')].map(l => l.dataset.l).join() === 'thornwick,mistwood,hollow');
-  if (await place(tv) !== 'thornwick,mistwood,hollow') throw new Error('at Act II the TV map should name Thornwick, the Mistwood and Silver-eyes hollow: ' + await place(tv));
+  await until(sam, () => [...document.querySelectorAll('.lbl:not(.off)')].map(l => l.dataset.l).join() === 'thornwick,mistwood,hollow,kitchen');
+  if (await place(tv) !== 'thornwick,mistwood,hollow,kitchen') throw new Error('at Act II the TV map should name Thornwick, the Mistwood, Silver-eyes hollow and the Fen-Edge Kitchen: ' + await place(tv));
   if (!(await tv.locator('.tvmapbox .maptower image').count()) || !(await sam.locator('.mapbox .maptower image').count())) throw new Error('the tower should be on the map from Act II, like its floors');
   if (await revSays('label:fen') !== 'false Hidden, follows the act: from Act III') throw new Error('the Hollow Fen should say it follows the act: ' + await revSays('label:fen'));
   await dm.click('[data-rev="label:fen"]');
@@ -300,8 +300,8 @@ try {
   await dm.click('[data-revreset="label:fen"]');
   await dm.click('[data-revreset="floor:4"]');
   if (await revSays('label:fen') !== 'false Hidden, follows the act: from Act III' || await revSays('floor:4') !== 'true Shown, follows the act: from Act II') throw new Error('Act default should hand each switch back to the act: ' + await revSays('label:fen') + ' / ' + await revSays('floor:4'));
-  await until(sam, () => [...document.querySelectorAll('.lbl')].map(l => l.dataset.l).join() === 'thornwick,mistwood,hollow' && document.querySelectorAll('#towerSec .floors li').length === 4 && !document.querySelector('#towerSec .floors li.hid'));
-  await until(tv, () => [...document.querySelectorAll('.lbl')].map(l => l.dataset.l).join() === 'thornwick,mistwood,hollow');
+  await until(sam, () => [...document.querySelectorAll('.lbl')].map(l => l.dataset.l).join() === 'thornwick,mistwood,hollow,kitchen' && document.querySelectorAll('#towerSec .floors li').length === 4 && !document.querySelector('#towerSec .floors li.hid'));
+  await until(tv, () => [...document.querySelectorAll('.lbl')].map(l => l.dataset.l).join() === 'thornwick,mistwood,hollow,kitchen');
   if (await dm.locator('#revAll').isEnabled()) throw new Error('with every switch back to the act there is nothing for Everything back to the act to do');
   await view('live');                                                     // back where the DM was
   ok('What players can see: the DM shows the Hollow Fen early and hides the top floor, each switch says so in words with Act default beside it, the phone and the TV follow (the top floor becomes "Not discovered yet", above the rest), and Act default puts both back');
@@ -316,7 +316,7 @@ try {
   if (!/On the TV/.test(await dm.textContent('#p2 .ontv'))) throw new Error('the read-aloud button should say it is on the TV');
   if (await dm.$eval('#p2 .stepc.now', li => li.dataset.step) !== '2.1') throw new Error('Act II should start at step 1');
   await dm.click('#p2 [data-tick="2.1"]');
-  await dm.waitForFunction(() => document.querySelector('#p2 .stepc.now')?.dataset.step === '2.2' && /1\/3/.test(document.querySelector('#t2')?.textContent || ''));
+  await dm.waitForFunction(() => document.querySelector('#p2 .stepc.now')?.dataset.step === '2.2' && /1\/4/.test(document.querySelector('#t2')?.textContent || ''));
   await dm.evaluate(() => scrollTo(0, 0));
   await dm.click('[data-guidenow]');
   await dm.waitForFunction(() => { const r = document.querySelector('#p2 .stepc.now')?.getBoundingClientRect(); return r && r.top >= 0 && r.top < innerHeight; });
@@ -1080,7 +1080,7 @@ try {
   if (await tv.locator('.tvenc').isVisible()) throw new Error('the turn order should leave the TV when the fight ends');
   await sam.waitForFunction(() => !document.querySelector('.pfight:not([hidden])') && /The goblins surrender!/.test(document.querySelector('.pres:not([hidden]) .rv')?.textContent || ''), null, { timeout: 8000 });
   if (!/The goblins surrender! The fight is over/.test(await dm.textContent('.cktoast .msg')) || !(await dm.locator('.cktoast .tundo').isVisible())) throw new Error('the DM should be told, with an Undo: ' + await dm.textContent('.cktoast'));
-  if (!(await dm.$$eval('.stepc.done', l => l.map(x => x.dataset.step))).includes('1.4')) throw new Error('the goblins\' step should tick itself when they surrender');
+  if (!(await dm.$$eval('.stepc.done', l => l.map(x => x.dataset.step))).includes('1.5')) throw new Error('the goblins\' step should tick itself when they surrender');
   ok('when 2 of the 4 goblins are down the rest surrender: the fight ends by itself, the TV and the phones say "The goblins surrender!", and the goblins\' step ticks itself off');
   // The DM would rather they fought on: Undo brings the fight back, and this time it runs to the last goblin
   await dm.click('.cktoast .tundo');

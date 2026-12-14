@@ -89,6 +89,8 @@ function renderClass(c: any, mine: boolean) {
       <label>Speed (ft)<input type="number" inputmode="numeric" step="5" data-f="spd" value="${st.spd}"></label>
       <label>Initiative<input type="number" inputmode="numeric" data-f="init" value="${st.init}"></label>
       <label>Gold<input type="number" inputmode="numeric" min="0" data-f="gold" value="${st.gold}"></label>
+      <label>Silver<input type="number" inputmode="numeric" min="0" data-f="sp" value="${st.sp ?? 0}"></label>
+      <label>Copper<input type="number" inputmode="numeric" min="0" data-f="cp" value="${st.cp ?? 0}"></label>
     </div>
     ${resHtml}${slotsHtml}
     <div class="trow"><span>Death saves <small>(roll at 0 HP)</small></span><div class="pips ds"><em>Pass</em>${pips('dss', 0, 3, st.dss)}<em>Fail</em>${pips('dsf', 0, 3, st.dsf)}</div></div>

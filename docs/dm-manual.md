@@ -62,6 +62,8 @@ From the top, each part showing only when there is something to show:
 
 **Undo** in the top bar lights up whenever your last change can be put back: a turn, hit points, damage you applied or skipped, an act move, an ending, a fighter you removed, the end of a fight. For the bigger ones a reminder with an **Undo** button also appears for ten seconds.
 
+It also takes back a potion a player drank (they get it back) and a sale (the money goes back on their sheet).
+
 Undo also works on a hit or a heal the app applied by itself. That one doesn't vanish: it comes back as a row under *Waiting for you*, so you can change the number and **Apply** it, or **Skip** it. **Change** beside *Done for you* does the same thing.
 
 Undo only puts back what *you* changed, so a roll a player made in the meantime is kept. If a player has since changed the same thing (for example, attacked after you moved the turn on), it's too late and the app says so.
@@ -100,6 +102,25 @@ The guide keeps its own place:
 At the bottom of each act, **On to Act II →** (and so on) finishes the act: it ticks the act off, **moves the party** on the map, the TV and every phone, and opens the next act's run sheet. A reminder offers **Undo**. (**On to the ending** only opens the endings: choosing one is what shows dawn.)
 
 Your ticks are saved on this device for this game; restarting the adventure clears them.
+
+### Potions, money and shopping (DM)
+
+**Potions of healing.** Every hero starts with one. Your device keeps the count, not the phones: a player can't add one to their own. Each hero's line in the party shows how many they have and the money on their sheet (*2 potions · 5 gp*).
+
+- **A player drinks on their phone:** **Drink** on the Me tab, or **Drink one** on their turn in a fight. Your device rolls nothing new: it takes the phone's 2d4 + 2, keeps it between 4 and 10, heals the hero at once and takes the potion off the count. The roll appears in *Rolls* like a heal.
+- **The rule your device checks:** the drinker has a potion and isn't at 0 hit points (a hero at 0 can't drink, not even on their own death-save turn). It goes into the drinker, or is poured into another hero at 0 hit points. Out of a fight it can be drunk at any time. In a fight it must be the drinker's turn, it takes their action, and the friend must be in the same fight. The app has no map, so it can't tell whether they are within 5 feet: that is your call.
+- **Undo** takes a potion back: the hit points, the action and the potion itself. Use it if the friend was out of reach, or the potion was drunk by mistake.
+
+**Money.** The Gold, Silver and Copper on each hero's sheet reach your device from their phone. A hero whose phone hasn't sent it yet (an older app) shows *money not known yet*, and can't buy until it does.
+
+**Selling.** Tap **Sell…** in the party's header, or the step's button (in The Lost Lantern: **Sell from Tamsin's stall** in Act I, **Pay Hobb for a room** in Act II). The dialog has:
+
+- the shop's name, and a button for each other shop;
+- **Who is buying?**: a button per hero, with their money and potions;
+- the shop's list, with each price from the campaign file and what it does at the table. What a hero can't have is greyed out with why: not enough money, one each, or money not known;
+- for the festival, **The festival purse: give everyone 15 gold**, once per hero (heroes who sit down later can have theirs then).
+
+Tap an item and its price comes off that hero's sheet, copper first, then silver, then gold, with change in silver and copper. Their phone follows. A potion adds one to their count. **Undo the last sale** (or **Undo** in the top bar) puts the money and the potion back.
 
 ## Running a fight (DM)
 

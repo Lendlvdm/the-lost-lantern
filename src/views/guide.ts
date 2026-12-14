@@ -19,7 +19,8 @@ function actionHtml(c: DmCampaign, g: DmGuide, a: GuideAction) {
   switch (a.do) {
     case 'act': return `<button class="goact" data-go="${a.act}">${a.act === 5 ? 'Show dawn on the map' : `Move the party to Act ${ROMAN[a.act]} on the map`}</button>`;
     case 'face': { const f = c.faces.find(x => x.id === a.id); return f ? `<button data-spot="face:${f.id}">Show ${esc(f.name)} on the TV</button>` : ''; }
-    case 'item': { const it = c.items.find(x => x.id === a.id); return it ? `<button data-give="${it.id}">Bram gives: ${esc(it.name)}</button>` : ''; }
+    case 'item': { const it = c.items.find(x => x.id === a.id); return it ? `<button data-give="${it.id}">${a.label ? esc(a.label) : `Bram gives: ${esc(it.name)}`}</button>` : ''; }
+    case 'shop': { const sh = g.shops?.find(x => x.id === a.id); return sh ? `<button class="shopb" data-shop="${esc(sh.id)}" aria-haspopup="dialog">${esc(sh.button)}…</button>` : ''; }
     case 'handout': { const h = c.handouts.find(x => x.id === a.id); return h ? `<button data-handout="${h.id}">Show ${esc(h.name)} on the TV</button>` : ''; }
     case 'tower': return '<button data-spot="tower:tower">Show the tower on the TV</button>';
     case 'fight': { const i = g.encounters.findIndex(x => x.name === a.name); return i < 0 ? '' : `<button class="fight" data-setup="${i}" title="Adds the monsters and the heroes, asks everyone for initiative, and starts when they have rolled">Start the fight: ${esc(a.name)}</button>`; }
