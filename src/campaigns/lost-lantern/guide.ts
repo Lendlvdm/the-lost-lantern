@@ -16,14 +16,7 @@ const SHOP_HTML = `<h4>Tamsin's stall (${coinsText(stall.purse!.coins, true)} ea
 ${stall.items.map(i => `  <tr><td>${i.name}</td><td class="n">${coinsText(i.price)}</td><td>${i.dm || i.text}</td></tr>`).join('\n')}
 </tbody></table></div>`;
 
-const WHISPER_BLOCK = `<h4>The Pale Whisper</h4><i>Large undead, neutral evil</i><hr>
-  <p><b>Armour Class</b> 13 · <b>Hit Points</b> 85 for 5 players, 100 for 6 (15 fewer for each hero under 5, down to 55)</p>
-  <p><b>Speed</b> fly 30 ft. (hover)</p><hr>
-  <p>STR 10 · DEX 16 · CON 14 · INT 14 · WIS 12 · CHA 16</p><hr>
-  <p><b>Resists</b> cold, necrotic (lost when the Hymn is sung) · <b>Vulnerable</b> radiant · <b>Immune</b> charmed, frightened, poisoned</p><hr>
-  <p><b>Multiattack.</b> Two Cold Touch attacks.</p>
-  <p><b>Cold Touch.</b> +5 to hit, reach 10 ft. Hit: 7 (1d8+3) cold.</p>
-  <p><b>Wave of Forgetting (recharge 5-6).</b> 15-ft cone, DC 13 Wisdom save, 9 (2d8) psychic, half on a success.</p>`;
+import { WHISPER_BLOCK, MORWEN_FOE_BLOCK, MORWEN_ALLY_BLOCK } from './dm-tools';
 
 /** The running order for a 3-hour one-shot: each part's length and when it should be done by (minutes from the start). */
 export const clock = [
@@ -275,17 +268,22 @@ export const acts: ActGuide[] = [
       },
       {
         title: 'If they succeed', sub: true,
-        text: 'Morwen shouts "No more!" and fights with the heroes. Once per round she heals one hero for 1d8+2 or hits the Whisper for 1d10 fire.'
+        text: 'Morwen shouts "No more!" and fights with the heroes on her own turn (read <i>If talking works</i>). The Whisper never attacks her. Two wolves leap in through the windows.',
+        read: [{ title: 'If talking works', text: 'Morwen looks at you, and her face crumples. "No," she says. Then louder: "No more!" Behind her, the shadow on the wall tears itself free with a sound like wet paper. It is furious.' }],
+        actions: [{ do: 'fight', name: 'The Pale Whisper (Morwen helped)' }],
+        app: ['Morwen is on her own row as a fighter with 33 hit points. Her row has <b>Lantern\'s Mercy</b> (once a fight: the heroes she reaches regain 2d8 + 2 and anyone at 0 gets up; tick who she can see within 30 ft, which the battle map works out when it is showing) and <b>Morwen takes a blow</b> (once). One Undo takes the Mercy back.']
       },
       {
-        title: 'If they fail', sub: true,
-        text: 'Morwen attacks (cult fanatic stat block). At 0 hit points she falls unconscious, not dead.',
-        actions: [{ do: 'fight', name: 'Morwen (if the talk fails)' }]
+        title: 'If they fail, pick by the clock', sub: true,
+        text: 'Read <i>If talking fails</i>. <b>Running late (quick):</b> one fight. Morwen (hostile card) and the Whisper fight <b>together</b>, with no wolves; the Whisper can\'t move more than 15 feet from her. <b>Doing fine (full):</b> fight Morwen first; at the end of round 2, or when she drops, the Whisper tears free with 2 wolves. In both versions any hero can use their action to try talking her round mid-fight (DC 13 Persuasion or Insight; unused automatic successes still count). Each success counts on the talk, and at 3 she turns into an ally. At 0 hit points she falls unconscious, never dead.',
+        read: [{ title: 'If talking fails', text: '"Liars!" Morwen screams. "Twenty years, and now you come?" Her shadow swells up the wall behind her, and long grey fingers reach out of it.' }],
+        actions: [{ do: 'fight', name: 'The Pale Whisper (Morwen fought, quick)' }, { do: 'fight', name: 'Morwen fights (full)' }],
+        app: ['When the talk fails, the talk box offers <b>Quick: one fight</b> and <b>Full: two fights</b>. When the talk reaches 3 successes (see <i>Talk her round mid-fight</i>), or you tap <b>Talk her round</b> on her row, she turns into the ally: 33 hit points (less what she has taken) and AC 13, and every screen says so.']
       },
       {
         title: 'Talk her round mid-fight', sub: true,
         text: 'While she fights the heroes, any hero can use their action to try talking her round (DC 13 Persuasion or Insight). Each success counts on the talk, and unused automatic successes still count. When the talk reaches 3 successes she turns into an ally. At 0 hit points she falls unconscious, never dead.',
-        rolls: [{ moment: 'Talk her round mid-fight (only if talking failed)', roll: 'Persuasion or Insight, takes an action', dc: '13', what: 'A success counts on the talk: at 3 she stops fighting and helps the heroes' }],
+        rolls: [{ moment: 'Talk her round mid-fight (only if talking failed)', roll: 'Persuasion or Insight, takes an action', dc: '13', what: 'A success counts on the talk: at 3 she stops fighting and helps the heroes', ask: 'Talk her round mid-fight' }],
         app: ['While she is hostile every phone has <b>Talk her round</b> on its hero\'s turn. Your device checks it is their turn and their action, one try a turn, and that the roll is one their sheet could make. Each success or failure counts on the talk\'s card; at 3 successes her row turns into an ally, and the TV says so.']
       },
       {
@@ -295,13 +293,16 @@ export const acts: ActGuide[] = [
           { hero: 'Sister Juniper', text: 'Juniper has kept the temple lamp alight through every storm for years. If she spends her action sheltering the Hearthlantern\'s flame with her hands, it loses no light this round: tap + beside the flame when the round ends.' },
           { hero: 'Moss', text: 'The wolves that leap out of the fog are the silver-eyed pack from the forest, still driven by the Mist. Moss can use an action to call one back to itself (Animal Handling, DC 13, with Advantage). On a success the silver leaves its eyes and it slinks away: remove it from the fight.' }
         ],
-        text: 'The shadow tears free of the wall (read <i>The Whisper wakes</i>). Wolves leap out of the fog to help it.',
+        text: 'The shadow tears free of the wall (read <i>The Whisper wakes</i>). <b>Until the Hymn is sung, it takes half damage from everything</b>, weapons and spells alike ("your sword passes through cold fog"). That is the clue that something else is needed. Expect 4 to 5 rounds.',
         read: [{ title: 'The Whisper wakes', text: 'The shadow peels off the wall: a tall shape of grey fog with a smooth, smiling face and long, cold fingers.' }],
-        actions: [{ do: 'fight', name: 'The Pale Whisper' }],
-        rolls: [{ moment: 'Wave of Forgetting', roll: 'Wisdom saving throw', dc: '13', what: '2d8 psychic, half on a success', note: 'Use it from the Whisper\'s row in the fight: it sends the save to the heroes\' phones, and each takes the damage as they roll.' }],
-        notes: [{ html: '<b>Monsters:</b> the Pale Whisper, plus one wolf per two players (minimum 1). Morwen (cult fanatic) only if the talk fails.' }],
-        app: ['<b>The flame.</b> The TV shows the Hearthlantern\'s flame: five lights, and one goes out each round. It is the players\' reminder that the Hymn exists. If the last goes out before anyone sings, the Whisper grows bold: its attacks are rolled with Advantage until the Hymn is sung.', '<b>Damage is weighed for you.</b> Radiant counts double against the Whisper; cold and necrotic count half until the Hymn. Wave of Forgetting recharges on a 5 or 6, rolled at the start of its turn.'],
-        details: { summary: 'The Pale Whisper stat block', html: WHISPER_BLOCK }
+        actions: [{ do: 'fight', name: 'The Whisper tears free (full)' }],
+        rolls: [{ moment: 'Wave of Forgetting', roll: 'Wisdom saving throw', dc: '13', what: 'Fail: 3d6 psychic, and that hero has disadvantage on their next attack roll before the end of their next turn. Success: half damage only.', note: 'Use it from the Whisper\'s row in the fight: it sends the save to the heroes\' phones, and each takes the damage as they roll.' }],
+        notes: [
+          { html: '<b>Monsters:</b> the Pale Whisper (100 hit points for 6 players, 85 for 5). If Morwen was talked round: plus 2 wolves. If the talk failed: plus Morwen (hostile card) and no wolves (quick), or 2 wolves when it tears free (full).' },
+          { warn: true, html: '<b>Running late?</b> Drop the wolves, and have Morwen (or the flame) prompt the Hymn in round 1. Never cut the talk with Morwen or the Hymn.' }
+        ],
+        app: ['<b>The flame.</b> The TV shows the Hearthlantern\'s flame: five lights, and one goes out each round. It is the players\' reminder that the Hymn exists. After round 2 with no Hymn, the flame box gives you the hint to voice. When the lights are out nothing worse happens: keep hinting.', '<b>Damage is weighed for you.</b> Until the Hymn every hit on the Whisper is halved (rounded down), and the rolls say it passes through cold fog. After the Hymn it takes full damage. Poison never hurts it. Wave of Forgetting recharges on a 5 or 6, rolled at the start of its turn; a hero who fails its save is told about the Disadvantage on their phone.'],
+        details: { summary: 'The Pale Whisper and Morwen stat blocks', html: `<div class="sb">${WHISPER_BLOCK}</div><div class="sb">${MORWEN_FOE_BLOCK}</div><div class="sb">${MORWEN_ALLY_BLOCK}</div>` }
       },
       {
         title: 'The Keeper\'s Hymn',
@@ -311,15 +312,25 @@ export const acts: ActGuide[] = [
           { hero: 'Pemberton Fizzlewick', text: 'Pemberton knows from the old books that the Hymn is what the Whisper fears. If nobody else remembers it, Pemberton does.' },
           { hero: 'Faelin Ashwood', text: 'When the lantern blazes, gold light pours from the top window. It is the light Faelin saw from the edge of the Mistwood, the one nobody believed in. Ask the player who Faelin will tell first.' }
         ],
-        text: 'A hero next to the lantern uses their action to sing it. On a success the flame blazes (read <i>The lantern blazes</i>), the Whisper loses its resistances and takes 2d10 radiant at the start of each of its turns. If nobody remembers, make the flame flicker when someone acts bravely, or have Morwen gasp, "The Hymn! Bram used to sing it!"',
-        app: ['<b>Ask for it</b> asks who is singing (or everyone, if the whole table joins in). The first hero to pass lights the lantern: the read-aloud goes on the TV, the flame blazes, the Whisper loses its resistances, and the light burns it at the start of each of its turns. If the table sings it out loud with no roll, tap <b>The Hymn is sung</b> on the Whisper\'s row.'],
+        text: 'A hero next to the lantern uses their action to sing it. Others can sing along to give advantage, and they can try again every turn. On a success the flame blazes (read <i>The lantern blazes</i>), the Whisper stops taking half damage, takes 2d10 radiant at the start of each of its turns, and any wolves run. If nobody has sung by round 2, make the flame flicker when someone acts bravely, or have Morwen gasp, "The Hymn! Bram used to sing it!"',
+        app: ['<b>Ask for it</b> asks who is singing (or everyone, if the whole table joins in). The first hero to pass lights the lantern: the read-aloud goes on the TV, the flame blazes, the Whisper takes full damage, the light burns it at the start of each of its turns (never the last hit point: a hero lands the final blow), and its row says it goes for the singer. If the table sings it out loud with no roll, tap <b>The Hymn is sung</b> on the Whisper\'s row. Sung before the Whisper tears free, it still counts the moment it joins.'],
         read: [{ title: 'The lantern blazes', text: 'The flame leaps up, bright as noon. Gold light floods the room and pours out of every window. The Mist screams.' }],
         rolls: [{ moment: 'Sing the Hymn', roll: 'Charisma (Performance) or Intelligence (Religion)', dc: '13', what: 'Allies singing along (Help action) give advantage', ask: 'Sing the Hymn' }]
       },
       {
-        title: 'Safety net',
-        text: 'If a hero is about to die, Pip drags them out of the fog or Morwen leaps in the way. Use this once only.',
+        title: 'The Whisper unravels', sub: true,
+        text: 'When the Hymn lands, read <i>The Whisper unravels</i>. Its Wave of Forgetting recharges at once and it turns on the singer. It stops hiding in the fog. No extra hit points: this is the big moment, not a longer fight.',
+        read: [{ title: 'The Whisper unravels', text: 'The light hits the shadow and it tears at the seams, howling in a voice that sounds almost like Morwen\'s.' }],
+        app: ['The app puts <b>The Whisper unravels</b> on the TV and the phones by itself, makes Wave of Forgetting ready again, and names the singer on the Whisper\'s row. Undo takes the card back too.']
+      },
+      {
+        title: 'Friends to the rescue',
+        text: 'Pip darts out of the fog once and drags a fallen hero clear: they\'re back up with 1 hit point. If Morwen is an ally she can throw herself in the way of a blow once, and once per fight she can cast <b>Lantern\'s Mercy</b> (every hero she can see within 30 ft regains 2d8+2 hit points; anyone at 0 gets up). Befriended Cinder dives at the Whisper once, giving it disadvantage on one attack. After the friends have helped, death saves work as usual. <b>Nobody dies tonight:</b> a hero who fails three death saves is out cold until the fight ends, never dead.',
         app: ['If Pip is their friend, the fight has <b>Pip drags a fallen hero clear</b>: one tap puts a hero at 0 hit points back on 1, and the TV says so. Without Pip it is still yours to narrate.']
+      },
+      {
+        title: 'Too hard or too easy?',
+        text: 'Too hard: remove the wolves, let the Hymn work automatically on the next try, or halve the Whisper\'s remaining hit points when the Hymn lands. Too easy: add a third wolf. If the fight passes five rounds or the clock passes 2:50, the next solid hit destroys it.'
       }
     ],
     next: { text: 'Leads to the ending: which one depends on Morwen.', tab: 5, label: 'On to the ending' }
@@ -357,7 +368,7 @@ export const talk = {
     'Let the little flame sleep, and they will need you at last.'
   ] },
   /** Mid-fight, from the phones: who can be talked round, with what roll, and what every screen says when she turns. */
-  round: { monster: 'morwen', label: 'Talk her round', key: 'best:Persuasion,Insight', dc: 13,
+  round: { monster: 'morwenFoe', label: 'Talk her round', key: 'best:Persuasion,Insight', dc: 13,
     beat: { title: 'Morwen turns!', text: '"No more!" Morwen spins round to face the shadow. She fights beside the heroes now.' } }
 };
 
@@ -371,8 +382,9 @@ export const gifts = [
 export const edges = [
   { id: 'badge', label: 'They have her old apprentice badge: holding it out gives one attempt Advantage.', needs: 'item:badge' }
 ];
-/** Friends made earlier who come to the rescue once in the last fight. */
+/** Friends made earlier who come to the rescue once in the last fight, whichever way it is fought. */
+const WHISPER_FIGHTS = ['The Pale Whisper (Morwen helped)', 'The Pale Whisper (Morwen fought, quick)', 'The Whisper tears free (full)'];
 export const boons = [
-  { id: 'cinder', bond: 'cinder', who: 'Cinder', fight: 'The Pale Whisper', label: 'Cinder dives at its eyes', title: 'Cinder dives at the Whisper!', text: 'The raven rakes at its smiling face. Its next attack goes wide.', effect: 'hinder' as const, hint: 'Once: its next attack is rolled with Disadvantage.', lacking: 'Cinder was never won over, so the raven stays on its perch.' },
-  { id: 'pip', bond: 'pip', who: 'Pip', fight: 'The Pale Whisper', label: 'Pip drags a fallen hero clear', title: 'Pip to the rescue!', text: 'A red blur out of the fog: the fox hauls a fallen hero back into the light.', effect: 'revive' as const, hint: 'Once: a hero at 0 hit points is back on 1.', lacking: 'Pip was never made a friend, so nobody comes out of the fog.' }
-];
+  { id: 'cinder', bond: 'cinder', who: 'Cinder', label: 'Cinder dives at its eyes', title: 'Cinder dives at the Whisper!', text: 'The raven rakes at its smiling face. Its next attack goes wide.', effect: 'hinder' as const, hint: 'Once: its next attack is rolled with Disadvantage.', lacking: 'Cinder was never won over, so the raven stays on its perch.' },
+  { id: 'pip', bond: 'pip', who: 'Pip', label: 'Pip drags a fallen hero clear', title: 'Pip to the rescue!', text: 'A red blur out of the fog: the fox hauls a fallen hero back into the light.', effect: 'revive' as const, hint: 'Once: a hero at 0 hit points is back on 1.', lacking: 'Pip was never made a friend, so nobody comes out of the fog.' }
+].flatMap(b => WHISPER_FIGHTS.map(fight => ({ ...b, fight })));

@@ -81,6 +81,17 @@ describe('what the DM has revealed, in the public state', () => {
     expect(pub).not.toContain(JSON.stringify(helped.text).slice(1, -1));
     expect(pub).not.toContain(fell.text);
   });
+  it('sends the flame to the table but not the DM\'s hint, nor who would say it, nor what has already happened', async () => {
+    const { encounters } = await import('../../src/campaigns/lost-lantern/dm-tools');
+    const k = encounters.find(e => e.name === 'The Whisper tears free (full)')!.clock!;
+    let s = applyDm(freshState('lost-lantern', 'ROOM'), { t: 'enc-add', name: 'The Whisper tears free (full)', clock: k, list: [{ id: 'w', name: 'Wolf', kind: 'monster', init: 3, hp: 11, max: 11, ac: 13 }] });
+    s = applyDm(s, { t: 'enc-lit', flag: 'turn' });                     // remembered on the DM's device ("Morwen was talked round")
+    expect(s.encounter.clock).toMatchObject({ hint: k.hint, ally: k.ally });
+    expect(s.happened).toEqual(['turn']);
+    const pub = view(s), json = JSON.stringify(pub);
+    expect(pub.encounter.clock).toMatchObject({ name: k.name, v: 5, max: 5 });
+    for (const t of [k.hint!.text, k.hint!.who, k.ally!.text, k.ally!.who, 'hintAfter', 'Morwen', 'happened']) expect(json, t).not.toContain(t);
+  });
   it('never sends the DM\'s reveal switches', () => {
     let s = freshState('lost-lantern', 'ROOM');
     for (const [key, on] of [['face:morwen', true], ['face:morwen', false], ['floor:3', false], ['label:hollow', true], ['handout:diary', null]] as const) {

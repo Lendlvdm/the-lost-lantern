@@ -46,7 +46,7 @@ describe('the rebalanced numbers', () => {
     const touch = w.attacks!.find(a => a.name === 'Cold Touch')!;
     expect(touch).toMatchObject({ hit: 5, dice: '1d8+3', type: 'cold' });
     // The stat blocks say the same, in the fight and in the guide
-    const guideBlock = acts[3].steps.find(s => s.details)!.details!.html;
+    const guideBlock = acts[3].steps.find(s => s.details)!.details!.html.split('<div class="sb">')[1];   // the Whisper's, before Morwen's two
     for (const b of [w.block, guideBlock]) {
       expect(b).toMatch(/85 for 5 players, 100 for 6 \(15 fewer for each hero under 5, down to 55\)/);
       expect(b).toMatch(/Hit: 7 \(1d8\+3\) cold/);

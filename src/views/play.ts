@@ -94,6 +94,7 @@ export function mountPlay(root: HTMLElement, c: Campaign, book: Book, dock: HTML
     <div class="mecard" id="meAtk"><h3>Attacks and healing</h3><div class="meatk"></div><p class="hint"></p></div>
     <details class="mecard mehow"${store.get('fought', false) ? '' : ' open'}><summary><h3>How to play</h3></summary>
       <p><b>On your turn:</b> move up to your speed (usually 30 feet, 6 squares) · take <b>one action</b>: attack, cast a spell, drink a potion, Help a friend, Dash or Dodge · take a <b>bonus action</b> only if your sheet has one.</p>
+      <p><b>At 0 hit points</b> you're unconscious, not dead: roll a d20 each turn; 10 or more is a success. 3 successes and you're stable. Nobody dies tonight: 3 failures and you're out cold until the fight ends. A 20 wakes you with 1 hit point. Any healing wakes you.</p>
     </details>
     <div class="merow"><button type="button" data-me="change">Change hero</button><label class="chk"><input type="checkbox" id="meSound"> Sound on my turn</label></div>
     <div class="meinstall" hidden></div>

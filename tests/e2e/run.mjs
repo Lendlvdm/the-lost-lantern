@@ -464,9 +464,9 @@ try {
   ok('the Me tab shows Maren\'s Armour 18, Speed 30 ft and Initiative +2 together, just under her hit points');
   // How to play: what a turn is, open on Me until the hero's first fight
   const how = await sam.evaluate(() => { const d = document.querySelector('#playMe details.mehow'); return d && { open: d.open, text: d.textContent.replace(/\s+/g, ' ').trim(), after: !!(document.querySelector('#meAtk').compareDocumentPosition(d) & Node.DOCUMENT_POSITION_FOLLOWING) }; });
-  if (!how || !how.open || !how.after || !/^How to play On your turn: move up to your speed .* one action: attack, cast a spell, drink a potion, Help a friend, Dash or Dodge .* bonus action only if your sheet has one\.$/.test(how.text)) throw new Error('How to play on Me: ' + JSON.stringify(how));
+  if (!how || !how.open || !how.after || !/^How to play On your turn: move up to your speed .* one action: attack, cast a spell, drink a potion, Help a friend, Dash or Dodge .* bonus action only if your sheet has one\. At 0 hit points you're unconscious, not dead: .* Nobody dies tonight: 3 failures and you're out cold until the fight ends\. .*$/.test(how.text)) throw new Error('How to play on Me: ' + JSON.stringify(how));
   await sam.locator('#playMe details.mehow').screenshot({ path: SHOTS + 'player-howto.png' });
-  ok('the Me tab has How to play under the attacks, open before the first fight: move, one action, a bonus action if the sheet has one');
+  ok('the Me tab has How to play under the attacks, open before the first fight: move, one action, a bonus action if the sheet has one, and at 0 hit points nobody dies tonight');
 
   // Text size: Larger scales the whole screen without anything falling off it
   await sam.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
@@ -820,13 +820,14 @@ try {
   ok('a player ends their own turn from the phone, and the turn passes over the wolf that is down');
 
   // A save attack from a monster: the Pale Whisper's Wave of Forgetting goes to both heroes' phones.
-  // Dice fixed: the damage is 2d8 = 4 + 4 = 8; Maren rolls a 1 (fails), Moss a 20 (saves, half = 4). Each lands as it is rolled.
+  // Dice fixed: the damage is 3d6 = 2 + 2 + 2 = 6; Maren rolls a 1 (fails, and is told her next attack has
+  // Disadvantage), Moss a 20 (saves, half = 3). Each lands as it is rolled.
   const hpText = p => p.textContent('.you .youc span').then(t => +(t.match(/(\d+) \/ \d+ HP/) || [])[1]);
-  await dm.click('#encPresets button:has-text("The Pale Whisper")');
+  await dm.click('#encPresets button:has-text("The Whisper tears free (full)")');
   const whisper = fightRow('The Pale Whisper');
   await whisper.waitFor();
   await openAtk(whisper);
-  if (!/Radiant damage counts double/.test(await whisper.locator('.mtip').textContent())) throw new Error('the Whisper\'s row should remind the DM what it resists');
+  if (!/Half damage from everything until the Hymn/.test(await whisper.locator('.mtip').textContent())) throw new Error('the Whisper\'s row should remind the DM what it resists');
   await whisper.locator('[data-atk="1"]').click();                       // Wave of Forgetting
   if ((await dm.$$('ol.enc .pick [data-savet]:checked')).length !== 2) throw new Error('both heroes should be caught by default');
   await force(dm, 19);
@@ -838,25 +839,25 @@ try {
     if (!/13 or more/.test(await p.textContent('.preq'))) throw new Error('the save card should show DC 13');
     await force(p, n); await p.click('.preq [data-roll]'); await force(p, null);
   }
-  await sam.waitForFunction(b => +((document.querySelector('.you .youc span')?.textContent || '').match(/(\d+) \/ \d+ HP/) || [])[1] === b - 8, samHp);
-  await alex.waitForFunction(b => +((document.querySelector('.you .youc span')?.textContent || '').match(/(\d+) \/ \d+ HP/) || [])[1] === b - 4, alexHp);
-  await sam.waitForFunction(() => /Failure: 8 damage/.test(document.querySelector('.pres:not([hidden]) .rv')?.textContent || ''));
-  await alex.waitForFunction(() => /Success: only 4 damage/.test(document.querySelector('.pres:not([hidden]) .rv')?.textContent || ''));
+  await sam.waitForFunction(b => +((document.querySelector('.you .youc span')?.textContent || '').match(/(\d+) \/ \d+ HP/) || [])[1] === b - 6, samHp);
+  await alex.waitForFunction(b => +((document.querySelector('.you .youc span')?.textContent || '').match(/(\d+) \/ \d+ HP/) || [])[1] === b - 3, alexHp);
+  await sam.waitForFunction(() => /Failure: 6 damage \(Disadvantage on your next attack roll\)/.test(document.querySelector('.pres:not([hidden]) .rv')?.textContent || ''));
+  await alex.waitForFunction(() => /Success: only 3 damage/.test(document.querySelector('.pres:not([hidden]) .rv')?.textContent || ''));
   const wave = await dm.$$eval('#reqNow li', l => l.map(li => li.textContent));
-  if (!wave.some(t => /Maren Holt.*fail · takes 8/.test(t)) || !wave.some(t => /Moss.*pass · takes 4/.test(t)) || await dm.locator('#encPending li').count()) throw new Error('the DM should see who saved and what each took, with nothing left to apply: ' + wave.join(' | '));
-  ok('the Whisper\'s Wave of Forgetting: Maren fails her save and takes 8, Moss saves and takes 4, as each of them rolls');
+  if (!wave.some(t => /Maren Holt.*fail · takes 6/.test(t)) || !wave.some(t => /Moss.*pass · takes 3/.test(t)) || await dm.locator('#encPending li').count()) throw new Error('the DM should see who saved and what each took, with nothing left to apply: ' + wave.join(' | '));
+  ok('the Whisper\'s Wave of Forgetting (3d6): Maren fails her save, takes 6 and is told her next attack has Disadvantage; Moss saves and takes 3, as each of them rolls');
 
   // A save attack from a hero: Moss casts Moonbeam on the Whisper on her turn; the DM's device rolls the Whisper's save.
-  // Dice fixed: Moonbeam does 2d10 = 5 + 5 = 10 radiant, which the Whisper is weak to, so 20; it rolls a 1 (+2 Constitution) and fails.
+  // Dice fixed: Moonbeam does 2d10 = 5 + 5 = 10 radiant, halved to 5 (it takes half of everything until the Hymn); it rolls a 1 (+2 Constitution) and fails.
   await toTurn('Moss');
   await alex.waitForSelector('.pfight.mine .patk');
   await force(alex, 4); await force(dm, 0);
   await alex.locator('.patk [data-atgt]', { hasText: 'The Pale Whisper' }).click();
-  await tv.waitForFunction(() => /Constitution save vs Moonbeam/.test(document.querySelector('.tvroll')?.textContent || '') && /Failed the save: 20 damage \(weak to radiant: doubled\)/.test(document.querySelector('.tvroll')?.textContent || ''));
+  await tv.waitForFunction(() => /Constitution save vs Moonbeam/.test(document.querySelector('.tvroll')?.textContent || '') && /Failed the save: 5 damage \(it passes through cold fog: halved\)/.test(document.querySelector('.tvroll')?.textContent || ''));
   await force(alex, null); await force(dm, null);
-  await dm.waitForFunction(() => /^35\/55$/.test([...document.querySelectorAll('ol.enc li')].find(li => /Pale Whisper/.test(li.textContent))?.querySelector('.hp')?.textContent.trim() || ''));   // 55 for a table of 2
-  await alex.waitForFunction(() => { const c = document.querySelector('.pres:not([hidden])'); return c && /Moonbeam → The Pale Whisper/.test(c.textContent) && /The Pale Whisper: failed, 20 damage/.test(c.querySelector('.rv')?.textContent || ''); });
-  ok('Moss\'s Moonbeam: the Whisper\'s save is rolled for the DM (1 + 2, a fail), the 10 radiant is doubled to 20 because it is weak to it, and the TV and Moss\'s phone say so');
+  await dm.waitForFunction(() => /^50\/55$/.test([...document.querySelectorAll('ol.enc li')].find(li => /Pale Whisper/.test(li.textContent))?.querySelector('.hp')?.textContent.trim() || ''));   // 55 for a table of 2
+  await alex.waitForFunction(() => { const c = document.querySelector('.pres:not([hidden])'); return c && /Moonbeam → The Pale Whisper/.test(c.textContent) && /The Pale Whisper: failed, 5 damage/.test(c.querySelector('.rv')?.textContent || ''); });
+  ok('Moss\'s Moonbeam: the Whisper\'s save is rolled for the DM (1 + 2, a fail), the 10 radiant is halved to 5 because it takes half of everything until the Hymn, and the TV and Moss\'s phone say so');
 
   // The talk with Morwen counts itself: the DM asks for "Convince Morwen" (found by search), and each answer is a
   // success or a failure on the tally. It takes 3 before 3: two natural 20s are two successes, and Bram's message, one
@@ -893,12 +894,21 @@ try {
   await tv.waitForSelector('.tvnar', { state: 'hidden' });
   ok('Morwen answers the talk: her line for the success that settles it is in the talk\'s card, one tap puts it on the TV in her name, and it never replaces the DM\'s own read-aloud by itself');
 
-  // Healing from the DM's side: Morwen, talked round, fights beside the heroes and heals them.
-  // Dice fixed: 1d8+2 = 4 + 2 = 6, applied at once. The DM takes one back and makes it 3; a big heal stops at full HP.
+  // Morwen, hostile (22 HP, AC 12), joins the fight; one tap talks her round, and she fights on as the ally: 33 HP and AC 13.
   const hpOf2 = p => p.textContent('.you .youc span').then(t => { const m = t.match(/(\d+) \/ (\d+) HP/); return { hp: +m[1], max: +m[2] }; });
-  await dm.click('#encPresets button:has-text("Morwen")');
+  await dm.click('#encPresets button:has-text("Morwen fights (full)")');
+  const foe = dm.locator('ol.enc li.k-monster', { hasText: 'Morwen Vell' });
+  await foe.waitFor();
+  if (!/^22\/22$/.test((await foe.locator('.hp').textContent()).trim()) || !/AC 12/.test(await foe.locator('.nm small').textContent())) throw new Error('hostile Morwen should have 22 HP and AC 12');
+  await openAtk(foe);
+  await foe.locator('[data-lit="turn"]').click();
   const morwen = dm.locator('ol.enc li.k-ally', { hasText: 'Morwen Vell' });
   await morwen.waitFor();
+  if (!/^33\/33$/.test((await morwen.locator('.hp').textContent()).trim()) || !/AC 13/.test(await morwen.locator('.nm small').textContent())) throw new Error('Morwen talked round should take the ally\'s 33 HP and AC 13: ' + await morwen.textContent());
+  await tv.waitForFunction(() => /Morwen turns!/.test(document.querySelector('.tvmoment:not([hidden])')?.textContent || ''));
+  ok('Morwen joins the fight hostile (22 HP, AC 12); "Talk her round" turns her into the ally with 33 HP and AC 13, and the TV says "Morwen turns!"');
+  // Healing from the DM's side: Morwen, talked round, fights beside the heroes and heals them.
+  // Dice fixed: 1d8+2 = 4 + 2 = 6, applied at once. The DM takes one back and makes it 3; a big heal stops at full HP.
   const heal = async (who, amount) => {
     await openAtk(morwen);
     await morwen.locator('[data-atk="3"]').click();                       // her Healing
@@ -982,7 +992,7 @@ try {
 
   // Burning Hands: a player joins as Ember and catches two wolves in the cone with one cast.
   // Dice fixed: 3d6 = 2 + 2 + 2 = 6, rolled once for both. Wolf 2 fails its DC 13 Dexterity save (takes 6);
-  // the Whisper's wolf saves (takes half, 3). It uses Ember's action, so Fire Bolt is greyed out.
+  // Wolf 3, which came with the Whisper, saves (takes half, 3). It uses Ember's action, so Fire Bolt is greyed out.
   // From here to Vicious Mockery the DM has switched the automatic settling off, to check each one: everything
   // waits under Live for Roll the save, Apply or Skip.
   await dm.click('#encAuto');
@@ -991,45 +1001,45 @@ try {
   await dm.click('#encHeroes');
   const fighterRow = name => dm.locator('ol.enc li').filter({ has: dm.locator('.nm', { hasText: new RegExp(`^${name}AC`) }) });
   const hpTextOf = async name => (await fighterRow(name).locator('.hp').textContent()).trim();
-  if (await hpTextOf('Wolf 2') !== '11/11' || await hpTextOf('Wolf') !== '11/11') throw new Error('both wolves should start unhurt');
+  if (await hpTextOf('Wolf 2') !== '11/11' || await hpTextOf('Wolf 3') !== '11/11') throw new Error('both wolves should start unhurt');
   await toTurn('Ember');
   await em.waitForSelector('.pfight.mine .patk');
   await em.locator('.patk [data-asel]', { hasText: 'Burning Hands' }).click();
   await em.locator('.patk [data-aarea]').filter({ hasText: /^Wolf 2$/ }).click();
-  await em.locator('.patk [data-aarea]').filter({ hasText: /^Wolf$/ }).click();
+  await em.locator('.patk [data-aarea]').filter({ hasText: /^Wolf 3$/ }).click();
   if (!/Cast Burning Hands on 2/.test(await em.textContent('.patk [data-acast]'))) throw new Error('two wolves should be caught');
   await force(em, 19);
   await em.click('.patk [data-acast]');
   await force(em, null);
   const saveRow = name => dm.locator('#encPending li', { hasText: `${name} makes a DC 13 Dexterity save against Burning Hands` });
-  await saveRow('Wolf 2').waitFor(); await saveRow('Wolf').waitFor();
-  for (const n of ['Wolf 2', 'Wolf']) if (!/6 damage if it fails, half if it saves/.test(await saveRow(n).textContent())) throw new Error(`${n} should face the same 6 damage`);
+  await saveRow('Wolf 2').waitFor(); await saveRow('Wolf 3').waitFor();
+  for (const n of ['Wolf 2', 'Wolf 3']) if (!/6 damage if it fails, half if it saves/.test(await saveRow(n).textContent())) throw new Error(`${n} should face the same 6 damage`);
   await em.waitForFunction(() => /Action: used/.test(document.querySelector('.patk .budget')?.textContent || '') && [...document.querySelectorAll('.patk [data-asel]')].find(b => b.textContent.includes('Fire Bolt'))?.disabled);
   await force(dm, 0); await saveRow('Wolf 2').locator('[data-psave]').click();
-  await force(dm, 19); await saveRow('Wolf').locator('[data-psave]').click(); await force(dm, null);
+  await force(dm, 19); await saveRow('Wolf 3').locator('[data-psave]').click(); await force(dm, null);
   await tv.waitForFunction(() => /Dexterity save vs Burning Hands/.test(document.querySelector('.tvroll')?.textContent || ''));
   const dmgRow = (name, n) => dm.locator('#encPending li').filter({ has: dm.locator('b', { hasText: new RegExp(`^${name}$`) }) }).filter({ hasText: 'Burning Hands' });
-  await dmgRow('Wolf 2').locator('[data-papply]').waitFor(); await dmgRow('Wolf').locator('[data-papply]').waitFor();
-  const bhOwed = [await dmgRow('Wolf 2').locator('[data-pamt]').inputValue(), await dmgRow('Wolf').locator('[data-pamt]').inputValue()];
+  await dmgRow('Wolf 2').locator('[data-papply]').waitFor(); await dmgRow('Wolf 3').locator('[data-papply]').waitFor();
+  const bhOwed = [await dmgRow('Wolf 2').locator('[data-pamt]').inputValue(), await dmgRow('Wolf 3').locator('[data-pamt]').inputValue()];
   if (bhOwed.join(',') !== '6,3') throw new Error('Burning Hands should queue 6 (failed) and 3 (saved), got ' + bhOwed);
   await dmgRow('Wolf 2').locator('[data-papply]').click();
-  await dmgRow('Wolf').locator('[data-papply]').click();
+  await dmgRow('Wolf 3').locator('[data-papply]').click();
   await dm.waitForFunction(() => {
     const hp = n => [...document.querySelectorAll('ol.enc li')].find(li => new RegExp(`^${n}AC`).test(li.querySelector('.nm')?.textContent || ''))?.querySelector('.hp')?.textContent.trim();
-    return hp('Wolf 2') === '5/11' && hp('Wolf') === '8/11';
+    return hp('Wolf 2') === '5/11' && hp('Wolf 3') === '8/11';
   });
-  await em.waitForFunction(() => { const t = document.querySelector('.pres:not([hidden]) .rv')?.textContent || ''; return /Wolf 2: failed, 6 damage/.test(t) && /Wolf: saved, 3 damage/.test(t); });
+  await em.waitForFunction(() => { const t = document.querySelector('.pres:not([hidden]) .rv')?.textContent || ''; return /Wolf 2: failed, 6 damage/.test(t) && /Wolf 3: saved, 3 damage/.test(t); });
   ok('Burning Hands, checked by hand: one cast catches two wolves, one damage roll of 6, the DM rolls each save, Wolf 2 fails (11 → 5) and the other saves for half (11 → 8); Ember\'s phone lists both');
   await kick('Ember');
   await heroesInFight(2);
   await em.context().close();
 
   // Scorching Ray: Ember rejoins and fires three rays from one action at the Pale Whisper.
-  // Dice fixed: each ray rolls 15 + 5 = 20 to hit (AC 13, not a critical) and 2d6 = 3 + 3 = 6.
+  // Dice fixed: each ray rolls 15 + 5 = 20 to hit (AC 13, not a critical) and 2d6 = 3 + 3 = 6, halved to 3 until the Hymn.
   const em2 = await join('Em', 'Ember');
   await dm.click('#encHeroes');
   const whisperHp = async () => (await fighterRow('The Pale Whisper').locator('.hp').textContent()).trim();
-  if (await whisperHp() !== '35/55') throw new Error('the Whisper should be at 35/55 after Moonbeam, is ' + await whisperHp());
+  if (await whisperHp() !== '50/55') throw new Error('the Whisper should be at 50/55 after Moonbeam, is ' + await whisperHp());
   await toTurn('Ember');
   await em2.waitForSelector('.pfight.mine .patk');
   await em2.locator('.patk [data-asel]', { hasText: 'Scorching Ray' }).click();
@@ -1047,14 +1057,14 @@ try {
   }
   await tv.waitForFunction(() => /Scorching Ray → The Pale Whisper/.test(document.querySelector('.tvroll')?.textContent || '') && /Hit!/.test(document.querySelector('.tvroll')?.textContent || ''));
   const amounts = await dm.$$eval('#encPending li', l => l.filter(li => /Scorching Ray/.test(li.textContent)).map(li => li.querySelector('[data-pamt]').value));
-  if (amounts.join(',') !== '6,6,6' || await rays() !== 3) throw new Error('three rays of 6 should be queued, got ' + amounts);
-  if (await whisperHp() !== '35/55') throw new Error('the rays changed HP before the DM applied them');
+  if (amounts.join(',') !== '3,3,3' || await rays() !== 3) throw new Error('three rays of 6, each halved to 3, should be queued, got ' + amounts);
+  if (await whisperHp() !== '50/55') throw new Error('the rays changed HP before the DM applied them');
   await dm.click('#encPending [data-papplyall]');
   await dm.waitForFunction(() => !document.querySelector('#encPending li'));
-  if (await whisperHp() !== '17/55') throw new Error('three rays of 6 should take the Whisper from 35 to 17, is ' + await whisperHp());
-  ok('Scorching Ray: three rays from one action, each rolled to hit; a fourth is greyed out, and Apply all takes the Whisper from 35 to 17');
+  if (await whisperHp() !== '41/55') throw new Error('three rays of 3 should take the Whisper from 50 to 41, is ' + await whisperHp());
+  ok('Scorching Ray: three rays from one action, each rolled to hit and halved by the Whisper; a fourth is greyed out, and Apply all takes it from 50 to 41');
   // The DM finishes it off by hand, so the rest of this fight goes on without it
-  await pad(fighterRow('The Pale Whisper'), 17, 'dmg');
+  await pad(fighterRow('The Pale Whisper'), 41, 'dmg');
   await tv.waitForFunction(() => [...document.querySelectorAll('.tvenc li')].some(li => /Pale Whisper/.test(li.textContent) && /Down/.test(li.textContent)));
   await kick('Ember');
   await heroesInFight(2);
@@ -1181,16 +1191,9 @@ try {
   await tess.locator('.patk [data-asel]', { hasText: 'Shortsword' }).click();
   await tess.locator('.patk [data-aext]', { hasText: 'Sneak Attack' }).click();
   await force(tess, 14);
-  await tess.locator('.patk [data-atgt]', { hasText: /^Wolf$/ }).click();
+  await tess.locator('.patk [data-atgt]', { hasText: /^Wolf 3$/ }).click();
   await force(tess, null);
-  // That drops "Wolf": with Wolf 1 and the Whisper down it is the third of the six monsters, so the pack flees and the
-  // fight ends by itself (#48). The DM's Undo brings it back with that rule off, for the steps that follow.
-  await dm.waitForFunction(() => /The wolves flee! The fight is over/.test(document.querySelector('.cktoast .msg')?.textContent || ''));
-  if (!(await dm.$$eval('#cRolls .rolls li', l => l.some(li => /Tess Quickfingers/.test(li.textContent) && /Hit: 12 damage to Wolf\b(?! 2)/.test(li.textContent))))) throw new Error('Tess\'s Sneak Attack should hit Wolf for 12 (1d6 + 2d6 + 3): ' + await dm.textContent('#cRolls .rolls'));
-  await tv.waitForFunction(() => /The wolves flee!/.test(document.querySelector('.tvmoment.pass:not([hidden])')?.textContent || ''));
-  await dm.click('.cktoast .tundo');
-  await dm.waitForFunction(() => !!document.querySelector('ol.enc li.now') && !document.querySelector('.encyield'));
-  await tess.waitForSelector('.pfight.mine .patk');
+  await dm.waitForFunction(() => /Wolf 3 took 12: Shortsword \(piercing\) from Tess Quickfingers/.test(document.querySelector('#liveLast')?.textContent || ''));   // 1d6 + 2d6 + 3
   await tess.waitForFunction(() => [...document.querySelectorAll('.patk [data-asel]')].every(b => b.disabled) && !document.querySelector('.patk [data-atgt]'));
   await dm.click('#encExtra');
   await tess.waitForFunction(() => /Action ×2: free/.test(document.querySelector('.patk .budget')?.textContent || '') && !document.querySelector('.patk [data-asel]')?.disabled);
@@ -1198,8 +1201,14 @@ try {
   await force(tess, 14);
   await tess.locator('.patk [data-atgt]', { hasText: /^Wolf 2$/ }).click();
   await force(tess, null);
-  await dm.waitForFunction(() => /Wolf 2 took 6: Shortsword \(piercing\) from Tess Quickfingers/.test(document.querySelector('#liveLast')?.textContent || ''));
-  await tv.waitForFunction(() => [...document.querySelectorAll('.tvenc li')].filter(li => /^\d*Wolf( 2)?$/.test((li.querySelector('span')?.textContent || '').trim()) && /Down/.test(li.textContent)).length === 2);
+  // Wolf 2 is the fourth of the seven monsters down, so the rest of the pack flees and the fight ends by itself.
+  // The DM's Undo brings it back with that rule off, for the steps that follow.
+  await dm.waitForFunction(() => /The wolves flee! The fight is over/.test(document.querySelector('.cktoast .msg')?.textContent || ''));
+  if (!(await dm.$$eval('#cRolls .rolls li', l => l.some(li => /Tess Quickfingers/.test(li.textContent) && /Hit: 6 damage to Wolf 2/.test(li.textContent))))) throw new Error('Tess\'s second swing should hit Wolf 2 for 6: ' + await dm.textContent('#cRolls .rolls'));
+  await tv.waitForFunction(() => /The wolves flee!/.test(document.querySelector('.tvmoment.pass:not([hidden])')?.textContent || ''));
+  await dm.click('.cktoast .tundo');
+  await dm.waitForFunction(() => !!document.querySelector('ol.enc li.now') && !document.querySelector('.encyield'));
+  await tv.waitForFunction(() => [...document.querySelectorAll('.tvenc li')].filter(li => /^\d*Wolf [23]$/.test((li.querySelector('span')?.textContent || '').trim()) && /Down/.test(li.textContent)).length === 2);
   ok('extras and an extra action: Sneak Attack makes Tess\'s hit 12 instead of 6, and the DM\'s extra action lets her swing again; with half the monsters down the wolves flee, and Undo has them fight on');
   await kick('Tess Quickfingers');
   await heroesInFight(2);
@@ -1278,8 +1287,8 @@ try {
 
   // ---- The fight is won: the DM is told, ends it in one tap, and its step ticks itself off ----
   await view('live');
-  // The Lurker first: once Old Silvereye drops, any wolf still standing flees, so he goes last and the fight is won.
-  for (const [name, hp] of [['Lurker', 9], ['Old Silvereye', 37]]) await pad(fightRow(name), hp, 'dmg');
+  // The Lurker and Wolf 4 first: once Old Silvereye drops, any wolf still standing flees, so he goes last and the fight is won.
+  for (const [name, hp] of [['Lurker', 9], ['Wolf 4', 11], ['Old Silvereye', 37]]) await pad(fightRow(name), hp, 'dmg');
   await dm.waitForSelector('#encWon:not([hidden])');
   if (!/Every monster is down/.test(await dm.textContent('#encWait')) || await dm.locator('#encEnd').isVisible()) throw new Error('with every monster down the DM should be offered one button to end the fight');
   await dm.click('#encWon');
@@ -1373,11 +1382,12 @@ try {
   await dm.click('#p3 .nextact [data-tab]');
   await dm.waitForFunction(() => document.querySelector('.mini-acts [aria-pressed=true]')?.dataset.a === '4' && !document.querySelector('ol.enc'));
   const fightBtns = await dm.$$eval('#p4 [data-setup]', l => l.map(b => b.textContent));
-  if (fightBtns.join('|') !== 'Start the fight: Morwen (if the talk fails)|Start the fight: The Pale Whisper') throw new Error('each fight\'s button should speak for its own fight: ' + fightBtns.join('|'));
+  if (fightBtns.join('|') !== 'Start the fight: The Pale Whisper (Morwen helped)|Start the fight: The Pale Whisper (Morwen fought, quick)|Start the fight: Morwen fights (full)|Start the fight: The Whisper tears free (full)') throw new Error('each fight\'s button should speak for its own fight: ' + fightBtns.join('|'));
   await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });
-  // In Act IV the talk is not won before the fight: Morwen fights, the phones try to talk her round mid-fight, she falls, and again
-  // nobody ends her fight. (The tally is reset first: she was talked round earlier in this run. Reset frees Bram's
-  // message, counted then, to be counted again.) The Whisper's button still starts the Whisper's fight.
+  // In Act IV the talk is not won before the fight: the DM starts the Full fight (Morwen first), the phones try to talk
+  // her round mid-fight, she falls, and again nobody ends her fight. Then the talk fails, and its card offers a Quick or
+  // a Full fight. (The tally is reset first: she was talked round earlier in this run. Reset frees Bram's message,
+  // counted then, to be counted again.) The Whisper's button still starts the Whisper's fight.
   await dm.click('#chReset');
   // What the party earned on the way is in the talk's card: Bram's message (shown earlier); the diary and Cinder only if they got them
   const gifts = await dm.$$eval('#cChal .gifts button', l => l.map(b => `${b.disabled ? 'x' : 'o'} ${b.textContent}`));
@@ -1386,10 +1396,10 @@ try {
   await dm.waitForFunction(() => document.querySelectorAll('#cChal .marks i.ok.on').length === 1 && document.querySelector('#cChal [data-gift="bram"]').disabled && /✓/.test(document.querySelector('#cChal [data-gift="bram"]').textContent));
   await tv.waitForFunction(() => /Morwen Vell/.test(document.querySelector('.tvnar:not([hidden]) .k')?.textContent || '') && /Bram said that\? He… he kept my place\?/.test(document.querySelector('.tvnar')?.textContent || ''));
   ok('the talk shows what the party earned on the way: Bram\'s message counts as a success in one tap and Morwen answers it on the TV ("Bram said that?"); the diary they never found and the raven they never won over are shown as missed');
-  await dm.locator('#p4 [data-setup]', { hasText: 'Morwen' }).click();
+  await dm.locator('#p4 [data-setup]', { hasText: 'Morwen fights (full)' }).click();
   await rollInit();
   await dm.waitForSelector('ol.enc li.now');
-  if (!(await dm.locator('ol.enc li.k-monster', { hasText: 'Morwen Vell' }).count())) throw new Error('with the talk not won, Morwen should fight the heroes');
+  if (!(await dm.locator('ol.enc li.k-monster', { hasText: 'Morwen Vell' }).count()) || /Pale Whisper/.test(await dm.textContent('ol.enc'))) throw new Error('with the talk not won, the Full fight should be Morwen alone, against the heroes');
   // Mid-fight the phones talk her round, on the same tally. On Maren's turn Sam's phone offers "Talk her round" as her
   // action (no DC shown). Dice fixed: a natural 1 is a failure on the tally and uses her one try this turn.
   const talkMarks = () => dm.evaluate(() => [...document.querySelectorAll('#cChal .marks i.on')].map(i => i.classList.contains('ok') ? 's' : 'f').join(''));
@@ -1412,8 +1422,16 @@ try {
   await pad(fightRow('Morwen Vell'), 33, 'dmg');
   await dm.waitForSelector('#encWon:not([hidden])');
   await sam.waitForFunction(() => !document.querySelector('[data-atalk]'));
+  // The talk fails: its card offers a Quick fight (Morwen and the Whisper together) or a Full one (Morwen first)
+  if (await dm.locator('#cChal [data-fightq]').count()) throw new Error('the Quick or Full choice should wait for the talk to fail');
+  await dm.click('#chF'); await dm.waitForFunction(() => document.querySelectorAll('#cChal .marks i.no.on').length === 2);
+  await dm.click('#chF'); await dm.waitForFunction(() => document.querySelectorAll('#cChal .marks i.no.on').length === 3);
+  await dm.waitForFunction(() => /The talk failed/.test(document.querySelector('#cChal .hint')?.textContent || '') && document.querySelectorAll('#cChal [data-fightq]').length === 2);
+  const choice = await dm.$$eval('#cChal [data-fightq]', l => l.map(b => b.textContent));
+  if (!/^Quick: one fight/.test(choice[0]) || !/^Full: two fights/.test(choice[1]) || !/never dies/.test(await dm.textContent('#cChal .hint'))) throw new Error('the failed talk should offer Quick and Full fights: ' + choice.join(' | '));
+  ok('the talk fails: its card says Morwen never dies and offers "Quick: one fight" or "Full: two fights"');
   const whisperBtn = dm.locator('#p4 .stepc[data-step="4.5"] [data-setup]');
-  if ((await whisperBtn.textContent()) !== 'Start the fight: The Pale Whisper') throw new Error('a finished fight should not take over the Whisper\'s button: ' + await whisperBtn.textContent());
+  if ((await whisperBtn.textContent()) !== 'Start the fight: The Whisper tears free (full)') throw new Error('a finished fight should not take over the Whisper\'s button: ' + await whisperBtn.textContent());
   await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });
   await whisperBtn.click();
   await dm.waitForFunction(() => /The Pale Whisper/.test(document.querySelector('ol.enc')?.textContent || '') && !/Morwen/.test(document.querySelector('ol.enc')?.textContent || '') && /Waiting for initiative/.test(document.querySelector('#encWait')?.textContent || ''));
@@ -1425,13 +1443,13 @@ try {
   // Sam's roll is fixed too: a natural 1 or 20 of its own would put a dice card in first.
   await sam.waitForFunction(() => /Initiative/.test(document.querySelector('.preq:not([hidden])')?.textContent || '')); await force(sam, 9); await sam.click('.preq [data-roll]'); await force(sam, null);
   await alex.waitForFunction(() => /Initiative/.test(document.querySelector('.preq:not([hidden])')?.textContent || '')); await force(alex, 19); await alex.click('.preq [data-roll]'); await force(alex, null);
-  await dm.waitForFunction(() => !!document.querySelector('ol.enc li.now') && /The Pale Whisper · round 1/.test(document.querySelector('.encname')?.textContent || ''));
-  await tv.waitForFunction(() => { const m = document.querySelector('.tvmoment.fight:not([hidden])'); return m && /The Pale Whisper/.test(m.textContent) && /whisper\.portrait/.test(m.style.getPropertyValue('--bd')); });
+  await dm.waitForFunction(() => !!document.querySelector('ol.enc li.now') && /The Whisper tears free \(full\) · round 1/.test(document.querySelector('.encname')?.textContent || ''));
+  await tv.waitForFunction(() => { const m = document.querySelector('.tvmoment.fight:not([hidden])'); return m && /The Whisper tears free/.test(m.textContent) && /whisper\.portrait/.test(m.style.getPropertyValue('--bd')); });
   await tv.waitForFunction(() => window.__cards.some(c => c[0] === 'fight'), null, { timeout: 10000 });
   const cards = await tv.evaluate(() => window.__cards);
   const nat = cards.findIndex(c => c[0] === 'nat20'), ft = cards.findIndex(c => c[0] === 'fight');
   if (nat < 0 || ft < nat || cards[nat][1] > 1600 || cards[ft][1] < 3800) throw new Error('the natural 20 should show briefly, then the fight\'s card for its full time: ' + JSON.stringify(cards));
-  ok(`the TV's cards take turns: a natural 20 on the last initiative roll shows for ${(cards[nat][1] / 1000).toFixed(1)}s, then "Fight! The Pale Whisper" has its full ${(cards[ft][1] / 1000).toFixed(1)}s`);
+  ok(`the TV's cards take turns: a natural 20 on the last initiative roll shows for ${(cards[nat][1] / 1000).toFixed(1)}s, then "Fight! The Whisper tears free" has its full ${(cards[ft][1] / 1000).toFixed(1)}s`);
   await toTurn('The Pale Whisper');
   await tv.waitForFunction(() => { const i = document.querySelector('.tvspot:not([hidden]) .spotcard.monster img'); return !!i && /dm\.monster\.whisper\.portrait/.test(i.src) && i.naturalWidth > 0; }, null, { timeout: 10000 });
   if (!/The fight is running/.test(await whisperBtn.textContent())) throw new Error('the Whisper\'s step should say its fight is running');
@@ -1461,8 +1479,8 @@ try {
   await pad(fightRow('Maren Holt'), 20, 'heal');
   await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });
   ok('a friend made in Act II comes back in the last fight: Maren falls, Pip drags her clear (0 to 1 hit point) and every screen says so, once; the raven the party never won over stays away');
-  // Wave of Forgetting is used up until it recharges; the Hymn is sung (the DM's one button); then the Whisper's next
-  // turn begins with dice fixed at 5: the d6 recharges the Wave, and 2d10 = 10 radiant from the light is doubled to 20.
+  // Wave of Forgetting is used up until it recharges; the Hymn is sung (the DM's one button), and the Whisper unravels:
+  // the Wave is ready again at once. Its next turn begins with dice fixed at 5: 2d10 = 10 radiant from the light, in full.
   const pw = fightRow('The Pale Whisper');
   await pw.locator('[data-atk="1"]').click();
   await dm.click('ol.enc .pick [data-savego]');
@@ -1471,16 +1489,18 @@ try {
   await pw.locator('[data-lit="hymn"]').click();
   await tv.waitForFunction(() => /The lantern blazes!/.test(document.querySelector('.tvmoment.nat20:not([hidden])')?.textContent || ''));
   if (!(await flames()).lit || !/Blazing/.test(await dm.textContent('#encClock')) || !/Lit by the Hymn/.test(await pw.locator('.lit').textContent()) || !/The flame leaps up/.test(await tv.textContent('.tvnar'))) throw new Error('the Hymn should light the flame, mark the Whisper and put its read-aloud on the TV');
+  await dm.waitForFunction(() => !/recharging/.test(document.querySelector('ol.enc li.now [data-atk="1"]')?.textContent || 'recharging'));
+  await tv.waitForFunction(() => /The Whisper unravels/.test(document.querySelector('.tvmoment:not([hidden])')?.textContent || ''), null, { timeout: 15000 });
   await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });
   await force(dm, 4);
   await dm.click('#encNext');
   await toTurn('The Pale Whisper');
   await force(dm, null);
-  await dm.waitForFunction(() => /^35\/55$/.test([...document.querySelectorAll('ol.enc li')].find(li => /Pale Whisper/.test(li.textContent))?.querySelector('.hp')?.textContent.trim() || ''));
+  await dm.waitForFunction(() => /^45\/55$/.test([...document.querySelectorAll('ol.enc li')].find(li => /Pale Whisper/.test(li.textContent))?.querySelector('.hp')?.textContent.trim() || ''));
   const lightRoll = await dm.$$eval('#cRolls .rolls li', l => l.map(li => li.textContent).find(t => /The lantern's light/.test(t)) || '');
-  if (!/Hit: 20 damage to The Pale Whisper \(weak to radiant: doubled\)/.test(lightRoll) || !/rolled 5, ready again/.test(await pw.locator('.rech').textContent()) || /recharging/.test(await pw.locator('[data-atk="1"]').textContent())) throw new Error('the start of its turn should burn it and recharge the Wave: ' + lightRoll + ' | ' + await pw.locator('.atkrow').textContent());
+  if (!/Hit: 10 damage to The Pale Whisper/.test(lightRoll) || /doubled|halved/.test(lightRoll) || /recharging/.test(await pw.locator('[data-atk="1"]').textContent())) throw new Error('the start of its turn should burn it for 10 in full, with the Wave still ready: ' + lightRoll + ' | ' + await pw.locator('.atkrow').textContent());
   await tv.waitForFunction(() => /NOT THAT SONG/.test(document.querySelector('.tvnar:not([hidden])')?.textContent || ''));
-  ok('the Hymn in one tap: the TV says the lantern blazes and the flame stops counting down; at the start of the Whisper\'s next turn the light burns it for 20 (10 radiant, doubled), the Wave of Forgetting recharges on a 5, and it cries "NOT THAT SONG"');
+  ok('the Hymn in one tap: the TV says the lantern blazes and the Whisper unravels, the flame stops counting down and the Wave of Forgetting is ready at once; at the start of the Whisper\'s next turn the light burns it for 10 in full, and it cries "NOT THAT SONG"');
   if (!(await dm.$$eval('.stepc.done', l => l.map(x => x.dataset.step))).includes('4.3')) throw new Error('starting the Whisper\'s fight should tick the steps before it, Morwen\'s fight among them');
   // While it is being fought, starting another fight (here by search) adds to it rather than replacing it
   await dm.keyboard.press('/');
@@ -1489,7 +1509,7 @@ try {
   if (!/join the fight that's running/.test(await dm.textContent('.ckpal [role=option][aria-selected=true]'))) throw new Error('search should say the goblins would join the running fight');
   await dm.keyboard.press('Enter');
   await dm.waitForFunction(() => /Goblin/.test(document.querySelector('ol.enc')?.textContent || '') && /The Pale Whisper/.test(document.querySelector('ol.enc')?.textContent || '') && !!document.querySelector('ol.enc li.now'));
-  if ((await pw.locator('.hp').textContent()).trim() !== '35/55') throw new Error('fighters joining mid-turn must not start the Whisper\'s turn again (the light would burn it twice): ' + await pw.locator('.hp').textContent());
+  if ((await pw.locator('.hp').textContent()).trim() !== '45/55') throw new Error('fighters joining mid-turn must not start the Whisper\'s turn again (the light would burn it twice): ' + await pw.locator('.hp').textContent());
   ok('a fight left open never blocks the next: moving to Act IV clears the armour\'s finished fight, Morwen\'s finished fight gives way to "Start the fight: The Pale Whisper", the TV shows the Whisper as its fight begins and on its turn, and a second fight started while one is running joins it');
   await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });
   await shot(tv, 'tv-whisper');
@@ -1497,14 +1517,14 @@ try {
   await dm.click('#encEnd'); await dm.click('#encEnd');
   await dm.waitForFunction(() => !document.querySelector('ol.enc'));
 
-  // Morwen's fight again, with the talk still at 2 for, 1 against: one more success from a phone turns her. Dice fixed:
+  // Morwen's fight again, with the talk where it was (2 for, and 3 against since it failed): one more success from a phone turns her. Dice fixed:
   // Maren's natural 20 is the third success, and she fights beside the heroes from then on.
   await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });
   await dm.click('#t4'); await dm.click('#p4 [data-tick="4.3"]');          // her step is done: open it again
-  await dm.locator('#p4 [data-setup]', { hasText: 'Morwen' }).click();
+  await dm.locator('#p4 [data-setup]', { hasText: 'Morwen fights (full)' }).click();
   await rollInit();
   await dm.waitForSelector('ol.enc li.now');
-  if (!(await dm.locator('ol.enc li.k-monster', { hasText: 'Morwen Vell' }).count()) || await talkMarks() !== 'ssf') throw new Error('Morwen should fight again with the talk where it was: ' + await talkMarks());
+  if (!(await dm.locator('ol.enc li.k-monster', { hasText: 'Morwen Vell' }).count()) || await talkMarks() !== 'ssfff') throw new Error('Morwen should fight again with the talk where it was: ' + await talkMarks());
   await toTurn('Maren Holt');
   await sam.waitForSelector('.pfight.mine [data-atalk]');
   await force(sam, 19); await sam.click('.pfight.mine [data-atalk]'); await force(sam, null);
