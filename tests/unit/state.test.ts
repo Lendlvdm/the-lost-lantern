@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { freshState, applyIntent, applyDm, applyDmUndoable, canUndo, undoDm, publicView, restore, healthWord, settle, surrender, giveUpCount, turnWork, outcome, type GameState, type Roll, type Combatant } from '../../src/sync/state';
+import { freshState, applyIntent, applyDm, applyDmUndoable, canUndo, undoDm, publicView, restore, healthWord, settle, surrender, giveUpCount, turnWork, outcome, earnedGifts, type GameState, type Roll, type Combatant } from '../../src/sync/state';
+import { secrets } from '../../src/campaigns/lost-lantern/dm-content';
+import { gifts, talk } from '../../src/campaigns/lost-lantern/guide';
 
 const claim = (s: GameState, id: string, hero: string, name = 'P') =>
   applyIntent(s, id, { t: 'claim', hero, name, cls: 'Fighter', hp: 28, max: 28, temp: 0, ac: 18, cond: '', pp: 13 });
@@ -110,25 +112,104 @@ describe('game state', () => {
     expect(one.check).toMatchObject({ ok: 1, n: 1 });
   });
 
-  it('counts each answer on the talk when the request says so, and stops asking once it is settled', () => {
-    let s = ['a', 'b', 'c'].reduce((x, id, i) => claim(x, id, ['Maren Holt', 'Moss', 'Ember'][i]), freshState('x', 'R'));
-    s = applyDm(s, { t: 'request', label: 'Convince Morwen', key: 'skill:Persuasion', dc: 13, showDC: false, to: 'all', tally: true });
+  it('counts each answer on the talk when the request says so, and stops asking once it is settled (3 before 3)', () => {
+    const four = () => ['a', 'b', 'c', 'd'].reduce((x, id, i) => claim(x, id, ['Maren Holt', 'Moss', 'Ember', 'Brother Odo'][i]), freshState('x', 'R'));
+    expect(freshState('x', 'R').challenge.need).toBe(3);
+    expect(talk.need).toBe(3);                                           // and the campaign says so too
+    let s = applyDm(four(), { t: 'request', label: 'Convince Morwen', key: 'skill:Persuasion', dc: 13, showDC: false, to: 'all', tally: true });
     const id = s.request!.id, say = (who: string, total: number) => applyIntent(s, who, { t: 'roll', roll: { label: 'Convince Morwen', how: '', total, die: 20, flair: '', hero: '', reqId: id } });
     s = say('a', 8);
     expect(s.challenge).toMatchObject({ on: true, s: 0, f: 1 });
     s = say('b', 15);
-    expect(s.challenge).toMatchObject({ s: 1, f: 1 });
-    expect(s.request).not.toBeNull();
     s = say('c', 19);
     expect(s.challenge).toMatchObject({ s: 2, f: 1 });
-    expect(s.request).toBeNull();                                        // two successes: Morwen is convinced
+    expect(s.request).not.toBeNull();                                    // two successes are no longer enough
+    s = say('d', 13);
+    expect(s.challenge).toMatchObject({ s: 3, f: 1 });
+    expect(s.request).toBeNull();                                        // three successes: Morwen is convinced
     // settled before everyone has spoken: the last player isn't waited for
-    let t = ['a', 'b', 'c'].reduce((x, id, i) => claim(x, id, ['Maren Holt', 'Moss', 'Ember'][i]), freshState('x', 'R'));
-    t = applyDm(t, { t: 'request', label: 'Convince Morwen', key: 'skill:Persuasion', dc: 13, showDC: false, to: 'all', tally: true });
-    const tid = t.request!.id;
-    for (const who of ['a', 'b']) t = applyIntent(t, who, { t: 'roll', roll: { label: 'Convince Morwen', how: '', total: 3, die: 20, flair: '', hero: '', reqId: tid } });
+    let t = applyDm(four(), { t: 'request', label: 'Convince Morwen', key: 'skill:Persuasion', dc: 13, showDC: false, to: 'all', tally: true });
+    const tid = t.request!.id, miss = (who: string) => { t = applyIntent(t, who, { t: 'roll', roll: { label: 'Convince Morwen', how: '', total: 3, die: 20, flair: '', hero: '', reqId: tid } }); };
+    miss('a'); miss('b');
     expect(t.challenge.f).toBe(2);
+    expect(t.request).not.toBeNull();
+    miss('c');
+    expect(t.challenge.f).toBe(3);
     expect(t.request).toBeNull();
+    // A further failure, or a gift, counts for nothing once it is settled
+    expect(applyDm(t, { t: 'gift', id: 'bram' })).toBe(t);
+  });
+
+  describe('the talk with Morwen', () => {
+    // The party at the talk: who is there, what they found and who they won over.
+    const party = (diary: boolean, cinder: boolean) => {
+      let s = claim(freshState('lost-lantern', 'R'), 'a', 'Maren Holt');
+      s = applyDm(s, { t: 'act', act: 4 });
+      if (diary) s = applyDm(s, { t: 'reveal', key: 'handout:diary', on: true });
+      if (cinder) s = applyDm(s, { t: 'bond', id: 'cinder', on: true });
+      return s;
+    };
+    const open = (s: GameState) => {
+      const got = earnedGifts(secrets, s, gifts);
+      return applyDmUndoable(s, { t: 'talk', label: 'Talk to Morwen', need: talk.need, ...(got.length === gifts.length ? { won: got } : {}) });
+    };
+
+    it('is won without a roll when the party earned all three', () => {
+      const s = party(true, true);
+      expect(earnedGifts(secrets, s, gifts)).toEqual(['bram', 'diary', 'cinder']);
+      const r = open(s);
+      expect(r.state.challenge).toMatchObject({ on: true, s: 3, f: 0, need: 3, label: 'Talk to Morwen' });
+      expect(r.state.request).toBeNull();                                // nobody was asked to roll
+      expect(r.state.used).toEqual(expect.arrayContaining(['gift:bram', 'gift:diary', 'gift:cinder']));
+      expect(r.undo).toMatchObject({ label: 'The talk is won without a roll' });
+      expect(r.undo!.quiet).toBeFalsy();                                 // the DM is told why
+      // The TV and phones see the same won tally as after the rolls
+      expect(publicView(r.state).challenge).toMatchObject({ on: true, s: 3, f: 0, need: 3 });
+      // Every gift is spent: none can be counted again
+      expect(applyDm(r.state, { t: 'gift', id: 'bram' })).toBe(r.state);
+    });
+
+    it('counts two earned things as two successes, and still needs a roll for the third', () => {
+      const s = party(false, true);
+      expect(earnedGifts(secrets, s, gifts)).toEqual(['bram', 'cinder']);
+      let t = open(s).state;
+      expect(t.challenge).toMatchObject({ on: true, s: 0, f: 0, need: 3 });   // not everything: the talk opens as usual
+      t = applyDm(t, { t: 'gift', id: 'bram' });
+      t = applyDm(t, { t: 'gift', id: 'cinder' });
+      expect(t.challenge).toMatchObject({ s: 2, f: 0 });
+      expect(t.challenge.s).toBeLessThan(t.challenge.need);             // not settled yet
+      expect(applyDm(t, { t: 'gift', id: 'cinder' })).toBe(t);          // each counts once
+      // Starting again (Reset) frees them to be counted again
+      const reset = applyDmUndoable(t, { t: 'chal', s: 0, f: 0 });
+      expect(reset.state.challenge).toMatchObject({ s: 0, f: 0 });
+      expect(reset.state.used.filter(k => k.startsWith('gift:'))).toEqual([]);
+      expect(undoDm(reset.state, reset.undo!).used).toEqual(t.used);    // and Undo puts them back as counted
+    });
+
+    it('lets the DM undo the first success after the talk opens', () => {
+      // A reload in between: the saved talk loses its name, which the DM's screen gives back as the table opens.
+      let s = restore(JSON.parse(JSON.stringify(party(false, false))), 'lost-lantern', 'R');
+      s = applyDm(s, { t: 'chal', label: 'Talk to Morwen' });
+      s = open(s).state;
+      const gift = applyDmUndoable(s, { t: 'gift', id: 'bram' });
+      expect(gift.state.challenge.s).toBe(1);
+      expect(canUndo(gift.state, gift.undo!)).toBe(true);
+      const back = undoDm(gift.state, gift.undo!);
+      expect(back.challenge).toMatchObject({ on: true, s: 0, f: 0, label: 'Talk to Morwen', need: 3 });
+      expect(back.used).not.toContain('gift:bram');
+      // The DM's own + Success, named as each action that starts the talk is
+      const plus = applyDmUndoable(s, { t: 'chal', on: true, s: 1, label: 'Talk to Morwen' });
+      expect(canUndo(plus.state, plus.undo!)).toBe(true);
+      expect(undoDm(plus.state, plus.undo!).challenge.s).toBe(0);
+    });
+
+    it('brings an older saved game up to 3 before 3, unless its talk is already under way', () => {
+      const old = (ch: Partial<GameState['challenge']>) => JSON.parse(JSON.stringify({ ...freshState('lost-lantern', 'R'), challenge: { on: false, s: 0, f: 0, label: 'The talk', need: 2, ...ch } }));
+      expect(restore(old({}), 'lost-lantern', 'R').challenge.need).toBe(3);
+      expect(restore(old({ on: true }), 'lost-lantern', 'R').challenge.need).toBe(2);              // showing on the TV
+      expect(restore(old({ s: 1 }), 'lost-lantern', 'R').challenge.need).toBe(2);                  // hidden, but counting
+      expect(restore(old({ on: true, s: 2 }), 'lost-lantern', 'R').challenge).toMatchObject({ s: 2, need: 2 });   // won under the old tally: still won
+    });
   });
 
   it('hides monster HP, hidden monsters and secret rolls from the table', () => {
@@ -776,7 +857,8 @@ describe('fight dice', () => {
     expect(applyDm(t, { t: 'gift', id: 'diary' })).toBe(t);
     t = applyDm(t, { t: 'gift', id: 'cinder' });
     expect(t.challenge.s).toBe(2);
-    expect(applyDm(t, { t: 'gift', id: 'bram' })).toBe(t);               // the talk is already won
+    t = applyDm(t, { t: 'gift', id: 'bram' });
+    expect(t.challenge.s).toBe(3);                                       // all three: the talk is won
     // Pip drags a fallen hero clear: nothing to do while everyone stands, then once, and Undo takes it back
     const pip = { t: 'boon' as const, id: 'pip', title: 'Pip to the rescue!', text: 'The fox hauls Wren clear.', effect: 'revive' as const };
     expect(applyDm(s, pip)).toBe(s);

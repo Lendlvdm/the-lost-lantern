@@ -609,26 +609,30 @@ try {
   ok('Moss\'s Moonbeam: the Whisper\'s save is rolled for the DM (1 + 2, a fail), the 10 radiant is doubled to 20 because it is weak to it, and the TV and Moss\'s phone say so');
 
   // The talk with Morwen counts itself: the DM asks for "Convince Morwen" (found by search), and each answer is a
-  // success or a failure on the tally. Two natural 20s: she is convinced, so she joins the fight as an ally.
+  // success or a failure on the tally. It takes 3 before 3: two natural 20s are two successes, and Bram's message, one
+  // tap in the talk's card, is the third. She is convinced, so she joins the fight as an ally.
   await dm.keyboard.press('/');
   await dm.waitForSelector('dialog.ckpal[open]');
   await dm.keyboard.type('convince');
   if ((await dm.textContent('.ckpal [role=option][aria-selected=true] span')) !== 'Ask: Convince Morwen') throw new Error('search for "convince" should offer the roll');
   await dm.keyboard.press('Enter');
   for (const p of [sam, alex]) { await p.waitForFunction(() => /Convince Morwen/.test(document.querySelector('.preq:not([hidden])')?.textContent || '')); await force(p, 19); await p.click('.preq [data-roll]'); await force(p, null); }
-  await dm.waitForFunction(() => document.querySelectorAll('#cChal:not([hidden]) .marks i.ok.on').length === 2 && /Morwen is convinced/.test(document.querySelector('#cChal')?.textContent || ''));
-  if (!/The talk is won/.test(await dm.textContent('#reqNow .verdict')) || /Asking/.test(await dm.textContent('.tvnow'))) throw new Error('the talk should be settled and the request closed: ' + await dm.textContent('#reqNow'));
-  await tv.waitForFunction(() => document.querySelectorAll('.tvchal:not([hidden]) .marks i.ok.on').length === 2);
-  ok('the talk with Morwen tallies itself from the players\' rolls: two successes, she is convinced, and the TV shows the marks');
+  await dm.waitForFunction(() => document.querySelectorAll('#cChal:not([hidden]) .marks i.ok.on').length === 2 && document.querySelectorAll('#cChal .marks i.ok').length === 3 && /3 successes before 3 failures/.test(document.querySelector('#cChal .hint')?.textContent || ''));
+  if (!/Counted on the talk: 2 for, 0 against \(first to 3\)/.test(await dm.textContent('#reqNow .verdict')) || /Asking/.test(await dm.textContent('.tvnow'))) throw new Error('two successes should not settle the talk, and the request should close once everyone has rolled: ' + await dm.textContent('#reqNow'));
+  await dm.click('#cChal [data-gift="bram"]');
+  await dm.waitForFunction(() => document.querySelectorAll('#cChal:not([hidden]) .marks i.ok.on').length === 3 && /Morwen is convinced\./.test(document.querySelector('#cChal')?.textContent || ''));
+  if (!/The talk is won/.test(await dm.textContent('#reqNow .verdict'))) throw new Error('the talk should be settled: ' + await dm.textContent('#reqNow'));
+  await tv.waitForFunction(() => document.querySelectorAll('.tvchal:not([hidden]) .marks i.ok.on').length === 3 && document.querySelectorAll('.tvchal .marks i.ok').length === 3);
+  ok('the talk with Morwen tallies itself from the players\' rolls, 3 before 3: two successes are not enough, Bram\'s message is the third, she is convinced, and the TV shows the marks');
   // She answers back. The DM's own read-aloud is still on the TV, so her line waits in the talk's card for one tap.
   const line = dm.locator('#cChal .says:not(.aside)');
-  if (!/Morwen Vell says/.test(await line.textContent()) || !/NO MORE/.test(await line.textContent()) || await dm.locator('#cChal .says.aside').count()) throw new Error('the talk\'s card should carry what Morwen says to the second success: ' + await dm.textContent('#cChal'));
+  if (!/Morwen Vell says/.test(await line.textContent()) || !/NO MORE/.test(await line.textContent()) || await dm.locator('#cChal .says.aside').count()) throw new Error('the talk\'s card should carry what Morwen says to the success that settles it: ' + await dm.textContent('#cChal'));
   if (!/Into the Mistwood|Ember Shard/.test(await tv.textContent('.tvnar'))) throw new Error('a voice should never push the DM\'s own read-aloud off the TV');
   await line.locator('[data-say]').click();
   await tv.waitForFunction(() => /Morwen Vell/.test(document.querySelector('.tvnar:not([hidden]) .k')?.textContent || '') && /You lied to me, shadow/.test(document.querySelector('.tvnar')?.textContent || ''));
   await line.locator('[data-say]').click();
   await tv.waitForSelector('.tvnar', { state: 'hidden' });
-  ok('Morwen answers the talk: her line for the second success is in the talk\'s card, one tap puts it on the TV in her name, and it never replaces the DM\'s own read-aloud by itself');
+  ok('Morwen answers the talk: her line for the success that settles it is in the talk\'s card, one tap puts it on the TV in her name, and it never replaces the DM\'s own read-aloud by itself');
 
   // Healing from the DM's side: Morwen, talked round, fights beside the heroes and heals them.
   // Dice fixed: 1d8+2 = 4 + 2 = 6, applied at once. The DM takes one back and makes it 3; a big heal stops at full HP.
@@ -1067,7 +1071,8 @@ try {
   if (fightBtns.join('|') !== 'Start the fight: Morwen (if the talk fails)|Start the fight: The Pale Whisper') throw new Error('each fight\'s button should speak for its own fight: ' + fightBtns.join('|'));
   await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });
   // In Act IV the talk fails, Morwen fights and falls, and again nobody ends her fight. (The tally is reset first: she
-  // was talked round earlier in this run.) The Whisper's button still starts the Whisper's fight.
+  // was talked round earlier in this run. Reset frees Bram's message, counted then, to be counted again.) The Whisper's
+  // button still starts the Whisper's fight.
   await dm.click('#chReset');
   // What the party earned on the way is in the talk's card: Bram's message always; the diary and Cinder only if they got them
   const gifts = await dm.$$eval('#cChal .gifts button', l => l.map(b => `${b.disabled ? 'x' : 'o'} ${b.textContent}`));
@@ -1180,6 +1185,30 @@ try {
   await tv.waitForFunction(() => getComputedStyle(document.querySelector('.tvspot')).display === 'none' && /Morwen's diary\s*Just now/.test(document.querySelector('.tvknown:not([hidden])')?.textContent || ''));
   ok('"The map" takes the TV back to the map, with the diary first in "The party has seen"');
   await shot(tv, 'tv-seen');
+  // With everything earned on the way the talk is won with no roll. The diary is found now; once Cinder is won over too,
+  // starting the talk again convinces Morwen at once: no phone is asked to roll, the TV shows three marks, the DM is
+  // told why, and Undo takes it back. (Cinder's step is done, so it is opened for the tap and ticked again after.)
+  const cinder = async () => { await dm.click('#t3'); await dm.click('#p3 [data-tick="3.4"]'); await dm.click('#p3 [data-bond="cinder"]'); await dm.click('#p3 [data-tick="3.4"]'); };
+  await cinder();
+  await dm.waitForFunction(() => document.querySelector('#p3 [data-bond="cinder"]').getAttribute('aria-pressed') === 'true');
+  await dm.keyboard.press('/');
+  await dm.waitForSelector('dialog.ckpal[open]');
+  await dm.keyboard.type('start the talk');
+  if ((await dm.textContent('.ckpal [role=option][aria-selected=true] span')) !== 'Start the talk with Morwen') throw new Error('search should offer to start the talk');
+  await dm.keyboard.press('Enter');
+  await dm.waitForFunction(() => document.querySelectorAll('#cChal:not([hidden]) .marks i.ok.on').length === 3 && /Morwen is convinced without a roll\. They earned all three/.test(document.querySelector('#cChal .hint')?.textContent || '') && document.querySelectorAll('#cChal [data-gift]:disabled').length === 3);
+  await tv.waitForFunction(() => document.querySelectorAll('.tvchal:not([hidden]) .marks i.ok.on').length === 3 && !document.querySelectorAll('.tvchal .marks i.no.on').length);
+  if (!/The talk is won without a roll/.test(await dm.textContent('.cktoast .msg')) || await sam.locator('.preq:not([hidden])').count() || /Asking/.test(await dm.textContent('.tvnow'))) throw new Error('the talk should be won with nobody asked to roll, and the DM told so: ' + await dm.textContent('.cktoast'));
+  ok('Bram\'s message, the diary and Cinder all earned: starting the talk convinces Morwen with no roll, the TV shows three successes, and the DM\'s card says why');
+  await dm.locator('#cChal').scrollIntoViewIfNeeded();
+  await shot(dm, 'dm-talk-won');
+  await shot(tv, 'tv-talk-won');
+  await dm.click('.cktoast .tundo');
+  await dm.waitForFunction(() => document.querySelectorAll('#cChal .marks i.ok.on').length === 1);
+  await tv.waitForFunction(() => !/NO MORE/.test(document.querySelector('.tvnar:not([hidden])')?.textContent || ''));
+  await cinder();
+  await dm.waitForFunction(() => document.querySelector('#p3 [data-bond="cinder"]').getAttribute('aria-pressed') === 'false');
+  ok('Undo puts the talk back as it was and takes Morwen\'s answer off the TV, and the raven goes back to never having been won over');
   await dm.click('#endChips button:has-text("Morwen helped")');
   await tv.waitForFunction(() => /carries the lantern home/.test(document.querySelector('.tvspot')?.textContent || ''));
   await tv.waitForTimeout(700);

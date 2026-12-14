@@ -35,8 +35,11 @@ export interface MonsterDef {
   /** The same, once it has been talked round and fights beside the heroes. */
   tauntsAlly?: string[];
 }
-/** What someone says as a talk goes for or against the heroes: line n after the nth success, or the nth failure. */
-export interface TalkVoices { who: string; success: string[]; failure: string[]; /** Another voice that cuts in between attempts. */ aside?: { who: string; lines: string[] } }
+/**
+ * The adventure's talk: how many successes win it (as many failures lose it), and what someone says as it goes for or
+ * against the heroes: line n after the nth success or failure, and the last line for the one that settles it.
+ */
+export interface TalkVoices { who: string; need?: number; success: string[]; failure: string[]; /** Another voice that cuts in between attempts. */ aside?: { who: string; lines: string[] } }
 export interface EncounterPreset {
   act: number; name: string; make: (players: number) => { key: string; count: number }[];
   /** These monsters give up once this share of them is down (0.5: half): the fight ends by itself and the TV says so. */

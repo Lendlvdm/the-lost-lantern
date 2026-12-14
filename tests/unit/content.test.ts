@@ -130,7 +130,11 @@ describe('hero attacks', () => {
 describe('the DM guide run sheet', () => {
   // The original page (ref/), to prove the run sheet kept every word of the artifact's DM guide.
   const ref = Object.values(import.meta.glob('../../ref/*.html', { query: '?raw', import: 'default', eager: true }))[0] as string;
-  const guide = ref.slice(ref.indexOf('class="secret"'), ref.indexOf('Show dawn on the map'));   // just the DM guide
+  // Where the rebalance brief changes a number on purpose, the original is read with the new number.
+  const REBALANCED: [string, string][] = [
+    ['2 successes before 2 failures', '3 successes before 3 failures']      // the talk with Morwen (DM-4.2, DM-4.3)
+  ];
+  const guide = REBALANCED.reduce((g, [was, now]) => g.split(was).join(now), ref.slice(ref.indexOf('class="secret"'), ref.indexOf('Show dawn on the map')));   // just the DM guide
   const plain = (h: string) => h.replace(/<[^>]+>/g, '').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
   const all = <T,>(re: RegExp, f: (m: RegExpMatchArray) => T) => [...guide.matchAll(re)].map(f);
   const steps = dm.acts.flatMap(a => a.steps);
@@ -169,7 +173,9 @@ describe('the DM guide run sheet', () => {
     const unsaid = ['Faelin Ashwood', 'Moss', 'Pemberton Fizzlewick', 'Lark Merriweather', 'Ember', 'Wren Blackthorn'];
     for (const h of hooks.filter(h => unsaid.includes(h.hero))) expect(h.text.replace(/Morwen[^.]*\./g, ''), h.hero).not.toMatch(/\b(she|her|hers|he|him|his)\b/i);
   });
-  it('gives the talk a line for every success and failure it can count, and the monsters that speak something to say', () => {
+  it('gives the talk a line for the count that settles it and the first on the way, and the monsters that speak something to say', () => {
+    // 3 before 3: the last line answers the count that settles the talk; the ones before it, the counts on the way.
+    expect(dm.talk.need).toBe(3);
     expect(dm.talk.success).toHaveLength(2);
     expect(dm.talk.failure).toHaveLength(2);
     expect(dm.monsters.whisper.taunts!.length).toBeGreaterThanOrEqual(5);
