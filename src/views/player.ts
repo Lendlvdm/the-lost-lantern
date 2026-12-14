@@ -13,7 +13,7 @@ import { PLAYER, SOLO, VERSION } from './tours';
 import { img, heroToken, warmArt } from '../components/art';
 import { heroAttacks, POTION, ABN as ABILITY } from '../world/attacks';
 import { askDice, askDamage, type Mode } from '../lib/dice';
-import { canUse, CHEERS, drinkCheck, kitOf, type DrinkNo } from '../sync/state';
+import { canUse, CHEERS, deedLines, drinkCheck, kitOf, type DrinkNo } from '../sync/state';
 import { coinsText } from '../lib/coins';
 import { mountPlay, type Play } from './play';
 import { mountBattle, caughtBy } from '../components/battle';
@@ -364,7 +364,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null, 
     narEl.hidden = false;
     narEl.classList.toggle('mini', !end && (!reqEl.hidden || !fightEl.hidden));   // the ending is never tucked away
     const endArt = end ? state!.shown.art['ending.' + end.id] : undefined;
-    narEl.innerHTML = `<button class="nx" aria-label="Close">&times;</button>${endArt && !narEl.classList.contains('mini') ? img({ a: endArt, cls: 'endpic' }) : ''}<div class="k">${end ? 'The end' : 'The DM reads'}</div>${end ? `<h3>${esc(end.name)}</h3>` : n!.title ? `<h3>${esc(n!.title)}</h3>` : ''}<p>${end ? esc(end.text) + `<br><br><b>Rewards:</b> ${esc(c.rewards)}` : esc(n!.text)}</p>${end && !narEl.classList.contains('mini') ? `${mine() ? `<form class="lastf"><label for="lastIn">One last moment: what does ${esc(mine()!.hero)} do as the story ends?</label><textarea id="lastIn" rows="2" maxlength="140" placeholder="A sentence is plenty.">${esc(mine()!.last || '')}</textarea><button class="go">${mine()!.last ? 'Change it' : 'Add it to the ending'}</button><span class="lasts" role="status">${mine()!.last ? 'It is on the TV, and in the keepsake.' : ''}</span></form>` : ''}<button type="button" class="keepbtn" data-keep>Make a keepsake</button>` : ''}`;
+    narEl.innerHTML = `<button class="nx" aria-label="Close">&times;</button>${endArt && !narEl.classList.contains('mini') ? img({ a: endArt, cls: 'endpic' }) : ''}<div class="k">${end ? 'The end' : 'The DM reads'}</div>${end ? `<h3>${esc(end.name)}</h3>` : n!.title ? `<h3>${esc(n!.title)}</h3>` : ''}<p>${end ? esc(end.text) + deedLines(state!).map(t => `<br><br><i class="deed">${esc(t)}</i>`).join('') + `<br><br><b>Rewards:</b> ${esc(c.rewards)}` : esc(n!.text)}</p>${end && !narEl.classList.contains('mini') ? `${mine() ? `<form class="lastf"><label for="lastIn">One last moment: what does ${esc(mine()!.hero)} do as the story ends?</label><textarea id="lastIn" rows="2" maxlength="140" placeholder="A sentence is plenty.">${esc(mine()!.last || '')}</textarea><button class="go">${mine()!.last ? 'Change it' : 'Add it to the ending'}</button><span class="lasts" role="status">${mine()!.last ? 'It is on the TV, and in the keepsake.' : ''}</span></form>` : ''}<button type="button" class="keepbtn" data-keep>Make a keepsake</button>` : ''}`;
     narEl.querySelector('.lastf')?.addEventListener('submit', ev => {
       ev.preventDefault();
       const ta = narEl.querySelector<HTMLTextAreaElement>('#lastIn')!;

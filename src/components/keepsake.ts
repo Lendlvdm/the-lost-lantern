@@ -4,12 +4,12 @@
  * hands the picture to the phone's own share sheet, Save downloads it.
  */
 import type { Campaign } from '../campaigns/types';
-import type { PublicState } from '../sync/state';
+import { deedLines, type PublicState } from '../sync/state';
 import { esc } from '../lib/dom';
 import { heroToken } from './art';
 
 /** The ending comes with the game state (`shown`), like everything else the DM reveals. */
-type S = Pick<PublicState, 'shown' | 'members' | 'recap' | 'room'>;
+type S = Pick<PublicState, 'shown' | 'members' | 'recap' | 'room' | 'deeds'>;
 const W = 1080, H = 1350;
 
 /** The same story in words, for devices that can't share a picture. */
@@ -18,6 +18,7 @@ export function keepsakeText(c: Campaign, s: S) {
   const best = bestMoment(s);
   return [
     `${c.title}${e ? `: ${e.name}` : ''}`,
+    ...deedLines(s),
     ms.length ? `Heroes: ${ms.map(m => `${m.hero}${m.name ? ` (${m.name})` : ''}`).join(', ')}` : '',
     `${r.rolls} ${r.rolls === 1 ? 'roll' : 'rolls'}, ${r.nat20} natural ${r.nat20 === 1 ? '20' : '20s'}, ${r.nat1} natural ${r.nat1 === 1 ? '1' : '1s'}, ${r.fights} ${r.fights === 1 ? 'fight' : 'fights'}`,
     best,
@@ -71,6 +72,9 @@ export async function drawKeepsake(c: Campaign, s: S): Promise<Blob | null> {
   g.font = `84px ${serif}`; g.fillText(c.title, W / 2, y); y += 62;
   if (e) { g.fillStyle = '#fff8e6'; g.font = `48px ${serif}`; g.fillText(e.name, W / 2, y); y += 52; }
   if (e) { g.fillStyle = '#cfd8d4'; g.font = `italic 32px ${serif}`; y = wrap(g, e.text, W / 2, y, W - 180, 42, 3) + 14; }
+  // who sang the Hymn
+  for (const t of deedLines(s)) { g.fillStyle = '#ffc94a'; g.font = `italic 30px ${serif}`; y = wrap(g, t, W / 2, y, W - 180, 38, 2) + 10; }
+  if (deedLines(s).length) y += 8;
   // the heroes: tokens in a row, names under them
   if (ms.length) {
     const n = Math.min(ms.length, 6), size = n > 4 ? 130 : 150, gap = n > 1 ? Math.min(90, (W - 120 - n * size) / (n - 1)) : 0, x0 = (W - (n * size + (n - 1) * gap)) / 2;

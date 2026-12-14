@@ -1725,7 +1725,11 @@ try {
   await tvAudit('the ending');
   if (!/rolls · \d+ natural/.test(await tv.textContent('.spotcard.ending .tally'))) throw new Error('the TV\'s ending should carry the table\'s tally');
   if ((await tv.textContent('.spotcard.ending .dedic')) !== 'Dedicated to Alex') throw new Error('the TV\'s last screen should carry the dedication');
-  ok('ending shown on the TV');
+  // The DM marked the Hymn with one tap, nobody in particular singing: the ending says the heroes sang it together
+  const sang = 'The heroes sang the Keeper\'s Hymn together and relit the lantern.';
+  if ((await tv.textContent('.spotcard.ending .deed')) !== sang) throw new Error('the TV\'s ending should say who sang the Hymn: ' + await tv.textContent('.spotcard.ending'));
+  await sam.waitForFunction(t => document.querySelector('.pnar .deed')?.textContent === t, sang);
+  ok('ending shown on the TV, and the TV and the phones say the heroes sang the Hymn together');
   // The keepsake: a picture of how it ended, made on the phone
   await sam.click('#pt-me');
   await sam.waitForSelector('.pnar [data-keep]');
@@ -1741,7 +1745,7 @@ try {
   await sam.click('.pnar [data-keep]');
   await sam.waitForSelector('.keeppic');
   const keep = await sam.evaluate(async () => { const i = document.querySelector('.keeppic'); await i.decode(); return { w: i.naturalWidth, h: i.naturalHeight, alt: i.alt, save: document.querySelector('.keepdlg a[download]')?.getAttribute('download') }; });
-  if (keep.w !== 1080 || keep.h !== 1350 || !/Morwen helped/.test(keep.alt) || !/Maren Holt \(Sam\)/.test(keep.alt) || !/natural 20/.test(keep.alt) || !/Maren Holt: She lets the miller's lad win/.test(keep.alt) || !/Maren Holt won a free meal at the inn/.test(keep.alt) || keep.save !== 'lost-lantern-keepsake.png') throw new Error('keepsake: ' + JSON.stringify(keep));
+  if (keep.w !== 1080 || keep.h !== 1350 || !/Morwen helped/.test(keep.alt) || !/Maren Holt \(Sam\)/.test(keep.alt) || !/natural 20/.test(keep.alt) || !/Maren Holt: She lets the miller's lad win/.test(keep.alt) || !/Maren Holt won a free meal at the inn/.test(keep.alt) || !keep.alt.includes('The heroes sang the Keeper\'s Hymn together') || keep.save !== 'lost-lantern-keepsake.png') throw new Error('keepsake: ' + JSON.stringify(keep));
   await sam.keyboard.press('Escape');
   if (!(await dm.locator('#endChips [data-keep]').count())) throw new Error('the DM should be offered the keepsake too');
   ok(`the keepsake is a 1080×1350 picture of the ending, the heroes and their players, and the table's tally ("${keep.alt.split('. ').slice(2, 3)}")`);
