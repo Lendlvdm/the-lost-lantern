@@ -1191,7 +1191,8 @@ try {
   await peek.waitForSelector('#app h1', { timeout: 20000 });
   if (!/Something went wrong/.test(await peek.textContent('#app')) || await peek.$('.stepc')) throw new Error('a player\'s device should not be able to open the DM\'s screen offline');
   await dm.reload();
-  await dm.waitForSelector('.stepc', { timeout: 20000 });
+  await dm.waitForFunction(() => document.querySelectorAll('.stepc').length > 10 || /Something went wrong/.test(document.body.textContent || ''), null, { timeout: 20000 });
+  if (await dm.$('.home h1') || !(await dm.$$('.stepc')).length) throw new Error('the DM\'s screen should open offline: ' + (await dm.textContent('#app')).slice(0, 200));
   await dm.context().setOffline(false); await sam.context().setOffline(false); await peek.close();
   ok('offline, the DM\'s screen still opens with its guide on the DM\'s device, and not on a player\'s');
   if (errors.length) { console.log('\nPage errors:\n' + errors.join('\n')); process.exitCode = 1; }
