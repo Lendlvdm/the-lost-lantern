@@ -9,7 +9,9 @@ function inline(s: string) {
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
     .replace(/\*([^*]+)\*/g, '<em>$1</em>')
-    .replace(/\[([^\]]+)\]\(((?:https?:\/\/|#)[^)\s]+)\)/g, '<a href="$2">$1</a>');
+    .replace(/\[([^\]]+)\]\(((?:https?:\/\/|#)[^)\s]+)\)/g, '<a href="$2">$1</a>')
+    // A link to another file in docs/ (it works on GitHub) has no page in the app: keep its words, drop the link.
+    .replace(/\[([^\]]+)\]\([\w-]+\.md(?:#[^)\s]*)?\)/g, '$1');
 }
 
 export function markdown(src: string): { html: string; toc: { id: string; text: string }[] } {
