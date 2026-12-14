@@ -21,11 +21,18 @@ import a_face_tamsin_avatar from './art/face.tamsin.avatar.webp?no-inline';
 import a_face_tamsin_portrait from './art/face.tamsin.portrait.webp?no-inline';
 import a_handout_diary from './art/handout.diary.webp?no-inline';
 import a_item_badge from './art/item.badge.webp?no-inline';
+import a_item_caltrops from './art/item.caltrops.webp?no-inline';
+import a_item_charm from './art/item.charm.webp?no-inline';
+import a_item_cheese from './art/item.cheese.webp?no-inline';
 import a_item_drawing from './art/item.drawing.webp?no-inline';
+import a_item_healer from './art/item.healer.webp?no-inline';
 import a_item_hymn from './art/item.hymn.webp?no-inline';
 import a_item_potion from './art/item.potion.webp?no-inline';
+import a_item_rope from './art/item.rope.webp?no-inline';
+import a_item_seeds from './art/item.seeds.webp?no-inline';
 import a_item_shard from './art/item.shard.webp?no-inline';
 import a_item_shard_glow from './art/item.shard.glow.webp?no-inline';
+import a_item_torch from './art/item.torch.webp?no-inline';
 import a_map_tower from './art/map.tower.webp?no-inline';
 import a_tower_cutaway from './art/tower.cutaway.webp?no-inline';
 import a_tower_fog from './art/tower.fog.webp?no-inline';
@@ -52,11 +59,18 @@ export const revealArt: ArtSet = {
   "face.tamsin.portrait": { src: a_face_tamsin_portrait, ...{"w": 1200, "h": 900, "alt": "Widow Tamsin smiles in a plum shawl at her festival stall, her silver hair tied in a bun.", "vis": "on-reveal", "z": 0} },
   "handout.diary": { src: a_handout_diary, ...{"w": 1600, "h": 1000, "alt": "A raven feather and a pressed leaf border a blank parchment diary page.", "vis": "on-reveal", "z": 0, "textBox": {"x": 15, "y": 14, "w": 70, "h": 72}} },
   "item.badge": { src: a_item_badge, ...{"w": 1024, "h": 1024, "alt": "A small worn brass badge stamped with a lantern.", "vis": "on-reveal", "z": 0} },
+  "item.caltrops": { src: a_item_caltrops, ...{"w": 1024, "h": 1024, "alt": "A canvas bag spilling small iron caltrops.", "vis": "on-reveal", "z": 0} },
+  "item.charm": { src: a_item_charm, ...{"w": 1024, "h": 1024, "alt": "A little brass lantern charm on a plum cord.", "vis": "on-reveal", "z": 0} },
+  "item.cheese": { src: a_item_cheese, ...{"w": 1024, "h": 1024, "alt": "A wheel of cheese and a rustic sausage.", "vis": "on-reveal", "z": 0} },
   "item.drawing": { src: a_item_drawing, ...{"w": 1024, "h": 1024, "alt": "A child's crayon drawing of a girl and an old man beside a glowing lantern.", "vis": "on-reveal", "z": 0} },
+  "item.healer": { src: a_item_healer, ...{"w": 1024, "h": 1024, "alt": "An open leather healer’s kit with bandages and salve.", "vis": "on-reveal", "z": 0} },
   "item.hymn": { src: a_item_hymn, ...{"w": 1024, "h": 1024, "alt": "A rolled cream parchment sheet is tied with gold ribbon.", "vis": "on-reveal", "z": 0} },
   "item.potion": { src: a_item_potion, ...{"w": 1024, "h": 1024, "alt": "A round glass bottle holds glowing red healing potion beneath a cork stopper tied with twine.", "vis": "on-reveal", "z": 0} },
+  "item.rope": { src: a_item_rope, ...{"w": 1024, "h": 1024, "alt": "A coil of sturdy hemp rope tied with a loop.", "vis": "on-reveal", "z": 0} },
+  "item.seeds": { src: a_item_seeds, ...{"w": 1024, "h": 1024, "alt": "A cloth pouch of seeds and dried berries.", "vis": "on-reveal", "z": 0} },
   "item.shard": { src: a_item_shard, ...{"w": 1024, "h": 1024, "alt": "A faceted shard of lantern glass shines yellow and amber.", "vis": "on-reveal", "z": 10} },
   "item.shard.glow": { src: a_item_shard_glow, ...{"w": 1024, "h": 1024, "alt": "A soft amber halo surrounds the Ember Shard.", "vis": "on-reveal", "z": 0, "anim": {"preset": "pulse", "durationMs": 2700, "scale": 1.065}} },
+  "item.torch": { src: a_item_torch, ...{"w": 1024, "h": 1024, "alt": "A wooden torch with a cloth-wrapped tip.", "vis": "on-reveal", "z": 0} },
   "map.tower": { src: a_map_tower, ...{"w": 160, "h": 260, "alt": "A crooked stone tower with a plum roof shows one golden window.", "vis": "on-reveal", "z": 30, "anchor": {"x": 480, "y": 128, "origin": "bottom-center", "w": 50}, "frame": {"w": 1000, "h": 700}} },
   "tower.cutaway": { src: a_tower_cutaway, ...{"w": 640, "h": 800, "alt": "A four-floor tower houses an empty suit of armour, living quarters, a raven on the stair and a golden door.", "vis": "on-reveal", "z": 0, "frame": {"w": 320, "h": 400}} },
   "tower.fog": { src: a_tower_fog, ...{"w": 640, "h": 800, "alt": "Dense cold mist conceals the rooms of the tower.", "vis": "on-reveal", "z": 20, "frame": {"w": 320, "h": 400}} },

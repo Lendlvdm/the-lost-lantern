@@ -54,6 +54,8 @@ add('item.hymn', 'items', (1024, 1024), 'webp', True, 300 * K)
 add('item.potion', 'items', (1024, 1024), 'webp', True, 300 * K)
 add('item.drawing', 'items', (1024, 1024), 'webp', True, 300 * K)
 add('item.badge', 'items', (1024, 1024), 'webp', True, 300 * K)
+for item in ['rope', 'cheese', 'seeds', 'healer', 'caltrops', 'torch', 'charm']:
+    add(f'item.{item}', 'items', (1024, 1024), 'webp', True, 300 * K)
 for m in MONSTERS:
     add(f'monster.{m}.token', 'monsters', (256, 256), 'webp', False, 60 * K)
     add(f'monster.{m}.portrait', 'monsters', (1600, 900), 'webp', False, 600 * K)

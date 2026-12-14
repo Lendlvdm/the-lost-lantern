@@ -206,6 +206,22 @@ describe('money', () => {
 });
 
 describe('older saves and the public view', () => {
+  it('sends a shop item and its art only after a purchase, while leaving an inn room out of carried gear', () => {
+    const view = (x: GameState) => publicView(x, y => shownFor(secrets, y));
+    const before = view(table());
+    expect(before.shown.shopItems).toEqual([]);
+    expect(before.shown.art['item.rope']).toBeUndefined();
+    const rope = shops[0].items.find(i => i.id === 'rope')!;
+    const sold = applyDm(table(), { t: 'sell', id: 'a', name: rope.name, price: rope.price });
+    const after = view(sold);
+    expect(after.shown.shopItems).toEqual([{ id: 'rope', kind: 'Bought at Tamsin’s stall', name: rope.name, text: rope.text }]);
+    expect(after.shown.art['item.rope']?.src).toContain('item.rope');
+    expect(after.kit['Maren Holt'].bought).toEqual(['Rope (50 ft)']);
+    expect(after.kit.Moss.bought).toEqual([]);
+    const room = shops[1].items[0];
+    const stayed = view(applyDm(sold, { t: 'sell', id: 'b', name: room.name, price: room.price }));
+    expect(stayed.shown.shopItems?.map(i => i.id)).toEqual(['rope']);
+  });
   it('a save from before potions gives every seated hero one, and keeps a counted kit', () => {
     const old = JSON.parse(JSON.stringify(table())) as Partial<GameState>;
     delete old.kit;
