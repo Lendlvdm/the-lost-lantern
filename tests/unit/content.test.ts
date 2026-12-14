@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { CL, HEROES, classOf, hpAt, defSheet, spellDc } from '../../src/world/rules.js';
+import { CL, HEROES, classOf, hpAt, defSheet, spellDc, turnStats } from '../../src/world/rules.js';
 import { lostLantern } from '../../src/campaigns/lost-lantern';
 import * as dm from '../../src/campaigns/lost-lantern/dm';
 import { secrets } from '../../src/campaigns/lost-lantern/dm-content';
@@ -25,6 +25,24 @@ describe('content ported from the artifact', () => {
       'Faelin Ashwood': 12, 'Brother Odo': 13, 'Seraphine Vale': 12, 'Pemberton Fizzlewick': 13,
       'Ember': 13, 'Wren Blackthorn': 13, 'Lark Merriweather': 13, 'Moss': 13
     });
+  });
+  it('shows each hero\'s armour, speed and initiative on the phone\'s Me tab as their sheet has them', () => {
+    const shown = Object.fromEntries(HEROES.map(h => [h.n, turnStats(defSheet(classOf(h))).map(([l, v]) => `${l} ${v}`).join(', ')]));
+    for (const h of HEROES) {
+      const c = classOf(h), dex = Math.floor((c.ab[1] - 10) / 2);
+      // The sheet's numbers: Armour as on the hero card, the class's speed, Dexterity for initiative
+      expect(shown[h.n], h.n).toBe(`Armour ${h.ac}, Speed ${c.spd} ft, Initiative ${dex < 0 ? '−' : '+'}${Math.abs(dex)}`);
+    }
+    expect(shown).toEqual({
+      'Maren Holt': 'Armour 18, Speed 30 ft, Initiative +2', 'Grug Ashfoot': 'Armour 14, Speed 30 ft, Initiative +1',
+      'Tess Quickfingers': 'Armour 14, Speed 25 ft, Initiative +3', 'Faelin Ashwood': 'Armour 15, Speed 35 ft, Initiative +3',
+      'Brother Odo': 'Armour 18, Speed 25 ft, Initiative −1', 'Seraphine Vale': 'Armour 18, Speed 30 ft, Initiative +0',
+      'Pemberton Fizzlewick': 'Armour 12, Speed 25 ft, Initiative +2', 'Ember': 'Armour 12, Speed 30 ft, Initiative −1',
+      'Wren Blackthorn': 'Armour 13, Speed 30 ft, Initiative +2', 'Lark Merriweather': 'Armour 13, Speed 30 ft, Initiative +2',
+      'Moss': 'Armour 15, Speed 30 ft, Initiative +1', 'Sister Juniper': 'Armour 15, Speed 40 ft, Initiative +3'
+    });
+    // A change made on the sheet shows on Me too
+    expect(turnStats({ ...defSheet(classOf(HEROES[0])), ac: 20 })[0]).toEqual(['Armour', '20']);
   });
   it('has the five acts, five faces and five DM guide panels', () => {
     expect(lostLantern.acts.filter(Boolean)).toHaveLength(5);
