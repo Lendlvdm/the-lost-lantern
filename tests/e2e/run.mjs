@@ -333,6 +333,10 @@ try {
   await sam.click('.mehprow [data-hp="1"]');
   await dm.waitForFunction(() => [...document.querySelectorAll('.tparty .pm')].some(x => /Maren/.test(x.textContent) && x.querySelector('.hpb b')?.textContent === '28'));
   ok('the Me tab has hit points, the hero\'s best rolls and attacks on one screen: Athletics rolls d20 + 5 = 15 in one tap, and -1 / +1 reach the DM');
+  // Armour, speed and initiative sit together under the hit points, from Maren's sheet
+  const meStats = await sam.evaluate(() => { const el = document.querySelector('#playMe .mestats'), r = el.getBoundingClientRect(), hp = document.querySelector('.mehprow').getBoundingClientRect(); return { boxes: [...el.children].map(d => d.textContent), below: r.top >= hp.bottom - 1 && r.top - hp.bottom < 20, inView: r.bottom <= innerHeight - 58 }; });
+  if (meStats.boxes.join(' / ') !== '18Armour / 30 ftSpeed / +2Initiative' || !meStats.below || !meStats.inView) throw new Error('Me tab stats: ' + JSON.stringify(meStats));
+  ok('the Me tab shows Maren\'s Armour 18, Speed 30 ft and Initiative +2 together, just under her hit points');
 
   // Text size: Larger scales the whole screen without anything falling off it
   await sam.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
@@ -494,6 +498,14 @@ try {
   const panel = await sam.evaluate(() => { const d = document.querySelector('.pfight').getBoundingClientRect(), bar = document.querySelector('.pbar').getBoundingClientRect(), n = document.querySelector('.pfight li.now').getBoundingClientRect(), o = document.querySelector('.pfight ol').getBoundingClientRect(); return { gap: Math.round(d.top - bar.bottom), share: +(d.height / innerHeight).toFixed(2), clear: !document.querySelector('.pres:not([hidden])'), now: n.left >= o.left - 1 && n.right <= o.right + 1 }; });
   if (panel.gap < 100 || panel.share > 0.8 || !panel.clear || !panel.now) throw new Error('the turn panel should leave room at the top, start with no old roll showing, and keep the current fighter in view: ' + JSON.stringify(panel));
   ok('on Maren\'s turn the TV shows her, and her phone buzzes and says Your turn!');
+  // The first-turn tip says how far she can move, from her own speed
+  if (!(await sam.$('.patk'))) await sam.click('.pfight [data-atkt]');
+  const tip = await sam.textContent('.patk .hint1');
+  if (!/You get one action and one bonus action each turn\. Move up to 30 ft, before or after your action\./.test(tip)) throw new Error('turn tip: ' + tip);
+  // …and so does the line by End my turn, which stays after the tip has gone
+  const endLine = await sam.textContent('.patk .endrow span');
+  if (!/Moving \(up to 30 ft\) and talking are free/.test(endLine)) throw new Error('end-of-turn line: ' + endLine);
+  ok('the tip on Maren\'s first turn, and the line by End my turn, say she can move up to 30 ft');
   await tv.waitForTimeout(700);
   await tvAudit('a hero\'s turn in a fight');
   for (const [who, p] of [['the DM\'s screen', dm], ['a player\'s phone', sam], ['the TV', tv]]) {

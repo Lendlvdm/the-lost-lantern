@@ -173,4 +173,8 @@ const CAST = {Ranger:4, Cleric:4, Druid:4, Wizard:3, Bard:5, Paladin:5, Sorcerer
 /** A hero card's spell save DC, worked out from the class's default (level 3) sheet; null for non-casters. */
 const spellDc = h => { const c = classOf(h), a = c ? CAST[c.k] : undefined; if (a == null) return null; const s = defSheet(c); return 8 + s.prof + Math.floor((s.ab[a] - 10) / 2); };
 
-export { IC, HEROES, MOD, PROF, FULL, HALF, cant, ASI, ASI2, SP, CL, WEAP, EXTRA, XP, rich, hpAt, SHEETX, SKILLS, ABN, AB, ABS, defSk, defSv, defSheet, sgn, skB, svB, heroCls, classOf, heroByName, CAST, spellDc };
+/** The three numbers a player needs every turn, as the phone's Me tab shows them: from the hero's own sheet, so a
+ * change made there (a shield picked up) shows too. "Armour" is the hero cards' word for Armour Class. */
+const turnStats = s => [['Armour', String(s.ac)], ['Speed', `${s.spd} ft`], ['Initiative', (s.init < 0 ? '−' : '+') + Math.abs(s.init)]];
+
+export { IC, HEROES, MOD, PROF, FULL, HALF, cant, ASI, ASI2, SP, CL, WEAP, EXTRA, XP, rich, hpAt, SHEETX, SKILLS, ABN, AB, ABS, defSk, defSv, defSheet, sgn, skB, svB, heroCls, classOf, heroByName, CAST, spellDc, turnStats };
