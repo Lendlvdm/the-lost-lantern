@@ -1197,30 +1197,46 @@ try {
   await tv.waitForFunction(() => getComputedStyle(document.querySelector('.tvspot')).display === 'none' && /Morwen's diary\s*Just now/.test(document.querySelector('.tvknown:not([hidden])')?.textContent || ''));
   ok('"The map" takes the TV back to the map, with the diary first in "The party has seen"');
   await shot(tv, 'tv-seen');
-  // With everything earned on the way the talk is won with no roll. The diary is found now; once Cinder is won over too,
-  // starting the talk again convinces Morwen at once: no phone is asked to roll, the TV shows three marks, the DM is
-  // told why, and Undo takes it back. (Cinder's step is done, so it is opened for the tap and ticked again after.)
+  // With everything earned on the way the talk can be won with no roll. The diary is found now; once Cinder is won over
+  // too, the talk (started afresh) opens as usual and offers one tap to settle it: no phone is asked to roll, the TV
+  // shows three marks, the DM is told why, the talk's roll can't be asked for again, and Undo takes it back to be
+  // played out. (Cinder's step is done, so it is opened for the tap and ticked again after.)
   const cinder = async () => { await dm.click('#t3'); await dm.click('#p3 [data-tick="3.4"]'); await dm.click('#p3 [data-bond="cinder"]'); await dm.click('#p3 [data-tick="3.4"]'); };
+  const palette = async (q, want) => {
+    await dm.keyboard.press('/');
+    await dm.waitForSelector('dialog.ckpal[open]');
+    await dm.keyboard.type(q);
+    if ((await dm.textContent('.ckpal [role=option][aria-selected=true] span')) !== want) throw new Error(`search for "${q}" should offer ${want}`);
+    await dm.keyboard.press('Enter');
+  };
   await cinder();
   await dm.waitForFunction(() => document.querySelector('#p3 [data-bond="cinder"]').getAttribute('aria-pressed') === 'true');
-  await dm.keyboard.press('/');
-  await dm.waitForSelector('dialog.ckpal[open]');
-  await dm.keyboard.type('start the talk');
-  if ((await dm.textContent('.ckpal [role=option][aria-selected=true] span')) !== 'Start the talk with Morwen') throw new Error('search should offer to start the talk');
-  await dm.keyboard.press('Enter');
-  await dm.waitForFunction(() => document.querySelectorAll('#cChal:not([hidden]) .marks i.ok.on').length === 3 && /Morwen is convinced without a roll\. They earned all three/.test(document.querySelector('#cChal .hint')?.textContent || '') && document.querySelectorAll('#cChal [data-gift]:disabled').length === 3);
+  await palette('start the talk', 'Start the talk with Morwen');
+  await dm.waitForFunction(() => !document.querySelectorAll('#cChal:not([hidden]) .marks i.on').length && document.querySelectorAll('#cChal [data-gift]:not(:disabled)').length === 3 && !!document.querySelector('#cChal [data-giftall]'));
+  if ((await dm.textContent('#cChal [data-giftall]')) !== 'All three earned: Morwen is convinced') throw new Error('the talk should open as usual and offer the win: ' + await dm.textContent('#cChal'));
+  await dm.locator('#cChal').scrollIntoViewIfNeeded();
+  await shot(dm, 'dm-talk-offer');
+  await dm.click('#cChal [data-giftall]');
+  await dm.waitForFunction(() => document.querySelectorAll('#cChal .marks i.ok.on').length === 3 && /Morwen is convinced without a roll\. They earned all three/.test(document.querySelector('#cChal .hint')?.textContent || '') && document.querySelectorAll('#cChal [data-gift]:disabled').length === 3 && !document.querySelector('#cChal [data-giftall]') && document.querySelector('#chS').disabled && document.querySelector('#chF').disabled);
   await tv.waitForFunction(() => document.querySelectorAll('.tvchal:not([hidden]) .marks i.ok.on').length === 3 && !document.querySelectorAll('.tvchal .marks i.no.on').length);
   if (!/The talk is won without a roll/.test(await dm.textContent('.cktoast .msg')) || await sam.locator('.preq:not([hidden])').count() || /Asking/.test(await dm.textContent('.tvnow'))) throw new Error('the talk should be won with nobody asked to roll, and the DM told so: ' + await dm.textContent('.cktoast'));
-  ok('Bram\'s message, the diary and Cinder all earned: starting the talk convinces Morwen with no roll, the TV shows three successes, and the DM\'s card says why');
+  ok('Bram\'s message, the diary and Cinder all earned: the talk opens as usual, and one tap convinces Morwen with no roll; the TV shows three successes, the DM\'s card says why, and + Success and + Failure are greyed out');
   await dm.locator('#cChal').scrollIntoViewIfNeeded();
   await shot(dm, 'dm-talk-won');
   await shot(tv, 'tv-talk-won');
-  await dm.click('.cktoast .tundo');
-  await dm.waitForFunction(() => document.querySelectorAll('#cChal .marks i.ok.on').length === 1);
+  await palette('convince', 'Ask: Convince Morwen');
+  await dm.waitForFunction(() => /The talk is settled: nobody needs to roll/.test(document.querySelector('.cktoast .msg')?.textContent || ''));
+  await sam.waitForTimeout(500);
+  if (await sam.locator('.preq:not([hidden])').count() || /Asking/.test(await dm.textContent('.tvnow'))) throw new Error('a settled talk\'s roll should not go to the phones');
+  ok('once the talk is settled its roll is not asked for: the DM is told why and no phone is asked');
+  await dm.click('.ckundo');
+  await dm.waitForFunction(() => !document.querySelectorAll('#cChal .marks i.ok.on').length && !!document.querySelector('#cChal [data-giftall]') && !document.querySelector('#chS').disabled);
   await tv.waitForFunction(() => !/NO MORE/.test(document.querySelector('.tvnar:not([hidden])')?.textContent || ''));
+  await dm.click('#cChal [data-gift="diary"]');
+  await dm.waitForFunction(() => document.querySelectorAll('#cChal .marks i.ok.on').length === 1);
   await cinder();
   await dm.waitForFunction(() => document.querySelector('#p3 [data-bond="cinder"]').getAttribute('aria-pressed') === 'false');
-  ok('Undo puts the talk back as it was and takes Morwen\'s answer off the TV, and the raven goes back to never having been won over');
+  ok('Undo puts the talk back to be played out (the diary is then one success of its own) and takes Morwen\'s answer off the TV; the raven goes back to never having been won over');
   await dm.click('#endChips button:has-text("Morwen helped")');
   await tv.waitForFunction(() => /carries the lantern home/.test(document.querySelector('.tvspot')?.textContent || ''));
   await tv.waitForTimeout(700);

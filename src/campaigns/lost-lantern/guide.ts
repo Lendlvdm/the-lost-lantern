@@ -209,7 +209,7 @@ export const acts: ActGuide[] = [
         actions: [{ do: 'act', act: 4 }, { do: 'face', id: 'morwen' }, { do: 'talk' }],
         read: [{ title: 'Morwen speaks', text: '"Did they send you to drag me back in chains?"' }],
         rolls: [{ moment: 'Convince Morwen', roll: 'Persuasion, Insight or any fitting skill', dc: '13', what: '3 successes before 3 failures', ask: 'Convince Morwen' }],
-        app: ['Starting the talk checks what they earned on the way. With all three, Morwen is convinced at once, with no roll, and the TV shows it. Otherwise tap each one in the talk\'s card as the heroes use it.']
+        app: ['The talk\'s card in Live shows what they earned on the way: tap each one as the heroes use it. With all three, one tap on <b>All three earned: Morwen is convinced</b> settles it with no roll, and the TV shows it.']
       },
       {
         title: 'If they succeed', sub: true,

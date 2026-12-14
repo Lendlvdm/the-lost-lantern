@@ -8,7 +8,7 @@
 import { SKILLS, ABN, heroByName } from '../world/rules.js';
 import type { Campaign, DmCampaign, DmGuide } from '../campaigns/types';
 import { Host } from '../sync/host';
-import { newId, healthWord, spentNow, foesLeft, giveUpCount, outcome, isRevealed, shownFor, earnedGifts, talkBegun, talkSettled, type Combatant, type GameState, type Member, type RollRequest } from '../sync/state';
+import { newId, healthWord, spentNow, foesLeft, giveUpCount, outcome, isRevealed, shownFor, earnedGifts, talkCounted, talkSettled, type Combatant, type GameState, type Member, type RollRequest } from '../sync/state';
 import { $, $$, esc, num, armed, editing } from '../lib/dom';
 import { fmtCode, store } from '../lib/store';
 import { qrSvg, joinUrl } from '../lib/qr';
@@ -45,8 +45,8 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
   // The talk is named from the guide as the table opens, before anything can be undone. The DM's device keeps the
   // name; the phones and the TV get it only while the talk is on (see publicView).
   const talkName = g.talk ? `Talk to ${g.talk.who.split(' ')[0]}` : '', talkNeed = g.talk?.need;
-  // Its tally comes from the guide too, unless a talk is already under way (it keeps the tally it began with).
-  const setNeed = talkNeed && !talkBegun(host.state.challenge) && host.state.challenge.need !== talkNeed ? { need: talkNeed } : {};
+  // Its tally comes from the guide too, unless something is already counted (that talk keeps the tally it began with).
+  const setNeed = talkNeed && !talkCounted(host.state.challenge) && host.state.challenge.need !== talkNeed ? { need: talkNeed } : {};
   if (talkName && host.state.challenge.label !== talkName || 'need' in setNeed) host.dm({ t: 'chal', ...(talkName ? { label: talkName } : {}), ...setNeed });
   const talk = talkName ? { label: talkName } : {};               // and again in each action that starts it (after a reset)
   let S: GameState = host.state;
@@ -322,10 +322,10 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
   const flash = (b: HTMLElement, txt: string) => { const o = b.textContent; b.textContent = txt; b.classList.add('done'); setTimeout(() => { b.textContent = o; b.classList.remove('done'); }, 1500); };
   /** The party has earned everything that counts in the talk (Bram's message, the diary, Cinder): those ids, else none. */
   const allEarned = () => { const gs = g.gifts || [], got = earnedGifts(c, S, gs); return gs.length && got.length === gs.length ? got : []; };
-  /** Open the talk afresh, named and with its tally from the guide. With everything earned it is won there and then, with no roll. */
-  const openTalk = () => { const won = allEarned(); host.dm({ t: 'talk', ...talk, ...(talkNeed ? { need: talkNeed } : {}), ...(won.length ? { won } : {}) }); };
-  /** Ask the table for one of the guide's rolls. The talk's roll isn't needed when they have earned all of it. */
-  const askPreset = (k: number, to: 'all' | string[] = 'all') => { const r = g.rolls[k]; if (r?.tally && !talkBegun(S.challenge) && allEarned().length) { openTalk(); return; } if (r) host.dm({ t: 'request', label: r.label, key: r.key, dc: r.dc, showDC: false, to, tally: r.tally, group: r.group && to === 'all', flag: r.flag, bond: r.bond, award: r.award }); };
+  /** Open the talk afresh, named and with its tally from the guide. */
+  const openTalk = () => host.dm({ t: 'talk', ...talk, ...(talkNeed ? { need: talkNeed } : {}) });
+  /** Ask the table for one of the guide's rolls. Once the talk is settled, nobody rolls for it. */
+  const askPreset = (k: number, to: 'all' | string[] = 'all') => { const r = g.rolls[k]; if (r?.tally && talkSettled(S.challenge)) { showToast('The talk is settled: nobody needs to roll for it. Reset it in Live to run it again.', false); return; } if (r) host.dm({ t: 'request', label: r.label, key: r.key, dc: r.dc, showDC: false, to, tally: r.tally, group: r.group && to === 'all', flag: r.flag, bond: r.bond, award: r.award }); };
   /** A step that lets every player choose: all its rolls go to every phone, and each player picks one to make. */
   const askPick = (stepId: string) => {
     const [act, n] = stepId.split('.').map(Number), st = g.acts.find(a => a.act === act)?.steps[n - 1], p = st?.pick; if (!st || !p) return;
@@ -347,7 +347,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     else if (t.dataset.give) { host.dm({ t: 'reveal', key: 'item:' + t.dataset.give, on: true }); host.dm({ t: 'spotlight', s: { kind: 'item', id: t.dataset.give } }); flash(t, 'Given'); }
     else if (t.dataset.handout) { host.dm({ t: 'reveal', key: 'handout:' + t.dataset.handout, on: true }); host.dm({ t: 'spotlight', s: { kind: 'handout', id: t.dataset.handout } }); flash(t, 'On the TV'); }
     else if (t.dataset.end !== undefined) { host.dm({ t: 'ending', id: t.dataset.end || null }); if (t.dataset.end) flash(t, 'On the TV'); }
-    else if (t.dataset.chal) { const won = allEarned().length > 0; openTalk(); flash(t, won ? 'Won with no roll' : 'Started'); }
+    else if (t.dataset.chal) { openTalk(); flash(t, 'Started'); }
     else if (t.dataset.bond) host.dm({ t: 'bond', id: t.dataset.bond, on: !(S.bonds || []).includes(t.dataset.bond) });
     else if (t.dataset.req) { const to = t.closest('#reqPresets') ? ($('#reqTo', con) as HTMLSelectElement).value : 'all'; askPreset(+t.dataset.req, to === 'all' ? 'all' : [to]); needLive(); }
     else if (t.dataset.enc) { addPreset(+t.dataset.enc, !S.encounter.list.length); flash(t, 'Added'); }
@@ -594,13 +594,15 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
   pendEl.addEventListener('keydown', e => { const i = e.target as HTMLInputElement; if (e.key === 'Enter' && i.dataset.pamt !== undefined) i.closest('li')?.querySelector<HTMLButtonElement>('[data-papply]')?.click(); });
 
   /* ---------------- challenge ---------------- */
-  $('#chOn', con).addEventListener('click', () => { if (!talkBegun(S.challenge)) openTalk(); else host.dm({ t: 'chal', on: !S.challenge.on, ...talk }); });
-  $('#chS', con).addEventListener('click', () => host.dm({ t: 'chal', on: true, s: Math.min(S.challenge.need, S.challenge.s + 1), ...talk }));
-  $('#chF', con).addEventListener('click', () => host.dm({ t: 'chal', on: true, f: Math.min(S.challenge.need, S.challenge.f + 1), ...talk }));
+  $('#chOn', con).addEventListener('click', () => { if (!S.challenge.on && !talkCounted(S.challenge)) openTalk(); else host.dm({ t: 'chal', on: !S.challenge.on, ...talk }); });
+  // Once it is settled either way, neither side can be added to (Undo and Reset still can).
+  $('#chS', con).addEventListener('click', () => { if (!talkSettled(S.challenge)) host.dm({ t: 'chal', on: true, s: S.challenge.s + 1, ...talk }); });
+  $('#chF', con).addEventListener('click', () => { if (!talkSettled(S.challenge)) host.dm({ t: 'chal', on: true, f: S.challenge.f + 1, ...talk }); });
   $('#chReset', con).addEventListener('click', () => host.dm({ t: 'chal', s: 0, f: 0 }));
   $('#cChal', con).addEventListener('click', e => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('[data-say]'); if (b && g.talk) sayButton(b, b.dataset.say === 'aside' ? g.talk.aside?.who || '' : g.talk.who);
     const gift = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-gift]'); if (gift && !gift.disabled) host.dm({ t: 'gift', id: gift.dataset.gift! });
+    const all = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-giftall]'); if (all && !all.disabled) host.dm({ t: 'gift-all', ids: allEarned() });
   });
 
   /* ---------------- quick dice ---------------- */
@@ -746,11 +748,14 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     $('#cChal', con).hidden = !(ch.on || (S.act === 4 && !S.ending));
     $('#chOn', con).textContent = ch.on ? 'Hide from the TV' : 'Show on the TV';
     const tk = g.talk, tried = ch.s + ch.f, settled = talkSettled(ch);
+    ($('#chS', con) as HTMLButtonElement).disabled = ($('#chF', con) as HTMLButtonElement).disabled = settled;
     const talkSays = (tk && talkNow ? saysHtml(`${tk.who} says`, talkNow, 'main') : '') + (tk?.aside && !settled ? saysHtml(`${tk.aside.who} whispers`, tk.aside.lines[tried % tk.aside.lines.length], 'aside', 'aside') : '');
     const got = earnedGifts(c, S, g.gifts || []), usedAll = !!g.gifts?.length && g.gifts.every(x => (S.used || []).includes('gift:' + x.id));
     const noRoll = usedAll && ch.s >= ch.need && !ch.f;              // won on what they earned alone: nobody rolled
+    // Everything earned: one tap wins the talk with nobody rolling (the DM's call, so it can still be played out).
+    const winAll = !settled && allEarned().length ? `<button type="button" data-giftall class="pri">All three earned: Morwen is convinced</button>` : '';
     const earned = (g.gifts || []).map(x => { const used = (S.used || []).includes('gift:' + x.id), ok = got.includes(x.id); return `<button type="button" data-gift="${esc(x.id)}" class="${used ? 'used' : ok ? '' : 'lack'}"${used || !ok || settled ? ' disabled' : ''}>${used ? '✓ ' : ok ? '+ ' : ''}${esc(ok ? x.label : x.lacking || x.label)}</button>`; }).join('');
-    $('.chal', con).innerHTML = `${talkSays}${earned ? `<div class="gifts"><span class="k2">${noRoll ? 'Earned on the way: all three, so nobody had to roll' : 'Earned on the way: each is a success, once'}</span>${earned}</div>` : ''}<div class="marks"><span>Successes</span>${Array.from({ length: ch.need }, (_, i) => `<i class="ok${i < ch.s ? ' on' : ''}"></i>`).join('')}<span>Failures</span>${Array.from({ length: ch.need }, (_, i) => `<i class="no${i < ch.f ? ' on' : ''}"></i>`).join('')}</div><p class="hint">${ch.s >= ch.need ? `<b>Morwen is convinced${noRoll ? ' without a roll' : ''}.</b> ${noRoll ? 'They earned all three: Bram\'s message, her diary and Cinder. ' : ''}She shouts "No more!" and fights with the heroes.` : ch.f >= ch.need ? '<b>The talk failed.</b> Morwen attacks (cult fanatic). At 0 hit points she falls unconscious.' : `${ch.need} successes before ${ch.need} failures. Each player gets one attempt, DC 13: <b>Ask for it</b> on the step counts the answers here. Bram\'s message, quoting her diary or Cinder on her shoulder are automatic successes. All three together win it without a roll.`}</p>`;
+    $('.chal', con).innerHTML = `${talkSays}${earned ? `<div class="gifts"><span class="k2">${noRoll ? 'Earned on the way: all three, so nobody had to roll' : 'Earned on the way: each is a success, once'}</span>${earned}${winAll}</div>` : ''}<div class="marks"><span>Successes</span>${Array.from({ length: ch.need }, (_, i) => `<i class="ok${i < ch.s ? ' on' : ''}"></i>`).join('')}<span>Failures</span>${Array.from({ length: ch.need }, (_, i) => `<i class="no${i < ch.f ? ' on' : ''}"></i>`).join('')}</div><p class="hint">${ch.s >= ch.need ? `<b>Morwen is convinced${noRoll ? ' without a roll' : ''}.</b> ${noRoll ? 'They earned all three: Bram\'s message, her diary and Cinder. ' : ''}She shouts "No more!" and fights with the heroes.` : ch.f >= ch.need ? '<b>The talk failed.</b> Morwen attacks (cult fanatic). At 0 hit points she falls unconscious.' : `${ch.need} successes before ${ch.need} failures. Each player gets one attempt, DC 13: <b>Ask for it</b> on the step counts the answers here. Bram\'s message, quoting her diary or Cinder on her shoulder are automatic successes. All three together win it without a roll.`}</p>`;
     // the ending that is showing
     const end = S.ending ? c.endings.find(x => x.id === S.ending) : null;
     $('#cEndNow', con).hidden = !end;

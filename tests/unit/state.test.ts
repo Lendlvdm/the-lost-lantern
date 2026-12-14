@@ -143,37 +143,38 @@ describe('game state', () => {
   describe('the talk with Morwen', () => {
     // The party at the talk: who is there, what they found and who they won over.
     const party = (diary: boolean, cinder: boolean) => {
-      let s = claim(freshState('lost-lantern', 'R'), 'a', 'Maren Holt');
+      let s = ['a', 'b'].reduce((x, id, i) => claim(x, id, ['Maren Holt', 'Moss'][i]), freshState('lost-lantern', 'R'));
       s = applyDm(s, { t: 'act', act: 4 });
       if (diary) s = applyDm(s, { t: 'reveal', key: 'handout:diary', on: true });
       if (cinder) s = applyDm(s, { t: 'bond', id: 'cinder', on: true });
       return s;
     };
-    const open = (s: GameState) => {
-      const got = earnedGifts(secrets, s, gifts);
-      return applyDmUndoable(s, { t: 'talk', label: 'Talk to Morwen', need: talk.need, ...(got.length === gifts.length ? { won: got } : {}) });
-    };
+    const open = (s: GameState) => applyDm(s, { t: 'talk', label: 'Talk to Morwen', need: talk.need });
+    const ask = (s: GameState) => applyDm(s, { t: 'request', label: 'Convince Morwen', key: 'skill:Persuasion', dc: 13, showDC: false, to: 'all', tally: true });
 
-    it('is won without a roll when the party earned all three', () => {
-      const s = party(true, true);
+    it('opens as usual with all three earned, and one tap wins it without a roll', () => {
+      const s = open(party(true, true));
       expect(earnedGifts(secrets, s, gifts)).toEqual(['bram', 'diary', 'cinder']);
-      const r = open(s);
-      expect(r.state.challenge).toMatchObject({ on: true, s: 3, f: 0, need: 3, label: 'Talk to Morwen' });
+      expect(s.challenge).toMatchObject({ on: true, s: 0, f: 0, need: 3, label: 'Talk to Morwen' });   // nothing counted by itself
+      const r = applyDmUndoable(s, { t: 'gift-all', ids: earnedGifts(secrets, s, gifts) });
+      expect(r.state.challenge).toMatchObject({ on: true, s: 3, f: 0 });
       expect(r.state.request).toBeNull();                                // nobody was asked to roll
       expect(r.state.used).toEqual(expect.arrayContaining(['gift:bram', 'gift:diary', 'gift:cinder']));
       expect(r.undo).toMatchObject({ label: 'The talk is won without a roll' });
       expect(r.undo!.quiet).toBeFalsy();                                 // the DM is told why
-      // The TV and phones see the same won tally as after the rolls
-      expect(publicView(r.state).challenge).toMatchObject({ on: true, s: 3, f: 0, need: 3 });
-      // Every gift is spent: none can be counted again
+      expect(publicView(r.state).challenge).toMatchObject({ on: true, s: 3, f: 0, need: 3 });   // the TV sees the usual win
       expect(applyDm(r.state, { t: 'gift', id: 'bram' })).toBe(r.state);
+      // Undo, and the DM can play it out instead: the talk is open with nothing counted, each gift one tap again
+      const back = undoDm(r.state, r.undo!);
+      expect(back.challenge).toMatchObject({ on: true, s: 0, f: 0 });
+      expect(back.used.filter(k => k.startsWith('gift:'))).toEqual([]);
+      expect(applyDm(back, { t: 'gift', id: 'diary' }).challenge.s).toBe(1);
     });
 
     it('counts two earned things as two successes, and still needs a roll for the third', () => {
       const s = party(false, true);
       expect(earnedGifts(secrets, s, gifts)).toEqual(['bram', 'cinder']);
-      let t = open(s).state;
-      expect(t.challenge).toMatchObject({ on: true, s: 0, f: 0, need: 3 });   // not everything: the talk opens as usual
+      let t = open(s);
       t = applyDm(t, { t: 'gift', id: 'bram' });
       t = applyDm(t, { t: 'gift', id: 'cinder' });
       expect(t.challenge).toMatchObject({ s: 2, f: 0 });
@@ -186,11 +187,30 @@ describe('game state', () => {
       expect(undoDm(reset.state, reset.undo!).used).toEqual(t.used);    // and Undo puts them back as counted
     });
 
+    it('asks for no roll once the talk is settled, and closes one still being asked as it settles', () => {
+      // A roll is out; the earned things settle it, and the phones stop being asked
+      let s = ask(open(party(true, true)));
+      expect(s.request?.tally).toBe(true);
+      s = applyDm(s, { t: 'gift-all', ids: ['bram', 'diary', 'cinder'] });
+      expect(s.request).toBeNull();
+      expect(ask(s)).toBe(s);                                            // and it can't be asked for again
+      // The same when the last earned thing settles it, or the DM's own + Success or + Failure does
+      let t = ask(applyDm(applyDm(open(party(false, true)), { t: 'gift', id: 'bram' }), { t: 'chal', s: 2 }));
+      t = applyDm(t, { t: 'gift', id: 'cinder' });
+      expect(t.challenge.s).toBe(3);
+      expect(t.request).toBeNull();
+      const lost = applyDm(ask(applyDm(open(party(false, false)), { t: 'chal', f: 2 })), { t: 'chal', f: 3 });
+      expect(lost.request).toBeNull();
+      expect(ask(lost)).toBe(lost);
+      // Any other roll can still be asked for
+      expect(applyDm(lost, { t: 'request', label: 'Sing the Hymn', key: 'skill:Performance', dc: 13, showDC: false, to: 'all' }).request).not.toBeNull();
+    });
+
     it('lets the DM undo the first success after the talk opens', () => {
       // A reload in between: the saved talk loses its name, which the DM's screen gives back as the table opens.
       let s = restore(JSON.parse(JSON.stringify(party(false, false))), 'lost-lantern', 'R');
       s = applyDm(s, { t: 'chal', label: 'Talk to Morwen' });
-      s = open(s).state;
+      s = open(s);
       const gift = applyDmUndoable(s, { t: 'gift', id: 'bram' });
       expect(gift.state.challenge.s).toBe(1);
       expect(canUndo(gift.state, gift.undo!)).toBe(true);
@@ -203,12 +223,16 @@ describe('game state', () => {
       expect(undoDm(plus.state, plus.undo!).challenge.s).toBe(0);
     });
 
-    it('brings an older saved game up to 3 before 3, unless its talk is already under way', () => {
-      const old = (ch: Partial<GameState['challenge']>) => JSON.parse(JSON.stringify({ ...freshState('lost-lantern', 'R'), challenge: { on: false, s: 0, f: 0, label: 'The talk', need: 2, ...ch } }));
+    it('brings an older saved game up to 3 before 3, unless something is already counted', () => {
+      const old = (ch: Partial<GameState['challenge']>, used: string[] = []) => JSON.parse(JSON.stringify({ ...freshState('lost-lantern', 'R'), used, challenge: { on: false, s: 0, f: 0, label: 'The talk', need: 2, ...ch } }));
       expect(restore(old({}), 'lost-lantern', 'R').challenge.need).toBe(3);
-      expect(restore(old({ on: true }), 'lost-lantern', 'R').challenge.need).toBe(2);              // showing on the TV
+      expect(restore(old({ on: true }), 'lost-lantern', 'R').challenge.need).toBe(3);              // showing, but nothing counted
       expect(restore(old({ s: 1 }), 'lost-lantern', 'R').challenge.need).toBe(2);                  // hidden, but counting
+      expect(restore(old({ on: true, f: 1 }), 'lost-lantern', 'R').challenge.need).toBe(2);
       expect(restore(old({ on: true, s: 2 }), 'lost-lantern', 'R').challenge).toMatchObject({ s: 2, need: 2 });   // won under the old tally: still won
+      // An older Reset kept what was counted spent; with nothing counted it is free again (other things done once stay done)
+      expect(restore(old({ on: true }, ['gift:bram', 'boon:pip']), 'lost-lantern', 'R').used).toEqual(['boon:pip']);
+      expect(restore(old({ s: 1 }, ['gift:bram']), 'lost-lantern', 'R').used).toEqual(['gift:bram']);
     });
   });
 
