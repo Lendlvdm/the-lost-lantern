@@ -1155,9 +1155,9 @@ try {
   await tess.locator('.patk [data-asel]', { hasText: 'Shortsword' }).click();
   await tess.locator('.patk [data-aext]', { hasText: 'Sneak Attack' }).click();
   await force(tess, 14);
-  await tess.locator('.patk [data-atgt]', { hasText: /^Wolf$/ }).click();
+  await tess.locator('.patk [data-atgt]', { hasText: /^Wolf 3$/ }).click();
   await force(tess, null);
-  await dm.waitForFunction(() => /Wolf took 12: Shortsword \(piercing\) from Tess Quickfingers/.test(document.querySelector('#liveLast')?.textContent || ''));   // 1d6 + 2d6 + 3
+  await dm.waitForFunction(() => /Wolf 3 took 12: Shortsword \(piercing\) from Tess Quickfingers/.test(document.querySelector('#liveLast')?.textContent || ''));   // 1d6 + 2d6 + 3
   await tess.waitForFunction(() => [...document.querySelectorAll('.patk [data-asel]')].every(b => b.disabled) && !document.querySelector('.patk [data-atgt]'));
   await dm.click('#encExtra');
   await tess.waitForFunction(() => /Action ×2: free/.test(document.querySelector('.patk .budget')?.textContent || '') && !document.querySelector('.patk [data-asel]')?.disabled);
@@ -1165,9 +1165,15 @@ try {
   await force(tess, 14);
   await tess.locator('.patk [data-atgt]', { hasText: /^Wolf 2$/ }).click();
   await force(tess, null);
-  await dm.waitForFunction(() => /Wolf 2 took 6: Shortsword \(piercing\) from Tess Quickfingers/.test(document.querySelector('#liveLast')?.textContent || ''));
-  await tv.waitForFunction(() => [...document.querySelectorAll('.tvenc li')].filter(li => /^\d*Wolf( 2)?$/.test((li.querySelector('span')?.textContent || '').trim()) && /Down/.test(li.textContent)).length === 2);
-  ok('extras and an extra action: Sneak Attack makes Tess\'s hit 12 instead of 6, and the DM\'s extra action lets her swing again');
+  // Wolf 2 is the fourth of the seven monsters down, so the rest of the pack flees and the fight ends by itself.
+  // The DM's Undo brings it back with that rule off, for the steps that follow.
+  await dm.waitForFunction(() => /The wolves flee! The fight is over/.test(document.querySelector('.cktoast .msg')?.textContent || ''));
+  if (!(await dm.$$eval('#cRolls .rolls li', l => l.some(li => /Tess Quickfingers/.test(li.textContent) && /Hit: 6 damage to Wolf 2/.test(li.textContent))))) throw new Error('Tess\'s second swing should hit Wolf 2 for 6: ' + await dm.textContent('#cRolls .rolls'));
+  await tv.waitForFunction(() => /The wolves flee!/.test(document.querySelector('.tvmoment.pass:not([hidden])')?.textContent || ''));
+  await dm.click('.cktoast .tundo');
+  await dm.waitForFunction(() => !!document.querySelector('ol.enc li.now') && !document.querySelector('.encyield'));
+  await tv.waitForFunction(() => [...document.querySelectorAll('.tvenc li')].filter(li => /^\d*Wolf [23]$/.test((li.querySelector('span')?.textContent || '').trim()) && /Down/.test(li.textContent)).length === 2);
+  ok('extras and an extra action: Sneak Attack makes Tess\'s hit 12 instead of 6, and the DM\'s extra action lets her swing again; with half the monsters down the wolves flee, and Undo has them fight on');
   await kick('Tess Quickfingers');
   await heroesInFight(2);
   await tess.context().close();
@@ -1240,7 +1246,7 @@ try {
 
   // ---- The fight is won: the DM is told, ends it in one tap, and its step ticks itself off ----
   await view('live');
-  for (const [name, hp] of [['Pack leader', 16], ['Lurker', 9]]) await pad(fightRow(name), hp, 'dmg');
+  for (const [name, hp] of [['Pack leader', 16], ['Wolf 4', 11], ['Lurker', 9]]) await pad(fightRow(name), hp, 'dmg');
   await dm.waitForSelector('#encWon:not([hidden])');
   if (!/Every monster is down/.test(await dm.textContent('#encWait')) || await dm.locator('#encEnd').isVisible()) throw new Error('with every monster down the DM should be offered one button to end the fight');
   await dm.click('#encWon');

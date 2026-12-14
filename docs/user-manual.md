@@ -57,7 +57,7 @@ Your phone has four tabs along the bottom.
 - **Roll:** the rolls your hero is best at (initiative, and the saves and skills you're proficient in), each with its bonus. Tap one and it's rolled. Tap **Advantage** or **Disadvantage** first if the DM says so. **More** has every skill, every save and plain dice.
 - **Attacks and healing:** tap one to roll it outside a fight. In a fight they open at the bottom of the screen on your turn.
 - **Potions and money:** how many potions of healing you have (every hero starts with one) and the money on your sheet. **Drink** rolls 2d4 + 2 and heals you at once. When a friend is at 0 hit points, **Pour one into** them instead: someone at 0 can't drink by themselves. Out of a fight you can drink at any time; in a fight only on your turn, and it takes your action. The DM's screen keeps the count, so it can't go up by itself, and the DM can undo a potion drunk by mistake: you get it back.
-- **How to play:** what you can do on your turn. It's open until your first fight, then folds away; tap it to open it again.
+- **How to play:** what you can do on your turn. It's open until your first fight, then folds away; tap it to open it again. It also says what happens at 0 hit points: you make death saves, and nobody dies tonight.
 - **My sheet** opens your full character sheet in the Book tab. **Change hero** takes you back to the heroes.
 - **Sound on my turn** adds a chime to the buzz.
 - **Text size:** three sizes, **A A A**. It makes everything on your phone larger. The DM has the same setting under **⋯**, and it's at the bottom of the start screen.
