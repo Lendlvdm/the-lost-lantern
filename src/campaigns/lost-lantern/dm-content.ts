@@ -19,12 +19,13 @@ const faces: Face[] = [
   {id: "cinder", at: 3, name: "Cinder", text: "A black raven that always seems to be watching. It looks hungry, and a little lonely.", svg: `<svg viewBox="0 0 200 150" aria-hidden="true"><circle class="sil" cx="100" cy="80" r="40" fill="#2c4a3f"/><path d="M60 112 Q70 50 116 52 Q150 56 146 98 Q120 124 60 112Z" fill="#241f30"/><circle cx="128" cy="58" r="24" fill="#2c2438"/><path d="M150 56 L180 64 L150 70Z" fill="#4a4458"/><circle cx="134" cy="54" r="5" fill="#ffc94a"/><path d="M70 104 L36 128 L84 112Z" fill="#1a1624"/></svg>`},
   {id: "morwen", at: 4, name: "Morwen Vell", text: "The woman in the black feather cloak. Bram's apprentice, once. She took the lantern. Nobody knows why.", svg: `<svg viewBox="0 0 200 150" aria-hidden="true"><circle class="sil" cx="100" cy="80" r="40" fill="#2c4a3f"/><path d="M50 150 Q60 70 100 64 Q140 70 150 150Z" fill="#1c1826"/><path d="M50 150 L40 120 L60 128 L54 104 L74 112 Z M150 150 L160 120 L140 128 L146 104 L126 112Z" fill="#2c2438"/><circle cx="100" cy="56" r="26" fill="#d9b49a"/><path d="M72 56 Q74 20 100 24 Q126 20 128 56 Q118 36 100 38 Q82 36 72 56Z" fill="#3a2a22"/><circle cx="91" cy="58" r="3" fill="#1b1607"/><circle cx="109" cy="58" r="3" fill="#1b1607"/></svg>`},
 ];
-// Silver-eyes hollow names the wolves of Act II before the party meets them; the others are in the act titles.
+// Each place is named on the map once the party has been there or is heading there: the wolves' hollow and the
+// Fen-Edge Kitchen are both met during Act II, so they are named from Act III (the DM can show them sooner).
 const labels: MapLabel[] = [
   { id: 'thornwick', t: 'Thornwick', x: 50, y: 94, a: 1 },
   { id: 'mistwood', t: 'The Mistwood', x: 25, y: 52, a: 2 },
-  { id: 'hollow', t: 'Silver-eyes hollow', x: 70, y: 45, a: 2 },
-  { id: 'kitchen', t: 'The Fen-Edge Kitchen', x: 40, y: 27, a: 2 },
+  { id: 'hollow', t: 'Silver-eyes hollow', x: 70, y: 45, a: 3 },
+  { id: 'kitchen', t: 'The Fen-Edge Kitchen', x: 40, y: 27, a: 3 },
   { id: 'fen', t: 'The Hollow Fen', x: 28, y: 12, a: 3 },
   { id: 'tower', t: 'The crooked tower', x: 61, y: 9, a: 3 }
 ];
@@ -62,12 +63,16 @@ export const secrets: Secrets = {
   /** Default visibility before the DM overrides anything: the artifact's rules, with the tower at Act II (B-12). */
   defaultReveal(key: string, act: number) {
     const [kind, id] = key.split(':');
-    if (kind === 'face') return act >= (faces.find(f => f.id === id)?.at ?? 9);
+    // Each face is shown by its guide step's button when the heroes meet it (Snik, Bram, Tamsin, Pip, Hobb, Cinder,
+    // Morwen, in story order). The act only catches one the DM skipped: from the act after it is met, never before.
+    if (kind === 'face') return act > (faces.find(f => f.id === id)?.at ?? 9);
     // A potion each from the start; Bram's gifts at the end of Act I; the DM shows his message, Tamsin's price list,
     // and what is found in Morwen's rooms.
     if (kind === 'item') return id === 'potion' || (act >= 2 && !SHOWN_BY_DM.includes(id));
     if (kind === 'handout') return false;            // the DM shows these when the heroes find them
-    if (kind === 'floor') return act >= 2;           // the brief (B-12): the tower from Act II, every floor at once
+    // The heroes first see the tower at the start of Act III, where its step shows it (every floor at once). The act
+    // only catches a skipped step, from Act IV.
+    if (kind === 'floor') return act >= 4;
     if (kind === 'label') return act >= (labels.find(l => l.id === id)?.a ?? 9);
     if (kind === 'scene') return act >= (scenes.find(x => x.id === id)?.a ?? 9);
     return false;

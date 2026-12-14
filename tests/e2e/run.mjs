@@ -63,6 +63,10 @@ const shot = (p, n) => p.screenshot({ path: SHOTS + n + '.png' });
 try {
   // DM opens the table
   const dm = await device('dm', { width: 1400, height: 900 }, { tours: true });
+  // The home page's campaign card carries the dedication
+  await dm.goto(base);
+  await dm.waitForSelector('.hcamp');
+  if ((await dm.textContent('.hcamp .dedic')) !== 'Dedicated to Alex') throw new Error('the campaign card should carry the dedication');
   await dm.goto(base + '#/dm/lost-lantern');
   await dm.waitForFunction(() => document.querySelector('.dmbar .dotl')?.classList.contains('on'), null, { timeout: 20000 });
   const code = (await dm.textContent('.dmbar .code')).replace('-', '');
@@ -202,9 +206,10 @@ try {
   ok('the TV map is not covered when nothing is in the spotlight');
   // People you've met: the faces met so far sit beside the map on the TV, and nothing else
   const knownOnTv = () => tv.evaluate(() => { const el = document.querySelector('.tvknown'); return el.hidden ? null : [el.querySelector('.k')?.textContent, ...[...el.querySelectorAll('.kn > span:last-child')].map(x => x.firstChild.textContent)].join(' / '); });
-  await until(tv, () => !document.querySelector('.tvknown').hidden);
-  if (await knownOnTv() !== 'People you\'ve met / Old Bram / Snik / Widow Tamsin' || !(await dm.isChecked('#showKnown'))) throw new Error('at Act I the TV should list Old Bram, Snik and Widow Tamsin, with the DM\'s switch on: ' + await knownOnTv());
-  ok('the TV lists the people the party has met at Act I (Old Bram, Snik and Widow Tamsin) beside the map, and the DM\'s Show known characters switch starts on');
+  // Nobody has been met as Act I begins: each face waits for the guide step where the heroes meet them.
+  await tv.waitForTimeout(500);
+  if (await knownOnTv() !== null || !(await dm.isChecked('#showKnown'))) throw new Error('as Act I begins the TV should list nobody yet, with the DM\'s switch on: ' + await knownOnTv());
+  ok('as Act I begins the TV lists nobody the party has met yet, and the DM\'s Show known characters switch starts on');
 
   // ---- "Each player picks a game": one button puts the festival's five games on every phone, and each player
   // chooses their own. Sam arm-wrestles (20 + 5 against 14) and wins a free meal; Alex charms the crowd (a 20) and wins
@@ -329,7 +334,7 @@ try {
   // Act I on a phone: each face, item and handout not revealed yet, and the tower, is one "Not discovered yet" block
   // with no name or picture, and their words aren't in anything the phone has downloaded.
   await sam.click('#pt-story'); await sam.click('.ssub [data-sub="faces"]');
-  await sam.waitForSelector('.face[data-face="bram"]');
+  await sam.waitForSelector('.faces .undiscovered');
   const act1 = await sam.evaluate(() => ({
     faces: [...document.querySelectorAll('.faces > *')].map(e => e.classList.contains('undiscovered') ? `? ${e.textContent.trim()} ${e.querySelectorAll('img, svg').length}` : e.dataset.face),
     faceText: document.querySelector('.faces').textContent,
@@ -337,7 +342,7 @@ try {
     things: [document.querySelectorAll('.gear .undiscovered').length, document.querySelectorAll('.handouts .undiscovered').length],
     page: document.documentElement.outerHTML
   }));
-  if (act1.faces.join() !== 'bram,snik,tamsin,? Not discovered yet 0,? Not discovered yet 0,? Not discovered yet 0,? Not discovered yet 0' || /Pip|Hobb|Cinder|Morwen|not met/.test(act1.faceText)) throw new Error('hidden faces should each be a bare "Not discovered yet": ' + act1.faces.join(' | '));
+  if (act1.faces.join() !== Array(7).fill('? Not discovered yet 0').join() || /Bram|Snik|Tamsin|Pip|Hobb|Cinder|Morwen|not met/.test(act1.faceText)) throw new Error('hidden faces should each be a bare "Not discovered yet": ' + act1.faces.join(' | '));
   if (act1.tower[0] !== 1 || act1.tower[1] !== 0 || /Act III|floor|front door/i.test(act1.tower[2])) throw new Error('the hidden tower should be the placeholder alone, with no floors or hint: ' + act1.tower.join(' | '));
   if (act1.things.join() !== '6,1') throw new Error('the six items (the potion is known from the start) and the diary should be placeholders at Act I: ' + act1.things);
   if (/morwen|silhouette|two places at supper|face\.(pip|cinder)|handout\.|ending\./i.test(act1.page)) throw new Error('the phone\'s page should hold nothing the DM hasn\'t revealed');
@@ -351,7 +356,7 @@ try {
   if (['Sam', 'Alex', 'tv'].some(name => hobbArt.has(name)) || /face\.hobb\./i.test(act1.page)) throw new Error(`Hobb's pictures reached a player or the TV in Act I: ${[...hobbArt].join(', ')}`);
   if (itemArt.some(x => ['Sam', 'Alex', 'tv'].includes(x.name))) throw new Error('the drawing or badge was fetched before the DM showed it: ' + JSON.stringify(itemArt));
   await sam.click('#pt-me');
-  ok(`Act I on a phone: the four faces not met yet, the tower, six items (Bram's message, Tamsin's price list, the child's drawing and the apprentice badge among them) and the diary are each "Not discovered yet", with no name, picture or hint, and none of their words are in the ${leaks.n} scripts the phone loaded. Neither phone nor the TV fetches Hobb's pictures`);
+  ok(`Act I on a phone: the seven faces not met yet, the tower, six items (Bram's message, Tamsin's price list, the child's drawing and the apprentice badge among them) and the diary are each "Not discovered yet", with no name, picture or hint, and none of their words are in the ${leaks.n} scripts the phone loaded. Neither phone nor the TV fetches Hobb's pictures`);
   // …nor in anything the app downloads to keep for offline play (the service worker's precache list), apart from
   // DM-only chunks (dm-*), which phones skip. The players' manual (help-*) is in that list and is checked too.
   const precached = [...readFileSync(new URL('../../dist/sw.js', import.meta.url), 'utf8').matchAll(/url:"([^"]+)"/g)].map(m => m[1]);
@@ -367,28 +372,39 @@ try {
   await sam.waitForFunction(() => document.querySelector('.navAct')?.textContent === 'Act II');
   await tv.waitForFunction(() => /Mistwood/.test(document.querySelector('.tvact h2')?.textContent || ''));
   ok('Act II reaches the player and the TV');
-  // Items and the tower unlock in Act II; Pip is revealed
+  // Act II, in story order: moving on brings Bram's gifts, and the people met in Act I (had the DM not shown them as it
+  // happened). Pip, Hobb and the tower each wait for their own step.
   await sam.waitForSelector('.pnew:not([hidden])');
   const news = await sam.textContent('.pnew');
-  if (!/Pip/.test(news) || !/Hobb Reedly/.test(news) || !/Ember Shard/.test(news) || !/The crooked tower/.test(news) || (await sam.textContent('#pt-story .badge')) !== '5') throw new Error('the phone should announce Pip, Hobb, the Ember Shard, the Hymn and the tower: ' + news);
+  if (!/Ember Shard/.test(news) || !/Old Bram/.test(news) || /Pip|Hobb|crooked tower/.test(news)) throw new Error('the phone should announce the Ember Shard and the people met in Act I, and not Pip, Hobb or the tower: ' + news);
   if ((await sam.evaluate(() => window.__buzz.length)) < 1) throw new Error('the phone should buzz when something new is found');
   await sam.click('.pnew [data-see]');
   await sam.waitForSelector('.gear .item');
   await sam.waitForSelector('.pnew', { state: 'hidden' });
-  if (!(await sam.locator('.ssub [data-sub="faces"].new').count()) || !(await sam.locator('.ssub [data-sub="tower"].new').count()) || (await sam.textContent('#pt-story .badge')) !== '3') throw new Error('Faces and the tower should still be marked new until they are opened');
+  if (!(await sam.locator('.ssub [data-sub="faces"].new').count()) || await sam.locator('.ssub [data-sub="tower"].new').count()) throw new Error('Faces should be marked new until opened, and the tower not at all');
   await sam.click('.ssub [data-sub="faces"]');
+  await sam.waitForSelector('.face[data-face="bram"]');
+  const unmet = () => sam.locator('.faces .undiscovered').count();
+  if (await unmet() !== 4) throw new Error('Pip, Hobb, Cinder and Morwen should still be "Not discovered yet": ' + await unmet());
+  // The party meets Pip: the DM shows him (his step's Show button, or here the Spotlight's, which leaves the run sheet
+  // where it is), which reveals him and puts him on the TV. Hobb waits for the inn.
+  const tapStep = sel => dm.evaluate(sel => document.querySelector(sel).click(), sel);
+  await tapStep('#spotChips [data-spot="face:pip"]');
   await sam.waitForSelector('.face[data-face="pip"]');
+  if (await unmet() !== 3 || await sam.locator('.face[data-face="hobb"]').count()) throw new Error('Pip\'s step should show Pip and nobody else');
+  await tapStep('#spotChips [data-spot="face:hobb"]');
   await sam.waitForFunction(() => document.querySelector('.face[data-face="hobb"] img[src*="/assets/face.hobb.portrait-"]')?.naturalWidth > 0);
-  if (await sam.locator('.faces .undiscovered').count() !== 2) throw new Error('Cinder and Morwen should still be "Not discovered yet"');
+  if (await unmet() !== 2) throw new Error('Cinder and Morwen should still be "Not discovered yet"');
   await sam.click('.ssub [data-sub="tower"]');
-  await sam.waitForFunction(() => document.querySelectorAll('#towerSec .floors li').length === 4 && !document.querySelector('#towerSec .undiscovered') && document.querySelector('#towerSec .towerart.open, #towerSec .tw svg'));
-  if (await sam.locator('#pt-story .badge').isVisible()) throw new Error('nothing should be marked new once it has been looked at');
+  if (!(await sam.locator('#towerSec .undiscovered').count()) || await sam.locator('#towerSec .floors li').count()) throw new Error('the tower should stay "Not discovered yet" in Act II');
   await sam.click('#pt-me');
-  ok('Act II unlocks the Ember Shard, Pip, Hobb and the tower with its four floors: the phone says "New", See them opens What you carry, and Faces and the tower stay marked until they are opened');
-  // On the TV, Pip joins the people the party has met; the Ember Shard, the Hymn and the tower don't, nor anyone not met yet.
-  await until(tv, () => /Pip/.test(document.querySelector('.tvknown:not([hidden])')?.textContent || ''));
+  ok('Act II, in story order: moving on brings the Ember Shard and the people met in Act I; Pip joins only when the DM shows him on his step, then Hobb on his; Cinder, Morwen and the tower stay "Not discovered yet"');
+  // On the TV, the people met so far, and nobody else; the Ember Shard, the Hymn and the tower never.
+  await tapStep('#spotChips [data-spotoff]');
+  await until(tv, () => /Hobb Reedly/.test(document.querySelector('.tvknown:not([hidden])')?.textContent || ''));
   const met2 = await knownOnTv();
-  if (met2 !== 'People you\'ve met / Old Bram / Snik / Widow Tamsin / Pip / Hobb Reedly') throw new Error('at Act II the TV should list only Old Bram, Snik, Widow Tamsin, Pip and Hobb Reedly: ' + met2);
+  // Hobb, shown last, is at the front ("Just now"); then the rest in the order they were met.
+  if (met2 !== 'People you\'ve met / Hobb Reedly / Old Bram / Snik / Widow Tamsin / Pip') throw new Error('in Act II the TV should list only Hobb Reedly (just shown), Old Bram, Snik, Widow Tamsin and Pip: ' + met2);
   await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });   // after the act's title card
   await tv.waitForFunction(() => ['tamsin', 'hobb'].every(id => document.querySelector(`.tvknown .av img[src*="/assets/face.${id}.avatar-"]`)?.naturalWidth > 0));
   await shot(tv, 'tv-known');
@@ -399,30 +415,33 @@ try {
   await until(tv, () => !document.querySelector('.tvknown').hidden);
   await dm.locator('#cTv').screenshot({ path: SHOTS + 'dm-tv-switches.png' });
   await view('live');
-  ok('Act II: the TV\'s People you\'ve met adds Pip and Hobb and nothing else (no Ember Shard, Hymn or tower, nobody not met yet), and the DM\'s Show known characters switch hides it and brings it back');
-  // What players can see: the DM shows a place on the map early and hides a floor of the tower, and Act default puts
-  // both back. Each switch says in words what it is doing; the phone and the TV follow, and get nothing else.
+  ok('Act II: the TV\'s People you\'ve met lists Old Bram, Snik, Widow Tamsin, Pip and Hobb and nothing else (no Ember Shard, Hymn or tower, nobody not met yet), and the DM\'s Show known characters switch hides it and brings it back');
+  // What players can see: the DM shows a place on the map early and the tower early with its top floor hidden, and
+  // Act default puts both back. Each switch says in words what it is doing; the phone and the TV follow, and get nothing else.
   const place = p => p.evaluate(() => [...document.querySelectorAll('.lbl:not(.off)')].map(l => l.dataset.l).join());
   const revSays = k => dm.evaluate(k => { const r = document.querySelector(`[data-revrow="${k}"]`); return `${r.querySelector('.revsw').getAttribute('aria-pressed')} ${r.querySelector('.revst').textContent} ${r.querySelector('.revreset').hidden ? '' : 'reset'}`.trim(); }, k);
-  await until(sam, () => [...document.querySelectorAll('.lbl:not(.off)')].map(l => l.dataset.l).join() === 'thornwick,mistwood,hollow,kitchen');
-  if (await place(tv) !== 'thornwick,mistwood,hollow,kitchen') throw new Error('at Act II the TV map should name Thornwick, the Mistwood, Silver-eyes hollow and the Fen-Edge Kitchen: ' + await place(tv));
-  if (!(await tv.locator('.tvmapbox .maptower image').count()) || !(await sam.locator('.mapbox .maptower image').count())) throw new Error('the tower should be on the map from Act II, like its floors');
+  await until(sam, () => [...document.querySelectorAll('.lbl:not(.off)')].map(l => l.dataset.l).join() === 'thornwick,mistwood');
+  if (await place(tv) !== 'thornwick,mistwood') throw new Error('in Act II the TV map should name only Thornwick and the Mistwood until the party has met the wolves and the inn: ' + await place(tv));
+  if (await tv.locator('.tvmapbox .maptower image').count() || await sam.locator('.mapbox .maptower image').count()) throw new Error('the tower should not be on the map before Act III, like its floors');
   if (await revSays('label:fen') !== 'false Hidden, follows the act: from Act III') throw new Error('the Hollow Fen should say it follows the act: ' + await revSays('label:fen'));
+  if (await revSays('floor:4') !== 'false Hidden, follows the act: from Act IV') throw new Error('the top floor should say it follows the act: ' + await revSays('floor:4'));
   await dm.click('[data-rev="label:fen"]');
+  await dm.click('[data-revfloors="1"]');
   await dm.click('[data-rev="floor:4"]');
-  if (await revSays('label:fen') !== 'true Shown, set by you; the act would hide it reset' || await revSays('floor:4') !== 'false Hidden, set by you; the act would show it reset') throw new Error('a switch the DM set should say so, with Act default: ' + await revSays('label:fen') + ' / ' + await revSays('floor:4'));
+  if (await revSays('label:fen') !== 'true Shown, set by you; the act would hide it reset' || await revSays('floor:4') !== 'false Hidden, set by you, same as the act reset') throw new Error('a switch the DM set should say so, with Act default: ' + await revSays('label:fen') + ' / ' + await revSays('floor:4'));
   await until(sam, () => [...document.querySelectorAll('.lbl:not(.off)')].some(l => l.dataset.l === 'fen' && l.textContent === 'The Hollow Fen') && document.querySelectorAll('#towerSec .floors li:not(.hid)').length === 3 && document.querySelectorAll('#towerSec .floors li.hid').length === 1);
   await until(tv, () => [...document.querySelectorAll('.lbl:not(.off)')].some(l => l.dataset.l === 'fen'));
   const partly = await sam.evaluate(() => ({ text: document.querySelector('#towerSec').textContent, open: !!document.querySelector('#towerSec .towerart.open'), cut: !!document.querySelector('#towerSec img[src*="tower.cutaway"], #towerSec img[data-src*="tower.cutaway"]'), top: document.querySelector('#towerSec .floors li').className }));
   if (/The top room|glows behind the door/.test(partly.text) || partly.open || partly.cut || !/Not discovered yet/.test(partly.text) || partly.top !== 'hid') throw new Error('a hidden top floor should be "Not discovered yet" above the others, with the drawing still in the mist: ' + JSON.stringify(partly));
   await dm.click('[data-revreset="label:fen"]');
-  await dm.click('[data-revreset="floor:4"]');
-  if (await revSays('label:fen') !== 'false Hidden, follows the act: from Act III' || await revSays('floor:4') !== 'true Shown, follows the act: from Act II') throw new Error('Act default should hand each switch back to the act: ' + await revSays('label:fen') + ' / ' + await revSays('floor:4'));
-  await until(sam, () => [...document.querySelectorAll('.lbl')].map(l => l.dataset.l).join() === 'thornwick,mistwood,hollow,kitchen' && document.querySelectorAll('#towerSec .floors li').length === 4 && !document.querySelector('#towerSec .floors li.hid'));
-  await until(tv, () => [...document.querySelectorAll('.lbl')].map(l => l.dataset.l).join() === 'thornwick,mistwood,hollow,kitchen');
-  if (await dm.locator('#revAll').isEnabled()) throw new Error('with every switch back to the act there is nothing for Everything back to the act to do');
+  await dm.click('[data-revfloors=""]');
+  if (await revSays('label:fen') !== 'false Hidden, follows the act: from Act III' || await revSays('floor:4') !== 'false Hidden, follows the act: from Act IV') throw new Error('Act default should hand each switch back to the act: ' + await revSays('label:fen') + ' / ' + await revSays('floor:4'));
+  await until(sam, () => [...document.querySelectorAll('.lbl')].map(l => l.dataset.l).join() === 'thornwick,mistwood' && !document.querySelector('#towerSec .floors li') && !!document.querySelector('#towerSec .undiscovered'));
+  await until(tv, () => [...document.querySelectorAll('.lbl')].map(l => l.dataset.l).join() === 'thornwick,mistwood');
+  // Pip and Hobb were shown by the DM on their steps, so their switches say so.
+  if (await revSays('face:pip') !== 'true Shown, set by you; the act would hide it reset') throw new Error('Pip\'s switch should say the DM showed him: ' + await revSays('face:pip'));
   await view('live');                                                     // back where the DM was
-  ok('What players can see: the DM shows the Hollow Fen early and hides the top floor, each switch says so in words with Act default beside it, the phone and the TV follow (the top floor becomes "Not discovered yet", above the rest), and Act default puts both back');
+  ok('What players can see: the DM shows the Hollow Fen early and the tower with its top floor hidden, each switch says so in words with Act default beside it, the phone and the TV follow (the top floor becomes "Not discovered yet", above the rest), and Act default puts both back');
 
   // Read-aloud text from the DM guide to the TV
   await dm.click('#p2 .ontv');
@@ -1615,6 +1634,8 @@ try {
   await tvAudit('a handout');
   ok('a new act gets a title card on the TV; Morwen\'s diary is shown on the TV and unlocked on phones');
   await shot(tv, 'tv-handout');
+  // Morwen is met when the talk begins in Act IV: at the table, that step's Show button reveals her. Here the DM's switch does.
+  await tapStep('[data-rev="face:morwen"]');
   await dm.click('#spotChips [data-spotoff]');
   await tv.waitForFunction(() => getComputedStyle(document.querySelector('.tvspot')).display === 'none' && !!document.querySelector('.tvknown:not([hidden])'));
   const met4 = await knownOnTv();
@@ -1667,6 +1688,7 @@ try {
   await tv.waitForTimeout(700);
   await tvAudit('the ending');
   if (!/rolls · \d+ natural/.test(await tv.textContent('.spotcard.ending .tally'))) throw new Error('the TV\'s ending should carry the table\'s tally');
+  if ((await tv.textContent('.spotcard.ending .dedic')) !== 'Dedicated to Alex') throw new Error('the TV\'s last screen should carry the dedication');
   ok('ending shown on the TV');
   // The keepsake: a picture of how it ended, made on the phone
   await sam.click('#pt-me');
