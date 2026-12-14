@@ -222,6 +222,12 @@ describe('older saves and the public view', () => {
     const stayed = view(applyDm(sold, { t: 'sell', id: 'b', name: room.name, price: room.price }));
     expect(stayed.shown.shopItems?.map(i => i.id)).toEqual(['rope']);
   });
+  it('leaves a bought potion out of carried gear, since it is counted on the sheet and goes when drunk', () => {
+    const potion = shops[0].items.find(i => i.potion)!;
+    const sold = applyDm(table(), { t: 'sell', id: 'a', name: potion.name, price: potion.price, potion: true });
+    expect(sold.kit['Maren Holt'].bought).toEqual([potion.name]);
+    expect(publicView(sold, y => shownFor(secrets, y)).shown.shopItems).toEqual([]);
+  });
   it('a save from before potions gives every seated hero one, and keeps a counted kit', () => {
     const old = JSON.parse(JSON.stringify(table())) as Partial<GameState>;
     delete old.kit;

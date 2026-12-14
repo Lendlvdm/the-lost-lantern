@@ -294,14 +294,17 @@ try {
   if (!/Bag of seeds and dried berries/.test(await alex.textContent('.gear .item.bought'))) throw new Error('Moss should carry the purchased seeds');
   if (/A room for the night/.test(await alex.textContent('.gear'))) throw new Error('a paid room is not carried gear');
   await sam.click('#pt-story'); await sam.click('.ssub [data-sub="things"]');
-  if (/Bag of seeds and dried berries/.test(await sam.textContent('.gear .item.bought'))) throw new Error('Maren should not carry Moss’s seeds');
+  await sam.waitForSelector('.gear .scroll');
+  if (/Bag of seeds and dried berries/.test(await sam.textContent('.gear'))) throw new Error('Maren should not carry Moss’s seeds');
+  // Her bought potion is counted on her sheet, not listed as carried gear.
+  if (await sam.locator('.gear .item.bought').count()) throw new Error('Maren\'s bought potion should not be a carried item: ' + await sam.textContent('.gear'));
   if (!shopArt.some(x => x.name === 'Alex' && x.slot === 'seeds')) throw new Error('the seeds picture did not load on Moss’s phone');
   await shot(alex, 'phone-shop-seeds');
   await alex.click('#pt-me'); await sam.click('#pt-me');
   await dm.click('.selldlg .sellfoot .pri');
   await dm.waitForSelector('dialog.selldlg', { state: 'hidden' });
   ok('the DM sells from Tamsin\'s stall: the festival purse once each, a potion for Maren off the 25 gold on her sheet (one each, her phone shows 2 potions and 10 gp), Undo puts both back, and Hobb\'s 5-silver room gives Moss change in silver');
-  ok('shop art stays off phones and the precache before purchase; Moss’s bought seeds appear with a loaded picture only in his carried items, and the inn room stays off the list');
+  ok('shop art stays off phones and the precache before purchase; Moss’s bought seeds appear with a loaded picture only in his carried items, and neither the inn room nor Maren’s bought potion is listed as gear');
 
   // ---- A potion drunk on a phone (#17): Maren is hurt, Sam taps Drink, and the DM's device heals 2d4 + 2 at once,
   // takes the potion and offers Undo, which gives it back.
