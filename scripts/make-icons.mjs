@@ -1,6 +1,6 @@
 // Renders the artifact's lantern to PNG app icons. Run: npm run icons
 import { createRequire } from 'node:module';
-// Uses whichever Playwright is installed (globally or with npm i -D playwright).
+// Install Chromium first with npx playwright install chromium.
 const { chromium } = createRequire(import.meta.url)('playwright');
 const lantern = (pad) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-pad} ${-pad} ${34 + 2 * pad} ${42 + 2 * pad}" width="100%" height="100%"><defs><radialGradient id="g"><stop offset="0" stop-color="#ffd76a" stop-opacity=".8"/><stop offset="1" stop-color="#ffb43a" stop-opacity="0"/></radialGradient></defs><circle cx="17" cy="24" r="17" fill="url(#g)"/><path d="M11 6 q6 -8 12 0" fill="none" stroke="#c9973a" stroke-width="2.5"/><rect x="7" y="10" width="20" height="26" rx="3" fill="#c9973a"/><rect x="11" y="14" width="12" height="18" rx="2" fill="#ffe08a"/><path d="M17 18 q4 5 0 11 q-4 -6 0 -11z" fill="#fff6c8"/></svg>`;
 const page = async (b, size, pad, round) => {
