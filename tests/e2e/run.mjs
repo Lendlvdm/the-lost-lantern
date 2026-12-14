@@ -37,7 +37,7 @@ const hobbArt = new Set();
 let step = 0;
 const ok = (msg) => console.log(`  ✓ ${++step}. ${msg}`);
 // Words and picture names that must not reach a phone or the TV before the DM reveals them (matched in lower case).
-const SECRET = ['morwen', 'two places at supper', 'glows behind the door', 'bram watches the forest', 'face.cinder', 'face.pip', 'face.hobb', 'handout.diary', 'ending.helped', 'hobb reedly', 'fen-edge kitchen', 'door\'s still open', 'hero\'s discount'];
+const SECRET = ['morwen', 'two places at supper', 'glows behind the door', 'bram watches the forest', 'face.cinder', 'face.pip', 'face.hobb', 'handout.diary', 'ending.helped', 'hobb reedly', 'fen-edge kitchen', 'door\'s still open', 'hero\'s discount', 'pip, the talking fox', 'pip the fox', 'ember shard'];
 // waitForFunction doesn't wait for an async check (it takes the promise itself as a yes), so poll an evaluate instead.
 const until = async (p, fn, arg, timeout = 30000) => { const t0 = Date.now(); while (!(await p.evaluate(fn, arg))) { if (Date.now() - t0 > timeout) throw new Error('timed out waiting for ' + String(fn).slice(0, 120)); await new Promise(r => setTimeout(r, 250)); } };
 async function device(name, viewport, { tours = false } = {}) {
@@ -286,9 +286,11 @@ try {
   await rowHp('Maren Holt', '19');
   await until(sam, () => /Out of a fight you can drink one at any time/.test(document.querySelector('#mePot .potwhy')?.textContent || '') && !document.querySelector('#mePot [data-drink=""]').disabled);
   await sam.click('#mePot [data-drink=""]');
-  await until(dm, () => /Maren Holt drank a potion: \+\d+ hit points/.test(document.querySelector('.cktoast .msg')?.textContent || ''));
-  const potHeal = +(await dm.textContent('.cktoast .msg')).match(/\+(\d+)/)[1];
-  if (potHeal < 4 || potHeal > 10) throw new Error('a potion heals 2d4 + 2: ' + potHeal);
+  await until(dm, () => /Maren Holt drank a potion: rolled \d+, healed \d+/.test(document.querySelector('.cktoast .msg')?.textContent || ''));
+  const [, potRoll, potHeal] = (await dm.textContent('.cktoast .msg')).match(/rolled (\d+), healed (\d+)/).map(Number);
+  if (potRoll < 4 || potRoll > 10) throw new Error('a potion heals 2d4 + 2: ' + potRoll);
+  // Maren's maximum is 28, so a roll of 10 brings back 9 (#46).
+  if (potHeal !== Math.min(potRoll, 28 - 19)) throw new Error(`a potion rolled ${potRoll} on 19/28 should heal ${Math.min(potRoll, 9)}, not ${potHeal}`);
   await rowHp('Maren Holt', String(19 + potHeal));
   await potSays(sam, '1 potion of healing', '10 gp');
   await sam.locator('#mePot').scrollIntoViewIfNeeded();
@@ -302,7 +304,7 @@ try {
   await pad(marenPm(), 9, 'heal');
   await rowHp('Maren Holt', '28');
   await sam.evaluate(() => scrollTo(0, 0));
-  ok(`a potion drunk on a phone: Sam taps Drink and Maren heals ${potHeal} (2d4 + 2) at once, her count drops to 1, and the DM's Undo gives back the hit points and the potion`);
+  ok(`a potion drunk on a phone: Sam taps Drink and Maren heals ${potHeal} (rolled ${potRoll} on 2d4 + 2, up to her maximum) at once, her count drops to 1, and the DM's Undo gives back the hit points and the potion`);
 
   // Act I on a phone: each face, item and handout not revealed yet, and the tower, is one "Not discovered yet" block
   // with no name or picture, and their words aren't in anything the phone has downloaded.
@@ -677,6 +679,11 @@ try {
   const tokAt = (p, sel) => p.evaluate(sel => { const m = /translate\(([-\d.]+) ([-\d.]+)\)/.exec(document.querySelector(sel)?.getAttribute('transform') || ''); return m && { x: +m[1], y: +m[2] }; }, sel);
   const fetchedMap = p => p.evaluate(() => performance.getEntriesByType('resource').some(e => /\/assets\/battle\./.test(e.name)));
   if (await fetchedMap(sam) || await fetchedMap(tv)) throw new Error('a phone or the TV fetched a battle map\'s picture before the DM showed it');
+  // Wolf 2 is knocked prone: the DM types it on the number pad, and the table sees it as a badge on its token (#45).
+  await fightRow('Wolf 2').locator('[data-pad]').click();
+  await dm.fill('.hpad #hpadCond', 'Prone');
+  await dm.click('.hpad [data-go="cond"]');
+  await dm.waitForSelector('.hpad', { state: 'hidden' });
   await dm.click('.ckbattle');
   await dm.waitForSelector('.bmdlg[open] .bmsvg .btok');
   if (await dm.$eval('.bmdlg .bmscene', s => s.value) !== 'clearing' || await dm.locator('.bmdlg .btok').count() !== 5) throw new Error('the fight should have put the map on the clearing with 5 tokens');
@@ -684,7 +691,9 @@ try {
   await tv.waitForFunction(() => { const b = document.querySelector('.tvbattle:not([hidden])'); return b && /\/assets\/battle\.clearing-/.test(b.querySelector('.bmscn image')?.getAttribute('href') || '') && b.querySelectorAll('.btok').length === 5 && document.querySelector('.tvmapwrap').hidden; });
   await sam.click('[data-ptab="me"]'); await alex.click('[data-ptab="me"]');
   await sam.waitForSelector('#meBattle:not([hidden]) .btok.mine');
-  ok('the DM shows the battle map: the TV swaps its map for the clearing with every token, and each phone gets a Battle map card');
+  const wolfBadge = p => p.evaluate(sel => { const g = [...document.querySelectorAll(sel)].find(g => g.querySelector('title')?.textContent.startsWith('Wolf 2')); return `${g?.querySelector('title').textContent}|${g?.querySelector('.cnd')?.textContent}`; }, p === tv ? '.tvbattle .btok' : '#meBattle .btok');
+  for (const p of [tv, sam]) { const w = await wolfBadge(p); if (w !== 'Wolf 2 · Unhurt · Prone|Prone') throw new Error('Wolf 2\'s token should show its health word and a Prone badge, and no numbers: ' + w); }
+  ok('the DM shows the battle map: the TV swaps its map for the clearing with every token, and each phone gets a Battle map card; Wolf 2, knocked prone on the DM\'s number pad, wears a Prone badge by its health word on the TV and the phones');
   // The DM hides a wolf: it goes from the TV and the phones, and stays (faded) on the DM's map
   const wolfId = await dm.$eval('.bmdlg .btok.monster', g => g.dataset.id);
   await dm.click(`.bmdlg .btok[data-id="${wolfId}"]`);

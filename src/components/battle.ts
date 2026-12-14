@@ -46,7 +46,7 @@ export function tokensOf(s: PublicState, me = '', sc?: BattleScene): Tok[] {
   order.forEach(c => {
     const p = P[c.id]; if (!p && !sc) return;
     const ally = c.kind === 'ally', i = ally ? heroes.length + order.filter(x => x.kind === 'ally').indexOf(c) : order.indexOf(c), spots = ally ? sc?.hero : sc?.foe;
-    out.push({ id: c.id, kind: c.kind as 'monster' | 'ally', name: c.name, label: short(c.name), col: ally ? '#2c5a4a' : '#3b2622', status: c.status, s: p?.s || 5, art: c.art, hidden: c.hidden,
+    out.push({ id: c.id, kind: c.kind as 'monster' | 'ally', name: c.name, label: short(c.name), col: ally ? '#2c5a4a' : '#3b2622', status: c.status, cond: c.cond ? badge(c.cond) : '', s: p?.s || 5, art: c.art, hidden: c.hidden,
       x: p?.x ?? spots?.[i]?.[0] ?? 2.5 + (i % w) * 5, y: p?.y ?? spots?.[i]?.[1] ?? (ally ? h * 5 - 7.5 : 2.5 + 5 * Math.floor(i / w)), placed: !!p, mine: false });
   });
   return out;

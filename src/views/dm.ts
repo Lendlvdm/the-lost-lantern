@@ -801,11 +801,11 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
       : `<p class="encwait">${waitInit.length ? `Waiting for initiative from <b>${waitInit.map(m => esc(m.hero)).join(', ')}</b>. ${S.request?.start ? 'The fight starts when everyone has rolled, or tap Start now.' : 'Tap Start now when you\'re ready.'}` : 'Ready. Tap <b>Start now</b> to begin: highest initiative goes first.'}</p>`;
     $('#encList', con).innerHTML = e.list.length ? `<ol class="enc">${e.list.map((x, i) => {
       const now = e.on && i === e.turn, mon = x.kind !== 'hero', open = mon && x.hp > 0 && (now || openRows.has(x.id)), can = mon && x.hp > 0 && !!monsterOf(x)?.attacks?.length;
-      const inner = `${encPic(x)}<span class="nn">${esc(x.name)}</span><small>AC ${acOf(x)}${mon ? ' · ' + healthWord(x.hp, x.max) : ''}${x.hidden ? ' · hidden' : ''}${now && !mon ? turnUse() : ''}</small>`;
+      const inner = `${encPic(x)}<span class="nn">${esc(x.name)}</span><small>AC ${acOf(x)}${mon ? ' · ' + healthWord(x.hp, x.max) : ''}${x.cond ? ` · <em>${esc(x.cond)}</em>` : ''}${x.hidden ? ' · hidden' : ''}${now && !mon ? turnUse() : ''}</small>`;
       return `<li data-cid="${x.id}" class="${now ? 'now' : ''} k-${x.kind}${x.hp <= 0 ? ' out' : ''}${x.hidden ? ' hid' : ''}">
         <input data-init="1" type="number" inputmode="numeric" value="${x.init}" aria-label="Initiative for ${esc(x.name)}">
         ${can && !now ? `<button type="button" class="nm" data-open aria-expanded="${open}" title="Its attacks, out of turn">${inner}</button>` : `<span class="nm">${inner}</span>`}
-        <button class="hp hpb" data-pad title="Damage, healing${mon ? ', hide' : ''} or remove" aria-label="${esc(x.name)}: ${x.hp}/${x.max} hit points. Damage, healing or remove"><b>${x.hp}</b>/${x.max}</button>
+        <button class="hp hpb" data-pad title="Damage, healing${mon ? ', conditions, hide' : ''} or remove" aria-label="${esc(x.name)}: ${x.hp}/${x.max} hit points. Damage, healing or remove"><b>${x.hp}</b>/${x.max}</button>
         ${open ? atkRow(x) : ''}${open && tauntFor(x) ? saysHtml('It says', tauntFor(x), 'taunt') : ''}</li>`;
     }).join('')}</ol>${flawHtml(e.list)}${(() => { const y = giveUpCount(e), r = e.giveUp?.rounds; return y && y.need > y.down ? `<p class="hint encyield"><b>They give up</b> once ${y.need} ${y.need === 1 ? 'is' : 'are'} down (${y.down} so far)${r ? `, or when round ${r} is over` : ''}: the fight ends by itself and the TV says so.</p>` : ''; })()}<p class="hint encsee">Players and the TV see monsters as Unhurt, Hurt, Bloodied or Down, never their numbers.</p>` : '<p class="hint">No fight on. <b>Start the fight</b> on a step in the guide sets one up in one tap.</p>';
     if (bringTurn) { bringTurn = false; showTurn(); }
@@ -1047,7 +1047,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     $('.hpv', pad).textContent = '0';
     // The rarer things you do to one fighter live here too, so the lists stay one line each.
     $('.pmore', pad).innerHTML = 'hero' in w ? '<button type="button" class="danger" data-go="kick">Remove from the table</button>'
-      : `${w.kind !== 'hero' ? `<button type="button" data-go="hide">${w.hidden ? 'Reveal to players and the TV' : 'Hide from players and the TV'}</button>` : ''}<button type="button" class="danger" data-go="rm">Remove from the fight</button>${w.kind === 'hero' && w.ref && S.members[w.ref] ? '<button type="button" class="danger" data-go="kick">Remove from the table</button>' : ''}`;
+      : `${w.kind !== 'hero' ? `<span class="pcond"><label for="hpadCond">Conditions the table sees</label><input id="hpadCond" type="text" maxlength="80" value="${esc(w.cond || '')}" placeholder="Prone, Frightened"><button type="button" data-go="cond">Set</button></span><button type="button" data-go="hide">${w.hidden ? 'Reveal to players and the TV' : 'Hide from players and the TV'}</button>` : ''}<button type="button" class="danger" data-go="rm">Remove from the fight</button>${w.kind === 'hero' && w.ref && S.members[w.ref] ? '<button type="button" class="danger" data-go="kick">Remove from the table</button>' : ''}`;
     pad.showModal();
   };
   const padKey = (k: string) => {
@@ -1061,6 +1061,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     if (!t) return;
     if (how === 'kick') { const id = t.kind === 'member' ? t.id : S.encounter.list.find(x => x.id === t.id)?.ref; if (id) host.dm({ t: 'kick', id }); return; }
     if (how === 'rm') { if (t.kind === 'enc') host.dm({ t: 'enc-remove', id: t.id }); return; }
+    if (how === 'cond') { if (t.kind === 'enc') host.dm({ t: 'enc-cond', id: t.id, cond: $<HTMLInputElement>('#hpadCond', pad).value.trim() }); return; }
     if (how === 'hide') { const w = t.kind === 'enc' && S.encounter.list.find(x => x.id === t.id); if (w) host.dm({ t: 'enc-hide', id: t.id, hidden: !w.hidden }); return; }
     if (how !== 'set' && !n) return;
     const change = how === 'set' ? { hp: n } : { delta: how === 'heal' ? n : -n };
@@ -1068,6 +1069,8 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
   };
   pad.addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (b?.dataset.k) padKey(b.dataset.k); else if (b?.dataset.go) padGo(b.dataset.go, b); });
   pad.addEventListener('keydown', e => {
+    // Typing a condition isn't typing a number (Enter sets it).
+    if ((e.target as HTMLElement).matches('input')) { if (e.key === 'Enter') { e.preventDefault(); padGo('cond'); } return; }
     if (/^\d$/.test(e.key)) padKey(e.key);
     else if (e.key === 'Backspace') padKey('b');
     else if (e.key === 'Enter' && !(e.target as HTMLElement).closest('.pgo, .pmore, form')) padGo('dmg');
