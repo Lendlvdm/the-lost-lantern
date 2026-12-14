@@ -396,3 +396,31 @@ body.cockpit{overflow:hidden}
 .ck .revreset:hover{border-color:var(--gold)}
 @media(prefers-reduced-motion:reduce){.ck .revsw i::after{transition:none}}
 .ck .revst small{font-size:inherit}
+
+/* ---- selling: Tamsin's stall and Hobb's rooms ---- */
+.selldlg:modal{overscroll-behavior:contain}
+.selldlg::backdrop{background:rgba(0,0,0,.7)}
+.selldlg{width:min(560px,calc(100vw / var(--tz,1) - 20px));max-height:calc(100dvh - 24px);overflow:auto;padding:16px;border:1px solid var(--gold);border-radius:16px;background:var(--panel);color:var(--ink)}
+.selldlg h2{font-size:26px;color:var(--gold);margin:0 0 6px}
+.selldlg h3.k{margin:12px 0 6px;font-size:14px}
+.selldlg .hint{margin:0}
+.sellshops,.sellwho{display:flex;flex-wrap:wrap;gap:6px}
+.selldlg button{min-height:44px;padding:4px 12px;border-radius:10px;border:1px solid var(--line);background:#13261f;color:var(--ink);font:700 15px "Alegreya Sans",sans-serif;cursor:pointer}
+.selldlg button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#1b1607}
+.selldlg button[aria-pressed=true] small{color:#3a2d0c}
+.selldlg button:disabled{opacity:.5;cursor:default}
+.sellwho button{display:grid;text-align:left;line-height:1.2}
+.sellwho small{font-weight:400;font-size:13px;color:var(--dim)}
+.sellpurse{margin-top:10px}
+.sellpurse:empty{display:none}
+.sellpurse button{width:100%;border-color:var(--gold);color:var(--gold)}
+.sellitems{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:6px}
+.sellitems li{display:grid;grid-template-columns:minmax(150px,220px) 1fr;gap:10px;align-items:center}
+.sellitems button{display:flex;justify-content:space-between;gap:8px;text-align:left}
+.sellitems button b{color:var(--gold);white-space:nowrap}
+.sellitems p{margin:0;font-size:13px;color:var(--dim)}
+.sellitems em{font-style:normal;color:var(--ember)}
+.sellsay{min-height:1.3em;margin:10px 0 0;font-weight:700}
+.sellfoot{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
+.sellfoot form{margin:0}
+@media(max-width:520px){.sellitems li{grid-template-columns:1fr}}

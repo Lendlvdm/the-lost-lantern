@@ -15,16 +15,17 @@ describe('what the DM has revealed, in the public state', () => {
     for (const h of secrets.handouts) expect(pub).not.toContain(h.name);
     for (const e of secrets.endings) expect(pub).not.toContain(JSON.stringify(e.text).slice(1, -1));
     for (const f of secrets.floors) expect(pub).not.toContain(f.d);
-    for (const i of secrets.items) expect(pub).not.toContain(i.name);
+    // Every hero starts with a potion, so that is the one item the table knows about from the start.
+    for (const i of secrets.items.filter(i => i.id !== 'potion')) expect(pub).not.toContain(i.name);
     // …but it does say how many things are still to find, in order, with nothing about them.
     const sh = view(freshState('lost-lantern', 'ROOM')).shown;
-    expect(sh.faces.map(f => f?.name ?? null)).toEqual(['Old Bram', 'Snik', null, null, null]);
-    expect(sh.items).toEqual([null, null]);
+    expect(sh.faces.map(f => f?.name ?? null)).toEqual(['Old Bram', 'Snik', 'Widow Tamsin', null, null, null, null]);
+    expect(sh.items.map(i => i?.id ?? null)).toEqual([null, null, 'potion', null, null]);
     expect(sh.handouts).toEqual([null]);
     expect(sh.floors).toBeNull();
     expect(sh.ending).toBeNull();
     // Only the pictures of the two faces met so far come along, and no silhouettes.
-    expect(Object.keys(sh.art).every(k => /^face\.(bram|snik)\.(portrait|avatar)$/.test(k))).toBe(true);
+    expect(Object.keys(sh.art).every(k => /^face\.(bram|snik)\.(portrait|avatar)$/.test(k))).toBe(true);   // Tamsin has no painted face yet
     expect(Object.keys(sh.art)).toHaveLength(4);
   });
   it('without the DM\'s content (a bare public view), nothing at all is revealed', () => {
@@ -36,8 +37,8 @@ describe('what the DM has revealed, in the public state', () => {
     let pub = JSON.stringify(view(s));
     expect(pub).toContain(JSON.stringify(face('morwen').text).slice(1, -1));
     expect(pub).toContain('I set two places at supper');
-    expect(view(s).shown.faces[4]).toMatchObject({ id: 'morwen', name: 'Morwen Vell' });
-    expect(view(s).shown.faces[4]).not.toHaveProperty('svg');                 // the painted portrait is used instead
+    expect(view(s).shown.faces[6]).toMatchObject({ id: 'morwen', name: 'Morwen Vell' });
+    expect(view(s).shown.faces[6]).not.toHaveProperty('svg');                 // the painted portrait is used instead
     // …which comes with her, and only once she is revealed
     expect(view(s).shown.art['face.morwen.portrait']).toEqual(secrets.revealArt['face.morwen.portrait']);
     expect(view(s).shown.art['handout.diary']!.src).toBe(secrets.revealArt['handout.diary']!.src);
@@ -48,7 +49,8 @@ describe('what the DM has revealed, in the public state', () => {
     // The tower opens by itself at Act II, and the DM can close it again
     s = applyDm(s, { t: 'act', act: 2 });
     expect(view(s).shown.floors!.map(f => f.d)).toEqual(secrets.floors.map(f => f.d));
-    expect(view(s).shown.items.every(Boolean)).toBe(true);                   // Bram's gifts arrive at Act II too
+    // Bram's gifts arrive at Act II too; his message and Tamsin's price list wait for the DM's button.
+    expect(view(s).shown.items.map(i => i?.id ?? null)).toEqual(['shard', 'hymn', 'potion', null, null]);
     expect(view(applyDm(s, { t: 'reveal', key: revealKeys(secrets).floors, on: false })).shown.floors).toBeNull();
   });
   it('sends the chosen ending\'s text, and only that one', () => {
@@ -120,7 +122,7 @@ describe('the DM\'s switches: one per floor and per place on the map, each follo
 
   it('has a switch for every floor and every place, and nothing for the tower as a whole', () => {
     expect(K.floors).toEqual(['floor:4', 'floor:3', 'floor:2', 'floor:1']);
-    expect(K.labels).toEqual(['label:thornwick', 'label:mistwood', 'label:hollow', 'label:fen', 'label:tower']);
+    expect(K.labels).toEqual(['label:thornwick', 'label:mistwood', 'label:hollow', 'label:kitchen', 'label:fen', 'label:tower']);
     expect(Object.values(K).flat()).not.toContain('tower');
   });
   it('shows each floor and each place from its act by default', () => {
@@ -132,7 +134,7 @@ describe('the DM\'s switches: one per floor and per place on the map, each follo
       for (const l of secrets.labels) expect(isRevealed(secrets, s, 'label:' + l.id), `${l.id} at ${act}`).toBe(act >= labelAct[l.id]);
     }
     expect(labelsOf(at(1))).toEqual(['thornwick']);
-    expect(labelsOf(at(2))).toEqual(['thornwick', 'mistwood', 'hollow']);
+    expect(labelsOf(at(2))).toEqual(['thornwick', 'mistwood', 'hollow', 'kitchen']);
   });
   it('lets the DM show or hide one floor or one place, and Act default puts it back', () => {
     let s = applyDm(at(2), { t: 'reveal', key: 'floor:4', on: false });
@@ -140,14 +142,14 @@ describe('the DM\'s switches: one per floor and per place on the map, each follo
     expect(view(s).shown.moreFloors).toBe(true);
     s = applyDm(s, { t: 'reveal', key: 'label:fen', on: true });
     s = applyDm(s, { t: 'reveal', key: 'label:hollow', on: false });
-    expect(labelsOf(s)).toEqual(['thornwick', 'mistwood', 'fen']);
+    expect(labelsOf(s)).toEqual(['thornwick', 'mistwood', 'kitchen', 'fen']);
     expect(s.reveals).toEqual({ 'floor:4': false, 'label:fen': true, 'label:hollow': false });
     // Act default, one at a time
     s = applyDm(s, { t: 'reveal', key: 'floor:4', on: null });
     expect(floorsOf(s)).toEqual([4, 3, 2, 1]);
     expect(view(s).shown.moreFloors).toBe(false);
     s = applyDm(s, { t: 'reveal', key: 'label:fen', on: null });
-    expect(labelsOf(s)).toEqual(['thornwick', 'mistwood']);
+    expect(labelsOf(s)).toEqual(['thornwick', 'mistwood', 'kitchen']);
     // …and everything at once
     s = applyDm(s, { t: 'reveal', key: Object.keys(s.reveals), on: null });
     expect(s.reveals).toEqual({});
@@ -157,7 +159,7 @@ describe('the DM\'s switches: one per floor and per place on the map, each follo
     expect(floorsOf(s)).toEqual([1]);
     s = applyDm(s, { t: 'act', act: 3 });
     expect(floorsOf(s)).toEqual([4, 3, 2, 1]);
-    expect(labelsOf(s)).toEqual(['thornwick', 'mistwood', 'hollow', 'fen']);
+    expect(labelsOf(s)).toEqual(['thornwick', 'mistwood', 'hollow', 'kitchen', 'fen']);
   });
   it('sets the whole tower in one go, as a shortcut for every floor\'s own switch', () => {
     let s = applyDm(at(1), { t: 'reveal', key: K.floors, on: true });
@@ -310,5 +312,15 @@ describe('the TV\'s "People you\'ve met" panel', () => {
     let s = freshState('lost-lantern', 'ROOM');
     for (const f of secrets.faces) s = applyDm(s, { t: 'reveal', key: 'face:' + f.id, on: false });
     expect(knownHtml(view(s).shown)).toBe('');
+  });
+});
+
+describe('People you\'ve met, with more met than fit', () => {
+  const names = (html: string) => [...html.matchAll(/<span>([^<]+)/g)].map(m => m[1]);
+  it('keeps the first met (or the one just shown) and the latest', () => {
+    const sh = view(applyDm(freshState('lost-lantern', 'ROOM'), { t: 'act', act: 4 })).shown;
+    expect(metFaces(sh)).toHaveLength(7);
+    expect(names(knownHtml(sh))).toEqual(['Old Bram', 'Widow Tamsin', 'Pip', 'Hobb Reedly', 'Cinder', 'Morwen Vell']);
+    expect(names(knownHtml(sh, 'face:snik'))).toEqual(['Snik', 'Widow Tamsin', 'Pip', 'Hobb Reedly', 'Cinder', 'Morwen Vell']);
   });
 });
