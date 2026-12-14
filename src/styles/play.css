@@ -224,6 +224,7 @@ body.playmode .pfight{max-height:calc(100dvh / var(--tz,1) - var(--barh,52px) - 
 /* ---- potions and money on Me (counted on the DM's device) ---- */
 #mePot .potrow{display:flex;align-items:center;justify-content:space-between;gap:10px}
 #mePot .potn{margin:0;flex:1;min-width:0;display:flex;align-items:center;gap:10px;line-height:1.2}
+#mePot .potimg{flex:none;width:54px;height:54px;object-fit:contain}
 #mePot .potn span{display:grid}
 #mePot .potn b{font:34px/1 "IM Fell English",serif;color:var(--gold)}
 #mePot .potn small{font-size:13px;color:var(--dim)}

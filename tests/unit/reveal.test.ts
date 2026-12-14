@@ -24,9 +24,10 @@ describe('what the DM has revealed, in the public state', () => {
     expect(sh.handouts).toEqual([null]);
     expect(sh.floors).toBeNull();
     expect(sh.ending).toBeNull();
-    // Only the pictures of the two faces met so far come along, and no silhouettes.
-    expect(Object.keys(sh.art).every(k => /^face\.(bram|snik)\.(portrait|avatar)$/.test(k))).toBe(true);   // Tamsin has no painted face yet
-    expect(Object.keys(sh.art)).toHaveLength(4);
+    expect(Object.keys(sh.art).sort()).toEqual([
+      'face.bram.avatar', 'face.bram.portrait', 'face.snik.avatar', 'face.snik.portrait',
+      'face.tamsin.avatar', 'face.tamsin.portrait', 'item.potion',
+    ]);
   });
   it('without the DM\'s content (a bare public view), nothing at all is revealed', () => {
     expect(publicView(applyDm(freshState('lost-lantern', 'ROOM'), { t: 'act', act: 5 })).shown).toEqual({ faces: [], items: [], handouts: [], floors: null, someFloors: null, moreFloors: false, hiddenAt: [], labels: [], ending: null, art: {} });
