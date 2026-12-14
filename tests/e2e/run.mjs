@@ -29,6 +29,8 @@ const errors = [];
 const dmArt = {};
 let step = 0;
 const ok = (msg) => console.log(`  ✓ ${++step}. ${msg}`);
+// waitForFunction doesn't wait for an async check (it takes the promise itself as a yes), so poll an evaluate instead.
+const until = async (p, fn, arg, timeout = 30000) => { const t0 = Date.now(); while (!(await p.evaluate(fn, arg))) { if (Date.now() - t0 > timeout) throw new Error('timed out waiting for ' + String(fn).slice(0, 120)); await new Promise(r => setTimeout(r, 250)); } };
 async function device(name, viewport, { tours = false } = {}) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1 });
   // The first-visit tours are modal; mark them seen unless this device is testing them.
@@ -364,11 +366,19 @@ try {
     if (bad.length) throw new Error(n + ' has broken images: ' + bad.join(', '));
   }
   if (!(await tv.$('.tvwait .sceneart, .tvmapbox image[href*="map.base"]'))) throw new Error('the TV is not using the painted art');
-  const keptBy = p => p.evaluate(async () => { const out = { pre: 0, prePics: 0, art: 0, dm: 0 }; for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) { const u = new URL(r.url).pathname; if (/precache/.test(k)) { out.pre++; if (/\.(webp|png)$/.test(u) && u.startsWith('/assets/')) out.prePics++; } else { out.art++; if (u.startsWith('/assets/dm.')) out.dm++; } } return out; });
-  await sam.waitForFunction(async () => (await caches.keys()).some(k => k === 'art'), null, { timeout: 30000 });
-  const kSam = await keptBy(sam), kDm = await keptBy(dm);
+  const keptBy = p => p.evaluate(async () => { const out = { pre: 0, prePics: 0, art: 0, dm: 0, dmCode: 0 }; for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) { const u = new URL(r.url).pathname; if (u.startsWith('/assets/dm-')) out.dmCode++; if (/precache/.test(k)) { out.pre++; if (/\.(webp|png)$/.test(u) && u.startsWith('/assets/')) out.prePics++; } else { out.art++; if (u.startsWith('/assets/dm.')) out.dm++; } } return out; });
+  await until(sam, async () => (await caches.keys()).some(k => k === 'art'));
+  // The DM's own code (guide, stat blocks, secrets) is kept on the DM's device only, for offline play.
+  await until(dm, async () => {
+    const want = performance.getEntriesByType('resource').map(e => new URL(e.name).pathname).filter(u => /^\/assets\/dm-[^/]*\.(js|css)$/.test(u));
+    if (want.length < 2 || !(await caches.has('dm-code'))) return false;
+    const have = (await (await caches.open('dm-code')).keys()).map(r => new URL(r.url).pathname);
+    return want.every(u => have.includes(u));
+  });
+  const kSam = await keptBy(sam), kTv = await keptBy(tv), kDm = await keptBy(dm);
   if (kSam.prePics || kDm.prePics || kSam.dm || kSam.pre < 20 || kSam.art < 5) throw new Error('what devices keep for offline: ' + JSON.stringify({ kSam, kDm }));
-  ok('painted art loads everywhere; no DM-only art on phones or the TV; the up-front download has no pictures in it, and each device keeps its own');
+  if (kSam.dmCode || kTv.dmCode || !kDm.dmCode) throw new Error('only the DM\'s device should keep the DM\'s code: ' + JSON.stringify({ kSam, kTv, kDm }));
+  ok('painted art loads everywhere; no DM-only art or DM code on phones or the TV; the up-front download has no pictures in it, and each device keeps its own');
 
   // Fight: one tap on the step adds the wolves (sized for 2 players) and the heroes, opens the Fight view and the stat
   // block, and asks for initiative. It starts by itself once both phones have rolled.
@@ -1018,7 +1028,8 @@ try {
   // The TV's cards take turns. The last initiative roll is a natural 20, which starts the fight in the same moment:
   // the dice card is shown, steps aside, and the fight's own card then has its full time. Neither is lost.
   await tv.evaluate(() => { window.__cards = []; let t0 = 0, k = ''; const el = document.querySelector('.tvmoment'), kind = () => el.className.replace('tvmoment ', ''); new MutationObserver(() => { const now = performance.now(); if (el.hidden) { if (t0) window.__cards.push([k, Math.round(now - t0)]); t0 = 0; } else if (!t0) { t0 = now; k = kind(); } else if (kind() !== k) { window.__cards.push([k, Math.round(now - t0)]); t0 = now; k = kind(); } }).observe(el, { attributes: true, childList: true }); });
-  await sam.waitForFunction(() => /Initiative/.test(document.querySelector('.preq:not([hidden])')?.textContent || '')); await sam.click('.preq [data-roll]');
+  // Sam's roll is fixed too: a natural 1 or 20 of its own would put a dice card in first.
+  await sam.waitForFunction(() => /Initiative/.test(document.querySelector('.preq:not([hidden])')?.textContent || '')); await force(sam, 9); await sam.click('.preq [data-roll]'); await force(sam, null);
   await alex.waitForFunction(() => /Initiative/.test(document.querySelector('.preq:not([hidden])')?.textContent || '')); await force(alex, 19); await alex.click('.preq [data-roll]'); await force(alex, null);
   await dm.waitForFunction(() => !!document.querySelector('ol.enc li.now') && /The Pale Whisper · round 1/.test(document.querySelector('.encname')?.textContent || ''));
   await tv.waitForFunction(() => { const m = document.querySelector('.tvmoment.fight:not([hidden])'); return m && /The Pale Whisper/.test(m.textContent) && /whisper\.portrait/.test(m.style.getPropertyValue('--bd')); });
@@ -1171,6 +1182,19 @@ try {
 
   await shot(sam, 'player-phone');
   await shot(dm, 'dm-top');
+
+  // At the table with no internet: the DM's screen opens from what the DM's device kept. A player's device, which
+  // never kept the DM's code, can't open it (and proves the network really is off).
+  const peek = await sam.context().newPage();
+  await dm.context().setOffline(true); await sam.context().setOffline(true);
+  await peek.goto(`${base}#/dm/lost-lantern`);
+  await peek.waitForSelector('#app h1', { timeout: 20000 });
+  if (!/Something went wrong/.test(await peek.textContent('#app')) || await peek.$('.stepc')) throw new Error('a player\'s device should not be able to open the DM\'s screen offline');
+  await dm.reload();
+  await dm.waitForFunction(() => document.querySelectorAll('.stepc').length > 10 || /Something went wrong/.test(document.body.textContent || ''), null, { timeout: 20000 });
+  if (await dm.$('.home h1') || !(await dm.$$('.stepc')).length) throw new Error('the DM\'s screen should open offline: ' + (await dm.textContent('#app')).slice(0, 200));
+  await dm.context().setOffline(false); await sam.context().setOffline(false); await peek.close();
+  ok('offline, the DM\'s screen still opens with its guide on the DM\'s device, and not on a player\'s');
   if (errors.length) { console.log('\nPage errors:\n' + errors.join('\n')); process.exitCode = 1; }
   else console.log(`\nAll ${step} checks passed. Screenshots in tests/e2e/shots/`);
 } catch (e) {
