@@ -34,6 +34,10 @@ export interface MonsterDef {
   taunts?: string[];
   /** The same, once it has been talked round and fights beside the heroes. */
   tauntsAlly?: string[];
+  /** Another monster whose pictures it uses until it has its own (the pack leader looks like a wolf). */
+  looks?: string;
+  /** A weak spot the party can find (the armour's rusty joints): the DM flips it in the fight, and its AC drops to `ac`. */
+  flaw?: { label: string; ac: number };
 }
 /**
  * The adventure's talk: how many successes win it (as many failures lose it), and what someone says as it goes for or
@@ -42,8 +46,9 @@ export interface MonsterDef {
 export interface TalkVoices { who: string; need?: number; success: string[]; failure: string[]; /** Another voice that cuts in between attempts. */ aside?: { who: string; lines: string[] } }
 export interface EncounterPreset {
   act: number; name: string; make: (players: number) => { key: string; count: number }[];
-  /** These monsters give up once this share of them is down (0.5: half): the fight ends by itself and the TV says so. */
-  surrender?: { at: number; title: string; text: string };
+  /** These monsters give up once this share of them is down (0.5: half), or once `rounds` rounds are over: the fight
+   * ends by itself and the TV says so. */
+  surrender?: { at: number; rounds?: number; title: string; text: string };
   /** A count-down everyone can see, dropping one a round until the story moment `flag` happens (the lantern's flame). */
   clock?: { name: string; max: number; low: number; flag?: string; lowText: string; outText: string };
 }
