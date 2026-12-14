@@ -1,3 +1,4 @@
+import type { Price } from '../lib/coins';
 /** What a campaign provides. Each campaign is a folder under src/campaigns and stands on its own. */
 export interface Act { n: string; short: string; p: number; d: string }
 export interface Face { id: string; at: number; name: string; text: string; /** Vector picture, for when there is no painted one. */ svg?: string }
@@ -25,6 +26,8 @@ export interface Secrets {
 export interface MonsterAttack { name: string; hit?: number; dice: string; type: string; save?: { ab: number; dc: number; half: boolean }; note?: string; /** Healing a hero (allies only). */ heal?: boolean; /** Used once, then it comes back on this or higher on a d6 at the start of its turn (5: "recharge 5–6"). */ recharge?: number; /** What else a failed save does, said on the hero's roll. */ fail?: string }
 export interface MonsterDef {
   name: string; ac: number; hp: number; init: number; block: string; scale?: Record<number, number>;
+  /** Its space on the battle map in feet: 10 for Large. 5 when left out. */
+  size?: number;
   /** Ability scores (STR … CHA), for its saving throws. */
   ab?: number[];
   attacks?: MonsterAttack[];
@@ -65,14 +68,30 @@ export interface EncounterPreset {
   clock?: { name: string; max: number; low: number; flag?: string; lowText: string; outText: string;
     /** After this many rounds with no `flag`, the DM is given a hint to voice: `ally`'s words if that ally is fighting, else `hint`'s. */
     hintAfter?: number; hint?: { who: string; text: string }; ally?: { key: string; who: string; text: string } };
+  /** The battle map's scene for this fight (a key of DmGuide.scenes): setting the fight up puts it on the map. */
+  scene?: string;
 }
+/**
+ * A battle map scene: `w` × `h` squares of 5 ft. `img`: its painted picture; `art`: drawn SVG (in feet) for when there
+ * is none. `foe` and `hero`: where tokens start, in the order they join (feet, centres). DM-only, like everything
+ * that names a place before the party gets there: the DM's device sends the table only the picture and the grid.
+ */
+export interface BattleScene { n: string; w: number; h: number; art: string; img?: string; foe?: number[][]; hero?: number[][] }
 export interface RollPreset { act: number; label: string; key: string; dc: number; /** Each answer counts on the talk's tally (a pass for, a miss against). */ tally?: boolean; /** A group check: half or more must pass. */ group?: boolean; /** The first success makes this story moment happen. */ flag?: string; /** The first success makes this friend. */ bond?: string; /** One hero does this, not the table: Ask for it asks who. */ one?: boolean; /** What a success wins: a memento for that hero, and gold if it says so. */ award?: { name: string; gold?: number } }
+/** Something for sale. `text` is what the players read on the price list, `dm` what the DM needs to know. */
+export interface ShopItem { id: string; name: string; price: Price; text: string; dm?: string;
+  /** A potion of healing: each one sold is one more for that hero to drink. */ potion?: boolean;
+  /** At most this many for each hero ("one each"). */ each?: number }
+/** A place where the heroes spend money (Widow Tamsin's stall, Hobb's rooms). `button` opens it from the guide. */
+export interface Shop { id: string; who: string; name: string; button: string; items: ShopItem[];
+  /** Money handed to each hero to spend here, once each (the festival purse). */ purse?: { coins: Price; label: string } }
 /* ---- The DM's run sheet: each act as one ordered list of steps (see views/guide.ts) ---- */
 /** A button inside a step. Each one does what its console twin does. */
 export type GuideAction =
   | { do: 'act'; act: number }            // move the party on the map
   | { do: 'face'; id: string }            // show a face on the TV (and reveal it)
-  | { do: 'item'; id: string }            // Bram hands over an item
+  | { do: 'item'; id: string; label?: string }   // Bram hands over an item (`label`: when it isn't Bram's to give)
+  | { do: 'shop'; id: string }            // sell from a shop's price list (Tamsin's stall, Hobb's rooms)
   | { do: 'handout'; id: string }         // show a handout
   | { do: 'tower' }                       // show the tower drawing
   | { do: 'fight'; name: string }         // set up a fight preset: monsters, heroes, initiative
@@ -116,7 +135,11 @@ export interface DmGuide { secretHtml: string; acts: ActGuide[]; monsters: Recor
   gifts?: { id: string; label: string; needs?: string; lacking?: string }[];
   /** Friends who come to the rescue once in a named fight, if the party made them. */
   boons?: { id: string; bond: string; who: string; fight: string; label: string; title: string; text: string; effect: 'revive' | 'hinder'; hint: string; lacking: string }[]; /** DM-only art (monsters), by slot. */ art: ArtSet;
-  /** Faces, floors, items, handouts and endings, with their text. */ secrets: Secrets }
+  /** Where the heroes can spend money, with the prices: the DM sells from these (see views/sell.ts). */
+  shops?: Shop[];
+  /** Faces, floors, items, handouts and endings, with their text. */ secrets: Secrets;
+  /** The battle map's scenes, by key, and the monsters' areas (a breath, a reach) for the DM's template list. */
+  scenes?: Record<string, BattleScene>; templates?: import('../world/templates').TplDef[] }
 
 /** One painted asset from an art pack (see docs/asset-pack/). Coordinates are in the slot's frame units. */
 export interface ArtAsset {

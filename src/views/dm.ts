@@ -9,7 +9,7 @@ import { SKILLS, ABN, heroByName } from '../world/rules.js';
 import type { Campaign, DmCampaign, DmGuide } from '../campaigns/types';
 import { hpFor } from '../campaigns/scale';
 import { Host } from '../sync/host';
-import { reach, newId, healthWord, spentNow, foesLeft, giveUpCount, outcome, isRevealed, shownFor, earnedGifts, talkCounted, talkSettled, revealKeys, migrateReveals, type Combatant, type GameState, type Member, type RollRequest } from '../sync/state';
+import { reach, newId, healthWord, spentNow, publicView, battleView, foesLeft, giveUpCount, outcome, isRevealed, shownFor, earnedGifts, talkCounted, talkSettled, revealKeys, migrateReveals, type Combatant, type GameState, type Member, type RollRequest } from '../sync/state';
 import { $, $$, esc, num, armed, editing } from '../lib/dom';
 import { fmtCode, store } from '../lib/store';
 import { qrSvg, joinUrl } from '../lib/qr';
@@ -19,8 +19,10 @@ import { rollExpr, rollDice, rollDamage, type Mode } from '../lib/dice';
 import { heroToken, applyArtVars, img, warmArt, warmDmCode } from '../components/art';
 import { runTour, firstVisit } from '../components/tour';
 import { DM as TOUR, VERSION } from './tours';
+import { mountSell, kitLine } from './sell';
 import { guideHtml, updateGuide, toggleStep, currentStep, markStep, markBefore, markAct, fightStep } from './guide';
 import { hintHtml, hintDone } from '../components/hint';
+import { mountBattle } from '../components/battle';
 import { canInstall, promptInstall, onInstallChange, canShare, shareLink } from '../lib/install';
 import { textSizeControl } from '../lib/textsize';
 import '../styles/cockpit.css';
@@ -72,6 +74,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     <p class="ckwarn" role="status" hidden></p>
     <div class="btns">
       <button class="cksearch" title="Search and do (press /)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M16 16l5 5"/></svg><span>Search</span><kbd>/</kbd></button>
+      <button class="ckbattle" title="The battle map: tokens, fog, rulers and spell templates">Battle map</button>
       <button class="ckundo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7L4 12l5 5"/><path d="M4 12h10a6 6 0 0 1 0 12"/></svg><span>Undo</span></button>
       <button class="invite">Invite</button>
       <button class="ckmore" popovertarget="ckMenu" aria-label="More" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
@@ -110,7 +113,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
       <div class="crow wrapr"><button id="chS">+ Success</button><button id="chF">+ Failure</button><button id="chReset">Reset</button><button id="chOn"></button></div>
     </div>
     <div class="cbox" id="cEndNow" hidden></div>
-    <div class="cbox" id="cParty"><h3>The party</h3><div class="tparty"></div></div>
+    <div class="cbox" id="cParty"><div class="cbh"><h3>The party</h3>${g.shops?.length ? '<button type="button" data-shop="" aria-haspopup="dialog" title="Sell from a price list: the money comes off the hero\'s sheet">Sell…</button>' : ''}</div><div class="tparty"></div></div>
     <div class="cbox" id="cRolls"><div class="cbh"><h3>Rolls</h3><button type="button" id="askMore" title="Ask for any roll, with any DC">Ask for a roll…</button></div><ul class="rolls" aria-live="polite" tabindex="0" aria-label="Rolls, newest first"></ul></div>
   </section>
 
@@ -158,6 +161,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     <button type="button" data-m="keys">Keyboard shortcuts</button>
     <a href="#/" data-m="leave">Leave the table</a>
   </div>
+  <dialog class="bmdlg" aria-label="Battle map"><div class="bmhead"><h3>Battle map</h3><button type="button" class="bmclose">Close</button></div><div class="bmhost"></div></dialog>
   <div class="cktoasts" role="region" aria-label="Notifications"><div class="cktoast" popover="manual"><span class="msg"></span><button type="button" class="tundo">Undo</button><button type="button" class="tclose" aria-label="Close">&times;</button></div></div>
   <p class="sronly">Announcements</p><div class="sronly" id="ckSay" aria-live="polite"></div>
 </div>`;
@@ -324,6 +328,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     const joining = e.on && foesLeft(e);
     if (e.list.length && !joining) endFight(false);
     p.make(playersN()).forEach(m => wantOpen.add(m.key));
+    if (!joining) sceneFor(p.scene);
     addPreset(i, true);
     if (joining) { showToast(`${p.name}: they join the fight that's running.`, false); toLive('#cFight'); return; }
     addHeroes();
@@ -425,11 +430,12 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     else if (t.dataset.req) { const to = t.closest('#reqPresets') ? ($('#reqTo', con) as HTMLSelectElement).value : 'all'; askPreset(+t.dataset.req, to === 'all' ? 'all' : [to]); needLive(); }
     else if (t.dataset.enc) { addPreset(+t.dataset.enc, !S.encounter.list.length); flash(t, 'Added'); }
     else if (t.dataset.spotoff !== undefined) host.dm({ t: 'spotlight', s: null });
+    else if (t.dataset.shop !== undefined) sell?.open(t.dataset.shop);
     else if (t.dataset.monshow) { const k = t.dataset.monshow; host.dm({ t: 'spotlight', s: { kind: 'monster', id: k, name: g.monsters[k]?.name || k, src: portraitOf(k)?.src } }); flash(t, 'On the TV'); }
   }
   con.addEventListener('click', e => {
     const t = (e.target as HTMLElement).closest<HTMLElement>('button'); if (!t) return;
-    if (t.closest('#spotChips, #reqPresets, #encPresets, #encShow, #endChips')) quick(t);
+    if (t.closest('#spotChips, #reqPresets, #encPresets, #encShow, #endChips, #cParty .cbh')) quick(t);
     else if (t.closest('#cRev')) revClick(t);
   });
 
@@ -945,12 +951,15 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     if (up && tk && voicesOn()) queueMicrotask(() => { if (quiet()) speak(tk.who, up); });
   };
 
+  /* ---------------- selling: Tamsin's stall and Hobb's rooms (the money comes off the hero's sheet) ---------------- */
+  const sell = g.shops?.length ? mountSell(root, g.shops, host, () => doUndo()) : null;
+
   /* ---------------- the party: one line a hero ---------------- */
   const partyHtml = (p: Member) => {
     const tok = heroToken(c, p.hero), pct = Math.max(0, Math.min(100, p.hp / Math.max(1, p.max) * 100));
     return `<article class="pm prow${p.hp <= 0 ? ' down' : ''}${p.online ? '' : ' away'}" data-id="${esc(p.id)}">
       <i class="dotl${p.online ? ' on' : ''}" title="${p.online ? 'Here now' : 'Away'}"></i>${tok ? img({ a: tok, cls: 'tok', alt: '' }) : '<span class="tok"></span>'}
-      <div class="pn"><b>${esc(p.hero)}</b><span>${esc(p.name || 'A player')}${p.online ? '' : ' · away'} · AC ${p.ac} · Passive Perception ${p.pp}${p.cond ? ` · <em>${esc(p.cond)}</em>` : ''}${p.prizes?.length ? ` · <i class="won" title="${esc(p.prizes.map(x => x.name).join(', '))}">won ${p.prizes.length === 1 ? esc(p.prizes[0].name.replace(/^A /, 'a ')) : `${p.prizes.length} prizes`}</i>` : ''}</span></div>
+      <div class="pn"><b>${esc(p.hero)}</b><span>${esc(p.name || 'A player')}${p.online ? '' : ' · away'} · AC ${p.ac} · Passive Perception ${p.pp}${p.cond ? ` · <em>${esc(p.cond)}</em>` : ''}${kitLine(S, p)}${p.prizes?.length ? ` · <i class="won" title="${esc(p.prizes.map(x => x.name).join(', '))}">won ${p.prizes.length === 1 ? esc(p.prizes[0].name.replace(/^A /, 'a ')) : `${p.prizes.length} prizes`}</i>` : ''}</span></div>
       <button class="hpb" data-pad title="Damage, healing or remove" aria-label="${esc(p.hero)}: ${p.hp}/${p.max}${p.temp ? ` +${p.temp} temp` : ''} hit points. Damage, healing or remove"><b>${p.hp}</b>/${p.max}${p.temp ? ` <small>+${p.temp}</small>` : ''}</button>
       <div class="hpbar"><i style="width:${pct}%"></i></div>
     </article>`;
@@ -1135,6 +1144,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     c.faces.forEach(f => add(`Show ${f.name}`, () => { revealOn('face:' + f.id); host.dm({ t: 'spotlight', s: { kind: 'face', id: f.id } }); }, 'On the TV'));
     c.items.forEach(i => add(`Give: ${i.name}`, () => { revealOn('item:' + i.id); host.dm({ t: 'spotlight', s: { kind: 'item', id: i.id } }); }, 'On the TV and phones'));
     c.handouts.forEach(h => add(`Show ${h.name}`, () => { revealOn('handout:' + h.id); host.dm({ t: 'spotlight', s: { kind: 'handout', id: h.id } }); }, 'On the TV'));
+    (g.shops || []).forEach(sh => add(sh.button, () => sell?.open(sh.id), `${sh.who}: the money comes off the hero's sheet`));
     add('Show the tower', () => { showTower(); host.dm({ t: 'spotlight', s: { kind: 'tower', id: 'tower' } }); }, 'On the TV');
     g.encounters.filter(x => !e.list.length || (x.name !== e.name && !e.also?.includes(x.name))).forEach(x => add(`Start the fight: ${x.name}`, () => setupFight(g.encounters.indexOf(x)), e.on && foesLeft(e) ? 'They join the fight that\'s running' : 'Fight', '', x.act === S.act ? 0 : 1));
     if (e.list.length) add('End the fight', () => endFight(), 'Fight', '', e.on && !foesLeft(e) ? 0 : 1);
@@ -1202,6 +1212,24 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
   };
   addEventListener('keydown', onKey);
 
+  /* ---------------- the battle map: full screen over the cockpit, and kept up with the game while closed ---------------- */
+  const bmDlg = $<HTMLDialogElement>('.bmdlg', root);
+  const bm = mountBattle($('.bmhost', bmDlg), { role: 'dm', dm: a => host.dm(a), sizeOf: ref => (ref?.startsWith('mon:') && g.monsters[ref.slice(4)]?.size) || 5, scenes: g.scenes, dmTemplates: g.templates });
+  $('.ckbattle', bar).addEventListener('click', () => { bmDlg.showModal(); bm.fit(); });
+  $('.bmclose', bmDlg).addEventListener('click', () => bmDlg.close());
+  /** A fight's scene goes on the map as the fight is set up (Undo puts the old one back, with everyone where they stood). */
+  function sceneFor(key?: string) {
+    const sc = key && g.scenes?.[key];
+    if (sc && S.battle.scene !== key) host.dm({ t: 'battle', scene: key, art: sc.img || '', w: sc.w, h: sc.h, label: `Moved the battle map to ${sc.n}` });
+  }
+  // The scene's picture changes address with each new build of the app: the table gets this build's.
+  { const sc = g.scenes?.[S.battle.scene]; if (sc && (S.battle.art || '') !== (sc.img || '')) host.dm({ t: 'battle', art: sc.img || '', w: sc.w, h: sc.h }); }
+  /** The DM's map has every monster, hidden ones too (dimmed), and the real turn. */
+  const drawBattle = () => {
+    const pv = publicView(S);
+    bm.update({ ...pv, battle: battleView(S, true), encounter: { ...pv.encounter, turn: S.encounter.turn, list: S.encounter.list.map(x => ({ id: x.id, name: x.name, kind: x.kind, init: x.init, ref: x.ref, status: x.hidden ? 'Hidden' : healthWord(x.hp, x.max), ...(x.art ? { art: x.art } : {}), ...(x.hidden ? { hidden: true } : {}) })) } });
+  };
+
   /* ---------------- live updates ---------------- */
   let pendingSeen = S.pending.length, drawn = false;
   const yieldSeen = new Set<string>();
@@ -1224,6 +1252,8 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     drawConsole();
     drawTvNow();
     drawUndo();
+    drawBattle();
+    sell?.update();
     const gEl = dmSec.querySelector<HTMLElement>('.guide'); if (gEl && gEl.querySelector('.run')) updateGuide(gEl, c, g, S, askView());
     const online = Math.max(Object.values(S.members).filter(m => m.online).length, host.connected.filter(p => p.role === 'player').length);
     const tvs = host.connected.filter(p => p.role === 'tv').length;

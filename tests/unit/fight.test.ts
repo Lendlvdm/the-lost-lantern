@@ -151,10 +151,10 @@ describe('Morwen (#20, #21)', () => {
   });
   it('works out who is within 30 ft from the battle map when it is on, and leaves it to the DM otherwise', () => {
     const s = applyDm(table(), { t: 'enc-add', list: [mon('mo', 'morwen', { kind: 'ally' })] });
-    expect(reach(s, 'mo')).toEqual({ 'h-p1': null, 'h-p2': null });                   // no map at all (before it lands)
+    expect(reach(s, 'mo')).toEqual({ 'h-p1': null, 'h-p2': null });                   // the map isn't on the table yet
     const map = (show: boolean, pos: Record<string, { x: number; y: number }>) => ({ ...s, battle: { show, pos } }) as GameState;
-    expect(reach(map(true, { mo: { x: 0, y: 0 }, p1: { x: 20, y: 15 }, p2: { x: 40, y: 0 } }), 'mo')).toEqual({ 'h-p1': 25, 'h-p2': 40 });
-    expect(reach(map(true, { mo: { x: 0, y: 0 }, p1: { x: 20, y: 15 } }), 'mo')).toEqual({ 'h-p1': 25, 'h-p2': null });   // Maren has no place
+    expect(reach(map(true, { mo: { x: 0, y: 0 }, p1: { x: 20, y: 15 }, p2: { x: 40, y: 0 } }), 'mo')).toEqual({ 'h-p1': 20, 'h-p2': 40 });   // the map's grid rule: diagonals count 5 ft
+    expect(reach(map(true, { mo: { x: 0, y: 0 }, p1: { x: 20, y: 15 } }), 'mo')).toEqual({ 'h-p1': 20, 'h-p2': null });   // Maren has no place
     expect(reach(map(false, { mo: { x: 0, y: 0 }, p1: { x: 20, y: 15 } }), 'mo')).toEqual({ 'h-p1': null, 'h-p2': null }); // map not on
     expect(reach(map(true, { p1: { x: 20, y: 15 } }), 'mo')).toEqual({ 'h-p1': null, 'h-p2': null });                      // she has no place
   });

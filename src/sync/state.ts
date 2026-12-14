@@ -15,11 +15,26 @@ export interface Member {
   last?: string;
   /** What this hero has won along the way (a festival prize): theirs to keep, with no effect on any roll. */
   prizes?: Prize[];
+  /** The money on their sheet, as their phone last told the DM's device (missing until a phone on this app has). */
+  coins?: Coins;
+  /** Changed each time the DM's device changes `coins` (a sale), so the player's sheet follows and an older report is ignored. */
+  coinsId?: string;
 }
+/**
+ * What the DM's device counts for each hero, by hero (so it stays with the hero if their player leaves and comes
+ * back): potions of healing, and what they bought. A phone can't change it: only drinking and the DM's sales do.
+ */
+export interface Kit { potions: number; bought: string[] }
+/** Every hero starts with one potion of healing. */
+export const START_POTIONS = 1;
+/** A hero's kit: what the DM's device has counted, or what every hero starts with. */
+export const kitOf = (s: { kit?: Record<string, Kit> }, hero: string): Kit => s.kit?.[hero] ?? { potions: START_POTIONS, bought: [] };
 /** Something a success wins. `gold` is added to the winner's own sheet by their phone. */
 export interface Award { name: string; gold?: number }
 export interface Prize extends Award { id: string; from: string }
-import { attackDef } from '../world/attacks';
+import { attackDef, POTION, POTION_HEALS } from '../world/attacks';
+import { coins as coinsIn, coinsText, addCoins, pay, sameCoins, type Coins, type Price } from '../lib/coins';
+import { feet, ftLabel, speedOf } from '../world/templates';
 import type { ArtSet, Ending, Face, Floor, Handout, Item, MapLabel, Secrets } from '../campaigns/types';
 
 export interface Roll {
@@ -149,6 +164,46 @@ export interface GiveUp { at: number; rounds?: number; title: string; text: stri
 /** A fight that ended because the monsters still standing gave up. Every screen says so. */
 export interface Yielded { id: string; names: string[]; title: string; text: string }
 
+/* ---------------- the battle map (Part C) ---------------- */
+/** A token's place, in feet from the map's top-left corner (not squares: tokens move freely). `s`: its size in feet (5, or 10 for Large). */
+export interface Spot { x: number; y: number; s?: number }
+/** A spell or effect area on the map. `x`,`y`: its origin (a cone's or line's tip, a sphere's or cube's centre); `angle` in degrees. */
+export interface Tpl { id: string; by: string; shape: 'cone' | 'sphere' | 'cube' | 'line'; size: number; x: number; y: number; angle: number; label: string; /** It follows this token (an aura, a reach ring). */ on?: string; /** Tokens the DM has put in or taken out by hand. */ incl?: string[]; excl?: string[] }
+export interface Ruler { x1: number; y1: number; x2: number; y2: number }
+/** A hero's last move from their phone: when (for the throttle), from and to (for the DM's Undo), and in a fight the turn and where it began (for their speed). */
+export interface HeroMove { at: number; from?: { x: number; y: number }; to?: { x: number; y: number }; turn?: string; start?: { x: number; y: number } }
+export interface Battle {
+  /** On the TV and the phones. */
+  show: boolean;
+  /** The scene's key, its picture (a same-origin path, from the DM's guide) and its size in 5-ft squares. */
+  scene: string; art?: string; w: number; h: number;
+  /** Hero tokens are keyed by member id, monsters by their fight-tracker id. */
+  pos: Record<string, Spot>;
+  tpl: Tpl[]; rulers: Ruler[];
+  /** Players can't move their own heroes. */
+  locked: boolean;
+  /** Where the last token the DM dragged came from, for the DM's Undo last move. */
+  last?: { id: string } & Spot;
+  /** The DM's fog of war over each scene, packed (see packFog). */
+  fog?: Record<string, string>;
+  /** Each hero's last move from their phone. Never sent to the table. */
+  mv?: Record<string, HeroMove>;
+}
+/**
+ * The battle map as a screen draws it. The table's (see battleView) has the scene's picture and grid while the map is
+ * on the table, the fog over it, and only the tokens the table can see. `from`: where the hero whose turn it is began
+ * it, once they have moved. `last` and `undo` are on the DM's own map only.
+ */
+export interface BattleView {
+  show: boolean; scene: string; art?: string; w: number; h: number;
+  pos: Record<string, Spot>; tpl: Tpl[]; rulers: Ruler[]; locked: boolean; fog: string;
+  from?: { id: string; x: number; y: number };
+  last?: { id: string } & Spot;
+  /** Heroes whose last move from their phone the DM can put back. */
+  undo?: string[];
+}
+const freshBattle = (): Battle => ({ show: false, scene: 'blank', w: 24, h: 24, pos: {}, tpl: [], rulers: [], locked: false });
+
 export interface GameState {
   v: 1; campaign: string; room: string; started: number; rev: number;
   act: number;
@@ -187,6 +242,10 @@ export interface GameState {
   pending: Pending[];
   /** Hits, saves and healing are worked out and applied as they are rolled. Off: each one waits for the DM's Apply. */
   auto: boolean;
+  /** The battle map: its scene, the tokens' places, templates, rulers and fog. The table gets battleView's part of it. */
+  battle: Battle;
+  /** Potions and purchases, by hero (see Kit). Missing from a DM on an older app. */
+  kit: Record<string, Kit>;
 }
 
 /**
@@ -216,26 +275,28 @@ export type ShownLabel = Omit<MapLabel, 'a'>;
 export const NOTHING_SHOWN: Shown = { faces: [], items: [], handouts: [], floors: null, someFloors: null, moreFloors: false, hiddenAt: [], labels: [], ending: null, art: {} };
 /** The floors revealed so far, from a DM on this app or an older one. */
 export const floorsOf = (sh: Pick<Shown, 'floors' | 'someFloors'>) => sh.someFloors !== undefined ? sh.someFloors : sh.floors;
-/** A DM on an older app doesn't send the map's place names (or the tower's floors one by one): ask them to reload. */
-export const fromOlderDm = (s: { shown?: Partial<Shown> }) => !s.shown || !Array.isArray(s.shown.labels);
+/** A DM on an older app doesn't send the map's place names (or the tower's floors one by one), or the battle map: ask them to reload. */
+export const fromOlderDm = (s: { shown?: Partial<Shown>; battle?: unknown }) => !s.shown || !Array.isArray(s.shown.labels) || !s.battle;
 
 /** What players and the TV receive: no reveal switches (only what they reveal, in `shown`), no monster HP, no hidden monsters, no secret rolls, no hidden DCs. */
-export interface PublicCombatant { id: string; name: string; kind: Combatant['kind']; init: number; status: string; ref?: string; hp?: number; max?: number; art?: string }
-export type PublicState = Omit<GameState, 'encounter' | 'rolls' | 'request' | 'pending' | 'reveals' | 'happened'> & {
+export interface PublicCombatant { id: string; name: string; kind: Combatant['kind']; init: number; status: string; ref?: string; hp?: number; max?: number; art?: string; /** Only on the DM's own battle map: a monster the table can't see. */ hidden?: boolean }
+export type PublicState = Omit<GameState, 'encounter' | 'rolls' | 'request' | 'pending' | 'reveals' | 'battle' | 'happened'> & {
   /** Always empty: kept only so phones and TVs on an older app don't crash. */
   reveals: Record<string, never>;
   shown: Shown;
   encounter: { on: boolean; round: number; turn: number; list: PublicCombatant[]; spent?: Spent; name?: string; art?: string; clock?: Clock };
   rolls: Roll[];
   request: (Omit<RollRequest, 'dc' | 'effect' | 'options'> & { dc: number | null; options?: (Omit<RollOption, 'dc'> & { dc: number | null })[] }) | null;
+  battle: BattleView;
 };
 
 export type Intent =
   | { t: 'hello'; name: string; role: Role }
   | { t: 'name'; name: string }
-  | { t: 'claim'; hero: string; name?: string; cls: string; hp: number; max: number; temp: number; ac: number; cond: string; pp: number }
+  | { t: 'claim'; hero: string; name?: string; cls: string; hp: number; max: number; temp: number; ac: number; cond: string; pp: number; coins?: Price }
   | { t: 'release' }
-  | { t: 'me'; hp: number; max: number; temp: number; ac: number; cond: string; pp: number; rev: number }
+  /** `coins`: the money on the sheet; `cid`: the last coinsId this phone copied onto it, so an older report is ignored. */
+  | { t: 'me'; hp: number; max: number; temp: number; ac: number; cond: string; pp: number; rev: number; coins?: Price; cid?: string }
   /** `rid`: an id the phone chose, so it can find its own roll again and show what came of it. */
   | { t: 'roll'; roll: Omit<Roll, 'id' | 'at' | 'who'> & { who?: string; rid?: string; /** Which of a request's options this answers. */ opt?: number } }
   /** A hero attacks a monster. The phone rolls; the DM's device judges against the monster's AC. */
@@ -246,10 +307,19 @@ export type Intent =
   | { t: 'cheer'; kind: string }
   /** A hero heals someone in the fight (or themself). The phone rolls; the DM applies it. */
   | { t: 'heal'; rid: string; name: string; target: string; amount: number; how: string }
+  /**
+   * A hero drinks a potion of healing (`target` is their own member id), or pours it into a friend at 0 hit points.
+   * The phone rolls; the DM's device checks everything (see `drinkCheck`) and keeps the amount to what a potion can heal.
+   */
+  | { t: 'drink'; rid: string; target: string; amount: number; how: string }
   /** A hero's last moment, written by their player once the ending is on the table. */
   | { t: 'epilogue'; text: string }
   /** "I'm done": a hero ends their own turn, so the DM doesn't have to. */
   | { t: 'end-turn' }
+  /** Move my own hero on the battle map (sent on drop): a request the DM's device checks (see heroMove). */
+  | { t: 'move'; x: number; y: number }
+  /** Place my own template on the battle map, or clear it (null). */
+  | { t: 'tpl'; tpl: Omit<Tpl, 'id' | 'by'> | null }
   | { t: 'bye' };
 
 export type DmAction =
@@ -318,7 +388,24 @@ export type DmAction =
   /** Give whoever's turn it is one more action (Action Surge, Flurry of Blows, a reaction…). */
   | { t: 'enc-extra' }
   /** Work out and apply hits, saves and healing as they are rolled (on), or keep each one for the DM's Apply (off). */
-  | { t: 'auto'; on: boolean };
+  | { t: 'auto'; on: boolean }
+  /** The battle map: show it, pick its scene (with its picture and grid from the DM's guide), lock the players' tokens.
+   * `label` names a scene change for Undo. */
+  | { t: 'battle'; show?: boolean; scene?: string; art?: string; w?: number; h?: number; locked?: boolean; label?: string }
+  /** Move any token. `s`: its size. `fin`: the end of a drag (Undo last move goes back to where it started). */
+  | { t: 'bmove'; id: string; x: number; y: number; s?: number; fin?: { x: number; y: number } }
+  /** Put a hero back where they were before their last move from their phone. */
+  | { t: 'bundo'; id: string }
+  /** Add a template (or move one: same id), or clear one (`clear` with an id) or all of them (`clear` alone). */
+  | { t: 'btpl'; tpl?: Tpl; clear?: boolean; id?: string }
+  /** Pin a ruler for everyone, or clear the pinned ones (null). */
+  | { t: 'bruler'; r: Ruler | null }
+  /** The fog over a scene, packed (see packFog). `label` names a big change (fog everything, clear it) for Undo. */
+  | { t: 'bfog'; scene: string; c: string; label?: string }
+  /** Sell a hero something from a shop (the price is the campaign's): it comes off the money on their sheet. A potion is one more to drink. */
+  | { t: 'sell'; id: string; name: string; price: Price; potion?: boolean; each?: number }
+  /** Hand each hero at the table this money, once each for `key` (Tamsin's festival purse). */
+  | { t: 'purse'; key: string; coins: Price };
 
 export const MAX_ROLLS = 30;
 const s40 = (v: unknown, n = 40) => String(v ?? '').slice(0, n);
@@ -332,7 +419,7 @@ export function freshState(campaign: string, room: string): GameState {
     members: {}, rolls: [], request: null, check: null, yielded: null, cheers: [], bonds: [], used: [], beat: null,
     encounter: { on: false, round: 1, turn: 0, list: [] },
     challenge: { on: false, s: 0, f: 0, label: 'The talk', need: 3 },   // the DM's screen names it and sets its tally from its guide
-    ending: null, showJoin: true, showKnown: true, begun: false, tvSound: false, recap: freshRecap(), pending: [], auto: true
+    ending: null, showJoin: true, showKnown: true, begun: false, tvSound: false, recap: freshRecap(), pending: [], auto: true, kit: {}, battle: freshBattle()
   };
 }
 
@@ -342,9 +429,13 @@ export function restore(saved: Partial<GameState> | null, campaign: string, room
   if (!saved || saved.v !== 1 || saved.campaign !== campaign) return base;
   const s = { ...base, ...saved, encounter: { ...base.encounter, ...saved.encounter }, challenge: { ...base.challenge, ...saved.challenge } } as GameState;
   s.recap = { ...freshRecap(), ...(saved.recap || {}) };
+  s.battle = restoreBattle(saved.battle);
   // A game saved before the lobby existed: it has begun if anything has happened in it.
   if (saved.begun === undefined) s.begun = s.act > 1 || !!s.narration || !!s.spotlight || !!s.ending || s.encounter.on || s.rolls.length > 0;
   for (const m of Object.values(s.members)) m.online = false;
+  // Potions are counted on the DM's device since #17: a game saved before then gives each hero the potion they start with.
+  s.kit = Object.fromEntries(Object.entries(saved.kit || {}).map(([h, k]) => [h, { potions: Math.max(0, Math.round(Number(k?.potions)) || 0), bought: Array.isArray(k?.bought) ? k.bought.map(String) : [] }]));
+  for (const m of Object.values(s.members)) if (m.hero && !s.kit[m.hero]) s.kit[m.hero] = kitOf({}, m.hero);
   // A talk that isn't on goes back to its plain name (older games saved it with who it is with).
   if (!s.challenge.on) s.challenge = { ...s.challenge, label: base.challenge.label };
   // A talk with nothing counted yet takes today's tally (older games saved 2 before 2), and what the party earned is
@@ -409,7 +500,8 @@ function applyIntentInner(s: GameState, from: string, i: Intent, now = Date.now(
       const mem: Member = {
         id: from, name, hero, cls: s40(i.cls, 20), hp: int(i.hp, 1, 0), max: int(i.max, 1, 1), temp: int(i.temp, 0, 0),
         ac: int(i.ac, 10, 0, 40), cond: s40(i.cond, 80), pp: int(i.pp, 10, 0, 40), online: true, at: now, hpRev: m?.hero === hero ? m.hpRev : 0,
-        ...(m?.hero === hero && m.prizes ? { prizes: m.prizes } : {})      // the same hero keeps what they won
+        ...(m?.hero === hero && m.prizes ? { prizes: m.prizes } : {}),     // the same hero keeps what they won
+        ...(i.coins ? { coins: coinsIn(i.coins) } : {})
       };
       return bump({ ...s, members: { ...s.members, [from]: mem } });
     }
@@ -423,7 +515,9 @@ function applyIntentInner(s: GameState, from: string, i: Intent, now = Date.now(
       const stale = int(i.rev, 0) < m.hpRev; // the DM changed HP since this update was made
       const next: Member = {
         ...m, online: true, at: now, temp: stale ? m.temp : int(i.temp, 0, 0), hp: stale ? m.hp : int(i.hp, m.hp, 0),
-        max: int(i.max, m.max, 1), ac: int(i.ac, m.ac, 0, 40), cond: s40(i.cond, 80), pp: int(i.pp, m.pp, 0, 40)
+        max: int(i.max, m.max, 1), ac: int(i.ac, m.ac, 0, 40), cond: s40(i.cond, 80), pp: int(i.pp, m.pp, 0, 40),
+        // The money on the sheet, unless the DM has changed it since this phone last copied it (as with HP above).
+        ...(i.coins && (!m.coinsId || s40(i.cid) === m.coinsId) ? { coins: coinsIn(i.coins) } : {})
       };
       return bump({ ...s, members: { ...s.members, [from]: next }, encounter: syncHeroHp(s.encounter, from, next) });
     }
@@ -512,8 +606,21 @@ function applyIntentInner(s: GameState, from: string, i: Intent, now = Date.now(
       if (amount > 0) next = queue(next, { target: t.id, targetName: t.name, amount, label: `${def.name} from ${m.hero}`, heal: true, rid: roll.id }, now);
       return bump(next);
     }
+    case 'drink': {
+      const ck = drinkCheck(s, from, s40(i.target));
+      if (!ck.ok) return s;
+      const t = s.members[ck.target], k = kitOf(s, m.hero);
+      // The phone rolls 2d4 + 2; the DM's device keeps it to what a potion can heal.
+      const amount = int(i.amount, POTION_HEALS.lo, POTION_HEALS.lo, POTION_HEALS.hi);
+      const roll: Roll = { id: freeId(s, i.rid), at: now, who: m.name, hero: m.hero, label: s40(`Potion of healing → ${t.hero}`, 60), how: s40(i.how, 90), total: amount, die: 0, flair: '', kind: 'heal', to: t.hero, dealt: amount };
+      let next: GameState = { ...s, rolls: [roll, ...s.rolls].slice(0, MAX_ROLLS), kit: { ...s.kit, [m.hero]: { ...k, potions: k.potions - 1 } } };
+      if (ck.fight) next = withSpent(next, useUp(spentNow(s), POTION));
+      return applyDm(next, { t: 'member-hp', id: t.id, delta: amount }, now);
+    }
     case 'end-turn':
       return myTurn(s, from) ? nextTurn(s, 1) : s;
+    case 'move': return heroMove(s, from, i, now);
+    case 'tpl': return heroTpl(s, from, i);
     case 'epilogue': {
       if (!m || !s.ending) return s;                                    // only once the ending is on the table
       const last = String(i.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 140);
@@ -523,6 +630,36 @@ function applyIntentInner(s: GameState, from: string, i: Intent, now = Date.now(
       return m ? bump({ ...s, members: { ...s.members, [from]: { ...m, online: false } } }) : s;
   }
   return s;
+}
+
+/** What `drinkCheck` needs: the DM's game, or the public view a phone has. */
+type DrinkState = { members: Record<string, Pick<Member, 'id' | 'hero' | 'hp'>>; kit?: Record<string, Kit>; encounter: { on: boolean; round: number; turn: number; spent?: Spent; list: { id: string; kind: Combatant['kind']; ref?: string; hidden?: boolean }[] } };
+/** Why a potion can't be drunk: none left, the drinker is at 0, not a friend at 0, out of reach, not their turn, action used. */
+export type DrinkNo = 'none' | 'down' | 'target' | 'reach' | 'turn' | 'action';
+/**
+ * The potion rule, checked by the DM's device on every 'drink' (and used by the phone to offer only what will work):
+ * - the drinker has a potion and isn't at 0 hit points (an unconscious hero can't drink, so never on their own
+ *   death-save turn: a friend pours it in);
+ * - it goes into the drinker, or into another hero at 0 hit points;
+ * - in a fight (either of them is in it), both must be in it, it must be the drinker's turn, and it takes their action.
+ *   The app has no map, so "within reach" means in the same fight; the DM judges the 5 feet and can Undo. Out of a
+ *   fight it can be drunk at any time.
+ */
+export function drinkCheck(s: DrinkState, from: string, target: string, /** A phone passes the turn's budget as the DM sent it. */ spent?: Spent): { ok: true; target: string; fight: boolean } | { ok: false; why: DrinkNo } {
+  const m = s.members[from], t = s.members[target];
+  if (!m?.hero) return { ok: false, why: 'target' };
+  if (kitOf(s, m.hero).potions < 1) return { ok: false, why: 'none' };
+  if (m.hp <= 0) return { ok: false, why: 'down' };
+  if (!t?.hero || (t.id !== m.id && t.hp > 0)) return { ok: false, why: 'target' };
+  const e = s.encounter, inFight = (id: string) => e.on && e.list.some(c => c.kind === 'hero' && c.ref === id && !c.hidden);
+  const fight = inFight(m.id) || inFight(t.id);
+  if (fight) {
+    if (!inFight(m.id) || !inFight(t.id)) return { ok: false, why: 'reach' };
+    const cur = e.list[e.turn];
+    if (!cur || cur.kind !== 'hero' || cur.ref !== m.id) return { ok: false, why: 'turn' };
+    if (!canUse(spent ?? spentNow(s), POTION)) return { ok: false, why: 'action' };
+  }
+  return { ok: true, target: t.id, fight };
 }
 
 const syncHeroHp = (e: GameState['encounter'], ref: string, m: Member) =>
@@ -644,8 +781,9 @@ function resolveAttack(s: GameState, x: { rid?: string; who: string; hero: strin
 }
 
 /* ---- the turn's budget: one action (more if the DM gives one) and one bonus action ---- */
-export const turnKey = (s: Pick<GameState, 'encounter'>) => { const c = s.encounter.list[s.encounter.turn]; return c ? `${s.encounter.round}:${s.encounter.turn}:${c.id}` : ''; };
-export const spentNow = (s: Pick<GameState, 'encounter'>): Spent => s.encounter.spent?.key === turnKey(s) ? s.encounter.spent : { key: turnKey(s), actions: 0, actionName: '', actionRolls: 0, bonus: 0, extra: 0 };
+type TurnOf = { encounter: { round: number; turn: number; list: { id: string }[]; spent?: Spent } };
+export const turnKey = (s: TurnOf) => { const c = s.encounter.list[s.encounter.turn]; return c ? `${s.encounter.round}:${s.encounter.turn}:${c.id}` : ''; };
+export const spentNow = (s: TurnOf): Spent => s.encounter.spent?.key === turnKey(s) ? s.encounter.spent : { key: turnKey(s), actions: 0, actionName: '', actionRolls: 0, bonus: 0, extra: 0 };
 /** Can this be used now? A use of an action allows `per` rolls of the same thing (Scorching Ray's three rays). */
 export function canUse(sp: Spent, def: { name: string; cost: 'action' | 'bonus'; per?: number }) {
   if (def.cost === 'bonus') return sp.bonus < 1;
@@ -907,6 +1045,27 @@ function applyDmInner(s: GameState, a: DmAction, now = Date.now()): GameState {
       }
       return bump({ ...s, rolls, encounter: { ...s.encounter, list: s.encounter.list.map(x => x.id === a.id ? n : x) } });
     }
+    case 'battle': case 'bmove': case 'bundo': case 'btpl': case 'bruler': case 'bfog': return battleDm(s, a);
+    case 'sell': {
+      // The DM's own price from the campaign; the DM's device checks the hero can pay, and takes it off their sheet.
+      const m = s.members[a.id], name = s40(a.name, 60), each = int(a.each, 0, 0, 99);
+      if (!m?.hero || !m.coins || !name) return s;                     // a phone that hasn't said what money it has
+      const k = kitOf(s, m.hero);
+      if (each && k.bought.filter(b => b === name).length >= each) return s;
+      const left = pay(m.coins, coinsIn(a.price)); if (!left) return s;
+      return bump({ ...s, members: { ...s.members, [a.id]: { ...m, coins: left, coinsId: newId() } },
+        kit: { ...s.kit, [m.hero]: { potions: k.potions + (a.potion ? 1 : 0), bought: [...k.bought, name].slice(-30) } } });
+    }
+    case 'purse': {
+      const key = 'purse:' + s40(a.key, 20), add = coinsIn(a.coins);
+      let members = s.members, used = s.used || [];
+      for (const m of Object.values(s.members)) {
+        const k = `${key}:${m.hero}`;
+        if (!m.hero || !m.coins || used.includes(k)) continue;
+        members = { ...members, [m.id]: { ...m, coins: addCoins(m.coins, add), coinsId: newId() } }; used = [...used, k];
+      }
+      return members === s.members ? s : bump({ ...s, members, used });
+    }
     case 'clock': {
       const c = s.encounter.clock; if (!c || c.lit) return s;
       const v = Math.max(0, Math.min(c.max, c.v + int(a.delta, 0, -12, 12)));
@@ -914,6 +1073,162 @@ function applyDmInner(s: GameState, a: DmAction, now = Date.now()): GameState {
     }
   }
   return s;
+}
+
+/* ---------------- the battle map ---------------- */
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+/** Fog as a short string: one character for six squares, row after row ('1' squares covered); '' for no fog at all. */
+export function packFog(bits: string): string {
+  if (!bits.includes('1')) return '';
+  let out = '';
+  for (let i = 0; i < bits.length; i += 6) { let v = 0; for (let k = 0; k < 6; k++) v = v * 2 + (bits[i + k] === '1' ? 1 : 0); out += B64[v]; }
+  return out.replace(/A+$/, '');                                     // trailing clear squares go without saying
+}
+/** The fog's squares again, as `n` characters of '0' (clear) and '1' (covered). */
+export const fogBits = (fog: string, n: number) => [...fog].map(ch => Math.max(0, B64.indexOf(ch)).toString(2).padStart(6, '0')).join('').padEnd(n, '0').slice(0, n);
+/** Is this spot (in feet) under the fog? */
+export function fogged(b: Pick<BattleView, 'fog' | 'w' | 'h'>, x: number, y: number) {
+  const c = Math.floor(x / 5), r = Math.floor(y / 5);
+  if (!b.fog || c < 0 || r < 0 || c >= b.w || r >= b.h) return false;
+  const i = r * b.w + c, v = B64.indexOf(b.fog[Math.floor(i / 6)] ?? 'A');
+  return v > 0 && ((v >> (5 - i % 6)) & 1) === 1;
+}
+/** A distance in feet on the battle map, to a tenth. */
+const ft = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? Math.round(Math.max(-50, Math.min(500, n)) * 10) / 10 : 0; };
+const onMap = (v: unknown, squares: number) => Math.max(0, Math.min(squares * 5, ft(v)));
+const SHAPES = ['cone', 'sphere', 'cube', 'line'];
+const ids = (v: unknown, ok: (id: string) => boolean) => (Array.isArray(v) ? v : []).slice(0, 20).map(x => s40(x)).filter(ok);
+function cleanTpl(t: Tpl, ok: (id: string) => boolean = () => true): Tpl | null {
+  if (!t || !SHAPES.includes(t.shape)) return null;
+  const on = t.on ? s40(t.on) : '', incl = ids(t.incl, ok), excl = ids(t.excl, ok);
+  return { id: s40(t.id, 50), by: s40(t.by), shape: t.shape, size: int(t.size, 15, 5, 120), x: ft(t.x), y: ft(t.y), angle: int(t.angle, 0, -360, 360), label: s40(t.label, 60),
+    ...(on && ok(on) ? { on } : {}), ...(incl.length ? { incl } : {}), ...(excl.length ? { excl } : {}) };
+}
+const sameSpot = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.abs(a.x - b.x) < 0.05 && Math.abs(a.y - b.y) < 0.05;
+/** The tokens the table can see on the map: every hero with a place, and each fighter the DM hasn't hidden that isn't in the fog. */
+function seenOnMap(s: GameState): Set<string> {
+  const b = s.battle, fog = { fog: b.fog?.[b.scene] || '', w: b.w, h: b.h }, out = new Set<string>();
+  for (const m of Object.values(s.members)) if (m.hero && b.pos[m.id]) out.add(m.id);
+  for (const c of s.encounter.list) { const p = b.pos[c.id]; if (p && c.kind !== 'hero' && !c.hidden && !fogged(fog, p.x, p.y)) out.add(c.id); }
+  return out;
+}
+/**
+ * The battle map for a screen. The table's: nothing while the DM keeps it to themselves (not even which scene, so a
+ * picture of the tower can't be fetched early); then the scene's picture, its grid and fog, and only the tokens the
+ * table can see, with templates that name nothing else. The DM's own (`dm`): everything, with what Undo can put back.
+ */
+export function battleView(s: GameState, dm = false): BattleView {
+  const b = s.battle, fog = b.fog?.[b.scene] || '';
+  if (!dm && !b.show) return { show: false, scene: '', w: b.w, h: b.h, pos: {}, tpl: [], rulers: [], locked: b.locked, fog: '' };
+  const seen = dm ? null : seenOnMap(s), ok = (id: string) => !seen || seen.has(id);
+  const pos = seen ? Object.fromEntries(Object.entries(b.pos).filter(([k]) => seen.has(k))) : b.pos;
+  const tpl = seen ? b.tpl.filter(t => !t.on || ok(t.on)).map(({ incl, excl, ...t }) => {
+    const i = (incl || []).filter(ok), e = (excl || []).filter(ok);
+    return { ...t, ...(i.length ? { incl: i } : {}), ...(e.length ? { excl: e } : {}) };
+  }) : b.tpl;
+  const cur = s.encounter.on ? s.encounter.list[s.encounter.turn] : undefined, who = cur?.kind === 'hero' ? cur.ref || '' : '', mv = who ? b.mv?.[who] : undefined;
+  const from = mv?.start && mv.turn === turnKey(s) && ok(who) ? { id: who, ...mv.start } : undefined;
+  return {
+    show: b.show, scene: b.scene, ...(b.art ? { art: b.art } : {}), w: b.w, h: b.h, pos, tpl, rulers: b.rulers, locked: b.locked, fog, ...(from ? { from } : {}),
+    ...(dm ? { ...(b.last ? { last: b.last } : {}), undo: Object.entries(b.mv || {}).filter(([id, m]) => m.from && m.to && b.pos[id] && sameSpot(b.pos[id], m.to)).map(([id]) => id) } : {})
+  };
+}
+type MoveCtx = { members: Record<string, Pick<Member, 'hero' | 'hp'>>; battle: Pick<BattleView, 'show' | 'locked'>; encounter: { on: boolean; turn: number; list: Pick<PublicCombatant, 'kind' | 'ref'>[] } };
+/** Is this hero in the fight that is running? */
+const inFight = (s: MoveCtx, id: string) => s.encounter.on && s.encounter.list.some(c => c.kind === 'hero' && c.ref === id);
+/**
+ * Why a hero can't move on the battle map just now ('' if they can). The DM's device checks every move from a phone
+ * with this (and their speed, see heroMove); the phone says it before anything is sent.
+ */
+export function moveBlock(s: MoveCtx, id: string): string {
+  const m = s.members[id], cur = s.encounter.list[s.encounter.turn];
+  if (!m?.hero) return 'Choose a hero first.';
+  if (!s.battle?.show) return 'The battle map isn\'t on the table.';
+  if (s.battle.locked) return 'The DM has locked the map for now.';
+  if (m.hp <= 0) return 'At 0 hit points you can\'t move.';
+  if (inFight(s, id) && !(cur?.kind === 'hero' && cur.ref === id)) return 'Wait for your turn to move.';
+  return '';
+}
+/** Two moves from one phone at least this far apart (like a cheer): a phone can't flood the table. */
+export const MOVE_GAP = 750;
+/**
+ * A player moves their own hero: only while the map is on the table and unlocked, not at 0 hit points, and in a fight
+ * only on their turn and within their speed of where the turn began. The DM's Undo last move is left alone; the
+ * DM can put this move back with `bundo`.
+ */
+function heroMove(s: GameState, from: string, i: { x: number; y: number }, now: number): GameState {
+  const b = s.battle, p = b.pos[from], last = b.mv?.[from];
+  if (!p || moveBlock(s, from) || (last && now - last.at < MOVE_GAP)) return s;
+  const x = onMap(i.x, b.w), y = onMap(i.y, b.h), turn = inFight(s, from) ? turnKey(s) : '';
+  const start = turn ? (last?.turn === turn && last.start ? last.start : { x: p.x, y: p.y }) : undefined;
+  if (start && ftLabel(feet(start.x, start.y, x, y)) > speedOf(s.members[from].hero)) return s;
+  const mv: HeroMove = { at: now, from: { x: p.x, y: p.y }, to: { x, y }, ...(turn ? { turn, start } : {}) };
+  return bump({ ...s, battle: { ...b, pos: { ...b.pos, [from]: { ...p, x, y } }, mv: { ...b.mv, [from]: mv } } });
+}
+/** A player's own template: one each, only while the map is on the table, naming only tokens the table can see. */
+function heroTpl(s: GameState, from: string, i: { tpl: Omit<Tpl, 'id' | 'by'> | null }): GameState {
+  const m = s.members[from], b = s.battle;
+  if (!m?.hero || !b.show) return s;
+  const rest = b.tpl.filter(t => t.by !== from), seen = seenOnMap(s);
+  const t = i.tpl && cleanTpl({ ...i.tpl, id: 'p:' + from, by: from, label: `${m.hero}: ${s40(i.tpl.label, 30)}` }, id => seen.has(id));
+  if (!t && rest.length === b.tpl.length) return s;
+  return bump({ ...s, battle: { ...b, tpl: t ? [...rest, t].slice(-20) : rest } });
+}
+/** What the DM does on the battle map. */
+function battleDm(s: GameState, a: Extract<DmAction, { t: 'battle' | 'bmove' | 'bundo' | 'btpl' | 'bruler' | 'bfog' }>): GameState {
+  const b = s.battle;
+  const put = (n: Battle) => bump({ ...s, battle: n });
+  switch (a.t) {
+    case 'battle': {
+      // A new scene is a new battlefield: everyone goes back to its starting places, and old templates and rulers go.
+      const scene = a.scene !== undefined ? s40(a.scene, 20) : b.scene, fresh = scene !== b.scene;
+      const { last: _l, mv: _m, art: _a, ...keep } = b;
+      const art = a.art !== undefined ? a.art : fresh ? undefined : b.art;
+      const n: Battle = {
+        ...(fresh ? { ...keep, pos: {}, tpl: [], rulers: [] } : b), scene,
+        ...(art && /^\/[\w./-]+$/.test(art) ? { art } : {}),
+        ...(a.w !== undefined ? { w: int(a.w, 24, 4, 40) } : {}), ...(a.h !== undefined ? { h: int(a.h, 24, 4, 40) } : {}),
+        ...(a.show !== undefined ? { show: !!a.show } : {}), ...(a.locked !== undefined ? { locked: !!a.locked } : {})
+      };
+      if (!art) delete n.art;
+      return (Object.keys(n) as (keyof Battle)[]).every(k => n[k] === b[k]) && Object.keys(b).length === Object.keys(n).length ? s : put(n);
+    }
+    case 'bmove': {
+      // Only tokens there are: the heroes at the table and the fighters in the fight.
+      const id = s40(a.id), p = b.pos[id];
+      if (!s.members[id]?.hero && !s.encounter.list.some(c => c.id === id && c.kind !== 'hero')) return s;
+      const size = a.s ?? p?.s, spot: Spot = { x: onMap(a.x, b.w), y: onMap(a.y, b.h), ...(size ? { s: int(size, 5, 5, 20) } : {}) };
+      return put({ ...b, pos: { ...b.pos, [id]: spot }, ...(a.fin ? { last: { id, x: ft(a.fin.x), y: ft(a.fin.y), ...(spot.s ? { s: spot.s } : {}) } } : {}) });
+    }
+    case 'bundo': {
+      const id = s40(a.id), m = b.mv?.[id], p = b.pos[id];
+      if (!m?.from || !m.to || !p || !sameSpot(p, m.to)) return s;
+      const { from: back, to: _t, ...rest } = m;
+      return put({ ...b, pos: { ...b.pos, [id]: { ...p, x: back.x, y: back.y } }, mv: { ...b.mv, [id]: rest } });
+    }
+    case 'btpl': {
+      const t = a.tpl && cleanTpl(a.tpl);
+      const tpl = a.clear ? (a.id ? b.tpl.filter(x => x.id !== a.id) : []) : t ? [...b.tpl.filter(x => x.id !== t.id), t].slice(-20) : b.tpl;
+      return tpl.length === b.tpl.length && tpl.every((x, k) => x === b.tpl[k]) ? s : put({ ...b, tpl });
+    }
+    case 'bruler': return put({ ...b, rulers: a.r ? [...b.rulers, { x1: ft(a.r.x1), y1: ft(a.r.y1), x2: ft(a.r.x2), y2: ft(a.r.y2) }].slice(-10) : [] });
+    case 'bfog': {
+      const c = String(a.c ?? '');
+      if (!/^[A-Za-z0-9_-]{0,300}$/.test(c)) return s;
+      const k = s40(a.scene, 20), packed = c.replace(/A+$/, ''), fog = { ...b.fog };
+      if ((fog[k] || '') === packed) return s;
+      if (packed) fog[k] = packed; else delete fog[k];
+      return put({ ...b, fog });
+    }
+  }
+}
+/** A game saved before the battle map, or by an earlier build of it (its fog was '0'/'1' squares), brought up to date. */
+function restoreBattle(saved: unknown): Battle {
+  const base = freshBattle();
+  if (!saved || typeof saved !== 'object') return base;
+  const b = { ...base, ...saved } as Battle;
+  const fog = Object.entries((b.fog || {}) as Record<string, unknown>).map(([k, v]) => [k, typeof v === 'string' ? v : typeof (v as { c?: unknown })?.c === 'string' ? packFog((v as { c: string }).c) : ''] as const);
+  return { ...b, fog: Object.fromEntries(fog.filter(([, v]) => v)), pos: b.pos || {}, tpl: Array.isArray(b.tpl) ? b.tpl : [], rulers: Array.isArray(b.rulers) ? b.rulers : [] };
 }
 
 /** Words the table sees instead of a monster's exact hit points. */
@@ -1003,6 +1318,8 @@ export function publicView(s: GameState, show: (s: GameState) => Shown = () => N
     used: (s.used || []).filter(k => !k.startsWith('gift:')),
     // The talk's name says who it is with, so it goes out only once the talk is on.
     challenge: s.challenge.on ? s.challenge : { ...s.challenge, label: 'The talk' },
+    // Each seated hero's potions and purchases, filled in for those the DM's device hasn't counted yet.
+    kit: Object.fromEntries(Object.values(s.members).filter(m => m.hero).map(m => [m.hero, kitOf(s, m.hero)])),
     encounter: {
       on: s.encounter.on, round: s.encounter.round, turn, spent: spentNow(s),
       ...(s.encounter.name ? { name: s.encounter.name } : {}), ...(s.encounter.art ? { art: s.encounter.art } : {}), ...(s.encounter.clock ? { clock: publicClock(s.encounter.clock) } : {}),
@@ -1014,17 +1331,21 @@ export function publicView(s: GameState, show: (s: GameState) => Shown = () => N
       }))
     },
     rolls: s.rolls.filter(r => !r.secret),
+    battle: battleView(s),
     request: s.request ? (({ effect: _dmg, options, ...r }) => ({ ...r, dc: r.showDC ? r.dc : null, ...(options ? { options: options.map(o => ({ ...o, dc: r.showDC ? o.dc : null })) } : {}) }))(s.request) : null
   };
 }
 
 /* ---------------- undo (the DM's last action) ---------------- */
 /** The parts of the game an action changes. Undo puts back only these, so nothing a player did since is lost. */
-export type UndoKey = 'reveals' | 'act' | 'narration' | 'spotlight' | 'ending' | 'encounter' | 'pending' | 'challenge' | 'hp' | 'yielded' | 'used' | 'beat' | 'bonds' | 'happened';
+export type UndoKey = 'reveals' | 'act' | 'narration' | 'spotlight' | 'ending' | 'encounter' | 'pending' | 'challenge' | 'hp' | 'yielded' | 'used' | 'beat' | 'bonds' | 'kit' | 'coins'
+  /** The battle map's scene and what a scene change wipes (the tokens' places, templates, rulers); the fog. */
+  | 'scene' | 'fog' | 'happened';
 /** `quiet`: a frequent, small change (a turn, a few hit points): Undo is offered without a reminder popping up. */
 export interface Undo { label: string; keys: UndoKey[]; quiet?: boolean; before: GameState; after: GameState; /** Applied by itself (see settle): undoing it hands the damage back to the DM to change or skip. */ auto?: boolean }
 
 const hpOf = (s: GameState) => Object.values(s.members).map(m => `${m.id}:${m.hp}:${m.temp}`).sort().join('|');
+const coinsOf = (s: GameState) => Object.values(s.members).map(m => `${m.id}:${m.coins ? coinsText(m.coins) : '?'}`).sort().join('|');
 const ACTS = ['', 'Act I', 'Act II', 'Act III', 'Act IV', 'Dawn'];
 
 /** Apply a DM action and say how to undo it. `undo` is null when nothing changed or the action isn't one to undo. */
@@ -1060,13 +1381,29 @@ export function applyDmUndoable(s: GameState, a: DmAction): { state: GameState; 
     case 'gift-all': u = { label: 'The talk is won without a roll', keys: ['challenge', 'used'] }; break;
     // One switch is a small change; several at once (everything back to the act) gets the reminder that Undo is there.
     case 'reveal': if (!a.quiet) u = { label: s40(a.label, 80) || 'Changed what players can see', keys: ['reveals'], quiet: !Array.isArray(a.key) || a.key.length < 2 }; break;
+    // A new scene wipes where everyone stood (setting up a fight does it too): Undo brings the old scene back as it was.
+    case 'battle': if (state.battle.scene !== s.battle.scene) u = { label: s40(a.label, 80) || 'Changed the battle map\'s scene', keys: ['scene'], quiet: true }; break;
+    case 'bfog': u = { label: s40(a.label, 80) || 'Changed the fog', keys: ['fog'], quiet: !a.label }; break;
+    case 'sell': u = { label: `Sold ${s40(a.name, 60)} to ${nameOf(a.id)} for ${coinsText(coinsIn(a.price))}`, keys: ['coins', 'kit'] }; break;
+    case 'purse': { const n = Object.values(state.members).filter(m => !sameCoins(m.coins, s.members[m.id]?.coins)).length; u = { label: `Gave ${n === 1 ? 'one hero' : `${n} heroes`} ${coinsText(coinsIn(a.coins), true)}`, keys: ['coins', 'used'] }; break; }
   }
   return { state, undo: u ? { ...u, before: s, after: state } : null };
 }
 
+/** How to undo what a player did, for the few things the DM may want to take back: a potion drunk (it comes back). */
+export function intentUndo(before: GameState, after: GameState, i: Intent): Undo | null {
+  if (after === before || i.t !== 'drink') return null;
+  const r = after.rolls[0];
+  if (!r || r.kind !== 'heal' || before.rolls[0]?.id === r.id) return null;
+  const who = r.hero === r.to ? `${r.hero} drank a potion` : `${r.hero} poured a potion into ${r.to}`;
+  return { label: `${who}: +${r.total} hit points`, keys: ['hp', 'encounter', 'kit'], before, after };
+}
+
 /** True while nobody else has touched what the undo would put back. */
 export function canUndo(now: GameState, u: Undo) {
-  return now.started === u.after.started && u.keys.every(k => k === 'hp' ? hpOf(now) === hpOf(u.after) : now[k] === u.after[k]);
+  return now.started === u.after.started && u.keys.every(k => k === 'hp' ? hpOf(now) === hpOf(u.after) : k === 'coins' ? coinsOf(now) === coinsOf(u.after)
+    // The tokens placed on the new scene since (the DM's map does that by itself) don't stand in the way.
+    : k === 'scene' ? now.battle.scene === u.after.battle.scene : k === 'fog' ? now.battle.fog === u.after.battle.fog : now[k] === u.after[k]);
 }
 
 /** Put back what the action changed. Returns the same state if it's too late. */
@@ -1075,10 +1412,18 @@ export function undoDm(now: GameState, u: Undo): GameState {
   const next = { ...now } as GameState;
   for (const k of u.keys) {
     if (k === 'hp') {
-      const members = { ...now.members };
-      for (const m of Object.values(now.members)) {
+      const members = { ...next.members };
+      for (const m of Object.values(next.members)) {
         const b = u.before.members[m.id];
         if (b && (b.hp !== m.hp || b.temp !== m.temp)) members[m.id] = { ...m, hp: b.hp, temp: b.temp, hpRev: m.hpRev + 1 };   // the player's sheet follows
+      }
+      next.members = members;
+    } else if (k === 'coins') {
+      // The money goes back on each sheet it came off (a new coinsId, so the phone copies it).
+      const members = { ...next.members };
+      for (const m of Object.values(next.members)) {
+        const b = u.before.members[m.id];
+        if (b && !sameCoins(b.coins, m.coins)) members[m.id] = { ...m, coins: b.coins, coinsId: newId() };
       }
       next.members = members;
     } else if (k === 'pending') {
@@ -1087,7 +1432,11 @@ export function undoDm(now: GameState, u: Undo): GameState {
       next.pending = u.before.pending.map(p => here.has(p.id) ? p : { ...p, held: true });
       const back = new Set(next.pending.filter(p => p.held && p.rid).map(p => p.rid));
       if (back.size) next.rolls = next.rolls.map(r => back.has(r.id) && r.dealt !== undefined ? { ...r, dealt: undefined } : r);
-    } else (next as any)[k] = u.before[k];
+    } else if (k === 'scene') {
+      const { show: _s, locked: _l, fog: _f, ...was } = u.before.battle;
+      next.battle = { show: next.battle.show, locked: next.battle.locked, ...(next.battle.fog ? { fog: next.battle.fog } : {}), ...was };
+    } else if (k === 'fog') next.battle = { ...next.battle, fog: u.before.battle.fog };
+    else (next as any)[k] = u.before[k];
   }
   return bump(next);
 }
@@ -1170,10 +1519,11 @@ export function surrender(s: GameState): { state: GameState; undo: Undo | null }
  * Read with care: the map's state may not be there at all (a game saved before it).
  */
 export function reach(s: GameState, from: string): Record<string, number | null> {
-  const b = (s as { battle?: { show?: boolean; pos?: Record<string, { x: number; y: number } | undefined> } }).battle;
+  const b = s.battle as Battle | undefined;
   const at = (c: Combatant | undefined) => { const p = b?.show && b.pos && c ? b.pos[c.id] ?? (c.ref ? b.pos[c.ref] : undefined) : undefined; return p && Number.isFinite(p.x) && Number.isFinite(p.y) ? p : undefined; };
   const me = at(s.encounter.list.find(c => c.id === from));
-  return Object.fromEntries(s.encounter.list.filter(c => c.kind === 'hero').map(c => { const p = at(c); return [c.id, me && p ? Math.round(Math.hypot(p.x - me.x, p.y - me.y)) : null]; }));
+  // Measured as the map measures it (the grid rule, to the nearest 5 ft), so the DM sees the same number on both.
+  return Object.fromEntries(s.encounter.list.filter(c => c.kind === 'hero').map(c => { const p = at(c); return [c.id, me && p ? ftLabel(feet(me.x, me.y, p.x, p.y)) : null]; }));
 }
 
 /** What came of a roll, in a few words, for whoever is looking at it. '' if there is nothing to add to the number. */

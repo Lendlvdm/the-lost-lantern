@@ -63,6 +63,8 @@ From the top, each part showing only when there is something to show:
 
 **Undo** in the top bar lights up whenever your last change can be put back: a turn, hit points, damage you applied or skipped, an act move, an ending, a fighter you removed, the end of a fight. For the bigger ones a reminder with an **Undo** button also appears for ten seconds.
 
+It also takes back a potion a player drank (they get it back) and a sale (the money goes back on their sheet).
+
 Undo also works on a hit or a heal the app applied by itself. That one doesn't vanish: it comes back as a row under *Waiting for you*, so you can change the number and **Apply** it, or **Skip** it. **Change** beside *Done for you* does the same thing.
 
 Undo only puts back what *you* changed, so a roll a player made in the meantime is kept. If a player has since changed the same thing (for example, attacked after you moved the turn on), it's too late and the app says so.
@@ -102,13 +104,32 @@ At the bottom of each act, **On to Act II →** (and so on) finishes the act: it
 
 Your ticks are saved on this device for this game; restarting the adventure clears them.
 
+### Potions, money and shopping (DM)
+
+**Potions of healing.** Every hero starts with one. Your device keeps the count, not the phones: a player can't add one to their own. Each hero's line in the party shows how many they have and the money on their sheet (*2 potions · 5 gp*).
+
+- **A player drinks on their phone:** **Drink** on the Me tab, or **Drink one** on their turn in a fight. Your device rolls nothing new: it takes the phone's 2d4 + 2, keeps it between 4 and 10, heals the hero at once and takes the potion off the count. The roll appears in *Rolls* like a heal.
+- **The rule your device checks:** the drinker has a potion and isn't at 0 hit points (a hero at 0 can't drink, not even on their own death-save turn). It goes into the drinker, or is poured into another hero at 0 hit points. Out of a fight it can be drunk at any time. In a fight it must be the drinker's turn, it takes their action, and the friend must be in the same fight. The app has no map, so it can't tell whether they are within 5 feet: that is your call.
+- **Undo** takes a potion back: the hit points, the action and the potion itself. Use it if the friend was out of reach, or the potion was drunk by mistake.
+
+**Money.** The Gold, Silver and Copper on each hero's sheet reach your device from their phone. A hero whose phone hasn't sent it yet (an older app) shows *money not known yet*, and can't buy until it does.
+
+**Selling.** Tap **Sell…** in the party's header, or the step's button (in The Lost Lantern: **Sell from Tamsin's stall** in Act I, **Pay Hobb for a room** in Act II). The dialog has:
+
+- the shop's name, and a button for each other shop;
+- **Who is buying?**: a button per hero, with their money and potions;
+- the shop's list, with each price from the campaign file and what it does at the table. What a hero can't have is greyed out with why: not enough money, one each, or money not known;
+- for the festival, **The festival purse: give everyone 15 gold**, once per hero (heroes who sit down later can have theirs then).
+
+Tap an item and its price comes off that hero's sheet, copper first, then silver, then gold, with change in silver and copper. Their phone follows. A potion adds one to their count. **Undo the last sale** (or **Undo** in the top bar) puts the money and the potion back.
+
 ## Running a fight (DM)
 
 Fights are run from **Live** on the DM's screen, beside the guide. What players do on their phones, the turns and actions, and what the TV shows are in [Fights](user-manual.md#fights) in the manual for everyone.
 
 Hits, saves and healing are applied as they are rolled. You keep the last word: **Change** takes the last one back so the number can be altered or the whole thing skipped (see [Done for you, and changing it](#done-for-you-and-changing-it-dm)). If you would rather check each one first, switch this off (see [Checking each one yourself](#checking-each-one-yourself-dm)).
 
-1. **Start the fight from its step in the guide.** One tap on **Start the fight** adds the monsters (sized for the number of players), adds the heroes, shows the fight in Live with the monster's stat block open underneath, and sends every hero an initiative card with their bonus added. Monsters roll their own.
+1. **Start the fight from its step in the guide.** One tap on **Start the fight** adds the monsters (sized for the number of players), adds the heroes, moves the battle map to the fight's scene, shows the fight in Live with the monster's stat block open underneath, and sends every hero an initiative card with their bonus added. Monsters roll their own.
 2. **The fight begins by itself** once every player at the table has rolled. To begin without waiting for someone, tap **Start now**. The highest initiative goes first, and the TV shows the fight's name over its picture for a moment.
 3. **The turn order is one line a fighter:** initiative, name, Armour Class, how hurt a monster is, and hit points. The current fighter is highlighted on every screen.
 4. **A hero's turn runs itself.** The player attacks or heals from their phone, and can tap **End my turn** when they're done, which moves the turn on for you. You can always tap **Next turn ▶** yourself, or **◀ Back** to step back. Monsters that are down are passed over.
@@ -129,6 +150,23 @@ Now and then:
 - The **stat blocks** at the bottom have the full stats and picture of each kind of monster in the fight.
 - **To build a fight by hand,** open **Build a fight by hand** at the bottom of Live (it becomes **Add to the fight** once one is on): pick a preset, add your own monster with a name, HP, AC and initiative bonus, **Add the heroes**, and **Roll initiative**.
 - **A player who joins during a fight** is listed under it as *Not in the fight*, with **Add them to the fight**.
+
+### The battle map (DM)
+
+**Battle map** in the top bar opens the map in a window over Live. It's a grid of 5-foot squares with a token for every hero at the table and every fighter in the fight. Close it whenever you like: the table keeps seeing it until you untick **On the TV and phones**.
+
+- **Scenes.** The Lost Lantern has four, each with its painting: the festival square (the goblins), the Mistwood clearing (the wolves), the tower door (the armour) and the lantern room (the Whisper and Morwen), plus a blank grid. **Start the fight** moves the map to that fight's scene for you, and everyone takes their starting places. The scene's picture only goes to the phones and the TV while the map is out, so nobody can peek at the tower's rooms early.
+- **On the TV and phones** puts the map out for the table. On the TV it takes the place of the scene; on the phones it's a card on **Me**. Untick it to take it away again.
+- **Move any token** by dragging it, or pick it under **Tokens as a list** and use the arrow keys. **Undo last move** puts back your own last move. **Snap to grid** keeps tokens in their squares. Tap a token for range circles, its size (5, 10 or 15 ft: the Whisper is 10) and **Hide from the table**. Shift-click to pick several monsters and hide or reveal them together.
+- **Hidden monsters** (hidden here or in the turn order: it's the same switch) are drawn faded on your map and aren't sent to the phones or the TV at all. Nor is anything about them: a template that follows a hidden monster isn't shown, and one that names it leaves it out.
+- **Fog.** Choose **Fog: paint it on** or **Fog: wipe it off**, a brush size, and paint over the map. **Fog everything** and **Clear all fog** do the lot. Each scene keeps its own fog. Monsters standing under fog aren't sent to the table either; heroes always are.
+- **Rulers.** Drag on an empty part of the map to measure. Tick **Pin rulers** to leave them on the map for everyone; **Clear rulers** takes them away.
+- **Templates.** **Template…** has the heroes' area spells, the monsters' own areas, and any shape at a size you type. Pick a token first to cast from it. To settle an edge case by hand, tap a token, then its **In …** button for that template to put it in or leave it out. **Clear all templates** clears every one, players' included.
+- **Passive Perception** for each hero is listed under the map.
+
+**What players can do.** A player can move only their own hero, and only while the map is out and you haven't ticked **Lock players**. They can't move at 0 hit points. In a fight they move only on their own turn, up to their hero's speed, counted from where they stood when the turn began, as the crow flies (a diagonal counts as 5 feet). Your device checks every move, so a phone can't cheat it. A player's move goes through at most every three quarters of a second. For a Dash or anything else beyond their speed, move the hero yourself. A player can place one template at a time, with their hero's name on it, and if they then cast that spell, its targets are filled in from it.
+
+**Undo for the map.** A player's move gets a button of its own, **Undo Maren Holt's move**, under the scene picker; it doesn't touch your **Undo last move**. Changing the scene (yourself or by starting a fight) and every change of fog can be undone with **Undo** in the top bar (or `Z`). Undoing a scene change puts every token back where it stood.
 
 ### The last fight (DM)
 

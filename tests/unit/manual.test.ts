@@ -8,7 +8,7 @@ import * as TOURS from '../../src/views/tours';
 
 // Players open docs/user-manual.md from ? Help, so none of the adventure's secrets may be in it. Matched anywhere,
 // any case: "Whisper" also catches "whispers", and a harmless word that trips this belongs in the DM manual anyway.
-const SPOILERS = ['Pale Whisper', 'Whisper', 'radiant', 'Hymn', 'Morwen', 'diary', 'Pip', 'Cinder', 'surrender', 'Bram', 'Snik', 'wolf', 'wolves', 'Wave of Forgetting', 'Hearthlantern\'s flame'];
+const SPOILERS = ['Pale Whisper', 'Tamsin', 'Hobb', 'Fen-Edge', 'Whisper', 'radiant', 'Hymn', 'Morwen', 'diary', 'Pip', 'Cinder', 'surrender', 'Bram', 'Snik', 'wolf', 'wolves', 'Wave of Forgetting', 'Hearthlantern\'s flame'];
 
 const ids = (md: string) => [...markdown(md).html.matchAll(/ id="([^"]+)"/g)].map(m => m[1]);
 const links = (md: string) => [...md.matchAll(/\]\(([^)\s]+)\)/g)].map(m => m[1]).filter(l => !/^https?:/.test(l));
