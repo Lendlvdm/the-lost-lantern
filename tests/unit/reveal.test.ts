@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { freshState, applyDm, applyDmUndoable, undoDm, canUndo, publicView, restore, shownFor, isRevealed, revealKeys, migrateReveals, fromOlderDm, NOTHING_SHOWN, type DmAction, type GameState, type Undo } from '../../src/sync/state';
+import { freshState, applyDm, applyIntent, applyDmUndoable, battleView, packFog, undoDm, canUndo, publicView, restore, shownFor, isRevealed, revealKeys, migrateReveals, fromOlderDm, NOTHING_SHOWN, type DmAction, type GameState, type Undo } from '../../src/sync/state';
 import { secrets } from '../../src/campaigns/lost-lantern/dm-content';
 import { knownHtml, metFaces } from '../../src/components/known';
 
@@ -275,6 +275,60 @@ describe('Undo for what players can see', () => {
     // A tap that changes nothing (a switch already set that way) is nothing to undo, and leaves the last Undo alone.
     expect(applyDmUndoable(s, { t: 'reveal', key: 'floor:3', on: false }).undo).toBeNull();
     expect(applyDmUndoable(s, { t: 'reveal', key: K.labels[0], on: null }).state).toBe(s);
+  });
+});
+
+describe('the battle map, in the public state', () => {
+  const claim = (s: GameState, id: string, hero: string) =>
+    applyIntent(s, id, { t: 'claim', hero, name: 'P', cls: 'x', hp: 20, max: 20, temp: 0, ac: 14, cond: '', pp: 12 });
+  /** Act V: the Whisper waits hidden at the far end of the room, and a wolf in the fog, as the party comes up the stairs. */
+  function room(): GameState {
+    let s = claim(freshState('lost-lantern', 'ROOM'), 'a', 'Maren Holt');
+    s = applyDm(s, { t: 'battle', scene: 'lantern', art: '/assets/battle.lantern-x.webp', w: 24, h: 24, show: true });
+    s = applyDm(s, { t: 'enc-add', list: [
+      { id: 'pw', name: 'The Pale Whisper', kind: 'monster', init: 12, hp: 60, max: 60, ac: 13, hidden: true },
+      { id: 'wf', name: 'Wolf 1', kind: 'monster', init: 12, hp: 11, max: 11, ac: 13 },
+      { id: 'gb', name: 'Goblin 1', kind: 'monster', init: 12, hp: 7, max: 7, ac: 15 },
+    ] });
+    s = applyDm(s, { t: 'bmove', id: 'a', x: 62.5, y: 112.5 });
+    s = applyDm(s, { t: 'bmove', id: 'pw', x: 62.5, y: 22.5, s: 10 });
+    s = applyDm(s, { t: 'bmove', id: 'wf', x: 22.5, y: 12.5 });              // in the fog
+    s = applyDm(s, { t: 'bmove', id: 'gb', x: 62.5, y: 92.5, fin: { x: 62.5, y: 82.5 } });
+    return applyDm(s, { t: 'bfog', scene: 'lantern', c: packFog('1'.repeat(24 * 3) + '0'.repeat(24 * 21)) });
+  }
+  it('sends no token for a hidden monster or one under the fog, nor the DM\'s last move', () => {
+    const b = view(room()).battle;
+    expect(Object.keys(b.pos).sort()).toEqual(['a', 'gb']);
+    expect(b).not.toHaveProperty('last');
+    expect(b).not.toHaveProperty('undo');
+    expect(JSON.stringify(view(room()).battle)).not.toMatch(/"(pw|wf)"/);
+    // The DM's own map has them all.
+    expect(Object.keys(battleView(room(), true).pos).sort()).toEqual(['a', 'gb', 'pw', 'wf']);
+    expect(battleView(room(), true).last).toEqual({ id: 'gb', x: 62.5, y: 82.5 });
+  });
+  it('drops a template that follows a hidden monster, and the hidden ones it was told to catch or leave out', () => {
+    let s = applyDm(room(), { t: 'btpl', tpl: { id: 'd:1', by: 'dm', shape: 'sphere', size: 10, x: 0, y: 0, angle: 0, label: 'Ring', on: 'pw' } });
+    s = applyDm(s, { t: 'btpl', tpl: { id: 'd:2', by: 'dm', shape: 'cone', size: 15, x: 60, y: 60, angle: 0, label: 'Cone', incl: ['pw', 'gb', 'wf'], excl: ['wf', 'a'] } });
+    const tpl = view(s).battle.tpl;
+    expect(tpl.map(t => t.id)).toEqual(['d:2']);
+    expect(tpl[0]).toMatchObject({ incl: ['gb'], excl: ['a'] });
+    // Once the Whisper shows itself, so does its ring.
+    s = applyDm(s, { t: 'enc-hide', id: 'pw', hidden: false });
+    expect(view(s).battle.tpl.map(t => t.id)).toEqual(['d:1', 'd:2']);
+    expect(view(s).battle.tpl[1].incl).toEqual(['pw', 'gb']);
+    expect(Object.keys(view(s).battle.pos).sort()).toEqual(['a', 'gb', 'pw']);
+  });
+  it('sends no scene, picture, token or fog until the DM shows the map, and only the picture\'s address once shown', () => {
+    const off = applyDm(room(), { t: 'battle', show: false });
+    const b = view(off).battle;
+    expect(b).toMatchObject({ show: false, scene: '', pos: {}, tpl: [], rulers: [], fog: '' });
+    expect(b).not.toHaveProperty('art');
+    expect(JSON.stringify(view(off))).not.toMatch(/battle\.lantern/);
+    const on = view(room()).battle;
+    expect(on.art).toBe('/assets/battle.lantern-x.webp');
+    expect(on.fog).toBe(packFog('1'.repeat(72)));
+    // The scene key goes out, but none of the DM's scene names or spots do.
+    expect(JSON.stringify(on)).not.toMatch(/Lantern room|Whisper|foe|hero"/);
   });
 });
 
