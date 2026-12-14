@@ -106,7 +106,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null, 
   const potCard = play ? Object.assign(document.createElement('div'), { className: 'mecard', id: 'mePot', hidden: true }) : null;
   if (potCard) {
     potCard.innerHTML = '<h3>Potions and money</h3><div class="potrow"><p class="potn"></p><button type="button" class="go" data-drink="">Drink</button></div><div class="potfr"></div><p class="hint potwhy" role="status"></p><p class="potpurse"></p>';
-    $('#playMe .mehp', root).after(potCard);
+    $('#meAtk', root).after(potCard);                                     // after the attacks: they stay on the first screen
     potCard.addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-drink]'); if (b && !b.disabled) drink(b.dataset.drink || me); });
   }
   const DRINK_NO: Record<DrinkNo, string> = {
@@ -119,11 +119,11 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null, 
   const fallenFriends = () => state ? Object.values(state.members).filter(x => x.id !== me && x.hero && x.hp <= 0 && drinkable(x.id).ok) : [];
   const potionsLeft = () => { const m = mine(); return m && state?.kit ? kitOf(state, m.hero).potions : 0; };
   function drink(target: string) {
-    const t = state?.members[target]; if (!client || !t || !drinkable(target).ok) return;
+    const t = state?.members[target], ck = drinkable(target); if (!client || !t || !ck.ok) return;
     const d = rollDamage([POTION.dice], POTION.plus || 0), rid = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     client.send({ t: 'drink', rid, target, amount: d.normal, how: d.how });
     play?.rolled({ rid, big: `+${d.normal}`, label: `Potion of healing → ${t.hero}`, how: d.how });
-    hintDone('turn');
+    if (ck.fight) hintDone('turn');                                     // the turn tip is about fights: one drunk outside doesn't count
   }
   function drawPotions() {
     if (!potCard) return;
@@ -131,7 +131,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null, 
     potCard.hidden = !m || !state?.kit;                                 // a DM on an older app doesn't count potions
     if (!m || potCard.hidden) return;
     const k = kitOf(state!, m.hero), ck = drinkable(me), fr = fallenFriends();
-    $('.potn', potCard).innerHTML = `<b>${k.potions}</b> ${k.potions === 1 ? 'potion' : 'potions'} of healing<small>Each heals 2d4 + 2</small>`;
+    $('.potn', potCard).innerHTML = `<b>${k.potions}</b> <span>${k.potions === 1 ? 'potion' : 'potions'} of healing <small>Each heals 2d4 + 2</small></span>`;
     $<HTMLButtonElement>('[data-drink=""]', potCard).disabled = !ck.ok;
     $('.potfr', potCard).innerHTML = fr.map(f => `<button type="button" class="go heal" data-drink="${esc(f.id)}">Pour one into ${esc(f.hero)}</button>`).join('');
     $('.potwhy', potCard).textContent = !ck.ok ? DRINK_NO[ck.why] : ck.fight ? 'It takes your action.' : 'Out of a fight you can drink one at any time.';

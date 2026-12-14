@@ -228,6 +228,68 @@ try {
   await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });
   ok('festival prizes are real: the TV names the winners, Sam\'s free meal is announced and kept under What you carry on Sam\'s phone alone, Alex\'s coins are 3 gold on Moss\'s own sheet, and the DM sees who won what');
 
+  // ---- Tamsin's stall (#17). The DM gives everyone the festival purse and sells Maren a potion from the Sell dialog:
+  // the price comes off the gold on her sheet, her phone follows, one each, and Undo puts the money and potion back.
+  const rowSays = (hero, re) => until(dm, ([h, r]) => [...document.querySelectorAll('.tparty .pm')].some(x => x.textContent.includes(h) && new RegExp(r).test(x.textContent)), [hero, re]);
+  const potSays = (p, n, money) => until(p, ([n, money]) => (document.querySelector('#mePot .potn')?.textContent || '').startsWith(n) && (document.querySelector('#mePot .potpurse')?.textContent || '').includes(`Money on your sheet: ${money}.`), [n, money]);
+  await rowSays('Maren Holt', '1 potion · 10 gp'); await rowSays('Moss', '1 potion · 8 gp');
+  await potSays(sam, '1 potion of healing', '10 gp');
+  await dm.click('#cParty [data-shop]');
+  await dm.waitForSelector('dialog.selldlg[open]');
+  if (await dm.textContent('#sellT') !== 'Widow Tamsin\'s stall') throw new Error('Sell should open on Tamsin\'s stall: ' + await dm.textContent('#sellT'));
+  await dm.click('.selldlg [data-spurse]');
+  await rowSays('Maren Holt', '1 potion · 25 gp'); await rowSays('Moss', '1 potion · 23 gp');
+  if (!(await dm.locator('.selldlg [data-spurse]').isDisabled())) throw new Error('the festival purse is once per hero');
+  await dm.locator('.selldlg [data-swho]', { hasText: 'Maren Holt' }).click();
+  const potBtn = dm.locator('.selldlg [data-sbuy]', { hasText: 'Potion of healing' });
+  await potBtn.click();
+  await until(dm, () => /Sold Potion of healing to Maren Holt\. Maren Holt has 10 gp left and 2 potions\./.test(document.querySelector('.selldlg .sellsay')?.textContent || ''));
+  if (!(await potBtn.isDisabled()) || !/One each: Maren Holt has had theirs/.test(await dm.textContent('.selldlg .sellitems'))) throw new Error('a potion from Tamsin is one each');
+  await potSays(sam, '2 potions of healing', '10 gp');
+  if (!/Bought: Potion of healing\./.test(await sam.textContent('#mePot .potpurse'))) throw new Error('the phone should list what was bought');
+  await dm.locator('dialog.selldlg').screenshot({ path: SHOTS + 'dm-sell.png' });
+  await dm.click('.selldlg [data-sundo]');
+  await potSays(sam, '1 potion of healing', '25 gp');
+  await rowSays('Maren Holt', '1 potion · 25 gp');
+  await potBtn.click();                                                    // she buys it after all
+  await potSays(sam, '2 potions of healing', '10 gp');
+  // Hobb's room is 5 silver: Moss pays with a gold piece and gets 5 silver back.
+  await dm.click('.selldlg [data-sshop="inn"]');
+  if (await dm.textContent('#sellT') !== 'The Fen-Edge Kitchen') throw new Error('the shop buttons should switch to the inn');
+  await dm.locator('.selldlg [data-swho]', { hasText: 'Moss' }).click();
+  await dm.locator('.selldlg [data-sbuy]', { hasText: 'A room for the night' }).click();
+  await potSays(alex, '1 potion of healing', '22 gp 5 sp');
+  await alex.click('.youc [data-sheet]');
+  await alex.waitForFunction(() => document.querySelector('.cpanel [data-f="gold"]')?.value === '22' && document.querySelector('.cpanel [data-f="sp"]')?.value === '5');
+  await alex.click('#pt-me');
+  await dm.click('.selldlg .sellfoot .pri');
+  await dm.waitForSelector('dialog.selldlg', { state: 'hidden' });
+  ok('the DM sells from Tamsin\'s stall: the festival purse once each, a potion for Maren off the 25 gold on her sheet (one each, her phone shows 2 potions and 10 gp), Undo puts both back, and Hobb\'s 5-silver room gives Moss change in silver');
+
+  // ---- A potion drunk on a phone (#17): Maren is hurt, Sam taps Drink, and the DM's device heals 2d4 + 2 at once,
+  // takes the potion and offers Undo, which gives it back.
+  const rowHp = (hero, v) => until(dm, ([h, v]) => [...document.querySelectorAll('.tparty .pm')].some(x => x.textContent.includes(h) && x.querySelector('.hpb b')?.textContent === v), [hero, v]);
+  const marenPm = () => dm.locator('.tparty .pm', { hasText: 'Maren Holt' });
+  await pad(marenPm(), 9, 'dmg');
+  await rowHp('Maren Holt', '19');
+  await until(sam, () => /Out of a fight you can drink one at any time/.test(document.querySelector('#mePot .potwhy')?.textContent || '') && !document.querySelector('#mePot [data-drink=""]').disabled);
+  await sam.click('#mePot [data-drink=""]');
+  await until(dm, () => /Maren Holt drank a potion: \+\d+ hit points/.test(document.querySelector('.cktoast .msg')?.textContent || ''));
+  const potHeal = +(await dm.textContent('.cktoast .msg')).match(/\+(\d+)/)[1];
+  if (potHeal < 4 || potHeal > 10) throw new Error('a potion heals 2d4 + 2: ' + potHeal);
+  await rowHp('Maren Holt', String(19 + potHeal));
+  await potSays(sam, '1 potion of healing', '10 gp');
+  await sam.locator('#mePot').scrollIntoViewIfNeeded();
+  await shot(sam, 'player-potions');
+  await dm.click('.cktoast .tundo');
+  await rowHp('Maren Holt', '19');
+  await potSays(sam, '2 potions of healing', '10 gp');
+  await rowSays('Maren Holt', '2 potions · 10 gp');
+  await pad(marenPm(), 9, 'heal');
+  await rowHp('Maren Holt', '28');
+  await sam.evaluate(() => scrollTo(0, 0));
+  ok(`a potion drunk on a phone: Sam taps Drink and Maren heals ${potHeal} (2d4 + 2) at once, her count drops to 1, and the DM's Undo gives back the hit points and the potion`);
+
   // Act I on a phone: each face, item and handout not revealed yet, and the tower, is one "Not discovered yet" block
   // with no name or picture, and their words aren't in anything the phone has downloaded.
   await sam.click('#pt-story'); await sam.click('.ssub [data-sub="faces"]');

@@ -417,7 +417,7 @@ body.cockpit{overflow:hidden}
 .sellitems{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:6px}
 .sellitems li{display:grid;grid-template-columns:minmax(150px,220px) 1fr;gap:10px;align-items:center}
 .sellitems button{display:flex;justify-content:space-between;gap:8px;text-align:left}
-.sellitems button b{color:var(--gold)}
+.sellitems button b{color:var(--gold);white-space:nowrap}
 .sellitems p{margin:0;font-size:13px;color:var(--dim)}
 .sellitems em{font-style:normal;color:var(--ember)}
 .sellsay{min-height:1.3em;margin:10px 0 0;font-weight:700}
