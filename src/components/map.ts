@@ -2,7 +2,7 @@
 import type { Campaign } from '../campaigns/types';
 import { reduceMotion } from '../lib/dom';
 
-export interface MapView { setAct(a: number, instant?: boolean): void; el: HTMLElement }
+export interface MapView { setAct(a: number, instant?: boolean): void; /** Which place names show (the DM's reveal switches). */ labels(shown: (i: number) => boolean): void; el: HTMLElement }
 
 export function mountMap(box: HTMLElement, c: Campaign): MapView {
   box.classList.add('map');
@@ -40,6 +40,7 @@ export function mountMap(box: HTMLElement, c: Campaign): MapView {
       box.querySelectorAll<HTMLElement>('.lbl').forEach(l => l.classList.toggle('off', a < c.labels[+l.dataset.l!].a));
       q('.townGlow')?.setAttribute('opacity', a >= 5 ? '.95' : '.25');
       instant || first ? place(A.p) : moveTo(A.p);
-    }
+    },
+    labels(shown) { box.querySelectorAll<HTMLElement>('.lbl').forEach(l => l.classList.toggle('off', !shown(+l.dataset.l!))); }
   };
 }

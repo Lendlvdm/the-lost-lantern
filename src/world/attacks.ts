@@ -69,8 +69,11 @@ export const ATTACKS: Record<string, AttackDef[]> = {
   ]
 };
 
+/** Every hero starts with one Potion of Healing (more at Tamsin's stall): it takes the action, on yourself or a friend at 0. */
+export const POTION: AttackDef = { name: 'Drink a potion', ab: 0, dice: '2d4', plus: 2, type: 'healing', cost: 'action', heal: {}, note: 'Potion of Healing: drink it, or pour it into a friend at 0 hit points' };
+const listOf = (hero: string) => [...(ATTACKS[hero] || []), POTION];
 /** Look up a hero's attack by name (the DM's device uses this to check what a phone sends). */
-export const attackDef = (hero: string, name: string) => (ATTACKS[hero] || []).find(a => a.name === name);
+export const attackDef = (hero: string, name: string) => listOf(hero).find(a => a.name === name);
 
 export const abMod = (score: number) => Math.floor((score - 10) / 2);
 export const ABN = ['Strength', 'Dexterity', 'Constitution', 'Intelligence', 'Wisdom', 'Charisma'];
@@ -78,14 +81,15 @@ export const ABN = ['Strength', 'Dexterity', 'Constitution', 'Intelligence', 'Wi
 export interface Attack extends AttackDef { hit: number; dc: number; dmgPlus: number; label: string }
 
 /** One hero's attacks with today's numbers from their sheet. */
-export function heroAttacks(hero: string, sheet: { ab: number[]; prof: number } | null): Attack[] {
+export function heroAttacks(hero: string, sheet: { ab: number[]; prof: number; potions?: number } | null): Attack[] {
   if (!sheet) return [];
-  return (ATTACKS[hero] || []).map(a => {
+  const pots = sheet.potions ?? 1;
+  return listOf(hero).filter(a => a !== POTION || pots > 0).map(a => {
     const m = abMod(sheet.ab[a.ab] ?? 10), prof = Number(sheet.prof) || 2;
     const hit = m + prof + (a.bonus || 0), dc = 8 + prof + m;
     const dmgPlus = (a.mod ? m : 0) + (a.plus || 0);
     const dmg = a.dice + (dmgPlus ? (dmgPlus > 0 ? '+' : '') + dmgPlus : '');
-    const label = a.heal ? (a.heal.pool ? `${a.name} · up to ${a.heal.pool}` : `${a.name} · heals ${dmg}`)
+    const label = a === POTION ? `${a.name} (${pots} left) · heals ${dmg}` : a.heal ? (a.heal.pool ? `${a.name} · up to ${a.heal.pool}` : `${a.name} · heals ${dmg}`)
       : a.save ? `${a.name} · DC ${dc} ${ABN[a.save.ab].slice(0, 3)} · ${dmg}` : `${a.name} ${hit >= 0 ? '+' : ''}${hit} · ${dmg}${a.per ? ` ×${a.per}` : ''}`;
     return { ...a, hit, dc, dmgPlus, label };
   });

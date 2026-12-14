@@ -317,9 +317,9 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
     const you = $('.you', root);
     const m = myMember();
     if (o.role !== 'player' || !m) { you.hidden = true; return; }
-    const h: any = heroByName(m.hero);
+    const h: any = heroByName(m.hero), cl: any = h && classOf(h), init = cl ? Math.floor((cl.ab[1] - 10) / 2) : 0;
     you.hidden = false;
-    you.innerHTML = `<div class="youc" style="--c:${h?.col || '#333'}">${heroBadge(c, m.hero, h ? IC[h.i] : '')}<div><b>You are ${esc(m.hero)}</b><span>${esc(h?.c || '')} · ${m.hp} / ${m.max} HP · AC ${m.ac}</span></div><a class="btn" href="#classes" data-sheet="${esc(m.cls)}">${o.play ? 'My sheet' : 'Open my sheet'}</a></div>`;
+    you.innerHTML = `<div class="youc" style="--c:${h?.col || '#333'}">${heroBadge(c, m.hero, h ? IC[h.i] : '')}<div><b>You are ${esc(m.hero)}</b><span>${esc(h?.c || '')} · ${m.hp} / ${m.max} HP</span><span class="youst"><b>AC ${m.ac}</b><b>Speed ${cl?.spd || 30} ft</b><b>Initiative ${init >= 0 ? '+' : ''}${init}</b></span></div><a class="btn" href="#classes" data-sheet="${esc(m.cls)}">${o.play ? 'My sheet' : 'Open my sheet'}</a></div>`;
   };
   $('.you', root).addEventListener('click', e => {
     const a = (e.target as HTMLElement).closest<HTMLElement>('[data-sheet]'); if (!a) return;
@@ -356,6 +356,7 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
     if (draw(tb, floors) && fl) requestAnimationFrame(() => setTowerOpen(tb, true));
     draw($('.handouts', root), sh.handouts.map(h => !h ? undiscovered('handout') : handoutPage(sh.art, h, 'handout') ?? `<div class="scroll handout"><h3>${esc(h.name)}</h3><blockquote>${h.text}</blockquote></div>`).join(''));
     drawGear(sh);
+    map.labels(i => state?.labels?.['label:' + i] ?? act >= (c.labels[i]?.a ?? 9));   // the DM's switches, else each name's act
   };
   const applyAct = (a: number) => { if (a !== act) { act = a; setActUi(a); } drawReveals(); };
 
@@ -415,6 +416,11 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
     ladder(d === 20 ? r.total : null);
     if (!state) { localRolls.unshift({ id: String(Date.now()), who: 'You', hero: '', label: lbl, how: r.how, total: r.total, die: d, flair: r.flair, at: Date.now() }); localRolls.length = Math.min(localRolls.length, 12); drawRolls(); }
   };
+  // − and + beside How many and Bonus; typed dice ("2d6+3") win over the buttons.
+  $$<HTMLButtonElement>('[data-cnt],[data-mod]', root).forEach(b => b.addEventListener('click', () => {
+    const f = $<HTMLInputElement>(b.dataset.cnt ? '#cnt' : '#mod', root), lo = b.dataset.cnt ? 1 : -10, hi = b.dataset.cnt ? 10 : 20;
+    f.value = String(Math.max(lo, Math.min(hi, (parseInt(f.value.replace('−', '-'), 10) || 0) + +(b.dataset.cnt || b.dataset.mod!))));
+  }));
   const doRoll = () => {
     let r: DiceResult;
     if (expr.value.trim()) {

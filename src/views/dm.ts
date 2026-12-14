@@ -8,7 +8,7 @@
 import { SKILLS, ABN, heroByName } from '../world/rules.js';
 import type { Campaign, DmCampaign, DmGuide } from '../campaigns/types';
 import { Host } from '../sync/host';
-import { newId, healthWord, spentNow, foesLeft, giveUpCount, outcome, isRevealed, shownFor, type Combatant, type GameState, type Member, type RollRequest } from '../sync/state';
+import { publicView, newId, healthWord, spentNow, foesLeft, giveUpCount, outcome, isRevealed, shownFor, type Combatant, type GameState, type Member, type RollRequest } from '../sync/state';
 import { $, $$, esc, num, armed, editing } from '../lib/dom';
 import { fmtCode, store } from '../lib/store';
 import { qrSvg, joinUrl } from '../lib/qr';
@@ -22,6 +22,7 @@ import { guideHtml, updateGuide, toggleStep, currentStep, markStep, markBefore, 
 import { hintHtml, hintDone } from '../components/hint';
 import { canInstall, promptInstall, onInstallChange, canShare, shareLink } from '../lib/install';
 import { textSizeControl } from '../lib/textsize';
+import { mountBattle } from '../components/battle';
 import '../styles/cockpit.css';
 
 const KEYS: [string, string][] = [
@@ -66,6 +67,8 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     <div class="btns">
       <button class="cksearch" title="Search and do (press /)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M16 16l5 5"/></svg><span>Search</span><kbd>/</kbd></button>
       <button class="ckundo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7L4 12l5 5"/><path d="M4 12h10a6 6 0 0 1 0 12"/></svg><span>Undo</span></button>
+      <button class="ckbattle" title="The battle map: tokens, rulers and spell templates">Battle map</button>
+      <button class="ckknown" aria-pressed="false" title="Pop out the people, items and places the party knows on the TV">Show known characters</button>
       <button class="invite">Invite</button>
       <button class="ckmore" popovertarget="ckMenu" aria-label="More" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
     </div>
@@ -118,7 +121,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
       <h4>Spotlight</h4><div class="chips" id="spotChips"></div>
       <label class="fld">Read-aloud text<textarea id="narText" rows="3" placeholder="Type, or use the Show on TV buttons in the guide"></textarea></label>
       <div class="crow"><input id="narTitle" placeholder="Heading (optional)" aria-label="Heading"><button class="pri" id="narGo">Show on TV</button><button id="narClear">Hide text</button></div>
-      <h4>What players can see</h4><p class="hint">Faces, items and handouts unlock with the act. Tap to show or hide one early; the dot shows if players see it now.</p><div class="chips" id="revChips"></div>
+      <h4>What players can see</h4><p class="hint">Faces, items, handouts, place names and tower floors unlock with the act. Tap to show or hide one early; the dot shows if players see it now. Hidden ones show as <i>Not discovered yet</i>.</p><div class="chips" id="revChips"></div><div class="crow"><button id="revReset" title="Every switch back to what the act says">Act default</button></div>
       <label class="chk"><input type="checkbox" id="showJoin"> Show the join code on the TV</label>
       <label class="chk"><input type="checkbox" id="tvSound"> Sound on the TV: dice, a turn chime and quiet ambience</label>
       <p class="hint">The TV only makes sound after someone has tapped it once. It asks when it needs to.</p>
@@ -136,6 +139,8 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
       <div class="crow wrapr"><button id="sExport">Export save</button><label class="btn">Import save<input type="file" id="sImport" accept="application/json" hidden></label><button id="sRoom">New room code</button><button id="sReset" class="danger">Restart the adventure</button></div>
     </div>
   </section>
+
+  <dialog class="bmdlg" aria-label="Battle map"><div class="bmhead"><h3>Battle map</h3><button type="button" class="bmclose">Close</button></div><div class="bmhost"></div></dialog>
 
   <div id="ckMenu" class="helpmenu" popover>
     <button type="button" data-m="invite">Invite players and the TV</button>
@@ -242,7 +247,13 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
       <p class="hnote">Same Wi-Fi works best. Devices connect directly to this one; a free public service only introduces them. Keep this screen open while you play: it is the table.</p>`;
   };
   dlg.addEventListener('click', linkButtons);
+  const bm = mountBattle($('.bmdlg .bmhost', root), { role: 'dm', dm: a => host.dm(a), sizeOf: ref => (ref?.startsWith('mon:') && g.monsters[ref.slice(4)]?.size) || 5 });
   $('.invite', bar).addEventListener('click', () => { drawInvite(); dlg.showModal(); });
+  // The battle map: full screen over the cockpit; it keeps up with the game while closed.
+  const bmDlg = $<HTMLDialogElement>('.bmdlg', root);
+  $('.ckbattle', bar).addEventListener('click', () => { bmDlg.showModal(); bm.fit(); });
+  $('.ckknown', bar).addEventListener('click', () => host.dm({ t: 'show-known', on: !S.showKnown }));
+  $('.bmclose', bmDlg).addEventListener('click', () => bmDlg.close());
 
   /* ---------------- the guide (run sheet) ---------------- */
   mountGuide($('.guide', dmSec), g);
@@ -409,10 +420,12 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
       }
     }
     // The story moment that changes it (the Hymn), what the last recharge roll said, and the flame going out.
-    const rc = x.react, dark = !!S.encounter.clock && !S.encounter.clock.lit && S.encounter.clock.v <= 0 && rc?.flag === S.encounter.clock.flag;
+    const rc = x.react, ally = x.kind === 'ally', fx = (k: string) => (S.used || []).includes(`boon:${k}:${x.id}`);
     const more = (rc ? (x.lit ? `<p class="hint lit"><b>${esc(rc.label)}.</b> ${esc(rc.done)}</p>` : `<button type="button" class="react" data-lit="${esc(rc.flag)}" title="${esc(rc.done)}">${esc(rc.label)}</button>`) : '')
-      + (x.rechNote ? `<p class="hint mtip rech">${esc(x.rechNote)}</p>` : '')
-      + (dark ? `<p class="hint mtip dark"><b>${esc(S.encounter.clock!.name)} is out.</b> Roll its attacks with Advantage until ${esc(rc!.label.toLowerCase())}.</p>` : '');
+      + (x.note ? `<p class="hint mtip dark"><b>${esc(x.note)}.</b></p>` : '')
+      + (ally && md.mercy ? `<button type="button" class="react" data-mercy${fx('mercy') ? ' disabled' : ''} title="${esc(md.mercy.hint)}">${fx('mercy') ? '✓ ' : ''}${esc(md.mercy.name)} <small>${esc(md.mercy.dice)} to every hero</small></button>` : '')
+      + (ally && md.blow ? `<button type="button" class="react" data-blow${fx('blow') ? ' disabled' : ''} title="${esc(md.blow.hint)}">${fx('blow') ? '✓ ' : ''}${esc(md.blow.label)}</button>` : '')
+      + (x.rechNote ? `<p class="hint mtip rech">${esc(x.rechNote)}</p>` : '');
     return `<div class="atkrow">${btns}${pk}${more}${md.tip && !pk ? `<p class="hint mtip">${esc(md.tip)}</p>` : ''}</div>`;
   };
   /** Monsters whose attacks the DM has opened out of turn (a reaction, an opportunity attack). */
@@ -426,6 +439,12 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
   const hush = () => { if (voiced && S.narration?.text === voiced) host.dm({ t: 'narrate-clear' }); voiced = ''; };
   /** Free to speak: nothing of the DM's own is on the TV's read-aloud band. */
   const quiet = () => !S.narration || S.narration.text === voiced || S.encounter.list.some(c => c.lit && c.react?.read?.text === S.narration!.text);   // the Hymn's own read-aloud gives way to the answer to it
+  /** A failed talk: Quick (one fight) or Full (two fights), picked against the guide's clock. */
+  const failChoice = () => {
+    const at = (name: string) => g.encounters.findIndex(x => x.name === name), mins = S.begunAt ? Math.floor((Date.now() - S.begunAt) / 60000) : 0;
+    const by = g.clock?.find(x => /Act IV/.test(x.part))?.by, hm = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+    return `<div class="crow wrapr talkfail"><span class="hint">${S.begunAt ? `Running ${hm(mins)}` : 'Running time unknown'}${by ? ` · Act IV should be over by ${hm(by)}` : ''}</span><button class="pri" data-fightq="${at('The Pale Whisper (Morwen fought, quick)')}">Quick: one fight <small>about 40 min</small></button><button data-fightq="${at('Morwen fights (full)')}">Full: two fights <small>about 60 min</small></button></div>`;
+  };
   const tauntFor = (x: Combatant) => {
     const md = monsterOf(x), list = x.kind === 'ally' ? md?.tauntsAlly : md?.taunts;
     if (x.kind === 'hero' || x.hp <= 0) return '';
@@ -464,9 +483,11 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     const p = g.encounters[i]; const n = playersN();
     const list: Combatant[] = [];
     const made = p.make(n);
-    for (const { key, count } of made) {
+    for (const { key, count, lead, ally } of made) {
       const m = g.monsters[key];
-      const hp = m.scale ? (m.scale[Math.max(3, Math.min(5, n))] ?? m.hp) : m.hp;
+      // Its hit points for this many players: the biggest size it lists that isn't more than the table, else the smallest.
+      const sizes = Object.keys(m.scale || {}).map(Number).sort((a, b) => a - b), size = sizes.filter(k => k <= n).pop() ?? sizes[0];
+      const hp = size !== undefined ? m.scale![size] : m.hp;
       const roll = () => 1 + Math.floor(Math.random() * 20) + m.init;
       const mods = Object.fromEntries([...(m.immune || []).map(t => [t, 0]), ...(m.resist || []).map(t => [t, 0.5]), ...(m.weak || []).map(t => [t, 2])]);
       const rech = Object.fromEntries((m.attacks || []).filter(a => a.recharge).map(a => [a.name, a.recharge!]));
@@ -476,10 +497,12 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
       const nameFor = (k: number) => { if (count === 1 && !taken(m.name)) return m.name; let q = k + 1; while (taken(`${m.name} ${q}`)) q++; return `${m.name} ${q}`; };
       if (key === 'wolf' || key === 'goblin') {
         const init = roll(); // a pack acts together
-        for (let k = 0; k < count; k++) list.push({ id: newId(), name: nameFor(k), kind: 'monster', init, ...base });
-      } else for (let k = 0; k < count; k++) list.push({ id: newId(), name: nameFor(k), kind: key === 'morwen' && S.challenge.s >= S.challenge.need ? 'ally' : 'monster', init: roll(), ...base });
+        for (let k = 0; k < count; k++) list.push({ id: newId(), name: nameFor(k), kind: 'monster', init, ...base, ...(lead && k === 0 ? { name: lead.name, hp: lead.hp, max: lead.hp, lead: true } : {}) });
+      } else for (let k = 0; k < count; k++) list.push({ id: newId(), name: nameFor(k), kind: ally ? 'ally' : 'monster', init: roll(), ...base });
     }
     host.dm({ t: 'enc-add', list, ...(named ? { name: p.name, art: portraitOf(made[0]?.key)?.src, giveUp: p.surrender, clock: p.clock } : {}) });
+    // The battle map goes to this act's scene; its tokens take their starting places there.
+    const scene = ['', 'festival', 'clearing', 'door', 'lantern'][p.act]; if (scene && S.battle.scene !== scene) host.dm({ t: 'battle', scene });
   }
   const addHeroes = () => {
     const have = new Set(S.encounter.list.map(x => x.ref));
@@ -505,6 +528,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     host.dm({ t: 'boon', id: b.id, title: b.title, text: down && b.effect === 'revive' ? b.text.replace('a fallen hero', down.hero) : b.text, effect: b.effect, target: down?.id });
     if (b.effect === 'hinder') { hindered = true; drawConsole(); }
   });
+  $('#revReset', con).addEventListener('click', e => { if (!armed(e.currentTarget as HTMLElement, 'Act default', 'Tap again to reset every switch')) return; for (const k of Object.keys(S.reveals)) host.dm({ t: 'reveal', key: k, on: null }); });
   $('#encClock', con).addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-clock]'); if (b) host.dm({ t: 'clock', delta: +b.dataset.clock! }); });
   /** End the fight. `done` (the usual way): its step in the guide is ticked off, since the fight is behind the party. */
   function endFight(done = true) {
@@ -520,11 +544,17 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     if (b.dataset.say) { sayButton(b, S.encounter.list.find(c => c.id === id)?.name || ''); return; }
     if (b.dataset.open !== undefined) { openRows.has(id) ? openRows.delete(id) : openRows.add(id); if (pick?.cid === id) pick = null; drawConsole(); return; }
     if (b.dataset.lit) { host.dm({ t: 'enc-lit', flag: b.dataset.lit }); return; }
+    const me = S.encounter.list.find(c => c.id === id), mdef = me && monsterOf(me);
+    // Morwen's Lantern's Mercy: once a fight, every hero (the DM leaves out anyone out of sight) heals, and anyone down gets up.
+    if (b.dataset.mercy !== undefined && me && mdef?.mercy) {
+      const { dice, plus } = splitDice(mdef.mercy.dice), d = rollDamage([dice], plus);
+      host.dm({ t: 'boon', id: `mercy:${id}`, title: mdef.mercy.name, text: `"${mdef.mercy.says}" Every hero near ${me.name} heals ${d.normal}.`, effect: 'hinder' });
+      for (const t of S.encounter.list.filter(t => t.kind === 'hero')) host.dm({ t: 'dm-heal', healer: id, target: t.id, name: mdef.mercy.name, amount: d.normal, how: d.how });
+      return;
+    }
+    if (b.dataset.blow !== undefined && me && mdef?.blow) { host.dm({ t: 'boon', id: `blow:${id}`, title: mdef.blow.title, text: mdef.blow.text, effect: 'hinder' }); showToast(mdef.blow.hint, false); return; }
     if (b.dataset.atk !== undefined) {
       const j = +b.dataset.atk; pick = pick?.cid === id && pick.ai === j ? null : { cid: id, ai: j };
-      // With the fight's clock run out, the monster it emboldens attacks with Advantage.
-      const k = S.encounter.clock, me = S.encounter.list.find(c => c.id === id);
-      if (pick && k && !k.lit && k.v <= 0 && me?.react?.flag === k.flag) pickMode = 'a';
       drawConsole(); return;
     }
     if (b.dataset.mode) { pickMode = b.dataset.mode as Mode; drawConsole(); return; }
@@ -595,6 +625,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
   $('#cChal', con).addEventListener('click', e => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('[data-say]'); if (b && g.talk) sayButton(b, b.dataset.say === 'aside' ? g.talk.aside?.who || '' : g.talk.who);
     const gift = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-gift]'); if (gift && !gift.disabled) host.dm({ t: 'gift', id: gift.dataset.gift! });
+    const q = (e.target as HTMLElement).closest<HTMLElement>('[data-fightq]'); if (q && +q.dataset.fightq! >= 0) setupFight(+q.dataset.fightq!);
   });
 
   /* ---------------- quick dice ---------------- */
@@ -673,9 +704,11 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     c.handouts.forEach(h => spots.push(`<button data-handout="${h.id}" class="${S.spotlight?.id === h.id ? 'on' : ''}">${esc(h.name)}</button>`));
     spots.push(`<button data-spot="tower:tower" class="${S.spotlight?.kind === 'tower' ? 'on' : ''}">The tower</button>`);
     $('#spotChips', con).innerHTML = spots.join('');
-    const revs = [...c.faces.map(f => ['face:' + f.id, f.name]), ...c.items.map(i => ['item:' + i.id, i.name]), ...c.handouts.map(h => ['handout:' + h.id, h.name]), ['tower', 'The tower']];
+    const revs = [...c.faces.map(f => ['face:' + f.id, f.name]), ...c.items.map(i => ['item:' + i.id, i.name]), ...c.handouts.map(h => ['handout:' + h.id, h.name]), ['tower', 'The tower and its floors'],
+      ...c.labels.map((l, i) => ['label:' + i, `Map: ${l.t}`])];
     $('#revChips', con).innerHTML = revs.map(([k, n]) => `<button data-rev="${k}" class="rev${isRevealed(c, S, k) ? ' on' : ''}" aria-pressed="${isRevealed(c, S, k)}"><i></i>${esc(n)}</button>`).join('');
     ($('#showJoin', con) as HTMLInputElement).checked = S.showJoin;
+    $('.ckknown', bar).setAttribute('aria-pressed', String(!!S.showKnown));
     ($('#tvSound', con) as HTMLInputElement).checked = S.tvSound;
     ($('#tvLobby', con) as HTMLButtonElement).disabled = !S.begun;
     // requests
@@ -711,6 +744,11 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     const ckEl = $('#encClock', con), k = e.clock;
     ckEl.hidden = !k || !e.list.length;
     if (k) ckEl.innerHTML = `<div class="clock${k.lit ? ' lit' : k.v <= 0 ? ' out' : k.v <= k.low ? ' low' : ''}"><span class="ckn">${esc(k.name)}</span><span class="pips" role="img" aria-label="${k.lit ? 'blazing' : `${k.v} of ${k.max}`}">${Array.from({ length: k.max }, (_, i) => `<i class="${i < k.v ? 'on' : ''}"></i>`).join('')}</span><span class="ckt">${k.lit ? 'Blazing: the Hymn is sung' : k.v <= 0 ? esc(k.outText) : k.v <= k.low ? esc(k.lowText) : 'One goes out each round.'}</span>${k.lit ? '' : '<span class="ckb"><button type="button" data-clock="-1" aria-label="One less">−</button><button type="button" data-clock="1" aria-label="One more">+</button></span>'}</div>`;
+    // No Hymn after a couple of rounds: a hint to voice (Morwen's, if she fights beside them; else the flame's).
+    if (k && !k.lit && k.hint && e.on && e.round > (k.hintAfter || 2)) {
+      const al = k.ally && e.list.find(x => x.kind === 'ally' && x.ref === 'mon:' + k.ally!.key && x.hp > 0), h = al ? k.ally! : k.hint;
+      ckEl.insertAdjacentHTML('beforeend', saysHtml(`Hint: ${h.who}`, h.text, 'hint'));
+    }
     const fights = [e.name, ...(e.also || [])], mine = e.on ? (g.boons || []).filter(b => fights.includes(b.fight)) : [];
     const down = Object.values(S.members).find(m => m.hp <= 0);
     $('#encBoons', con).hidden = !mine.length;
@@ -743,7 +781,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     const talkSays = (tk && talkNow ? saysHtml(`${tk.who} says`, talkNow, 'main') : '') + (tk?.aside && !settled ? saysHtml(`${tk.aside.who} whispers`, tk.aside.lines[tried % tk.aside.lines.length], 'aside', 'aside') : '');
     const has = (needs?: string) => !needs || (needs.startsWith('bond:') ? (S.bonds || []).includes(needs.slice(5)) : isRevealed(c, S, needs));
     const earned = (g.gifts || []).map(x => { const used = (S.used || []).includes('gift:' + x.id), ok = has(x.needs); return `<button type="button" data-gift="${esc(x.id)}" class="${used ? 'used' : ok ? '' : 'lack'}"${used || !ok || settled ? ' disabled' : ''}>${used ? '✓ ' : ok ? '+ ' : ''}${esc(ok ? x.label : x.lacking || x.label)}</button>`; }).join('');
-    $('.chal', con).innerHTML = `${talkSays}${earned ? `<div class="gifts"><span class="k2">Earned on the way: each is a success, once</span>${earned}</div>` : ''}<div class="marks"><span>Successes</span>${Array.from({ length: ch.need }, (_, i) => `<i class="ok${i < ch.s ? ' on' : ''}"></i>`).join('')}<span>Failures</span>${Array.from({ length: ch.need }, (_, i) => `<i class="no${i < ch.f ? ' on' : ''}"></i>`).join('')}</div><p class="hint">${ch.s >= ch.need ? '<b>Morwen is convinced.</b> She shouts "No more!" and fights with the heroes.' : ch.f >= ch.need ? '<b>The talk failed.</b> Morwen attacks (cult fanatic). At 0 hit points she falls unconscious.' : '2 successes before 2 failures. Each player gets one attempt, DC 13: <b>Ask for it</b> on the step counts the answers here. Bram\'s message, quoting her diary or Cinder on her shoulder are automatic successes.'}</p>`;
+    $('.chal', con).innerHTML = `${talkSays}${earned ? `<div class="gifts"><span class="k2">Earned on the way: each is a success, once</span>${earned}</div>` : ''}<div class="marks"><span>Successes</span>${Array.from({ length: ch.need }, (_, i) => `<i class="ok${i < ch.s ? ' on' : ''}"></i>`).join('')}<span>Failures</span>${Array.from({ length: ch.need }, (_, i) => `<i class="no${i < ch.f ? ' on' : ''}"></i>`).join('')}</div><p class="hint">${ch.s >= ch.need ? '<b>Morwen is convinced.</b> She shouts "No more!" and fights with the heroes.' : ch.f >= ch.need ? '<b>The talk failed.</b> Morwen fights them. She never dies: at 0 hit points she falls unconscious and stable. Any hero can still talk her round with their action.' : '<b>Ask the quiet players first.</b> 3 successes before 3 failures. Bram\'s message, the diary and Cinder each count as one automatic success. Holding out her apprentice badge gives advantage. Hard stop at 15 minutes: if successes outnumber failures, she turns.'}</p>${ch.f >= ch.need && ch.s < ch.need ? failChoice() : ''}`;
     // the ending that is showing
     const end = S.ending ? c.endings.find(x => x.id === S.ending) : null;
     $('#cEndNow', con).hidden = !end;
@@ -801,7 +839,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     const tok = heroToken(c, p.hero), pct = Math.max(0, Math.min(100, p.hp / Math.max(1, p.max) * 100));
     return `<article class="pm prow${p.hp <= 0 ? ' down' : ''}${p.online ? '' : ' away'}" data-id="${esc(p.id)}">
       <i class="dotl${p.online ? ' on' : ''}" title="${p.online ? 'Here now' : 'Away'}"></i>${tok ? img({ a: tok, cls: 'tok', alt: '' }) : '<span class="tok"></span>'}
-      <div class="pn"><b>${esc(p.hero)}</b><span>${esc(p.name || 'A player')}${p.online ? '' : ' · away'} · AC ${p.ac} · sees ${p.pp}${p.cond ? ` · <em>${esc(p.cond)}</em>` : ''}${p.prizes?.length ? ` · <i class="won" title="${esc(p.prizes.map(x => x.name).join(', '))}">won ${p.prizes.length === 1 ? esc(p.prizes[0].name.replace(/^A /, 'a ')) : `${p.prizes.length} prizes`}</i>` : ''}</span></div>
+      <div class="pn"><b>${esc(p.hero)}</b><span>${esc(p.name || 'A player')}${p.online ? '' : ' · away'} · AC ${p.ac} · Passive Perception ${p.pp}${p.cond ? ` · <em>${esc(p.cond)}</em>` : ''}${p.prizes?.length ? ` · <i class="won" title="${esc(p.prizes.map(x => x.name).join(', '))}">won ${p.prizes.length === 1 ? esc(p.prizes[0].name.replace(/^A /, 'a ')) : `${p.prizes.length} prizes`}</i>` : ''}</span></div>
       <button class="hpb" data-pad title="Damage, healing or remove" aria-label="${esc(p.hero)}: ${p.hp}/${p.max}${p.temp ? ` +${p.temp} temp` : ''} hit points. Damage, healing or remove"><b>${p.hp}</b>/${p.max}${p.temp ? ` <small>+${p.temp}</small>` : ''}</button>
       <div class="hpbar"><i style="width:${pct}%"></i></div>
     </article>`;
@@ -1057,6 +1095,8 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
   const yieldSeen = new Set<string>();
   const draw = () => {
     S = host.state;
+    // The DM's map has every monster, hidden ones too (dimmed), and their real turn.
+    { const pv = publicView(S); bm.update({ ...pv, battle: S.battle, encounter: { ...pv.encounter, turn: S.encounter.turn, list: S.encounter.list.map(x => ({ id: x.id, name: x.name, kind: x.kind, init: x.init, ref: x.ref, status: x.hidden ? 'Hidden' : healthWord(x.hp, x.max), ...(x.art ? { art: x.art } : {}), ...(x.hidden ? { hidden: true } : {}) })) } }); }
     followTurn();
     followTalk();
     if (S.act !== guideAct) { guideAct = S.act; showGuideTab(Math.min(4, S.act - 1)); }

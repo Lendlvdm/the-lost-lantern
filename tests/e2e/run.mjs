@@ -52,6 +52,8 @@ try {
   // DM opens the table
   const dm = await device('dm', { width: 1400, height: 900 }, { tours: true });
   await dm.goto(base + '#/dm/lost-lantern');
+  // The DM screen is behind a PIN (set on first open).
+  await dm.fill('#pin1', '2468'); await dm.fill('#pin2', '2468'); await dm.click('.pinf button');
   await dm.waitForFunction(() => document.querySelector('.dmbar .dotl')?.classList.contains('on'), null, { timeout: 20000 });
   const code = (await dm.textContent('.dmbar .code')).replace('-', '');
   ok(`DM table open, room ${code}`);

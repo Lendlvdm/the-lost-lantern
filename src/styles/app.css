@@ -535,3 +535,63 @@ a:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:3px solid
 /* A phone or TV whose DM is running an older version of the app (it doesn't send what it reveals) */
 .dmold{position:fixed;left:50%;top:max(12px,env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:90;margin:0;max-width:min(560px,calc(100vw - 24px));padding:10px 16px;border:1px solid var(--ember);border-radius:12px;background:#3a1d12;color:var(--ink);font-weight:700;text-align:center}
 .dmold[hidden]{display:none}
+/* ---- battle map ---- */
+.bm{display:flex;flex-direction:column;gap:8px}
+.bmbar,.bmsel{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.bmbar button,.bmsel button{min-height:44px;min-width:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#13261f;color:var(--ink);font:700 15px "Alegreya Sans",sans-serif;cursor:pointer}
+.bmbar button:disabled{opacity:.45}
+.bmsel button[aria-pressed=true],.bm .chips button[aria-pressed=true]{background:var(--gold);color:#1b1607}
+.bmsize{width:76px}
+.bmsvg{width:100%;max-height:72vh;background:#0b1411;border-radius:10px;touch-action:none;user-select:none;-webkit-user-select:none}
+.bm-tv{height:100%}
+.bm-tv .bmsvg{max-height:none;flex:1;min-height:0;height:auto;border-radius:0}
+.bmgrid line{stroke:rgba(255,255,255,.2);stroke-width:.12}
+.bmlbl{font:1.8px "Alegreya Sans",sans-serif;fill:rgba(255,255,255,.55);text-anchor:middle;pointer-events:none}
+.btok .body{stroke:#f4ead2;stroke-width:.35}
+.btok.monster .body{stroke:#c0392b;stroke-width:.5}
+.btok.ally .body{stroke:#7ad1a8;stroke-width:.5}
+.btok.mine .body{stroke:var(--gold,#f2c14e);stroke-width:.6}
+.btok.can{cursor:grab}
+.btok.turn .body{filter:drop-shadow(0 0 1.2px #f2c14e) drop-shadow(0 0 2px #f2c14e);stroke:#f2c14e}
+.btok.sel .body{stroke-dasharray:1 .6}
+.btok .ico{fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.btok text{text-anchor:middle;pointer-events:none;font-family:"Alegreya Sans",sans-serif;font-weight:700;fill:#fff}
+.btok .ini{font-size:1.5px;fill:#1b1607;paint-order:stroke;stroke:#f2c14e;stroke-width:.5}
+.btok .st{font-size:1.4px;font-weight:400;fill:#f4ead2;paint-order:stroke;stroke:#000;stroke-width:.3}
+.btok .caught{fill:none;stroke:#ffd36b;stroke-width:.4;stroke-dasharray:.8 .5}
+.bmt circle,.bmt polygon{fill:rgba(255,160,60,.22);stroke:#ffb347;stroke-width:.3}
+.bmt.prev circle,.bmt.prev polygon{fill:rgba(255,220,120,.3);stroke-dasharray:1 .6}
+.bmtl{font:700 1.5px "Alegreya Sans",sans-serif;fill:#ffd9a0;text-anchor:middle;paint-order:stroke;stroke:#000;stroke-width:.3;pointer-events:none}
+.bmruler line,.bmdrag line{stroke:#9fd3ff;stroke-width:.3;stroke-dasharray:1 .5}
+.bmruler text,.bmdrag text,.bmrange text{font:700 1.8px "Alegreya Sans",sans-serif;fill:#e6f4ff;text-anchor:middle;paint-order:stroke;stroke:#000;stroke-width:.35}
+.bmdrag.far line{stroke:#ff6b5a}.bmdrag.far text{fill:#ffb3a8}
+.bmrange circle{fill:rgba(159,211,255,.08);stroke:#9fd3ff;stroke-width:.25;stroke-dasharray:1 .6}
+/* The DM's battle map: its own full screen, the tools down the side and the map filling the rest. */
+.bmdlg{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:10px 12px;background:#0f1d18;color:var(--ink);border:0;border-radius:0;overflow:auto}
+.bmdlg[open]{display:flex;flex-direction:column;gap:6px}
+.bmdlg .bmhost{flex:1;min-height:0}
+.bmdlg .bm{display:grid;grid-template-columns:minmax(260px,340px) 1fr;grid-template-rows:repeat(7,min-content) 1fr;gap:8px 14px;height:100%;min-height:520px}
+.bmdlg .bm>*{grid-column:1;min-width:0;margin:0}
+.bmdlg .bm>.bmsvg{grid-column:2;grid-row:1/-1;width:100%;height:100%;max-height:none}
+.bmpp h4{margin:4px 0}.bmpp ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}.bmpp li{display:flex;justify-content:space-between;gap:10px;padding:3px 8px;border-radius:8px;background:#13261f}
+.bmhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.bmhead h3{margin:0}
+.tvbattle{grid-row:2;min-height:0;min-width:0}
+.tvbattle[hidden],.tvmapwrap[hidden]{display:none}
+.youst{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:2px}
+.youst b{font-weight:700;color:var(--ink)}
+.mepot{display:flex;align-items:center;gap:8px}
+.mepot button{min-width:44px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:#13261f;color:var(--ink);font-weight:700}
+.mehow summary{cursor:pointer;list-style:none}
+.mehow summary h3{display:inline}
+.mehow p{margin:.4em 0}
+.row .step{min-width:44px;min-height:44px}
+.btok .rim{fill:none;stroke:#c0392b;stroke-width:.5}
+.btok.ally .rim{stroke:#7ad1a8}
+.btok.hid{opacity:.45}
+.btok.hid .body,.btok.hid .rim{stroke-dasharray:.8 .5}
+.bmfog rect{fill:#0d1714}
+.bm-dm .bmfog{opacity:.55}
+.bm-dm .bmfog rect{fill:#5d7a72}
+.bmsvg.fogging{cursor:crosshair}
+.bmfogbar{margin-top:-.25rem}

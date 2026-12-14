@@ -15,6 +15,8 @@ import { fmtCode } from '../lib/store';
 import { qrSvg, joinUrl } from '../lib/qr';
 import { mountMap } from '../components/map';
 import { LANTERN } from './book';
+import { mountBattle } from '../components/battle';
+
 import { wakeLock } from '../lib/wake';
 import { helpButton, firstVisit } from '../components/tour';
 import { TV as TOUR, VERSION } from './tours';
@@ -40,8 +42,9 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
   </div>
   <div class="tvstage">
     <div class="tvmain">
-      <div class="tvknown" hidden aria-label="What the party has seen"></div>
+      <div class="tvknown" hidden aria-label="People you've met"></div>
       <div class="tvmapwrap"><div class="tvmapbox"></div></div>
+      <div class="tvbattle" hidden></div>
       <div class="tvspot" hidden></div>
       <div class="tvmoment" hidden aria-live="polite"></div>
       <div class="tvcheers" aria-hidden="true"></div>
@@ -67,6 +70,7 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
   applyArtVars(c);
   const map = mountMap($('.tvmapbox', root), c);
   map.setAct(1, true);
+  const bm = mountBattle($('.tvbattle', root), { role: 'tv' });
 
   const fs = $('.tvfs', root);
   fs.addEventListener('click', () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); wakeLock(true); });
@@ -194,9 +198,9 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
     const now = spotKey(s.spotlight);
     if (now) lastSeen = now;
     const items = known(s).slice(0, 6);                                   // one row above the map
-    el.hidden = !!now || !!s.ending || !items.length;
+    el.hidden = !s.showKnown || !!now || !!s.ending || !items.length;
     if (el.hidden) return;
-    const html = `<div class="k">The party has seen</div>` + items.map(x => `<div class="kn${x.key === lastSeen ? ' new' : ''}">${x.av}<span>${esc(x.name)}${x.key === lastSeen ? '<small>Just now</small>' : ''}</span></div>`).join('');
+    const html = `<div class="k">People you've met</div>` + items.map(x => `<div class="kn${x.key === lastSeen ? ' new' : ''}">${x.av}<span>${esc(x.name)}${x.key === lastSeen ? '<small>Just now</small>' : ''}</span></div>`).join('');
     if (el.dataset.k !== html) { el.innerHTML = html; el.dataset.k = html; }
   };
 
@@ -236,7 +240,11 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
     const lj = $('.lj', root);
     if (lj.dataset.room !== s.room) { lj.dataset.room = s.room; $('.qr', lj).innerHTML = qrSvg(joinUrl(s.room, 'join', s.campaign)); $('b', lj).textContent = fmtCode(s.room); }
 
+    // The battle map takes the story map's place while the DM shows it.
+    $('.tvbattle', root).hidden = !s.battle.show; $('.tvmapwrap', root).hidden = s.battle.show;
+    if (s.battle.show) bm.update(s);
     map.setAct(s.act);
+    map.labels(i => s.labels?.['label:' + i] ?? s.act >= (c.labels[i]?.a ?? 9));
     const A = c.acts[s.act];
     if (A) $('.tvact h2', root).textContent = A.n;
     // A new act gets a title card for a few seconds
@@ -248,7 +256,8 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
     lastAct = s.act;
     // the scene: a spotlight, or the map
     const sp = $('.tvspot', root);
-    const html = spotHtml(s);
+    // With the battle map up, the turn-by-turn pictures stay off it (the token glows instead); anything else the DM shows still covers it.
+    const html = s.battle.show && !s.ending && (s.spotlight?.kind === 'hero' || s.spotlight?.kind === 'monster') ? '' : spotHtml(s);
     sp.hidden = !html;
     const bd = s.ending ? s.shown.art['ending.' + s.ending] : c.art[`act.${s.act}.backdrop`];
     sp.classList.toggle('hasbd', !!bd); sp.classList.toggle('endbd', !!(s.ending && bd));

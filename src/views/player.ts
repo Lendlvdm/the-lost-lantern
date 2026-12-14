@@ -11,10 +11,11 @@ import { wakeLock } from '../lib/wake';
 import { helpButton, firstVisit } from '../components/tour';
 import { PLAYER, SOLO, VERSION } from './tours';
 import { img, heroToken, warmArt } from '../components/art';
-import { heroAttacks, ABN as ABILITY } from '../world/attacks';
+import { heroAttacks, POTION, ABN as ABILITY } from '../world/attacks';
 import { rollDice, rollDamage, type Mode } from '../lib/dice';
 import { canUse, CHEERS } from '../sync/state';
 import { mountPlay, type Play } from './play';
+import { mountBattle, caughtBy } from '../components/battle';
 import { hintHtml, hintDone } from '../components/hint';
 
 const STATUS: Record<ClientStatus, string> = {
@@ -99,8 +100,26 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null, 
   /** Your attacks, worked out from your sheet, and the monsters you can see to aim them at. */
   const myAttacks = (hero: string) => heroAttacks(hero, sheetOf(hero)?.s ?? null);
   const areaPick = new Set<string>();
+  let areaFrom = '';
+  // Potions: kept on this phone's sheet. Every hero starts with one; + for ones bought at Tamsin's stall.
+  const setPotions = (delta: number) => {
+    const m = mine(), x = m && sheetOf(m.hero); if (!x) return;
+    x.s.potions = Math.max(0, Math.min(9, (x.s.potions ?? 1) + delta)); putSheet(x.cl, x.s); book.handbook.refresh(); drawPotions(); drawFight();
+  };
+  const potRow = play ? Object.assign(document.createElement('div'), { className: 'merow mepot', innerHTML: '<span>Potions of Healing: <b></b></span><button type="button" data-pot="-1" aria-label="One potion fewer">−</button><button type="button" data-pot="1" aria-label="One potion more">+</button>' }) : null;
+  if (potRow) { $('#playMe .merow', root).before(potRow); potRow.addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-pot]'); if (b) setPotions(+b.dataset.pot!); }); }
+  const drawPotions = () => { const m = mine(), x = m && sheetOf(m.hero); if (potRow) { potRow.hidden = !x; if (x) $('b', potRow).textContent = String(x.s.potions ?? 1); } };   // the template last used to fill areaPick
+  // The battle map, on the Me tab while the DM shows it: move your own hero, measure, place your spell's area.
+  const bmCard = play ? Object.assign(document.createElement('div'), { className: 'mecard', id: 'meBattle', hidden: true, innerHTML: '<h3>Battle map</h3><div class="bmhost"></div>' }) : null;
+  if (bmCard) $('#meRoll', root).before(bmCard);
+  const bmap = bmCard && client ? mountBattle($('.bmhost', bmCard), { role: 'player', me, send: i => client.send(i) }) : null;
   let layAmount = 5;
   type Fighter = PublicState['encounter']['list'][number];
+  /** A hostile you can talk round instead of attacking (Morwen): it takes your action. */
+  const talkRow = (list: Fighter[], sp: Parameters<typeof canUse>[0]) => {
+    const ts = list.filter(x => x.talk && x.status !== 'Down');
+    return ts.length && sp.actions < 1 + sp.extra ? `<div class="row tg talk"><span>Or use your action:</span>${ts.map(t => `<button class="go" data-atalk="${t.id}">${esc(t.talk!.label)} <small>${esc(t.name)}</small></button>`).join('')}</div>` : '';
+  };
   /** Your attacks and healing, worked out from your sheet, with this turn's used-up actions greyed out. */
   const attackPanel = (hero: string, list: Fighter[], myTurn: boolean) => {
     const atks = myAttacks(hero);
@@ -122,6 +141,9 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null, 
     } else {
       const foes = list.filter(x => x.kind === 'monster' && x.status !== 'Down');
       for (const id of [...areaPick]) if (!foes.some(f => f.id === id)) areaPick.delete(id);
+      // A template placed on the battle map for this spell fills in who is caught (still changeable by hand).
+      const tp = a.area && state?.battle.tpl.find(x => x.by === me && x.label.endsWith(a.name)), tk = tp ? `${tp.x},${tp.y},${tp.angle}` : '';
+      if (tp && tk !== areaFrom) { areaFrom = tk; areaPick.clear(); for (const id of caughtBy(state!, tp)) if (foes.some(f => f.id === id)) areaPick.add(id); }
       aim = a.area
         ? `<div class="row tg"><span>Caught in it:</span>${foes.map(t => `<button data-aarea="${t.id}" aria-pressed="${areaPick.has(t.id)}">${esc(t.name)}</button>`).join('') || '<em>No monsters to aim at.</em>'}</div>${foes.length ? `<div class="row"><button class="go" data-acast ${areaPick.size ? '' : 'disabled'}>Cast ${esc(a.name)}${areaPick.size ? ` on ${areaPick.size}` : ''}</button></div>` : ''}`
         : `<div class="row amd"><span>${a.save ? 'Cast at' : 'Roll to hit'}:</span>${a.save ? '' : ([['a', 'Advantage'], ['d', 'Disadvantage']] as [Mode, string][]).map(([m, l]) => `<button data-amode="${m}" aria-pressed="${atkMode === m}">${l}</button>`).join('')}</div>
@@ -135,6 +157,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null, 
       ${usable && a.extras?.length ? `<div class="row">${a.extras.map(x => `<button data-aext="${esc(x.name)}" aria-pressed="${atkExtras.has(x.name)}">+ ${esc(x.name)} ${x.dice ? esc(x.dice) : '+' + x.plus}</button>`).join('')}</div>` : ''}
       ${usable && a.save ? `<p class="hint">The target makes a DC ${a.dc} ${ABILITY[a.save.ab]} save${a.save.half ? ' (half damage if it saves)' : ''}. The DM rolls it.</p>` : ''}
       ${aim}
+      ${talkRow(list, sp)}
       <div class="row endrow"><button data-aend class="${acted ? 'go' : ''}">${spent ? 'Done: end my turn' : acted ? 'End my turn' : 'Skip my turn'}</button><span>${spent ? 'You have used your action and bonus action.' : 'Moving and talking are free: say them out loud.'}</span></div>
     </div>`;
   };
@@ -149,6 +172,13 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null, 
     if (b.dataset.aext) { const n = b.dataset.aext; atkExtras.has(n) ? atkExtras.delete(n) : atkExtras.add(n); drawFight(); return; }
     if (b.dataset.amode) { atkMode = atkMode === b.dataset.amode ? 'n' : b.dataset.amode as Mode; drawFight(); return; }   // tap again for a plain roll
     if (b.dataset.aarea) { const id = b.dataset.aarea; areaPick.has(id) ? areaPick.delete(id) : areaPick.add(id); drawFight(); return; }
+    if (b.dataset.atalk) {
+      const t = state?.encounter.list.find(x => x.id === b.dataset.atalk); if (!t?.talk) return;
+      const bo = bonusFor(sheetOf(hero)?.s ?? null, t.talk.key), r = rollDice(20, 'n', bo.mod), rid = 't' + Date.now().toString(36);
+      client.send({ t: 'talk', rid, target: t.id, total: r.total, how: r.how });
+      play?.rolled({ rid, big: String(r.total), label: `${t.talk.label} (${bo.label})`, how: r.how });
+      hintDone('turn'); drawFight(); return;
+    }
     const a = myAttacks(hero)[atkSel]; if (!a) return;
     const rid = 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const ex = (a.extras || []).filter(x => atkExtras.has(x.name));
@@ -162,6 +192,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null, 
       const target = state?.encounter.list.find(x => x.id === b.dataset.ahealt); if (!target) return;
       const amount = a.heal.pool ? Math.min(a.heal.pool, Math.max(1, layAmount)) : d.normal;
       client.send({ t: 'heal', rid, name: a.name, target: target.id, amount, how: a.heal.pool ? `${amount} chosen` : d.how });
+      if (a.name === POTION.name) setPotions(-1);
       play?.rolled({ rid, big: `+${amount}`, label: `${a.name} → ${target.name}`, how: a.heal.pool ? `${amount} from your pool of ${a.heal.pool}` : d.how });
     } else if (b.dataset.acast !== undefined && a.area && a.save && areaPick.size) {
       const ids = [...areaPick];
@@ -320,6 +351,8 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null, 
       if (m && m.hero !== savedHero) { savedHero = m.hero; store.set('lastJoin', { room, campaign: c.id, name, role: 'player', hero: m.hero, col: (heroByName(m.hero) as any)?.col || '' }); }
       book.update(s);
       play?.update(s);
+      if (bmCard) { bmCard.hidden = !s.battle.show; if (s.battle.show) bmap!.update(s); }
+      drawPotions();
       const here = Object.values(s.members).filter(x => x.online).length;
       root.querySelector('.tHere')!.textContent = `${here} ${here === 1 ? 'hero' : 'heroes'} at the table`;
       drawRequest(); drawFight(); drawNarration();                       // the request first: the fight panel makes room for it

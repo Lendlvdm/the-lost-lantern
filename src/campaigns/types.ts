@@ -21,6 +21,8 @@ export interface Secrets {
 export interface MonsterAttack { name: string; hit?: number; dice: string; type: string; save?: { ab: number; dc: number; half: boolean }; note?: string; /** Healing a hero (allies only). */ heal?: boolean; /** Used once, then it comes back on this or higher on a d6 at the start of its turn (5: "recharge 5–6"). */ recharge?: number }
 export interface MonsterDef {
   name: string; ac: number; hp: number; init: number; block: string; scale?: Record<number, number>;
+  /** Its space on the battle map in feet: 10 for Large. 5 when left out. */
+  size?: number;
   /** Ability scores (STR … CHA), for its saving throws. */
   ab?: number[];
   attacks?: MonsterAttack[];
@@ -34,15 +36,25 @@ export interface MonsterDef {
   taunts?: string[];
   /** The same, once it has been talked round and fights beside the heroes. */
   tauntsAlly?: string[];
+  /** Fighting beside the heroes, once a fight: everyone it can see is healed and anyone down gets up (Morwen's Lantern's Mercy). */
+  mercy?: { name: string; dice: string; hint: string; says: string };
+  /** Fighting beside the heroes, once: it throws itself in front of a blow meant for a hero (the DM's call). */
+  blow?: { label: string; title: string; text: string; hint: string };
 }
 /** What someone says as a talk goes for or against the heroes: line n after the nth success, or the nth failure. */
 export interface TalkVoices { who: string; success: string[]; failure: string[]; /** Another voice that cuts in between attempts. */ aside?: { who: string; lines: string[] } }
 export interface EncounterPreset {
-  act: number; name: string; make: (players: number) => { key: string; count: number }[];
+  act: number; name: string;
+  /** What goes in, for this many players. `lead`: the first of them is bigger and named (the pack leader). `ally`: it fights beside the heroes. */
+  make: (players: number) => { key: string; count: number; lead?: { name: string; hp: number }; ally?: boolean }[];
+  /** A reminder for the DM while this fight is on ("Heroes get a free first turn"). */
+  note?: string;
   /** These monsters give up once this share of them is down (0.5: half): the fight ends by itself and the TV says so. */
-  surrender?: { at: number; title: string; text: string };
+  surrender?: { at: number; title: string; text: string; /** …or once this many rounds have passed (the DM is offered it). */ rounds?: number };
   /** A count-down everyone can see, dropping one a round until the story moment `flag` happens (the lantern's flame). */
-  clock?: { name: string; max: number; low: number; flag?: string; lowText: string; outText: string };
+  clock?: { name: string; max: number; low: number; flag?: string; lowText: string; outText: string;
+    /** After this many rounds with no `flag`, the table is given a hint: `ally`'s words if that ally is fighting, else `hint`'s. */
+    hintAfter?: number; hint?: { who: string; text: string }; ally?: { key: string; who: string; text: string } };
 }
 export interface RollPreset { act: number; label: string; key: string; dc: number; /** Each answer counts on the talk's tally (a pass for, a miss against). */ tally?: boolean; /** A group check: half or more must pass. */ group?: boolean; /** The first success makes this story moment happen. */ flag?: string; /** The first success makes this friend. */ bond?: string; /** One hero does this, not the table: Ask for it asks who. */ one?: boolean; /** What a success wins: a memento for that hero, and gold if it says so. */ award?: { name: string; gold?: number } }
 /* ---- The DM's run sheet: each act as one ordered list of steps (see views/guide.ts) ---- */
@@ -89,7 +101,7 @@ export interface ActGuide {
   /** What comes next, and the act its button opens. */
   next?: { text: string; tab: number; label: string };
 }
-export interface DmGuide { secretHtml: string; acts: ActGuide[]; monsters: Record<string, MonsterDef>; encounters: EncounterPreset[]; rolls: RollPreset[]; /** The voices for the adventure's talk (the challenge tally). */ talk?: TalkVoices;
+export interface DmGuide { secretHtml: string; /** The running order: each part's length and when it should be done by (minutes from the start). */ clock?: { part: string; min: number; by: number; what: string }[]; acts: ActGuide[]; monsters: Record<string, MonsterDef>; encounters: EncounterPreset[]; rolls: RollPreset[]; /** The voices for the adventure's talk (the challenge tally). */ talk?: TalkVoices;
   /** What the party may have earned earlier that counts as a success in the talk, once each. `needs` is a friend ("bond:cinder") or something found ("handout:diary"). */
   gifts?: { id: string; label: string; needs?: string; lacking?: string }[];
   /** Friends who come to the rescue once in a named fight, if the party made them. */

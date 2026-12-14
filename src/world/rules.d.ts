@@ -23,7 +23,7 @@ export function rich(t: string): string;
 export function hpAt(c: any, l: number): number;
 export function defSk(c: any): Record<string, number>;
 export function defSv(c: any): boolean[];
-export function defSheet(c: any): { hp: number; max: number; temp: number; ac: number; spd: number; init: number; gold: number; ab: number[]; slots: number[]; res: number[]; dss: number; dsf: number; cond: string; prof: number; sk: Record<string, number>; sv: boolean[] };
+export function defSheet(c: any): { hp: number; max: number; temp: number; ac: number; spd: number; init: number; gold: number; ab: number[]; slots: number[]; res: number[]; dss: number; dsf: number; cond: string; prof: number; sk: Record<string, number>; sv: boolean[]; /** Potions of Healing; missing on older sheets, which count as 1. */ potions?: number };
 export function sgn(n: number): string;
 export function skB(st: any, n: string, a: number): number;
 export function svB(st: any, i: number): number;

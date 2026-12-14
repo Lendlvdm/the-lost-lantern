@@ -14,11 +14,11 @@ describe('what the DM has revealed, in the public state', () => {
     for (const h of secrets.handouts) expect(pub).not.toContain(h.name);
     for (const e of secrets.endings) expect(pub).not.toContain(JSON.stringify(e.text).slice(1, -1));
     for (const f of secrets.floors) expect(pub).not.toContain(f.d);
-    for (const i of secrets.items) expect(pub).not.toContain(i.name);
+    for (const i of secrets.items.filter(i => i.id !== 'potion')) expect(pub).not.toContain(i.name);   // a potion each from the start
     // …but it does say how many things are still to find, in order, with nothing about them.
     const sh = view(freshState('lost-lantern', 'ROOM')).shown;
-    expect(sh.faces.map(f => f?.name ?? null)).toEqual(['Old Bram', 'Snik', null, null, null]);
-    expect(sh.items).toEqual([null, null]);
+    expect(sh.faces.map(f => f?.name ?? null)).toEqual(['Old Bram', 'Snik', 'Widow Tamsin', null, null, null, null]);
+    expect(sh.items.map(i => i?.id ?? null)).toEqual([null, null, 'potion', null, null]);
     expect(sh.handouts).toEqual([null]);
     expect(sh.floors).toBeNull();
     expect(sh.ending).toBeNull();
@@ -35,8 +35,8 @@ describe('what the DM has revealed, in the public state', () => {
     let pub = JSON.stringify(view(s));
     expect(pub).toContain(JSON.stringify(face('morwen').text).slice(1, -1));
     expect(pub).toContain('I set two places at supper');
-    expect(view(s).shown.faces[4]).toMatchObject({ id: 'morwen', name: 'Morwen Vell' });
-    expect(view(s).shown.faces[4]).not.toHaveProperty('svg');                 // the painted portrait is used instead
+    expect(view(s).shown.faces.find(f => f?.id === 'morwen')).toMatchObject({ id: 'morwen', name: 'Morwen Vell' });
+    expect(view(s).shown.faces.find(f => f?.id === 'morwen')).not.toHaveProperty('svg');                 // the painted portrait is used instead
     // …which comes with her, and only once she is revealed
     expect(view(s).shown.art['face.morwen.portrait']).toEqual(secrets.revealArt['face.morwen.portrait']);
     expect(view(s).shown.art['handout.diary']!.src).toBe(secrets.revealArt['handout.diary']!.src);
@@ -47,7 +47,7 @@ describe('what the DM has revealed, in the public state', () => {
     // The tower opens by itself at Act II, and the DM can close it again
     s = applyDm(s, { t: 'act', act: 2 });
     expect(view(s).shown.floors!.map(f => f.d)).toEqual(secrets.floors.map(f => f.d));
-    expect(view(s).shown.items.every(Boolean)).toBe(true);                   // Bram's gifts arrive at Act II too
+    expect(view(s).shown.items.map(i => i?.id ?? null)).toEqual(['shard', 'hymn', 'potion', null, null]);   // Bram's gifts arrive at Act II too; the DM shows his message and the stall
     expect(view(applyDm(s, { t: 'reveal', key: 'tower', on: false })).shown.floors).toBeNull();
   });
   it('sends the chosen ending\'s text, and only that one', () => {

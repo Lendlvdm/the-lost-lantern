@@ -111,23 +111,25 @@ describe('game state', () => {
   });
 
   it('counts each answer on the talk when the request says so, and stops asking once it is settled', () => {
-    let s = ['a', 'b', 'c'].reduce((x, id, i) => claim(x, id, ['Maren Holt', 'Moss', 'Ember'][i]), freshState('x', 'R'));
+    const ids = ['a', 'b', 'c', 'd', 'e'], heroes = ['Maren Holt', 'Moss', 'Ember', 'Wren', 'Brannoc'];
+    let s = ids.reduce((x, id, i) => claim(x, id, heroes[i]), freshState('x', 'R'));
     s = applyDm(s, { t: 'request', label: 'Convince Morwen', key: 'skill:Persuasion', dc: 13, showDC: false, to: 'all', tally: true });
     const id = s.request!.id, say = (who: string, total: number) => applyIntent(s, who, { t: 'roll', roll: { label: 'Convince Morwen', how: '', total, die: 20, flair: '', hero: '', reqId: id } });
     s = say('a', 8);
     expect(s.challenge).toMatchObject({ on: true, s: 0, f: 1 });
     s = say('b', 15);
-    expect(s.challenge).toMatchObject({ s: 1, f: 1 });
-    expect(s.request).not.toBeNull();
     s = say('c', 19);
     expect(s.challenge).toMatchObject({ s: 2, f: 1 });
-    expect(s.request).toBeNull();                                        // two successes: Morwen is convinced
-    // settled before everyone has spoken: the last player isn't waited for
-    let t = ['a', 'b', 'c'].reduce((x, id, i) => claim(x, id, ['Maren Holt', 'Moss', 'Ember'][i]), freshState('x', 'R'));
+    expect(s.request).not.toBeNull();
+    s = say('d', 17);
+    expect(s.challenge).toMatchObject({ s: 3, f: 1 });
+    expect(s.request).toBeNull();                                        // three successes: Morwen is convinced
+    // settled before everyone has spoken: the last players aren't waited for
+    let t = ids.reduce((x, id, i) => claim(x, id, heroes[i]), freshState('x', 'R'));
     t = applyDm(t, { t: 'request', label: 'Convince Morwen', key: 'skill:Persuasion', dc: 13, showDC: false, to: 'all', tally: true });
     const tid = t.request!.id;
-    for (const who of ['a', 'b']) t = applyIntent(t, who, { t: 'roll', roll: { label: 'Convince Morwen', how: '', total: 3, die: 20, flair: '', hero: '', reqId: tid } });
-    expect(t.challenge.f).toBe(2);
+    for (const who of ['a', 'b', 'c']) t = applyIntent(t, who, { t: 'roll', roll: { label: 'Convince Morwen', how: '', total: 3, die: 20, flair: '', hero: '', reqId: tid } });
+    expect(t.challenge.f).toBe(3);
     expect(t.request).toBeNull();
   });
 
@@ -776,7 +778,9 @@ describe('fight dice', () => {
     expect(applyDm(t, { t: 'gift', id: 'diary' })).toBe(t);
     t = applyDm(t, { t: 'gift', id: 'cinder' });
     expect(t.challenge.s).toBe(2);
-    expect(applyDm(t, { t: 'gift', id: 'bram' })).toBe(t);               // the talk is already won
+    t = applyDm(t, { t: 'gift', id: 'bram' });
+    expect(t.challenge.s).toBe(3);
+    expect(applyDm(t, { t: 'gift', id: 'badge' })).toBe(t);              // the talk is already won
     // Pip drags a fallen hero clear: nothing to do while everyone stands, then once, and Undo takes it back
     const pip = { t: 'boon' as const, id: 'pip', title: 'Pip to the rescue!', text: 'The fox hauls Wren clear.', effect: 'revive' as const };
     expect(applyDm(s, pip)).toBe(s);
@@ -820,4 +824,131 @@ describe('fight dice', () => {
     expect(s.narration?.text).toBe('The wolves circle.');
     expect(applyDm(s, { t: 'spotlight', s: { kind: 'face', id: 'pip' } }).narration).toBeNull();
   });
+});
+
+describe('the one-shot rebalance rules', () => {
+  const mon = async (key: string, id: string): Promise<Combatant> => {
+    const { monsters } = await import('../../src/campaigns/lost-lantern/dm-tools');
+    const m = monsters[key];
+    const mods = Object.fromEntries([...(m.immune || []).map(t => [t, 0]), ...(m.resist || []).map(t => [t, 0.5])]);
+    return { id, name: m.name, kind: 'monster', init: 1, hp: m.hp, max: m.hp, ac: m.ac, ref: 'mon:' + key, mods, react: m.react, rech: { 'Wave of Forgetting': 5 }, used: ['Wave of Forgetting'] };
+  };
+  const fight = (list: Combatant[]) => {
+    let s = claim(claim(freshState('x', 'R'), 'p1', 'Seraphine Vale'), 'p2', 'Wren Blackthorn');
+    s = applyDm(s, { t: 'enc-add', list: [...list, { id: 'h-p1', name: 'Seraphine Vale', kind: 'hero', init: 20, hp: 28, max: 28, ac: 18, ref: 'p1' }, { id: 'h-p2', name: 'Wren Blackthorn', kind: 'hero', init: 15, hp: 28, max: 28, ac: 18, ref: 'p2' }] });
+    return applyDm(s, { t: 'enc-start' });
+  };
+  const hit = (s: GameState, dmg: number, type = 'slashing') => applyDm(s, { t: 'attack', attacker: 'h-p1', target: 'pw', name: 'Longsword', total: 25, nat: 15, how: '', dmg, crit: dmg * 2, type });
+
+  it('halves everything on the Whisper until the Hymn, then the Hymn unravels it', async () => {
+    let s = fight([await mon('whisper', 'pw')]);
+    expect(hit(s, 9).pending[0]).toMatchObject({ amount: 4 });
+    expect(hit(s, 9, 'radiant').pending[0]).toMatchObject({ amount: 4 });              // no double radiant
+    expect(hit(s, 9).pending[0].label).toContain('cold fog');
+    s = applyDm(s, { t: 'request', label: 'Sing the Hymn', key: 'skill:Performance', dc: 13, showDC: false, to: 'all', flag: 'hymn' });
+    s = applyIntent(s, 'p2', { t: 'roll', roll: { label: 'Sing the Hymn', how: '', total: 16, die: 20, flair: '', hero: '', reqId: s.request!.id } });
+    const w = s.encounter.list.find(c => c.id === 'pw')!;
+    expect(w).toMatchObject({ lit: true, hp: 100, used: [], note: 'Goes for Wren Blackthorn next' });
+    expect(w.mods).toEqual({ poison: 0 });
+    expect(s.beat).toMatchObject({ title: 'The Whisper unravels' });
+    expect(hit(s, 9).pending[0]).toMatchObject({ amount: 9 });
+  });
+  it('lets a hero talk a hostile Morwen round from their phone, on their turn', async () => {
+    let s = fight([{ ...(await mon('morwenFoe', 'mf')), rech: undefined, used: undefined }]);
+    expect(publicView(s).encounter.list.find(c => c.id === 'mf')!.talk).toEqual({ label: 'Talk her round', key: 'best:Persuasion,Insight' });
+    expect(applyIntent(s, 'p2', { t: 'talk', rid: 'r1', target: 'mf', total: 20, how: '' })).toBe(s);   // not Wren's turn
+    const missed = applyIntent(s, 'p1', { t: 'talk', rid: 'r1', target: 'mf', total: 9, how: '' });
+    expect(missed.encounter.list.find(c => c.id === 'mf')!.kind).toBe('monster');
+    expect(applyIntent(missed, 'p1', { t: 'talk', rid: 'r2', target: 'mf', total: 20, how: '' })).toBe(missed);   // one action a turn
+    s = applyIntent(s, 'p1', { t: 'talk', rid: 'r1', target: 'mf', total: 13, how: '' });
+    expect(s.encounter.list.find(c => c.id === 'mf')).toMatchObject({ kind: 'ally', ref: 'mon:morwen' });
+    expect(s.beat).toMatchObject({ title: 'Morwen turns!' });
+    expect(publicView(s).encounter.list.find(c => c.id === 'mf')!.talk).toBeUndefined();
+  });
+  it('sends the pack running when its leader drops, and the goblins after round 3', () => {
+    const wolf = (id: string, lead = false): Combatant => ({ id, name: id, kind: 'monster', init: 5, hp: lead ? 16 : 11, max: lead ? 16 : 11, ac: 13, ...(lead ? { lead: true } : {}) });
+    let s = applyDm(freshState('x', 'R'), { t: 'enc-add', name: 'Wolves', giveUp: { at: 0.5, title: 'The wolves flee!', text: '' }, list: [wolf('a', true), wolf('b'), wolf('c'), wolf('d')] });
+    s = applyDm(s, { t: 'enc-start' });
+    expect(surrender(s).undo).toBeNull();
+    expect(surrender(applyDm(s, { t: 'enc-hp', id: 'a', hp: 0 })).state.yielded).toMatchObject({ title: 'The wolves flee!' });
+    let g = applyDm(freshState('x', 'R'), { t: 'enc-add', name: 'Goblins', giveUp: { at: 0.5, rounds: 3, title: 'They surrender!', text: '' }, list: ['a', 'b', 'c', 'd'].map(id => ({ ...wolf(id), name: 'Goblin ' + id })) });
+    g = applyDm(g, { t: 'enc-start' });
+    for (let k = 0; k < 12; k++) g = applyDm(g, { t: 'enc-next' });                 // three full rounds of four
+    expect(g.encounter.round).toBe(4);
+    expect(surrender(g).state.yielded).toMatchObject({ title: 'They surrender!' });
+  });
+});
+
+describe('the battle map', () => {
+  it('a player moves only their own hero, and not while locked; the DM moves anything and can undo', async () => {
+    let s = claim(freshState('x', 'R'), 'a', 'Maren Holt');
+    s = applyIntent(s, 'a', { t: 'move', x: 12.34, y: 20 });
+    expect(s.battle.pos.a).toEqual({ x: 12.3, y: 20 });
+    expect(applyIntent(s, 'b', { t: 'move', x: 1, y: 1 })).toBe(s);                 // not at the table: nothing
+    const locked = applyDm(s, { t: 'battle', locked: true });
+    expect(applyIntent(locked, 'a', { t: 'move', x: 1, y: 1 })).toBe(locked);
+    s = applyDm(s, { t: 'bmove', id: 'gob1', x: 30, y: 5, s: 10, fin: { x: 2.5, y: 2.5 } });
+    expect(s.battle.pos.gob1).toEqual({ x: 30, y: 5, s: 10 });
+    expect(s.battle.last).toEqual({ id: 'gob1', x: 2.5, y: 2.5, s: 10 });
+  });
+  it('templates are cleaned, one each for a player, and hidden monsters have no place on the table\'s map', async () => {
+    let s = claim(freshState('x', 'R'), 'a', 'Ember');
+    s = applyIntent(s, 'a', { t: 'tpl', tpl: { shape: 'cone', size: 15, x: 10, y: 10, angle: 0, label: 'Burning Hands' } });
+    s = applyIntent(s, 'a', { t: 'tpl', tpl: { shape: 'cone', size: 15, x: 20, y: 10, angle: 90, label: 'Burning Hands' } });
+    expect(s.battle.tpl).toHaveLength(1);
+    expect(s.battle.tpl[0]).toMatchObject({ by: 'a', label: 'Ember: Burning Hands', x: 20 });
+    expect(applyIntent(s, 'a', { t: 'tpl', tpl: { shape: 'blob' as any, size: 15, x: 0, y: 0, angle: 0, label: '' } }).battle.tpl).toHaveLength(0);
+    s = applyDm(s, { t: 'enc-add', list: [{ id: 'w1', name: 'Wolf 1', kind: 'monster', init: 1, hp: 11, max: 11, ac: 13, hidden: true } as Combatant] });
+    s = applyDm(s, { t: 'bmove', id: 'w1', x: 5, y: 5 });
+    expect(publicView(s).battle.pos.w1).toBeUndefined();
+    expect(s.battle.pos.w1).toBeDefined();
+  });
+  it('fog of war: the DM paints it; the table loses monsters under it, never heroes', () => {
+    let s = applyDm(freshState('x', 'R'), { t: 'enc-add', list: [{ id: 'g1', name: 'Goblin 1', kind: 'monster', init: 1, hp: 7, max: 7, ac: 15 } as Combatant] });
+    s = applyDm(s, { t: 'bmove', id: 'g1', x: 2.5, y: 2.5 }); s = applyDm(s, { t: 'bmove', id: 'm1', x: 7.5, y: 2.5 });
+    expect(applyDm(s, { t: 'bfog', scene: 'blank', w: 2, c: '1<script>' })).toBe(s);           // only 0s and 1s
+    s = applyDm(s, { t: 'bfog', scene: 'blank', w: 2, c: '1100' });
+    expect(Object.keys(publicView(s).battle.pos)).toEqual(['m1']);                              // the goblin's square is fogged
+    expect(s.battle.pos.g1).toBeTruthy();                                                         // the DM still has it
+    s = applyDm(s, { t: 'bfog', scene: 'blank', w: 2, c: '' });
+    expect(Object.keys(publicView(s).battle.pos).sort()).toEqual(['g1', 'm1']);
+  });
+  it('a new scene clears the field; the DM can put a token in or out of a template by hand', async () => {
+    let s = applyDm(freshState('x', 'R'), { t: 'bmove', id: 'g1', x: 10, y: 10 });
+    s = applyDm(s, { t: 'btpl', tpl: { id: 'd:1', by: 'dm', shape: 'sphere', size: 10, x: 50, y: 50, angle: 0, label: 'Sleep', incl: ['g1'] } });
+    expect(s.battle.tpl[0].incl).toEqual(['g1']);
+    const { caughtBy } = await import('../../src/components/battle');
+    s = applyDm(s, { t: 'enc-add', list: [{ id: 'g1', name: 'Goblin 1', kind: 'monster', init: 1, hp: 7, max: 7, ac: 15 } as Combatant] });
+    expect(caughtBy(publicView(s), s.battle.tpl[0])).toEqual(['g1']);          // far away, but put in by hand
+    s = applyDm(s, { t: 'battle', scene: 'clearing' });
+    expect(s.battle).toMatchObject({ scene: 'clearing', pos: {}, tpl: [] });
+  });
+  it('who a template catches: the shape against the token\'s circle', async () => {
+    const { touches, heroTemplates } = await import('../../src/world/templates');
+    const cone = { shape: 'cone' as const, size: 15, x: 0, y: 0, angle: 0 };
+    expect(touches(cone, 10, 0, 2.5)).toBe(true);
+    expect(touches(cone, 10, 7, 2.5)).toBe(true);                                  // the edge of its space is in it
+    expect(touches(cone, 10, 10, 2.5)).toBe(false);
+    expect(touches(cone, -4, 0, 2.5)).toBe(false);
+    expect(touches({ shape: 'sphere', size: 20, x: 0, y: 0, angle: 0 }, 22, 0, 2.5)).toBe(true);
+    expect(heroTemplates('Moss').map(t => t.name)).toEqual(['Thunderwave', 'Entangle', 'Moonbeam', 'Ember Shard light']);
+  });
+});
+
+import { SCENES } from '../../src/components/battle';
+it('every scene is 120 ft square, its starting spots on the map and apart', () => {
+  for (const [n, k] of Object.entries(SCENES)) {
+    expect([k.w, k.h], n).toEqual([24, 24]);
+    const all = [...(k.foe || []), ...(k.hero || [])].map(p => p.join());
+    expect(new Set(all).size, n).toBe(all.length);
+    for (const p of [...(k.foe || []), ...(k.hero || [])]) for (const v of p) expect(v > 0 && v < 120, `${n} ${p}`).toBe(true);
+  }
+});
+
+it("the TV's People you've met panel is tucked away until the DM pops it out", () => {
+  let s = freshState('lost-lantern', 'ROOM');
+  expect(publicView(s).showKnown).toBeFalsy();
+  s = applyDm(s, { t: 'show-known', on: true });
+  expect(publicView(s).showKnown).toBe(true);
+  expect(publicView(applyDm(s, { t: 'show-known', on: false })).showKnown).toBe(false);
 });

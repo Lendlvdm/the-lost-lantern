@@ -10,6 +10,7 @@ import { loadCampaign, DEFAULT_CAMPAIGN } from './campaigns';
 import { cleanCode, store } from './lib/store';
 import { homeView, joinView } from './views/home';
 import { applyTextSize } from './lib/textsize';
+import { pinGate } from './lib/pin';
 
 const app = document.getElementById('app')!;
 applyTextSize();
@@ -20,6 +21,7 @@ async function route() {
   document.body.className = '';
   window.scrollTo(0, 0);
   try {
+    if (view === 'dm' || (view === 'help' && a === 'dm')) await pinGate(app);   // the DM's side only: the TV and phones never ask
     if (view === 'dm') {
       const c = await loadCampaign(a || DEFAULT_CAMPAIGN);
       const { dmView } = await import('./views/dm');

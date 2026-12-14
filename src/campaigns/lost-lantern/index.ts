@@ -1,5 +1,5 @@
 /**
- * The Lost Lantern: a one-shot for 3 to 5 new heroes at level 3, about 2 hours.
+ * The Lost Lantern: a one-shot for 5 or 6 new heroes at level 3, about 3 hours.
  * This module is in every player's and TV's download, so it holds only what everyone may see from the start.
  * What the DM reveals as the story goes (faces, the tower's floors, items, handouts, endings) is in
  * ./dm-content.ts, and DM spoilers are in ./dm.ts: only the DM's screen and the solo handbook load those.
@@ -11,16 +11,17 @@ import { art } from './art-pack';
 const ACTS = [
   null,
   { n: 'Act I: The light goes out', short: 'Act I', p: 0, d: 'The Lantern Festival in Thornwick. Music, games, roasted chestnuts and a great golden lantern in the square. Then the lights go out.' },
-  { n: 'Act II: The Mistwood', short: 'Act II', p: .52, d: 'Grey fog, black trees and something breathing. Keep close to the Ember Shard and listen for small voices in the dark.' },
-  { n: 'Act III: The crooked tower', short: 'Act III', p: .93, d: 'Past the black pools of the Hollow Fen, a stone tower leans into the fog. One window at the top glows gold.' },
+  { n: 'Act II: The Mistwood', short: 'Act II', p: .52, d: 'Grey fog, black trees and something breathing. Keep close to the Ember Shard, listen for small voices in the dark, and look for a warm bed at the edge of the fen.' },
+  { n: 'Act III: The crooked tower', short: 'Act III', p: .93, d: 'At first light, past the black pools of the Hollow Fen, a stone tower leans into the fog. One window at the top glows gold.' },
   { n: 'Act IV: The top of the tower', short: 'Act IV', p: 1, d: 'The Hearthlantern is here, its flame no bigger than a candle. And someone is waiting beside it.' },
   { n: 'Dawn', short: 'Dawn', p: 1, d: 'The mist pulls back from the forest. Whatever happened in the tower, the story of this night will be told in Thornwick for years.' }
 ];
 
-const LABELS = [
+export const LABELS = [
   { t: 'Thornwick', x: 50, y: 94, a: 1 },
   { t: 'The Mistwood', x: 25, y: 52, a: 2 },
   { t: 'Silver-eyes hollow', x: 70, y: 45, a: 2 },
+  { t: 'The Fen-Edge Kitchen', x: 40, y: 27, a: 2 },
   { t: 'The Hollow Fen', x: 28, y: 12, a: 3 },
   { t: 'The crooked tower', x: 61, y: 9, a: 3 }
 ];
@@ -102,8 +103,8 @@ export const lostLantern: Campaign = {
   title: 'The Lost Lantern',
   world: 'Thornwick and the Mistwood',
   tagline: 'For three hundred years, the Hearthlantern has kept the Grey Mist out of Thornwick. Tonight it was stolen. You are going to bring it home.',
-  blurb: 'A one-shot for 3 to 5 new heroes at level 3. About 2 hours.',
-  players: '3 to 5', length: 'About 2 hours', level: 3,
+  blurb: 'A one-shot for 5 or 6 new heroes at level 3. About 3 hours.',
+  players: '5 or 6', length: 'About 3 hours', level: 3,
   acts: ACTS as Campaign['acts'],
   labels: LABELS,
   sceneSvg, towerSvg, shardSvg,
@@ -112,7 +113,7 @@ export const lostLantern: Campaign = {
   decorateMap: mapArt ? () => {} : decorateMap,
   art,
   heroes: ['Maren Holt', 'Grug Ashfoot', 'Tess Quickfingers', 'Faelin Ashwood', 'Brother Odo', 'Seraphine Vale', 'Pemberton Fizzlewick', 'Ember', 'Wren Blackthorn', 'Lark Merriweather', 'Moss', 'Sister Juniper'],
-  rewards: '25 gold pieces each from the village, and a tiny Ember Shard keepsake that glows like a candle.',
+  rewards: '25 gold pieces each from the village, and a tiny Ember Shard keepsake that glows like a candle. Anyone who lost their festival game in Act I gets the prize now. The hero who sang the Hymn eats free at the Crooked Kettle for life.',
   dmGuide: () => import('./dm'),
   secrets: () => import('./dm-content').then(m => m.secrets)
 };

@@ -247,6 +247,8 @@ html{scroll-padding-top:68px}
 .face div{padding:14px 16px 18px}
 .face h3{font-size:22px;margin-bottom:6px}
 .face p{font-size:15px;color:var(--dim);margin:0}
+.face.locked svg>*:not(.sil){opacity:0}
+.face.locked p{visibility:hidden}
 .sil{display:none}
 .towergrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:28px;margin-top:24px;align-items:center}
 .tw{position:relative;max-width:360px;width:100%;margin:0 auto;aspect-ratio:4/5}
