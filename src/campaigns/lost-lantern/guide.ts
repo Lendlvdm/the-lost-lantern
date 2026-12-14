@@ -25,6 +25,21 @@ const WHISPER_BLOCK = `<h4>The Pale Whisper</h4><i>Large undead, neutral evil</i
   <p><b>Cold Touch.</b> +5 to hit, reach 10 ft. Hit: 7 (1d8+3) cold.</p>
   <p><b>Wave of Forgetting (recharge 5-6).</b> 15-ft cone, DC 13 Wisdom save, 9 (2d8) psychic, half on a success.</p>`;
 
+/** The running order for a 3-hour one-shot: each part's length and when it should be done by (minutes from the start). */
+export const clock = [
+  { part: 'Hand out heroes', min: 15, by: 15, what: 'Pick heroes, a name and one trait each, explain the d20' },
+  { part: 'Act I', min: 40, by: 55, what: 'Festival, theft, goblin fight, the quest, shopping at Tamsin\'s stall' },
+  { part: 'Act II', min: 40, by: 95, what: 'Pip, wolves (done by 1:25), a night at the Fen-Edge Kitchen (the real-life break)' },
+  { part: 'Act III', min: 25, by: 120, what: 'Tower door, Morwen\'s rooms, Cinder' },
+  { part: 'Act IV', min: 55, by: 175, what: 'Talking to Morwen (15), the Pale Whisper (40)' },
+  { part: 'Ending', min: 5, by: 180, what: 'Epilogue and rewards' }
+];
+const hm = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+/** The running time and the clock, shown under the secret at the top of the guide. */
+export const clockHtml = `<p class="runtime"><b>Total running time: about 3 hours, for 5 or 6 players.</b> Every act has a "Running late?" shortcut.</p>
+<div class="tbl"><table><thead><tr><th>Part</th><th>Length</th><th>Be done by</th><th>What happens</th></tr></thead><tbody>${clock.map(r => `<tr><td>${r.part}</td><td class="n">${r.min} min</td><td class="n">${hm(r.by)}</td><td>${r.what}</td></tr>`).join('')}</tbody></table></div>
+<div class="box warn"><b>Running behind?</b> If you are 10 or more minutes behind a "be done by" time, use the next "Running late?" shortcut. If any early fight has lasted 3 rounds, end it: the enemies run or surrender.</div>`;
+
 export const acts: ActGuide[] = [
   {
     act: 1, tab: 'Act I', title: 'Act I: The light goes out', minutes: 40,
@@ -37,27 +52,30 @@ export const acts: ActGuide[] = [
         app: ['Each phone shows its hero\'s potions on <b>Me</b>, with a <b>Drink</b> button. Your device counts them: in a fight a potion takes the hero\'s action on their turn, out of one it can be drunk at any time. You see each one as it lands, with <b>Undo</b> (which gives the potion back).']
       },
       {
-        title: 'Set the scene', min: 5,
+        title: 'Set the scene',
         hooks: [
           { hero: 'Ember', text: 'Ember lights the festival fireworks with a snap of the fingers. Ask the player to describe tonight\'s finale: it is the last bright thing anyone in Thornwick sees before the dark.' },
           { hero: 'Lark Merriweather', text: 'Lark is on the bandstand with a fiddle when the adventure opens. Ask what tune the square is dancing to. When the lanterns die, the last note is Lark\'s.' }
         ],
-        text: 'Read <i>The Lantern Festival</i>. Ask each player to say their hero\'s name and one thing about them.',
+        text: 'Read <i>The Lantern Festival</i>, then <i>The Hearthlantern</i>. Ask each player to say their hero\'s name and one thing about them.',
         actions: [{ do: 'act', act: 1 }],
-        read: [{ title: 'The Lantern Festival', text: 'Lanterns of every colour hang from the rooftops of Thornwick. Fiddles squeal, chestnuts roast, and the great Hearthlantern glows like a small, friendly sun. Beyond the last cottage, the Grey Mist waits.' }]
+        read: [{ title: 'The Lantern Festival', text: 'Lanterns of every colour hang from the rooftops of Thornwick. Fiddles squeal, chestnuts roast, and the great Hearthlantern glows like a small, friendly sun. Beyond the last cottage, the Grey Mist waits.' },
+          { title: 'The Hearthlantern', text: 'Every child in Thornwick knows the story. For three hundred years the Hearthlantern has burned on its pillar: a brass lantern as tall as a grown man, its golden flame never fed and never once gone out. Its light is the only thing the Mist will not cross. Old Bram has tended it for forty years, trimming its wick each dawn and polishing its glass each dusk, and every autumn the whole village gathers beneath it to sing, to feast, and to say thank you. As long as the lantern burns, Thornwick is safe. Everyone knows that.' }]
       },
       {
-        title: 'Festival games', min: 5,
+        title: 'Festival games', min: 10,
         hooks: [
           { hero: 'Maren Holt', text: 'Maren is the undefeated arm-wrestling champion of the festival. A miller\'s lad twice her size calls her out in front of everyone. If she wins again the crowd chants her name; if she loses, he is the first to follow her into the dark.' }
         ],
-        text: 'Each player picks a game and rolls. This teaches the d20 roll before anything is at stake. Winners get a small prize and a cheer.',
-        pick: { label: 'Festival games', button: 'Let each player pick a game', asks: ['Archery game', 'Arm-wrestling', 'Charm the crowd'] },
-        app: ['<b>Let each player pick a game</b> puts all three on every phone. Each player taps the one they want and rolls it with their own bonus; you see who played what and who won. <b>Ask for it</b> on a single game is for one hero having a go: it asks who.'],
+        text: 'Each player picks one game and rolls. This teaches the d20 roll before anything is at stake. Cheer the wins; make the losses funny, never embarrassing.',
+        pick: { label: 'Festival games', button: 'Let each player pick a game', asks: ['Archery game', 'Arm-wrestling', 'Pie-eating contest', 'Old Bram\'s riddle', 'Charm the crowd'] },
+        app: ['<b>Let each player pick a game</b> puts all five on every phone. Each player taps the one they want and rolls it with their own bonus; you see who played what and who won. <b>Ask for it</b> on a single game is for one hero having a go: it asks who.'],
         rolls: [
           { moment: 'Archery game', roll: 'Dexterity', dc: '13', what: 'Win a silver arrow pin', ask: 'Archery game' },
           { moment: 'Arm-wrestling', roll: 'Strength (Athletics)', dc: '14', what: 'Win a free meal at the inn', ask: 'Arm-wrestling' },
-          { moment: 'Charm the crowd', roll: 'Charisma (Performance)', dc: '12', what: 'The crowd throws a few coins', ask: 'Charm the crowd' }
+          { moment: 'Charm the crowd', roll: 'Charisma (Performance)', dc: '12', what: 'The crowd throws a few coins', ask: 'Charm the crowd' },
+          { moment: 'Pie-eating contest', roll: 'Constitution', dc: '12', what: 'Win a whole pie (eat it to regain 1 hit point, once)', ask: 'Pie-eating contest' },
+          { moment: 'Old Bram\'s riddle', roll: 'Intelligence', dc: '12', what: 'Bram tells a story about the lantern: "the flame remembers everyone who ever tended it"', ask: 'Old Bram\'s riddle' }
         ]
       },
       {
@@ -66,7 +84,8 @@ export const acts: ActGuide[] = [
           { hero: 'Tess Quickfingers', text: 'Tess had a hand in the prize basket when the lights went out, so she was looking the other way from everyone else. She alone saw a shape in a feathered cloak cross the rooftops, heading north. Ask the player what Tess was pocketing.' },
           { hero: 'Sister Juniper', text: 'Juniper sweeps the temple steps every dawn. She has swept up black feathers there three mornings running. Whoever did this has been watching the lantern for days.' }
         ],
-        text: 'Read <i>Darkness falls</i>. Let players look around: the empty pillar, Bram on the ground, a frost trail, a black feather. No rolls needed to find these.',
+        text: 'Read <i>Darkness falls</i>. Let players look around: the empty pillar, Bram on the ground, a frost trail leading north, a black feather. No rolls needed to find these. Bram is icy cold and dazed: a healing spell or a DC 10 Medicine check brings him round.',
+        rolls: [{ moment: 'Wake Old Bram', roll: 'Wisdom (Medicine)', dc: '10', what: 'Bram comes round enough to talk (a healing spell also works)', ask: 'Wake Old Bram' }],
         read: [{ title: 'Darkness falls', text: 'An icy wind sweeps the square. Every lantern gutters out. A crash, a shout, darkness. When torches are relit, the pillar stands empty, Old Bram lies beside it, and the Mist is curling over the rooftops.' }]
       },
       {
@@ -83,7 +102,7 @@ export const acts: ActGuide[] = [
         ]
       },
       {
-        title: 'The clue', min: 5,
+        title: 'The clue',
         says: [{ who: 'Snik', lines: ['Snik saw! Lady in black feathers, carrying a little sun. She went to the crooked tower in the wet place.', 'Goblins not bad! Goblins hungry. The Mist ate all the mushrooms.', 'You let Snik go? Then Snik tells a secret. The wolves have silver eyes now. Not right. Not right.'] }],
         hooks: [
           { hero: 'Faelin Ashwood', text: 'When Snik says "crooked tower", Faelin goes still. Faelin has seen it, once, from the edge of the Mistwood, with a gold light at the top. Ask the player to describe it. Nobody in the village believed a word.' }
@@ -126,32 +145,33 @@ export const acts: ActGuide[] = [
         hooks: [
           { hero: 'Faelin Ashwood', text: 'Faelin scouts these paths. While Faelin leads, counting the steps between the marker stones out loud, nobody rolls for wandering from the light.' }
         ],
-        text: 'Read <i>Into the Mistwood</i>. Remind players the Ember Shard keeps them safe within 10 feet. Anyone who wanders off gets lost for a minute.',
+        text: 'Read <i>Into the Mistwood</i>. Remind players the Ember Shard keeps them safe within 10 feet. Anyone who wanders off gets lost for a minute. Use this once, to show the danger.',
         actions: [{ do: 'act', act: 2 }],
         read: [{ title: 'Into the Mistwood', text: 'The Ember Shard throws a circle of warm light around you. Beyond it, the world is grey. Trees loom out of the fog and vanish again. Somewhere, water drips. Somewhere else, something breathes.' }],
         rolls: [{ moment: 'Wandering from the light', roll: 'Wisdom saving throw', dc: '10', what: 'Fail: lost and confused for a minute', ask: 'Wandering from the light (Wisdom save)' }]
       },
       {
-        title: 'Meet Pip', min: 8,
+        title: 'Meet Pip', min: 10,
         says: [{ who: 'Pip', lines: ['News first, cheese second. Those are the rules.', 'The wolves have gone strange. Silver eyes. They don\'t hunt any more. They just circle.', 'The lady in the tower? She leaves crumbs out for the birds. Bad people don\'t do that.'] }],
         hooks: [
           { hero: 'Wren Blackthorn', text: 'Pip sniffs at Wren and sits down. "You smell of the Old Bargain. Does your patron know you\'re out in the Mist?" Pip treats Wren as family: friendly from the first word, whatever the others say.' },
           { hero: 'Moss', text: 'Pip knows Moss as "the bird-talker from the edge of the wood" and has been meaning to complain about a noisy jay. Moss can ask Pip one extra question and get a straight answer.' }
         ],
-        text: 'A talking fox wants news and cheese (read <i>A fox with one white ear</i>). If the heroes are friendly, Pip guides them and warns them about the wolves. If not, Pip still points the way but gives no warning.',
+        text: 'A talking fox wants news and cheese (read <i>A fox with one white ear</i>). If the heroes are friendly, Pip guides them and warns them about the wolves. If not, Pip still points the way but gives no warning. Pip also hints: "Her bird likes cheese."',
         read: [{ title: 'A fox with one white ear', text: 'A red fox with one white ear trots into the light. "Oh, thank goodness, a light! Do you have any news? Or cheese? News first, cheese second."' }],
         actions: [{ do: 'face', id: 'pip' }, { do: 'bond', id: 'pip', label: 'Pip is their friend' }],
         app: ['Tap <b>Pip is their friend</b> if the heroes were kind to him. He comes back in the last fight.']
       },
       {
-        title: 'The wolves', min: 15,
+        title: 'The wolves', min: 20,
         hooks: [
           { hero: 'Moss', text: 'Moss can see these wolves aren\'t hunting. Their eyes are silver with the Mist: something is driving them. If Moss tries to distract or calm the pack, the roll has Advantage.' }
         ],
-        text: 'Silver-eyed wolves circle the light: 3 for 5 players, 4 for 6, and their leader, Old Silvereye, a huge dire wolf with a torn ear. Ask the players: "What do you do?" Let them choose to fight, sneak past or distract the pack with food. Any plan that makes sense can work.',
+        text: 'Silver-eyed wolves circle the light: 3 for 5 players, 4 for 6, and their leader, Old Silvereye, a huge dire wolf with a torn ear. Ask the players: "What do you do?" Let them fight, sneak past, distract the pack with food, or scare it off with the Shard. Any plan that makes sense can work.',
         rolls: [
-          { moment: 'Sneak past the wolves', roll: 'Dexterity (Stealth), everyone', dc: '12', what: 'If half or more succeed, the whole party slips by. Pip\'s warning gives advantage.', ask: 'Sneak past the wolves' },
-          { moment: 'Distract the wolves', roll: 'Wisdom (Animal Handling)', dc: '13', what: 'Throw food and the pack runs off to fight over it', ask: 'Distract the wolves' }
+          { moment: 'Sneak past the wolves', roll: 'Dexterity (Stealth), everyone', dc: '12', what: 'If half or more succeed, the whole party slips by. Pip\'s warning gives advantage. If they fail, the wolves attack but the heroes act first.', ask: 'Sneak past the wolves' },
+          { moment: 'Distract the wolves', roll: 'Wisdom (Animal Handling)', dc: '13', what: 'Throw food and the pack runs off to fight over it. On a failure only half the pack leaves; fight the rest.', ask: 'Distract the wolves' },
+          { moment: 'Scare them with the Ember Shard', roll: 'Charisma (Intimidation)', dc: '13', what: 'Hold the Shard up high and the pack backs away into the fog', ask: 'Scare them with the Ember Shard' }
         ],
         actions: [{ do: 'fight', name: 'The silver-eyed wolves' }],
         notes: [
@@ -177,7 +197,8 @@ export const acts: ActGuide[] = [
     steps: [
       {
         title: 'Arrive', min: 2,
-        text: 'Read <i>The crooked tower</i> and show the tower on the TV.',
+        text: 'Read <i>The crooked tower</i> and show the tower on the TV. A causeway of slippery stones leads to the door.',
+        rolls: [{ moment: 'Cross the causeway in a hurry', roll: 'Dexterity (Acrobatics)', dc: '10', what: 'Fail: a cold, muddy dunk, nothing worse', ask: 'Cross the causeway in a hurry' }],
         actions: [{ do: 'act', act: 3 }, { do: 'tower' }],
         read: [{ title: 'The crooked tower', text: 'The forest gives way to marsh. Black pools steam in the cold. On an island in the middle, a crooked stone tower rises into the fog. A single window glows gold at the very top.' }]
       },
@@ -187,8 +208,13 @@ export const acts: ActGuide[] = [
           { hero: 'Tess Quickfingers', text: 'Tess knows a trap when she sees one: the armour\'s gauntlet is a finger\'s width off its hook. She can warn the others before anyone touches the handle. Whoever acts first against the armour has Advantage.' },
           { hero: 'Sister Juniper', text: 'Juniper can run three steps up the tower wall before she needs a handhold. Her climb has Advantage, and she can lower a rope for the others.' }
         ],
-        text: 'A suit of animated armour guards it and attacks when someone touches the handle. Players can fight it or climb the outside wall to a second-floor window. If they climb, the armour never wakes.',
-        rolls: [{ moment: 'Climb the tower wall', roll: 'Strength (Athletics)', dc: '13', what: 'Fail: slip, take 1d6 damage, try again. A rope from the first climber gives everyone else advantage.', ask: 'Climb the tower wall' }],
+        text: 'A suit of animated armour guards it and attacks when someone touches the handle. Players can fight it or climb the outside wall to a second-floor window. If they climb, the armour never wakes. A hero who studies the armour first can spot its rusty joints, which makes it easier to hit.',
+        rolls: [
+          { moment: 'Climb the tower wall', roll: 'Strength (Athletics)', dc: '13', what: 'Fail: slip, take 1d6 damage, try again. A rope from the first climber gives everyone else advantage.', ask: 'Climb the tower wall' },
+          { moment: 'Notice the armour is alive', roll: 'Intelligence (Investigation) or Wisdom (Perception)', dc: '13', what: 'Nobody touches the handle by surprise', ask: 'Notice the armour is alive' },
+          { moment: 'Spot the rusty joints', roll: 'Wisdom (Perception) or Intelligence (Investigation), takes an action', dc: '12', what: 'The armour is easier to hit: its Armour Class drops from 18 to 15 for everyone', ask: 'Spot the rusty joints' }
+        ],
+        app: ['When someone passes <b>Spot the rusty joints</b>, or spots them without a roll, tap <b>Rusty joints spotted</b> on its row: its AC drops to 15.'],
         actions: [{ do: 'fight', name: 'Animated armour at the door' }],
         notes: [
           { html: '<b>Monsters:</b> one animated armour and two flying swords, Morwen\'s old fencing blades from the wall (AC 17, 17 hit points, longsword +3 for 1d8+1). The armour has AC 18, so remind spellcasters that saving-throw spells ignore armour). Once the party spots its rusty joints its AC is 15: tap <b>Rusty joints spotted</b> under the fight. Skip it if the party climbs.' },
@@ -196,24 +222,25 @@ export const acts: ActGuide[] = [
         ]
       },
       {
-        title: 'Morwen\'s rooms', min: 10,
+        title: 'Morwen\'s rooms', min: 8,
         hooks: [
           { hero: 'Seraphine Vale', text: 'The diary is the mill fire from the other side. Seraphine swore her oath because of that night. Ask the player whether it still feels like the right oath.' },
           { hero: 'Brother Odo', text: '"I set two places at supper again." Odo knows that Bram still sets a second place too. He has never asked who it is for.' },
           { hero: 'Pemberton Fizzlewick', text: 'On Morwen\'s shelf is the other half of the book Pemberton has at home. It names the thing the first keepers bound in the flame: the Pale Whisper. And it says what weakens it: the Keeper\'s Hymn, sung beside the lantern.' }
         ],
-        text: 'Describe a cosy, lonely home: one cup, one plate, herbs, books. The diary lies open. Read out <i>Morwen\'s diary</i>. This is the most important clue in the game.',
+        text: 'Describe a cosy, lonely home: two plates on the table (one used), herbs, books, a child\'s drawing of a girl and an old man by a lantern, and her old apprentice badge on a nail. The diary lies open. Read out <i>Morwen\'s diary</i>. This is the most important clue in the game.',
         read: [{ title: 'Morwen\'s diary', text: 'The diary reads: "I set two places at supper again. Silly." ... "The Whisper says if I take the lantern, they\'ll finally need me." ... "The Whisper wants the flame to die completely. But Bram tended it for forty years. I\'m not sure anymore."' }],
-        actions: [{ do: 'handout', id: 'diary' }]
+        actions: [{ do: 'handout', id: 'diary' }, { do: 'item', id: 'drawing', label: 'Show: A child\'s drawing' }, { do: 'item', id: 'badge', label: 'Show: An apprentice badge' }],
+        app: ['Show the drawing and the badge when the heroes pick them up. If someone takes the badge to the top room, holding it out to Morwen gives one attempt in the talk Advantage: the talk\'s card reminds you once it is shown.']
       },
       {
-        title: 'Cinder the raven', min: 5,
+        title: 'Cinder the raven', min: 4,
         says: [{ who: 'Cinder', lines: ['Krrk. Who goes? Who goes?', 'Two cups. One drinker. Krrk.', 'Shadow lies. Shadow LIES.'] }],
         hooks: [
           { hero: 'Moss', text: 'Moss can simply talk to Cinder: no roll. The raven says, "Morwen cries at night. The shadow lies."' },
           { hero: 'Lark Merriweather', text: 'If Lark whistles the tune of the Keeper\'s Hymn, Cinder whistles it back. Morwen hums it when she thinks nobody is listening. Cinder is won over at once.' }
         ],
-        text: 'The raven blocks the stairs. Food or kindness wins it over, and it sits on a hero\'s shoulder.',
+        text: 'The raven blocks the stairs. Food (cheese!) or kindness wins it over, and it sits on a hero\'s shoulder.',
         rolls: [{ moment: 'Win over Cinder', roll: 'Wisdom (Animal Handling), or offer food', dc: '12', what: 'Food works automatically. A friendly raven helps in Act IV.', ask: 'Win over Cinder' }],
         actions: [{ do: 'face', id: 'cinder' }, { do: 'bond', id: 'cinder', label: 'Cinder is won over' }],
         app: ['A success on <b>Ask for it</b> wins Cinder over by itself; for food or kindness with no roll, tap <b>Cinder is won over</b>. The raven counts in the talk with Morwen and helps once in the last fight.']
@@ -231,7 +258,7 @@ export const acts: ActGuide[] = [
     goal: 'the party has tried to talk Morwen round, fought the Pale Whisper, and (hopefully) relit the lantern with the Keeper\'s Hymn.',
     steps: [
       {
-        title: 'Talk to Morwen', min: 10,
+        title: 'Talk to Morwen', min: 15,
         hooks: [
           { hero: 'Maren Holt', text: 'If Maren lays her sword on the floor before anyone speaks, Morwen\'s shoulders drop. The first player to try has Advantage.' },
           { hero: 'Grug Ashfoot', text: 'Grug works at the mill. It was rebuilt years ago, and the old millers still say the girl meant no harm. If Grug tells her so, his attempt has Advantage.' },
@@ -240,7 +267,7 @@ export const acts: ActGuide[] = [
           { hero: 'Wren Blackthorn', text: 'Wren knows what it is to listen to a voice in the dark. "A patron who asks you to put out a light is no friend." Wren\'s attempt has Advantage.' },
           { hero: 'Tess Quickfingers', text: 'If Tess empties her pockets onto the floor, festival prizes and all, and says that Thornwick knows exactly what she is and lets her stay anyway, her attempt has Advantage.' }
         ],
-        text: 'She is scared, not attacking (read <i>Morwen speaks</i>). The heroes need <b>3 successes before 3 failures</b>. Each player gets one attempt with whatever skill fits what they say (DC 13). These count as automatic successes: Bram\'s message ("the door\'s still open"), quoting her diary, or Cinder landing on her shoulder. If they have all three, the talk succeeds without anyone rolling. Meanwhile the shadow whispers: "They\'re lying. They\'ll leave you, just like before."',
+        text: 'She is scared, not attacking (read <i>Morwen speaks</i>). The heroes need <b>3 successes before 3 failures</b>. Each player gets one attempt with whatever skill fits what they say (DC 13). <b>Ask the quiet players first.</b> These count as automatic successes, once each: Bram\'s message ("the door\'s still open"), quoting her diary, or Cinder landing on her shoulder. A party with all three wins without rolling. Holding out her old apprentice badge gives advantage. After each failure the shadow whispers: "They\'re lying. They\'ll leave you, just like before." Hard stop at 15 minutes: if successes outnumber failures, she turns.',
         actions: [{ do: 'act', act: 4 }, { do: 'face', id: 'morwen' }, { do: 'talk' }],
         read: [{ title: 'Morwen speaks', text: '"Did they send you to drag me back in chains?"' }],
         rolls: [{ moment: 'Convince Morwen', roll: 'Persuasion, Insight or any fitting skill', dc: '13', what: '3 successes before 3 failures', ask: 'Convince Morwen' }],
@@ -254,6 +281,12 @@ export const acts: ActGuide[] = [
         title: 'If they fail', sub: true,
         text: 'Morwen attacks (cult fanatic stat block). At 0 hit points she falls unconscious, not dead.',
         actions: [{ do: 'fight', name: 'Morwen (if the talk fails)' }]
+      },
+      {
+        title: 'Talk her round mid-fight', sub: true,
+        text: 'While she fights the heroes, any hero can use their action to try talking her round (DC 13 Persuasion or Insight). Each success counts on the talk, and unused automatic successes still count. When the talk reaches 3 successes she turns into an ally. At 0 hit points she falls unconscious, never dead.',
+        rolls: [{ moment: 'Talk her round mid-fight (only if talking failed)', roll: 'Persuasion or Insight, takes an action', dc: '13', what: 'A success counts on the talk: at 3 she stops fighting and helps the heroes' }],
+        app: ['While she is hostile every phone has <b>Talk her round</b> on its hero\'s turn. Your device checks it is their turn and their action, one try a turn, and that the roll is one their sheet could make. Each success or failure counts on the talk\'s card; at 3 successes her row turns into an ally, and the TV says so.']
       },
       {
         title: 'Fight the Pale Whisper', min: 20,
@@ -296,12 +329,16 @@ export const acts: ActGuide[] = [
     goal: '<b>Pick the ending that matches what happened,</b> read it, then let each player describe one last moment for their hero.',
     steps: [
       { title: 'Pick the ending', text: 'Choose the one that matches what happened. It shows on the TV and every phone.', endings: true },
-      { title: 'One last moment', text: 'Let each player describe one last moment for their hero.', notes: [{ html: '<b>Rewards:</b> 25 gold pieces each from the village, and a tiny Ember Shard keepsake that glows like a candle.' }], actions: [{ do: 'act', act: 5 }] }
+      { title: 'One last moment', text: 'Let each player describe one last moment for their hero.', notes: [{ html: '<b>Rewards:</b> 25 gold pieces each from the village, and a tiny Ember Shard keepsake that glows like a candle. Anyone who lost their festival game in Act I gets the prize now. The hero who sang the Hymn eats free at the Crooked Kettle for life.' }, { html: '<b>After the game:</b> ask everyone three quick questions. What was your favourite moment? Was there a part that dragged? Do you want to play again?' }], actions: [{ do: 'act', act: 5 }] }
     ]
   }
 ];
 
-/** The talk: 3 successes before 3 failures; what Morwen says as it goes, and what the shadow on the wall says between attempts. */
+/**
+ * The talk: 3 successes before 3 failures; what Morwen says as it goes, and what the shadow on the wall says between
+ * attempts. Her last line on each side answers the count that settles it. "Bram said that?" is said only when Bram's
+ * message is counted (see views/talk-lines.ts).
+ */
 export const talk = {
   who: 'Morwen Vell', need: 3,
   success: [
@@ -310,20 +347,29 @@ export const talk = {
   ],
   failure: [
     'That\'s what they said the night they drove me out. Kind words first. Then the stones.',
+    'Stop it. Stop pretending you care what happens to me.',
     'You\'re just like the rest of them! If Thornwick wants its light, let Thornwick come and beg!'
   ],
+  giftLines: { bram: 'Bram said that? He… he kept my place?' },
   aside: { who: 'The shadow on the wall', lines: [
     'They\'re lying. They\'ll leave you, just like before.',
     'Twenty winters alone. Where were they then?',
     'Let the little flame sleep, and they will need you at last.'
-  ] }
+  ] },
+  /** Mid-fight, from the phones: who can be talked round, with what roll, and what every screen says when she turns. */
+  round: { monster: 'morwen', label: 'Talk her round', key: 'best:Persuasion,Insight', dc: 13,
+    beat: { title: 'Morwen turns!', text: '"No more!" Morwen spins round to face the shadow. She fights beside the heroes now.' } }
 };
 
 /** What the party may have earned on the way that counts as a success in the talk, once each. */
 export const gifts = [
-  { id: 'bram', label: 'They give Bram\'s message: "the door\'s still open"' },
+  { id: 'bram', label: 'They give Bram\'s message: "the door\'s still open"', needs: 'item:message', lacking: 'Bram\'s message was never shown.' },
   { id: 'diary', label: 'They quote her diary', needs: 'handout:diary', lacking: 'They never found her diary.' },
   { id: 'cinder', label: 'Cinder lands on her shoulder', needs: 'bond:cinder', lacking: 'Cinder was never won over.' }
+];
+/** Found on the way and worth Advantage on one attempt, not a success (DM-3.2, DM-4.2). */
+export const edges = [
+  { id: 'badge', label: 'They have her old apprentice badge: holding it out gives one attempt Advantage.', needs: 'item:badge' }
 ];
 /** Friends made earlier who come to the rescue once in the last fight. */
 export const boons = [

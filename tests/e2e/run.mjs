@@ -37,7 +37,7 @@ const hobbArt = new Set();
 let step = 0;
 const ok = (msg) => console.log(`  ✓ ${++step}. ${msg}`);
 // Words and picture names that must not reach a phone or the TV before the DM reveals them (matched in lower case).
-const SECRET = ['morwen', 'two places at supper', 'glows behind the door', 'bram watches the forest', 'face.cinder', 'face.pip', 'face.hobb', 'handout.diary', 'ending.helped', 'hobb reedly', 'fen-edge kitchen', 'door\'s still open', 'hero\'s discount', 'pip, the talking fox', 'pip the fox', 'ember shard'];
+const SECRET = ['morwen', 'two places at supper', 'glows behind the door', 'bram watches the forest', 'face.cinder', 'face.pip', 'face.hobb', 'handout.diary', 'ending.helped', 'hobb reedly', 'fen-edge kitchen', 'door\'s still open', 'hero\'s discount', 'pip, the talking fox', 'pip the fox', 'ember shard', 'me and bram', 'polished thin'];
 // waitForFunction doesn't wait for an async check (it takes the promise itself as a yes), so poll an evaluate instead.
 const until = async (p, fn, arg, timeout = 30000) => { const t0 = Date.now(); while (!(await p.evaluate(fn, arg))) { if (Date.now() - t0 > timeout) throw new Error('timed out waiting for ' + String(fn).slice(0, 120)); await new Promise(r => setTimeout(r, 250)); } };
 async function device(name, viewport, { tours = false } = {}) {
@@ -202,7 +202,7 @@ try {
   if (await knownOnTv() !== 'People you\'ve met / Old Bram / Snik / Widow Tamsin' || !(await dm.isChecked('#showKnown'))) throw new Error('at Act I the TV should list Old Bram, Snik and Widow Tamsin, with the DM\'s switch on: ' + await knownOnTv());
   ok('the TV lists the people the party has met at Act I (Old Bram, Snik and Widow Tamsin) beside the map, and the DM\'s Show known characters switch starts on');
 
-  // ---- "Each player picks a game": one button puts the festival's three games on every phone, and each player
+  // ---- "Each player picks a game": one button puts the festival's five games on every phone, and each player
   // chooses their own. Sam arm-wrestles (20 + 5 against 14) and wins a free meal; Alex charms the crowd (a 20) and wins
   // a few coins, which are 3 gold on Moss's own sheet. Prizes are theirs to keep.
   // What people say and what the app does are folded on the steps the DM isn't running, and open on the one they are
@@ -212,16 +212,16 @@ try {
   await dm.click('#p1 [data-pick]');
   const fold1 = await folded();
   if (fold1.now !== '1.3' || !fold1.games || fold1.snik) throw new Error('the step being run should open its extras: ' + JSON.stringify(fold1));
-  for (const p of [sam, alex]) await p.waitForFunction(() => document.querySelectorAll('.preq:not([hidden]) .popts [data-opt]').length === 3);
+  for (const p of [sam, alex]) await p.waitForFunction(() => document.querySelectorAll('.preq:not([hidden]) .popts [data-opt]').length === 5);
   const games = await sam.$$eval('.preq .popts [data-opt]', l => l.map(b => b.textContent));
-  if (!/Archery game/.test(games[0]) || !/Arm-wrestling.*Athletics.*\+ 5/.test(games[1]) || !/Win a free meal at the inn/.test(games[1]) || !/Charm the crowd/.test(games[2]) || /\d+ or more/.test(games.join())) throw new Error('each game should show this hero\'s bonus and its prize, and keep its DC to the DM: ' + games.join(' | '));
+  if (!/Archery game/.test(games[0]) || !/Arm-wrestling.*Athletics.*\+ 5/.test(games[1]) || !/Win a free meal at the inn/.test(games[1]) || !/Pie-eating contest/.test(games[2]) || !/Old Bram's riddle/.test(games[3]) || !/Charm the crowd/.test(games[4]) || /\d+ or more/.test(games.join())) throw new Error('each game should show this hero\'s bonus and its prize, and keep its DC to the DM: ' + games.join(' | '));
   await force(sam, 19); await sam.locator('.preq [data-opt]', { hasText: 'Arm-wrestling' }).click(); await force(sam, null);
   await sam.waitForFunction(() => { const c = document.querySelector('.pres:not([hidden])'); return c && c.classList.contains('ok') && /Arm-wrestling/.test(c.textContent) && /You win a free meal at the inn\. It's under Story, What you carry/.test(c.querySelector('.win')?.textContent || ''); });
   await dm.waitForFunction(() => /Asking: Festival games/.test(document.querySelector('#reqNow')?.textContent || '') && /Maren Holt\s*Arm-wrestling/.test(document.querySelector('#reqNow li.ok')?.textContent || '') && document.querySelectorAll('#reqNow li.wait').length === 1);
   await force(alex, 19); await alex.locator('.preq [data-opt]', { hasText: 'Charm the crowd' }).click(); await force(alex, null);
   await dm.waitForFunction(() => /Result: Festival games/.test(document.querySelector('#reqNow')?.textContent || '') && /Everyone wins: Maren Holt \(Arm-wrestling\), Moss \(Charm the crowd\)/.test(document.querySelector('#reqNow .verdict')?.textContent || ''));
   if (!/Everyone wins/.test(await dm.textContent('#p1 [data-rres-pick]:not([hidden])')) || await sam.locator('.preq:not([hidden])').count()) throw new Error('the result should show under the button that asked, and the phones\' cards should close');
-  ok('"each player picks a game": one button puts all three on every phone with that hero\'s bonus and the prize; Sam arm-wrestles, Alex charms the crowd, and the DM reads who played what and who won');
+  ok('"each player picks a game": one button puts all five on every phone with that hero\'s bonus and the prize; Sam arm-wrestles, Alex charms the crowd, and the DM reads who played what and who won');
   // The prizes are real. The winners are named on the TV; Sam's free meal is under What you carry on Sam's phone only;
   // Alex's coins are 3 gold on Moss's own sheet; the DM sees who won what.
   await tv.waitForFunction(() => { const m = document.querySelector('.tvmoment.pass:not([hidden])'); return m && /The winners!/.test(m.textContent) && /Maren Holt: a free meal at the inn/.test(m.textContent) && /Moss: a few coins from the crowd/.test(m.textContent); }, null, { timeout: 8000 });
@@ -319,7 +319,7 @@ try {
   }));
   if (act1.faces.join() !== 'bram,snik,tamsin,? Not discovered yet 0,? Not discovered yet 0,? Not discovered yet 0,? Not discovered yet 0' || /Pip|Hobb|Cinder|Morwen|not met/.test(act1.faceText)) throw new Error('hidden faces should each be a bare "Not discovered yet": ' + act1.faces.join(' | '));
   if (act1.tower[0] !== 1 || act1.tower[1] !== 0 || /Act III|floor|front door/i.test(act1.tower[2])) throw new Error('the hidden tower should be the placeholder alone, with no floors or hint: ' + act1.tower.join(' | '));
-  if (act1.things.join() !== '4,1') throw new Error('the four items (the potion is known from the start) and the diary should be placeholders at Act I: ' + act1.things);
+  if (act1.things.join() !== '6,1') throw new Error('the six items (the potion is known from the start) and the diary should be placeholders at Act I: ' + act1.things);
   if (/morwen|silhouette|two places at supper|face\.(pip|cinder)|handout\.|ending\./i.test(act1.page)) throw new Error('the phone\'s page should hold nothing the DM hasn\'t revealed');
   const leaks = await sam.evaluate(async secret => {
     const js = [...new Set(performance.getEntriesByType('resource').map(e => e.name).filter(u => /\.js(\?|$)/.test(u)))];
@@ -330,7 +330,7 @@ try {
   if (leaks.n < 3 || leaks.hits.length) throw new Error(`the phone's code should hold no unrevealed text (${leaks.n} scripts): ${leaks.hits.join(', ')}`);
   if (['Sam', 'Alex', 'tv'].some(name => hobbArt.has(name)) || /face\.hobb\./i.test(act1.page)) throw new Error(`Hobb's pictures reached a player or the TV in Act I: ${[...hobbArt].join(', ')}`);
   await sam.click('#pt-me');
-  ok(`Act I on a phone: the four faces not met yet, the tower, four items (Bram's message and Tamsin's price list among them) and the diary are each "Not discovered yet", with no name, picture or hint, and none of their words are in the ${leaks.n} scripts the phone loaded. Neither phone nor the TV fetches Hobb's pictures`);
+  ok(`Act I on a phone: the four faces not met yet, the tower, six items (Bram's message, Tamsin's price list, the child's drawing and the apprentice badge among them) and the diary are each "Not discovered yet", with no name, picture or hint, and none of their words are in the ${leaks.n} scripts the phone loaded. Neither phone nor the TV fetches Hobb's pictures`);
   // …nor in anything the app downloads to keep for offline play (the service worker's precache list), apart from
   // DM-only chunks (dm-*), which phones skip. The players' manual (help-*) is in that list and is checked too.
   const precached = [...readFileSync(new URL('../../dist/sw.js', import.meta.url), 'utf8').matchAll(/url:"([^"]+)"/g)].map(m => m[1]);
@@ -869,11 +869,20 @@ try {
   for (const p of [sam, alex]) { await p.waitForFunction(() => /Convince Morwen/.test(document.querySelector('.preq:not([hidden])')?.textContent || '')); await force(p, 19); await p.click('.preq [data-roll]'); await force(p, null); }
   await dm.waitForFunction(() => document.querySelectorAll('#cChal:not([hidden]) .marks i.ok.on').length === 2 && document.querySelectorAll('#cChal .marks i.ok').length === 3 && /3 successes before 3 failures/.test(document.querySelector('#cChal .hint')?.textContent || ''));
   if (!/Counted on the talk: 2 for, 0 against \(first to 3\)/.test(await dm.textContent('#reqNow .verdict')) || /Asking/.test(await dm.textContent('.tvnow'))) throw new Error('two successes should not settle the talk, and the request should close once everyone has rolled: ' + await dm.textContent('#reqNow'));
+  // Bram's message only counts once the DM has shown it to the party: until then its button is greyed out.
+  if (!(await dm.locator('#cChal [data-gift="bram"]').isDisabled()) || !/never shown/.test(await dm.textContent('#cChal .gifts'))) throw new Error('Bram\'s message should not count before the DM shows it: ' + await dm.textContent('#cChal .gifts'));
+  // The DM shows it with its switch under What players can see (giving it from the guide would also put it on the TV
+  // in place of the read-aloud).
+  await view('tools');
+  await dm.click('[data-rev="item:message"]');
+  await view('live');
+  await sam.waitForFunction(() => /Bram's message/.test(document.body.textContent || ''));
+  await dm.waitForFunction(() => !document.querySelector('#cChal [data-gift="bram"]').disabled);
   await dm.click('#cChal [data-gift="bram"]');
   await dm.waitForFunction(() => document.querySelectorAll('#cChal:not([hidden]) .marks i.ok.on').length === 3 && /Morwen is convinced\./.test(document.querySelector('#cChal')?.textContent || ''));
   if (!/The talk is won/.test(await dm.textContent('#reqNow .verdict'))) throw new Error('the talk should be settled: ' + await dm.textContent('#reqNow'));
   await tv.waitForFunction(() => document.querySelectorAll('.tvchal:not([hidden]) .marks i.ok.on').length === 3 && document.querySelectorAll('.tvchal .marks i.ok').length === 3);
-  ok('the talk with Morwen tallies itself from the players\' rolls, 3 before 3: two successes are not enough, Bram\'s message is the third, she is convinced, and the TV shows the marks');
+  ok('the talk with Morwen tallies itself from the players\' rolls, 3 before 3: two successes are not enough, Bram\'s message only counts once the DM has shown it and is then the third, she is convinced, and the TV shows the marks');
   // She answers back. The DM's own read-aloud is still on the TV, so her line waits in the talk's card for one tap.
   const line = dm.locator('#cChal .says:not(.aside)');
   if (!/Morwen Vell says/.test(await line.textContent()) || !/NO MORE/.test(await line.textContent()) || await dm.locator('#cChal .says.aside').count()) throw new Error('the talk\'s card should carry what Morwen says to the success that settles it: ' + await dm.textContent('#cChal'));
@@ -1353,24 +1362,44 @@ try {
   const fightBtns = await dm.$$eval('#p4 [data-setup]', l => l.map(b => b.textContent));
   if (fightBtns.join('|') !== 'Start the fight: Morwen (if the talk fails)|Start the fight: The Pale Whisper') throw new Error('each fight\'s button should speak for its own fight: ' + fightBtns.join('|'));
   await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });
-  // In Act IV the talk fails, Morwen fights and falls, and again nobody ends her fight. (The tally is reset first: she
-  // was talked round earlier in this run. Reset frees Bram's message, counted then, to be counted again.) The Whisper's
-  // button still starts the Whisper's fight.
+  // In Act IV the talk is not won before the fight: Morwen fights, the phones try to talk her round mid-fight, she falls, and again
+  // nobody ends her fight. (The tally is reset first: she was talked round earlier in this run. Reset frees Bram's
+  // message, counted then, to be counted again.) The Whisper's button still starts the Whisper's fight.
   await dm.click('#chReset');
-  // What the party earned on the way is in the talk's card: Bram's message always; the diary and Cinder only if they got them
+  // What the party earned on the way is in the talk's card: Bram's message (shown earlier); the diary and Cinder only if they got them
   const gifts = await dm.$$eval('#cChal .gifts button', l => l.map(b => `${b.disabled ? 'x' : 'o'} ${b.textContent}`));
   if (!/^o \+ They give Bram's message/.test(gifts[0]) || !/^x They never found her diary/.test(gifts[1]) || !/^x Cinder was never won over/.test(gifts[2])) throw new Error('the talk should show what was earned and what was missed: ' + gifts.join(' | '));
   await dm.click('#cChal [data-gift="bram"]');
   await dm.waitForFunction(() => document.querySelectorAll('#cChal .marks i.ok.on').length === 1 && document.querySelector('#cChal [data-gift="bram"]').disabled && /✓/.test(document.querySelector('#cChal [data-gift="bram"]').textContent));
-  await tv.waitForFunction(() => /Morwen Vell/.test(document.querySelector('.tvnar:not([hidden]) .k')?.textContent || '') && /came all this way to talk/.test(document.querySelector('.tvnar')?.textContent || ''));
-  ok('the talk shows what the party earned on the way: Bram\'s message counts as a success in one tap and Morwen answers it on the TV; the diary they never found and the raven they never won over are shown as missed');
+  await tv.waitForFunction(() => /Morwen Vell/.test(document.querySelector('.tvnar:not([hidden]) .k')?.textContent || '') && /Bram said that\? He… he kept my place\?/.test(document.querySelector('.tvnar')?.textContent || ''));
+  ok('the talk shows what the party earned on the way: Bram\'s message counts as a success in one tap and Morwen answers it on the TV ("Bram said that?"); the diary they never found and the raven they never won over are shown as missed');
   await dm.locator('#p4 [data-setup]', { hasText: 'Morwen' }).click();
   await rollInit();
   await dm.waitForSelector('ol.enc li.now');
   if (!(await dm.locator('ol.enc li.k-monster', { hasText: 'Morwen Vell' }).count())) throw new Error('with the talk not won, Morwen should fight the heroes');
+  // Mid-fight the phones talk her round, on the same tally. On Maren's turn Sam's phone offers "Talk her round" as her
+  // action (no DC shown). Dice fixed: a natural 1 is a failure on the tally and uses her one try this turn.
+  const talkMarks = () => dm.evaluate(() => [...document.querySelectorAll('#cChal .marks i.on')].map(i => i.classList.contains('ok') ? 's' : 'f').join(''));
+  await toTurn('Maren Holt');
+  await sam.waitForSelector('.pfight.mine [data-atalk]');
+  const offer = await sam.textContent('.pfight.mine .talk');
+  if (!/Talk her round/.test(offer) || !/Morwen Vell/.test(offer) || /\bDC\b|13/.test(offer)) throw new Error('Sam\'s phone should offer to talk Morwen round, with no DC: ' + offer);
+  await force(sam, 0); await sam.click('.pfight.mine [data-atalk]'); await force(sam, null);
+  await dm.waitForFunction(() => document.querySelectorAll('#cChal .marks i.no.on').length === 1);
+  await sam.waitForSelector('.pfight.mine [data-atalk]', { state: 'detached' });
+  if (await talkMarks() !== 'sf') throw new Error('the failed talk should count against, beside Bram\'s message: ' + await talkMarks());
+  ok('mid-fight, on Maren\'s turn Sam\'s phone offers "Talk her round" as her action with no DC; a natural 1 counts as a failure on the talk\'s tally and her one try this turn is gone');
+  // Moss's natural 20 is a success: 2 for, 1 against. Two successes don't turn her, so she fights on and falls.
+  await toTurn('Moss');
+  await alex.waitForSelector('.pfight.mine [data-atalk]');
+  await force(alex, 19); await alex.click('.pfight.mine [data-atalk]'); await force(alex, null);
+  await dm.waitForFunction(() => document.querySelectorAll('#cChal .marks i.ok.on').length === 2);
+  if (await talkMarks() !== 'ssf' || !(await dm.locator('ol.enc li.k-monster', { hasText: 'Morwen Vell' }).count())) throw new Error('Moss\'s success should count, and two should not turn her: ' + await talkMarks());
+  ok('on Moss\'s turn Alex\'s phone talks to her too: a natural 20 is a success on the same tally (2 for, 1 against), and two successes are not enough to turn her');
   await pad(fightRow('Morwen Vell'), 33, 'dmg');
   await dm.waitForSelector('#encWon:not([hidden])');
-  const whisperBtn = dm.locator('#p4 .stepc[data-step="4.4"] [data-setup]');
+  await sam.waitForFunction(() => !document.querySelector('[data-atalk]'));
+  const whisperBtn = dm.locator('#p4 .stepc[data-step="4.5"] [data-setup]');
   if ((await whisperBtn.textContent()) !== 'Start the fight: The Pale Whisper') throw new Error('a finished fight should not take over the Whisper\'s button: ' + await whisperBtn.textContent());
   await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });
   await whisperBtn.click();
@@ -1452,6 +1481,27 @@ try {
   await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });
   await shot(tv, 'tv-whisper');
   await shot(dm, 'dm-whisper');
+  await dm.click('#encEnd'); await dm.click('#encEnd');
+  await dm.waitForFunction(() => !document.querySelector('ol.enc'));
+
+  // Morwen's fight again, with the talk still at 2 for, 1 against: one more success from a phone turns her. Dice fixed:
+  // Maren's natural 20 is the third success, and she fights beside the heroes from then on.
+  await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });
+  await dm.click('#t4'); await dm.click('#p4 [data-tick="4.3"]');          // her step is done: open it again
+  await dm.locator('#p4 [data-setup]', { hasText: 'Morwen' }).click();
+  await rollInit();
+  await dm.waitForSelector('ol.enc li.now');
+  if (!(await dm.locator('ol.enc li.k-monster', { hasText: 'Morwen Vell' }).count()) || await talkMarks() !== 'ssf') throw new Error('Morwen should fight again with the talk where it was: ' + await talkMarks());
+  await toTurn('Maren Holt');
+  await sam.waitForSelector('.pfight.mine [data-atalk]');
+  await force(sam, 19); await sam.click('.pfight.mine [data-atalk]'); await force(sam, null);
+  await dm.waitForFunction(() => document.querySelectorAll('#cChal .marks i.ok.on').length === 3 && /Morwen Vell/.test(document.querySelector('ol.enc li.k-ally')?.textContent || '') && !document.querySelector('ol.enc li.k-monster'));
+  await tv.waitForFunction(() => /Morwen turns!/.test(document.querySelector('.tvmoment.pass:not([hidden])')?.textContent || ''));
+  await sam.waitForFunction(() => !document.querySelector('[data-atalk]'));
+  await shot(tv, 'tv-morwen-turns');
+  await shot(dm, 'dm-morwen-turns');
+  ok('Maren talks her round from Sam\'s phone (a natural 20, the third success): Morwen turns and fights beside the heroes, the TV shows "Morwen turns!", and no phone offers the talk any more');
+  await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });
   await dm.click('#encEnd'); await dm.click('#encEnd');
   await dm.waitForFunction(() => !document.querySelector('ol.enc'));
 
