@@ -13,7 +13,7 @@ import { placedImage } from '../../components/map';
 const ACTS = [
   null,
   { n: 'Act I: The light goes out', short: 'Act I', p: 0, d: 'The Lantern Festival in Thornwick. Music, games, roasted chestnuts and a great golden lantern in the square. Then the lights go out.' },
-  { n: 'Act II: The Mistwood', short: 'Act II', p: .52, d: 'Grey fog, black trees and something breathing. Keep close to the Ember Shard and listen for small voices in the dark.' },
+  { n: 'Act II: The Mistwood', short: 'Act II', p: .52, d: 'Grey fog, black trees and something breathing. Keep close to the light and listen for small voices in the dark.' },
   { n: 'Act III: The crooked tower', short: 'Act III', p: .93, d: 'Past the black pools of the Hollow Fen, a stone tower leans into the fog. One window at the top glows gold.' },
   { n: 'Act IV: The top of the tower', short: 'Act IV', p: 1, d: 'The Hearthlantern is here, its flame no bigger than a candle. And someone is waiting beside it.' },
   { n: 'Dawn', short: 'Dawn', p: 1, d: 'The mist pulls back from the forest. Whatever happened in the tower, the story of this night will be told in Thornwick for years.' }
@@ -99,7 +99,7 @@ export const lostLantern: Campaign = {
   decorateMap: mapArt ? () => {} : decorateMap,
   art,
   heroes: ['Maren Holt', 'Grug Ashfoot', 'Tess Quickfingers', 'Faelin Ashwood', 'Brother Odo', 'Seraphine Vale', 'Pemberton Fizzlewick', 'Ember', 'Wren Blackthorn', 'Lark Merriweather', 'Moss', 'Sister Juniper'],
-  rewards: '25 gold pieces each from the village, and a tiny Ember Shard keepsake that glows like a candle.',
+  rewards: '25 gold pieces each from the village, and a tiny keepsake of lantern glass that glows like a candle.',
   dmGuide: () => import('./dm'),
   secrets: () => import('./dm-content').then(m => m.secrets)
 };

@@ -125,7 +125,7 @@ describe('templates from a phone', () => {
     const t = s.battle.tpl[0];
     expect(t).toMatchObject({ by: 'a', label: 'Maren Holt: Burning Hands', incl: ['w1'], excl: ['b'] });
     expect(t).not.toHaveProperty('on');                                       // it can't follow a hidden wolf
-    s = applyIntent(s, 'a', { t: 'tpl', tpl: { shape: 'sphere', size: 10, x: 0, y: 0, angle: 0, label: 'Ember Shard light', on: 'a' } });
+    s = applyIntent(s, 'a', { t: 'tpl', tpl: { shape: 'sphere', size: 10, x: 0, y: 0, angle: 0, label: 'Shard light', on: 'a' } });
     expect(s.battle.tpl).toHaveLength(1);
     expect(s.battle.tpl[0]).toMatchObject({ on: 'a', shape: 'sphere' });
     expect(applyIntent(s, 'a', { t: 'tpl', tpl: { shape: 'blob' as never, size: 15, x: 0, y: 0, angle: 0, label: '' } }).battle.tpl).toHaveLength(0);
@@ -152,8 +152,8 @@ describe('the template list', () => {
     expect(heroTemplates('Maren Holt').map(t => t.name)).not.toContain('Breath Weapon');
   });
   it('gives the Shard\'s light only once the party has the Shard', () => {
-    expect(heroTemplates('Maren Holt', () => false).map(t => t.name)).not.toContain('Ember Shard light');
-    expect(heroTemplates('Maren Holt', id => id === 'shard').map(t => t.name)).toContain('Ember Shard light');
+    expect(heroTemplates('Maren Holt', () => false).map(t => t.name)).not.toContain('Shard light');
+    expect(heroTemplates('Maren Holt', id => id === 'shard').map(t => t.name)).toContain('Shard light');
   });
   it('keeps the monsters\' areas off the public list', () => {
     expect(dmTemplates.map(t => t.name)).toEqual(['Wave of Forgetting', 'Reach ring']);
