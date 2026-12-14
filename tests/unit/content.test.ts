@@ -2,6 +2,10 @@ import { describe, it, expect } from 'vitest';
 import { CL, HEROES, classOf, hpAt, defSheet } from '../../src/world/rules.js';
 import { lostLantern } from '../../src/campaigns/lost-lantern';
 import * as dm from '../../src/campaigns/lost-lantern/dm';
+import { secrets } from '../../src/campaigns/lost-lantern/dm-content';
+import * as artTs from '../../src/campaigns/lost-lantern/art';
+import { art as artPack } from '../../src/campaigns/lost-lantern/art-pack';
+import { CAMPAIGNS } from '../../src/campaigns';
 
 describe('content ported from the artifact', () => {
   it('has a full class sheet for every one of the 12 heroes, matching their card', () => {
@@ -17,13 +21,31 @@ describe('content ported from the artifact', () => {
   });
   it('has the five acts, five faces and five DM guide panels', () => {
     expect(lostLantern.acts.filter(Boolean)).toHaveLength(5);
-    expect(lostLantern.faces.map(f => f.name)).toEqual(['Old Bram', 'Snik', 'Pip', 'Cinder', 'Morwen Vell']);
+    expect(secrets.faces.map(f => f.name)).toEqual(['Old Bram', 'Snik', 'Pip', 'Cinder', 'Morwen Vell']);
+    expect(dm.secrets).toBe(secrets);
     expect(dm.acts).toHaveLength(5);
     expect(dm.secretHtml).toContain('Pale Whisper');
   });
   it('keeps spoilers out of the public campaign module', () => {
     const pub = JSON.stringify({ ...lostLantern, dmGuide: null });
     expect(pub).not.toContain('Twenty years ago');
+  });
+  it('keeps everything the DM reveals out of what players and the TV load from the campaign', () => {
+    // The public campaign object, its art set and drawings, and the list of campaigns: all in every phone's download.
+    const pub = JSON.stringify([{ ...lostLantern, dmGuide: null, secrets: null }, artTs, artPack, CAMPAIGNS]);
+    const text = (t: string) => JSON.stringify(t).slice(1, -1);         // as it appears inside the JSON
+    const markers = ['Morwen', 'I set two places at supper', ...secrets.endings.map(e => e.text), ...secrets.floors.map(f => f.d),
+      ...secrets.faces.map(f => f.text), ...secrets.items.map(i => i.text), ...secrets.handouts.map(h => h.text)];
+    expect(markers.length).toBeGreaterThan(15);
+    for (const m of markers) expect(pub, m).not.toContain(text(m));
+    expect(lostLantern).not.toHaveProperty('faces');
+    expect(lostLantern).not.toHaveProperty('endings');
+  });
+  it('opens the tower at Act II, and only shows a handout when the DM does', () => {
+    expect([1, 2, 3].map(a => secrets.defaultReveal('tower', a))).toEqual([false, true, true]);
+    expect(secrets.defaultReveal('handout:diary', 5)).toBe(false);
+    expect([1, 2].map(a => secrets.defaultReveal('item:shard', a))).toEqual([false, true]);
+    expect(secrets.faces.filter(f => secrets.defaultReveal('face:' + f.id, 1)).map(f => f.id)).toEqual(['bram', 'snik']);
   });
 });
 
@@ -44,11 +66,20 @@ describe('art packs', () => {
     const importers = Object.entries(sources).filter(([, t]) => /(from|import\()\s*['"][^'"]*art-pack-dm/.test(t)).map(([f]) => f.replace('../../src/', ''));
     expect(importers.sort()).toEqual(['campaigns/lost-lantern/dm.ts']);
   });
+  it('loads what the DM reveals only on the DM\'s screen, or on demand for the solo handbook', () => {
+    const importers = Object.entries(sources).filter(([, t]) => /(from|import\()\s*['"][^'"]*dm-content/.test(t)).map(([f]) => f.replace('../../src/', ''));
+    expect(importers.sort()).toEqual(['campaigns/lost-lantern/dm.ts', 'campaigns/lost-lantern/index.ts']);
+    // The public module only names it in a dynamic import, so it stays its own chunk (dm-content-*.js).
+    expect(sources['../../src/campaigns/lost-lantern/index.ts']).not.toMatch(/from\s*['"][^'"]*dm-content/);
+  });
+  it('leaves the alt text of revealable pictures out of the public art set (it would name them)', () => {
+    for (const [slot, a] of Object.entries(lostLantern.art)) if (/^(face|item|handout|ending|tower)\./.test(slot)) expect(a!.alt, slot).toBe('');
+  });
   it('fills every slot the screens use, so the vector fallbacks are only a fallback', () => {
     const A = lostLantern.art;
     for (const s of ['scene.sky', 'scene.village', 'map.base', 'map.fog.forest', 'map.fog.fen', 'map.fog.veil', 'map.town', 'map.tower', 'tower.cutaway', 'item.shard', 'paper.parchment', 'handout.diary'])
       expect(A[s], s).toBeTruthy();
-    for (const f of lostLantern.faces) for (const k of ['portrait', 'avatar', 'silhouette']) expect(A[`face.${f.id}.${k}`], `${f.id} ${k}`).toBeTruthy();
+    for (const f of secrets.faces) for (const k of ['portrait', 'avatar', 'silhouette']) expect(A[`face.${f.id}.${k}`], `${f.id} ${k}`).toBeTruthy();
     for (const h of lostLantern.heroes) {
       const slug = h.toLowerCase().replace(/[^a-z0-9]+/g, '-');
       expect(A[`hero.${slug}.portrait`], h).toBeTruthy();
@@ -141,14 +172,14 @@ describe('the DM guide run sheet', () => {
     expect(speakers.sort()).toEqual(['Cinder', 'Old Bram', 'Pip', 'Snik']);
     const bonds = dm.acts.flatMap(a => a.steps.flatMap(s => (s.actions || []).flatMap(x => x.do === 'bond' ? [x.id] : [])));
     for (const b of dm.boons) { expect(bonds, b.id).toContain(b.bond); expect(dm.encounters.some(e => e.name === b.fight), b.fight).toBe(true); }
-    for (const g of dm.gifts) if (g.needs?.startsWith('bond:')) expect(bonds).toContain(g.needs.slice(5)); else if (g.needs) expect(lostLantern.handouts.some(h => 'handout:' + h.id === g.needs), g.needs).toBe(true);
+    for (const g of dm.gifts) if (g.needs?.startsWith('bond:')) expect(bonds).toContain(g.needs.slice(5)); else if (g.needs) expect(secrets.handouts.some(h => 'handout:' + h.id === g.needs), g.needs).toBe(true);
   });
   it('points every button at something real', () => {
     for (const a of dm.acts) for (const s of a.steps) {
       for (const x of s.actions || []) {
-        if (x.do === 'face') expect(lostLantern.faces.some(f => f.id === x.id), x.id).toBe(true);
-        if (x.do === 'item') expect(lostLantern.items.some(f => f.id === x.id), x.id).toBe(true);
-        if (x.do === 'handout') expect(lostLantern.handouts.some(f => f.id === x.id), x.id).toBe(true);
+        if (x.do === 'face') expect(secrets.faces.some(f => f.id === x.id), x.id).toBe(true);
+        if (x.do === 'item') expect(secrets.items.some(f => f.id === x.id), x.id).toBe(true);
+        if (x.do === 'handout') expect(secrets.handouts.some(f => f.id === x.id), x.id).toBe(true);
         if (x.do === 'fight') expect(dm.encounters.some(e => e.name === x.name), x.name).toBe(true);
       }
       for (const r of s.rolls || []) if (r.ask) expect(dm.rolls.some(p => p.act === a.act && p.label === r.ask), r.ask).toBe(true);

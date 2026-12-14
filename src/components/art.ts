@@ -2,11 +2,13 @@
  * Painted art from art packs (docs/asset-pack/), with the campaign's vector art as the fallback.
  * Every helper returns HTML for one spot in the app. If the slot isn't filled, it returns the vector version.
  *
- * Visibility: `public` art can show at any time. `on-reveal` art is written with data-src and only gets
- * its src once the DM has revealed it (see hydrate). `dm` art isn't in this module's reach at all: it
- * lives in art-pack-dm.ts, which only DM code imports.
+ * Visibility: `public` art can show at any time. `on-reveal` art only goes on screen once the DM has revealed it:
+ * faces, items, handouts and endings are drawn only when their content arrives, and the tower's cut-away is
+ * written with data-src until then (see hydrate). Their alt text is left out of the art set (it would name them);
+ * the text beside each picture says what it is. `dm` art isn't in this module's reach at all: it lives in
+ * art-pack-dm.ts, which only DM code imports.
  */
-import type { ArtAsset, Campaign } from '../campaigns/types';
+import type { ArtAsset, Campaign, Face } from '../campaigns/types';
 import { esc } from '../lib/dom';
 
 type Img = { a: ArtAsset; cls?: string; alt?: string; lazy?: boolean; defer?: boolean; attrs?: string };
@@ -68,27 +70,25 @@ export function decorateSceneIn(c: Campaign, root: ParentNode) { if (!sceneIsArt
 
 /* ---------------- faces ---------------- */
 
-/** A face card's picture. Before the face is revealed only the silhouette has a src. */
-export function faceFigure(c: Campaign, f: Campaign['faces'][number]) {
+/** A revealed face's picture (the face cards and the TV). Faces arrive only once revealed, so nothing waits here. */
+export function facePortrait(c: Campaign, f: Face) {
   const por = c.art[`face.${f.id}.portrait`];
-  if (!por) return f.svg;
-  const sil = c.art[`face.${f.id}.silhouette`], blink = c.art[`face.${f.id}.blink`];
-  return `<div class="fart">${sil ? img({ a: sil, cls: 'silimg', alt: '' }) : ''}${img({ a: por, cls: 'por', defer: true })}${blink ? img({ a: blink, cls: 'blink', alt: '', defer: true }) : ''}</div>`;
-}
-
-/** The big picture for a revealed face (TV spotlight). */
-export function facePortrait(c: Campaign, f: Campaign['faces'][number]) {
-  const por = c.art[`face.${f.id}.portrait`];
-  if (!por) return f.svg;
+  if (!por) return f.svg ?? '';
   const blink = c.art[`face.${f.id}.blink`];
-  return `<div class="fart">${img({ a: por, cls: 'por' })}${blink ? img({ a: blink, cls: 'blink', alt: '' }) : ''}</div>`;
+  return `<div class="fart">${img({ a: por, cls: 'por', alt: '' })}${blink ? img({ a: blink, cls: 'blink', alt: '' }) : ''}</div>`;
 }
 
 /** A small round picture of a revealed face. */
-export function faceAvatar(c: Campaign, f: Campaign['faces'][number]) {
+export function faceAvatar(c: Campaign, f: Face) {
   const a = c.art[`face.${f.id}.avatar`];
-  return a ? img({ a, alt: '' }) : f.svg.replace(/viewBox="[^"]*"/, 'viewBox="52 32 96 96"');
+  return a ? img({ a, alt: '' }) : (f.svg ?? '').replace(/viewBox="[^"]*"/, 'viewBox="52 32 96 96"');
 }
+
+/**
+ * The block that stands in for anything not revealed yet (a face, an item, a handout, the tower): the same for
+ * all of them, with no name, picture or hint of when it comes, so it gives nothing away.
+ */
+export const undiscovered = (cls = '') => `<div class="undiscovered${cls ? ' ' + cls : ''}"><span class="mist" aria-hidden="true"></span><p>Not discovered yet</p></div>`;
 
 /* ---------------- items, papers, tower ---------------- */
 
@@ -112,7 +112,7 @@ export function towerInner(c: Campaign, open: boolean) {
   const cut = c.art['tower.cutaway'];
   if (!cut) return c.towerSvg;
   const glow = c.art['tower.glow'], fog = c.art['tower.fog'];
-  return `<div class="towerart">${img({ a: cut, cls: 'cut', defer: !open })}${glow ? img({ a: glow, cls: 'glow', alt: '', defer: !open }) : ''}${fog ? img({ a: fog, cls: 'towerfog', alt: '' }) : '<div class="towerfog plain"></div>'}</div>`;
+  return `<div class="towerart">${img({ a: cut, cls: 'cut', alt: 'Cut-away drawing of the crooked tower', defer: !open })}${glow ? img({ a: glow, cls: 'glow', alt: '', defer: !open }) : ''}${fog ? img({ a: fog, cls: 'towerfog', alt: '' }) : '<div class="towerfog plain"></div>'}</div>`;
 }
 
 /** Show or hide the tower's fog, whichever art is in use. */

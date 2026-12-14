@@ -141,6 +141,11 @@ def unpack(src: Path, into: Path) -> Path:
 
 def slug_ts(slot): return re.sub(r'[^a-zA-Z0-9]', '_', slot)
 
+# Pictures of things the DM reveals. Their alt text describes them (names, what an ending shows, what is on each
+# floor), and art-pack.ts is in every phone's download, so it stays in packs.json and the app leaves them unnamed:
+# each one is shown beside its own text, which only arrives once the DM reveals it.
+REVEALED = ('face.', 'item.', 'handout.', 'ending.', 'tower.')
+
 def build(campaign: str):
     """Write art-pack.ts and art-pack-dm.ts from art/packs.json."""
     cdir = REPO / 'src/campaigns' / campaign
@@ -154,6 +159,7 @@ def build(campaign: str):
             v = 'a_' + slug_ts(slot)
             lines.append(f"import {v} from './art/{a['path']}{'?no-inline' if dm else ''}';")
             meta = {k: a[k] for k in ('w', 'h', 'alt', 'vis', 'z', 'anchor', 'anim', 'textBox', 'frame') if a.get(k) is not None}
+            if not dm and a['vis'] == 'on-reveal' and slot.startswith(REVEALED): meta['alt'] = ''
             body.append(f"  {json.dumps(slot)}: {{ src: {v}, ...{json.dumps(meta, ensure_ascii=False)} }},")
         lines.append(f"\nexport const {'dmArt' if dm else 'art'}: ArtSet = {{")
         lines += body + ['};', '']

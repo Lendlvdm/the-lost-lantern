@@ -7,7 +7,7 @@
  * The guide also keeps its own place: using a step ticks the ones before it, ending a fight ticks its step, and the
  * button at the end of an act moves the party on.
  */
-import type { ActGuide, Campaign, DmGuide, GuideAction, GuideStep } from '../campaigns/types';
+import type { ActGuide, Campaign, DmCampaign, DmGuide, GuideAction, GuideStep } from '../campaigns/types';
 import type { GameState } from '../sync/state';
 import { esc } from '../lib/dom';
 import { store } from '../lib/store';
@@ -15,7 +15,7 @@ import { store } from '../lib/store';
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'Dawn'];
 export const stepId = (act: number, i: number) => `${act}.${i + 1}`;
 
-function actionHtml(c: Campaign, g: DmGuide, a: GuideAction) {
+function actionHtml(c: DmCampaign, g: DmGuide, a: GuideAction) {
   switch (a.do) {
     case 'act': return `<button class="goact" data-go="${a.act}">${a.act === 5 ? 'Show dawn on the map' : `Move the party to Act ${ROMAN[a.act]} on the map`}</button>`;
     case 'face': { const f = c.faces.find(x => x.id === a.id); return f ? `<button data-spot="face:${f.id}">Show ${esc(f.name)} on the TV</button>` : ''; }
@@ -28,7 +28,7 @@ function actionHtml(c: Campaign, g: DmGuide, a: GuideAction) {
   }
 }
 
-function stepHtml(c: Campaign, g: DmGuide, act: ActGuide, s: GuideStep, i: number, n: number) {
+function stepHtml(c: DmCampaign, g: DmGuide, act: ActGuide, s: GuideStep, i: number, n: number) {
   const id = stepId(act.act, i);
   const read = (s.read || []).map(r => `<div class="rabox"><div class="rah"><b>Read aloud: ${esc(r.title)}</b><button class="ontv" data-title="${esc(r.title)}" data-text="${esc(r.text)}">Show on TV</button></div><blockquote class="ra">${esc(r.text)}</blockquote></div>`).join('');
   const rolls = (s.rolls || []).map(r => {
@@ -64,7 +64,7 @@ function stepHtml(c: Campaign, g: DmGuide, act: ActGuide, s: GuideStep, i: numbe
 }
 
 /** The whole guide: the secret, the act tabs and one run sheet per act. */
-export function guideHtml(c: Campaign, g: DmGuide) {
+export function guideHtml(c: DmCampaign, g: DmGuide) {
   const tabs = g.acts.map((a, i) => `<button role="tab" id="t${i + 1}" aria-controls="p${i + 1}" aria-selected="${i === 0}">${esc(a.tab)}<small class="prog"></small></button>`).join('');
   const panels = g.acts.map((a, i) => {
     let n = 0;

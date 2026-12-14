@@ -3,14 +3,14 @@
  * map, gear, faces, tower and dice. Players and the DM both use it; the DM adds a console and the guide.
  */
 import { HEROES, IC, classOf, heroByName } from '../world/rules.js';
-import type { Campaign } from '../campaigns/types';
-import { outcome, type Member, type PublicState, type Roll } from '../sync/state';
+import type { Campaign, Secrets } from '../campaigns/types';
+import { outcome, shownFor, NOTHING_SHOWN, type Member, type PublicState, type Roll, type Shown } from '../sync/state';
 import { $, $$, esc, num, armed, editing } from '../lib/dom';
 import { store } from '../lib/store';
 import { rollDice, type DiceResult, type Mode } from '../lib/dice';
 import { mountMap, type MapView } from '../components/map';
 import { mountHandbook, getSheet, rollOptions, setSheetPicture, type Handbook } from '../components/handbook';
-import { sceneHtml, decorateSceneIn, faceFigure, itemPicture, handoutPage, towerInner, setTowerOpen, hydrate, heroBadge, heroPortrait, heroToken, applyArtVars, img } from '../components/art';
+import { sceneHtml, decorateSceneIn, facePortrait, itemPicture, handoutPage, towerInner, setTowerOpen, undiscovered, heroBadge, heroPortrait, heroToken, applyArtVars, img } from '../components/art';
 
 export type BookRole = 'dm' | 'player' | 'solo';
 export interface BookOpts {
@@ -25,6 +25,8 @@ export interface BookOpts {
   extraNav?: { href: string; label: string; icon: string }[];
   /** Play mode (a player at a table): the hero picker is a grid of small tiles that open a card. */
   play?: boolean;
+  /** Solo only: the revealable content, shown by the handbook's own act. At a table it comes in the game state. */
+  secrets?: Secrets;
 }
 export interface Book {
   root: HTMLElement; main: HTMLElement; handbook: Handbook; map: MapView;
@@ -49,9 +51,6 @@ const NAV = [
   ['#dice', 'Roll the dice', '<path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 2l4 8H8zM3 7l5 3M21 7l-5 3M8 10l4 7 4-7M12 17v5"/>']
 ];
 export const LANTERN = '<svg viewBox="0 0 34 42" aria-hidden="true"><circle cx="17" cy="24" r="17" fill="url(#glowM)"/><path d="M11 6 q6 -8 12 0" fill="none" stroke="#c9973a" stroke-width="2.5"/><rect x="7" y="10" width="20" height="26" rx="3" fill="#c9973a"/><rect x="11" y="14" width="12" height="18" rx="2" fill="#ffe08a"/><path d="M17 18 q4 5 0 11 q-4 -6 0 -11z" fill="#fff6c8"/></svg>';
-
-export const isRevealed = (c: Campaign, s: { act: number; reveals: Record<string, boolean> } | null, key: string) =>
-  s ? (s.reveals[key] ?? c.defaultReveal(key, s.act)) : c.defaultReveal(key, store.get<number>('soloAct:' + c.id, 1));
 
 export function rollsHtml(rolls: Roll[], me: Record<string, string> = {}) {
   if (!rolls.length) return '<li class="tempty">Rolls from the Roll the dice section show up here for everyone.</li>';
@@ -150,19 +149,16 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
   <div class="wrap">
     <h2>Faces in the mist</h2>
     <p class="lede">People and creatures you'll meet. More appear as your journey goes on.</p>
-    <div class="faces">${c.faces.map(f => `<article class="face locked" data-face="${f.id}">${faceFigure(c, f)}<div><h3>${esc(f.name)}</h3><p>${esc(f.text)}</p></div></article>`).join('')}</div>
+    <div class="faces"></div>
     <div class="handouts"></div>
   </div>
 </section>
 
-<section class="band locked-t" style="background:#12251f" id="towerSec">
+<section class="band" style="background:#12251f" id="towerSec">
   <div class="wrap">
     <h2>The crooked tower</h2>
-    <p class="lede">What Pip remembers of the tower in the Hollow Fen. The mist will clear once you arrive.</p>
-    <div class="towergrid">
-      <div class="tw">${towerInner(c, false)}</div>
-      <div><ol class="floors">${c.floors.map(f => `<li><b>${f.n}</b><div>${esc(f.t)}<span>${esc(f.d)}</span></div></li>`).join('')}</ol><p class="tmsg"></p></div>
-    </div>
+    <p class="lede" hidden>What Pip remembers of the tower in the Hollow Fen.</p>
+    <div class="tbody"></div>
   </div>
 </section>
 
@@ -206,17 +202,21 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
   applyArtVars(c);
   const map = mountMap($('.mapbox', root), c);
 
+  /* ---- what has been revealed: it arrives with the game state (or, solo, from the handbook's own act) ---- */
+  const shown = (): Shown => state ? state.shown : o.secrets ? shownFor(o.secrets, { act, reveals: {} }, c.art) : NOTHING_SHOWN;
+  /** Redraw only when it changes, so pictures aren't fetched again on every update. */
+  const draw = (el: HTMLElement, html: string) => { if (el.dataset.k === html) return false; el.innerHTML = html; el.dataset.k = html; return true; };
+
   /* ---- gear ---- */
-  const drawGear = () => {
-    const shown = c.items.filter(it => isRevealed(c, state, 'item:' + it.id));
+  const drawGear = (sh: Shown) => {
     // What this hero has won along the way: theirs alone, kept with what the party carries.
     const mine = (state?.members[o.me]?.prizes || []).map(p => `<div class="item prize" data-prize="${esc(p.id)}"><div><div class="k">Yours · won at ${esc(p.from)}</div><h3>${esc(p.name)}</h3><p>${p.gold ? `${p.gold} gold pieces, added to the Gold on your sheet.` : 'A keepsake of the night the lantern went out. It changes no roll, but it is yours.'}</p></div></div>`).join('');
-    $('.gear', root).innerHTML = shown.length || mine ? mine + c.items.map(it => {
-      const on = shown.includes(it);
-      if (!on) return '';
+    const items = sh.items.map(it => {
+      if (!it) return undiscovered('item');
       if (it.id === 'shard') return `<div class="item">${itemPicture(c, 'shard')}<div><div class="k">${esc(it.kind)}</div><h3>${esc(it.name)}</h3><p>${esc(it.text)}</p></div></div>`;
       return `<div class="scroll">${c.art['item.' + it.id] ? `<div class="scrollpic">${itemPicture(c, it.id)}</div>` : ''}<h3>${esc(it.name)}</h3><blockquote>${it.text}</blockquote>${it.note ? `<p class="k">${esc(it.note)}</p>` : ''}</div>`;
-    }).join('') : `<p class="tempty">Nothing yet. Old Bram will have something for you before you leave the village.</p>`;
+    }).join('');
+    draw($('.gear', root), mine + items || '<p class="tempty">Nothing yet.</p>');
   };
 
   /* ---- heroes ---- */
@@ -343,16 +343,17 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
     });
   });
 
-  /* ---- faces, tower, handouts ---- */
+  /* ---- faces, tower, handouts: each thing not revealed yet is one "Not discovered yet" block ---- */
   const drawReveals = () => {
-    $$('.face', root).forEach(f => { const on = isRevealed(c, state, 'face:' + f.dataset.face); f.classList.toggle('locked', !on); if (on) hydrate(f); });
-    const open = isRevealed(c, state, 'tower');
-    setTowerOpen($('#towerSec', root), open);
-    $('#towerSec', root).classList.toggle('locked-t', !open);
-    $('.tmsg', root).textContent = open ? '' : 'Still hidden by mist. You will reach the tower in Act III.';
-    const hs = c.handouts.filter(h => isRevealed(c, state, 'handout:' + h.id));
-    $('.handouts', root).innerHTML = hs.map(h => handoutPage(c, h, 'handout') ?? `<div class="scroll handout"><h3>${esc(h.name)}</h3><blockquote>${h.text}</blockquote></div>`).join('');
-    drawGear();
+    const sh = shown();
+    draw($('.faces', root), sh.faces.map(f => f ? `<article class="face" data-face="${esc(f.id)}">${facePortrait(c, f)}<div><h3>${esc(f.name)}</h3><p>${esc(f.text)}</p></div></article>` : undiscovered('face')).join(''));
+    // The tower: hidden, it is the placeholder alone (no drawing, no floors); revealed, the mist lifts off it.
+    const fl = sh.floors, tb = $('.tbody', root);
+    $('#towerSec .lede', root).hidden = !fl;
+    const floors = fl ? `<div class="towergrid"><div class="tw">${towerInner(c, false)}</div><div><ol class="floors">${fl.map(f => `<li><b>${f.n}</b><div>${esc(f.t)}<span>${esc(f.d)}</span></div></li>`).join('')}</ol></div></div>` : undiscovered('tower');
+    if (draw(tb, floors) && fl) requestAnimationFrame(() => setTowerOpen(tb, true));
+    draw($('.handouts', root), sh.handouts.map(h => !h ? undiscovered('handout') : handoutPage(c, h, 'handout') ?? `<div class="scroll handout"><h3>${esc(h.name)}</h3><blockquote>${h.text}</blockquote></div>`).join(''));
+    drawGear(sh);
   };
   const applyAct = (a: number) => { if (a !== act) { act = a; setActUi(a); } drawReveals(); };
 

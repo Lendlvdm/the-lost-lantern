@@ -8,7 +8,6 @@ import { SKILLS, ABN } from '../world/rules.js';
 import type { Campaign } from '../campaigns/types';
 import { outcome, natOf, type PublicState, type Roll } from '../sync/state';
 import type { Book } from './book';
-import { isRevealed } from './book';
 import { $, $$, esc } from '../lib/dom';
 import { store } from '../lib/store';
 import { rollOptions, setSheetFold, type Sheet } from '../components/handbook';
@@ -298,9 +297,9 @@ export function mountPlay(root: HTMLElement, c: Campaign, book: Book, dock: HTML
   let seen: Set<string> | null = (() => { const a = store.get<string[] | null>(seenKey, null); return a ? new Set(a) : null; })();
   /** `fresh`: found but not looked at yet (the badge and the dots). `carded`: already announced, so the card stays away. */
   let fresh: string[] = [], carded = new Set<string>(), newT = 0 as unknown as ReturnType<typeof setTimeout>, newKey = '';
-  const keys = () => [...c.faces.map(f => 'face:' + f.id), ...c.items.map(i => 'item:' + i.id), ...c.handouts.map(h => 'handout:' + h.id), 'tower'];
-  const prizeNames = new Map<string, string>();
-  const nameOf = (k: string) => { if (k.startsWith('prize:')) return prizeNames.get(k); const [kind, id] = k.split(':'); return kind === 'face' ? c.faces.find(f => f.id === id)?.name : kind === 'item' ? c.items.find(i => i.id === id)?.name : kind === 'handout' ? c.handouts.find(h => h.id === id)?.name : 'The crooked tower'; };
+  /** What has been revealed, by key ("face:pip", "tower", "prize:…"), with its name: only that reaches the phone. */
+  const names = new Map<string, string>();
+  const nameOf = (k: string) => names.get(k);
   const subOf = (k: string): Sub => k.startsWith('face') ? 'faces' : k === 'tower' ? 'tower' : 'things';
   /** Where "See it" goes: something you were given first, then a place, then a face. */
   const firstNew = (): Sub | undefined => (['things', 'tower', 'faces'] as Sub[]).find(x => fresh.some(k => subOf(k) === x));
@@ -325,18 +324,19 @@ export function mountPlay(root: HTMLElement, c: Campaign, book: Book, dock: HTML
     else if (t.closest('.nx')) { hintDone('new'); carded = new Set(fresh); drawNew(); }
   });
   const drawStory = (s: PublicState) => {
-    const has: Record<Sub, boolean> = {
-      map: true,
-      things: c.items.some(i => isRevealed(c, s, 'item:' + i.id)) || c.handouts.some(h => isRevealed(c, s, 'handout:' + h.id)) || !!s.members[api.me]?.prizes?.length,
-      faces: c.faces.some(f => isRevealed(c, s, 'face:' + f.id)),
-      tower: isRevealed(c, s, 'tower')
-    };
-    if (!has[sub]) sub = 'map';
-    ssub.innerHTML = SUBS.filter(([k]) => has[k]).map(([k, l]) => `<button type="button" data-sub="${k}" aria-pressed="${k === sub}">${l}</button>`).join('');
+    // Every part is always there: what isn't found yet shows as "Not discovered yet", which gives nothing away.
+    ssub.innerHTML = SUBS.map(([k, l]) => `<button type="button" data-sub="${k}" aria-pressed="${k === sub}">${l}</button>`).join('');
     // Something this hero has won counts as found too: it gets the same "New" card and a place under What you carry.
-    const won = s.members[api.me]?.prizes || [];
-    won.forEach(p => prizeNames.set('prize:' + p.id, p.name));
-    const now = [...keys().filter(k => isRevealed(c, s, k)), ...won.map(p => 'prize:' + p.id)];
+    const won = s.members[api.me]?.prizes || [], sh = s.shown;
+    const found: [string, string][] = [
+      ...sh.faces.flatMap(f => f ? [['face:' + f.id, f.name] as [string, string]] : []),
+      ...sh.items.flatMap(i => i ? [['item:' + i.id, i.name] as [string, string]] : []),
+      ...sh.handouts.flatMap(h => h ? [['handout:' + h.id, h.name] as [string, string]] : []),
+      ...(sh.floors ? [['tower', 'The crooked tower'] as [string, string]] : []),
+      ...won.map(p => ['prize:' + p.id, p.name] as [string, string])
+    ];
+    found.forEach(([k, n]) => names.set(k, n));
+    const now = found.map(([k]) => k);
     if (!seen) { seen = new Set(now); saveSeen(); }                   // first time at this table: nothing is "new" yet
     const add = now.filter(k => !seen!.has(k) && !fresh.includes(k));
     if (add.length) {

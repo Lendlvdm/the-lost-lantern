@@ -125,12 +125,14 @@ body.playmode .youc .btn{grid-column:auto;min-height:44px;padding:0 10px;font-si
 .ssub{position:sticky;top:calc(52px + env(safe-area-inset-top,0px));z-index:5;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:8px max(12px,env(safe-area-inset-left,0px));background:var(--bg);border-bottom:1px solid var(--line)}
 .ssub button{flex:none;min-height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--line);background:#0f211b;color:var(--ink);font:700 15px "Alegreya Sans",sans-serif;cursor:pointer}
 .ssub button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#1b1607}
-body.playmode .face.locked{display:none}
 body.playmode .faces{grid-template-columns:minmax(0,1fr);gap:10px;margin-top:12px}
 body.playmode .face{display:grid;grid-template-columns:112px minmax(0,1fr);align-items:stretch}
 body.playmode .face .fart{aspect-ratio:auto;height:100%;min-height:112px}
 body.playmode .face div{padding:10px 12px}
 body.playmode .face h3{font-size:20px;margin-bottom:2px}
+body.playmode .undiscovered,body.playmode .undiscovered.tower{grid-template-columns:112px minmax(0,1fr);align-items:stretch;max-width:none}
+body.playmode .undiscovered .mist{aspect-ratio:auto;height:100%;min-height:84px}
+body.playmode .undiscovered p{align-self:center;padding:10px 12px}
 body.playmode .mapgrid,body.playmode .towergrid{margin-top:12px;gap:12px}
 body.playmode #gear .handouts{margin-top:12px}
 

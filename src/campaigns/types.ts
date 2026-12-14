@@ -1,9 +1,20 @@
 /** What a campaign provides. Each campaign is a folder under src/campaigns and stands on its own. */
 export interface Act { n: string; short: string; p: number; d: string }
-export interface Face { id: string; at: number; name: string; text: string; svg: string }
+export interface Face { id: string; at: number; name: string; text: string; /** Vector picture, for when there is no painted one. */ svg?: string }
+export interface Floor { n: number; t: string; d: string }
 export interface Item { id: string; kind: string; name: string; text: string; note?: string }
 export interface Handout { id: string; name: string; act: number; text: string }
 export interface Ending { id: string; name: string; text: string }
+/**
+ * Everything the DM reveals as the story goes: faces, the tower's floors, items, handouts and endings, and when
+ * each is shown by default. It lives in a DM-only module (a `dm-` chunk the phones never download); the DM's
+ * device sends each piece in the game state once it is revealed (see `shownFor` in sync/state).
+ */
+export interface Secrets {
+  faces: Face[]; floors: Floor[]; items: Item[]; handouts: Handout[]; endings: Ending[];
+  /** Whether `key` ("face:pip", "item:shard", "handout:diary", "tower") shows at `act` before the DM overrides it. */
+  defaultReveal(key: string, act: number): boolean;
+}
 /** A monster's attack: to hit and damage dice (e.g. "2d4+2"), or a save its targets make. */
 export interface MonsterAttack { name: string; hit?: number; dice: string; type: string; save?: { ab: number; dc: number; half: boolean }; note?: string; /** Healing a hero (allies only). */ heal?: boolean; /** Used once, then it comes back on this or higher on a d6 at the start of its turn (5: "recharge 5–6"). */ recharge?: number }
 export interface MonsterDef {
@@ -41,7 +52,7 @@ export type GuideAction =
   | { do: 'handout'; id: string }         // show a handout
   | { do: 'tower' }                       // show the tower drawing
   | { do: 'fight'; name: string }         // set up a fight preset: monsters, heroes, initiative
-  | { do: 'talk' }                        // start the Talk to Morwen tracker
+  | { do: 'talk' }                        // start the talk's tracker
   | { do: 'bond'; id: string; label: string };   // the party has made a friend, who comes back at the end
 /** One row of an act's roll table, shown in the step it belongs to. `ask` names the roll preset to send. */
 export interface GuideRoll { moment: string; roll: string; dc: string; what: string; ask?: string; note?: string }
@@ -80,7 +91,8 @@ export interface DmGuide { secretHtml: string; acts: ActGuide[]; monsters: Recor
   /** What the party may have earned earlier that counts as a success in the talk, once each. `needs` is a friend ("bond:cinder") or something found ("handout:diary"). */
   gifts?: { id: string; label: string; needs?: string; lacking?: string }[];
   /** Friends who come to the rescue once in a named fight, if the party made them. */
-  boons?: { id: string; bond: string; who: string; fight: string; label: string; title: string; text: string; effect: 'revive' | 'hinder'; hint: string; lacking: string }[]; /** DM-only art (monsters), by slot. */ art: ArtSet }
+  boons?: { id: string; bond: string; who: string; fight: string; label: string; title: string; text: string; effect: 'revive' | 'hinder'; hint: string; lacking: string }[]; /** DM-only art (monsters), by slot. */ art: ArtSet;
+  /** Faces, floors, items, handouts and endings, with their text. */ secrets: Secrets }
 
 /** One painted asset from an art pack (see docs/asset-pack/). Coordinates are in the slot's frame units. */
 export interface ArtAsset {
@@ -102,15 +114,18 @@ export interface Campaign {
   acts: (Act | null)[];                 // 1-based; the last one is the epilogue (e.g. Dawn)
   labels: { t: string; x: number; y: number; a: number }[];
   sceneSvg: string; mapSvg: string; towerSvg: string; shardSvg: string;
-  faces: Face[]; floors: { n: number; t: string; d: string }[];
   decorateScene(root: ParentNode): void;
   decorateMap(root: ParentNode): void;
   heroes: string[];
-  items: Item[]; handouts: Handout[]; endings: Ending[]; rewards: string;
-  defaultReveal(key: string, act: number): boolean;
+  rewards: string;
   dmGuide: () => Promise<DmGuide>;
+  /** The revealable content, for the solo handbook only (it has no DM to send it). Players and the TV never load it. */
+  secrets: () => Promise<Secrets>;
   /** Painted art from art packs, by slot (public and on-reveal only). */
   art: ArtSet;
 }
+
+/** The campaign as the DM's screen holds it: the public part and everything it can reveal. */
+export type DmCampaign = Campaign & Secrets;
 
 export interface CampaignCard { id: string; title: string; world: string; blurb: string; status: 'ready' | 'soon'; order: number; follows?: string }

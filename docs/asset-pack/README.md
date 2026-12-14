@@ -30,7 +30,7 @@ python3 -I scripts/asset-pack.py ingest incoming/lost-lantern-assets-4.zip
 
 - copies each file to `src/campaigns/<campaign>/art/<slot>.<ext>`. DM-only art goes to `art/dm/dm.<slot>.<ext>`;
 - records every slot in `art/packs.json` (a later pack replaces the same slot from an earlier one);
-- regenerates `art-pack.ts` (public and on-reveal art) and `art-pack-dm.ts` (DM-only art, imported only by the DM's code);
+- regenerates `art-pack.ts` (public and on-reveal art) and `art-pack-dm.ts` (DM-only art, imported only by the DM's code). `art-pack.ts` is in every phone's download, so it leaves out the alt text of faces, items, handouts, endings and the tower (it would name them); `packs.json` keeps it;
 - regenerates the app icons from `app.icon`.
 
 Then run `npm test`, `npm run build` and `npm run test:e2e`.
@@ -43,7 +43,7 @@ Once a pack is ingested, delete its zip from `incoming/`: everything the app nee
 | --- | --- | --- |
 | `scene.*` | Header of the handbook pages, TV waiting screen | Always. The mist drifts, the glow flickers, layers move with scroll (parallax). |
 | `map.*` | The map on every screen and the TV | Base, town and fog always. Each fog fades at its act. The tower picture only loads from Act III. |
-| `face.*` | Faces in the mist, TV spotlight, TV "The party has seen" | The silhouette while locked; the portrait loads only once revealed. Cinder blinks. |
+| `face.*` | Faces in the mist, TV spotlight, TV "The party has seen" | Only once revealed: until then the card says *Not discovered yet*, with no picture. Cinder blinks. The silhouettes aren't used. |
 | `item.*`, `paper.*`, `handout.*` | What you carry, handouts, TV spotlight | Once revealed. |
 | `tower.*` | The crooked tower section, TV spotlight | Fog shows until revealed; the cut-away loads then. |
 | `hero.*` | Hero cards, party lists, the "You are" banner, class sheet header, TV party and rolls, fight lists | Always. |

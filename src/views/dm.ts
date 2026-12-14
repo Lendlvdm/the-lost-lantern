@@ -6,13 +6,13 @@
  * under Tools. On a tablet or phone these are three bottom tabs: Guide, Live, Tools.
  */
 import { SKILLS, ABN, heroByName } from '../world/rules.js';
-import type { Campaign, DmGuide } from '../campaigns/types';
+import type { Campaign, DmCampaign, DmGuide } from '../campaigns/types';
 import { Host } from '../sync/host';
-import { newId, healthWord, spentNow, foesLeft, giveUpCount, outcome, type Combatant, type GameState, type Member, type RollRequest } from '../sync/state';
+import { newId, healthWord, spentNow, foesLeft, giveUpCount, outcome, isRevealed, shownFor, type Combatant, type GameState, type Member, type RollRequest } from '../sync/state';
 import { $, $$, esc, num, armed, editing } from '../lib/dom';
 import { fmtCode, store } from '../lib/store';
 import { qrSvg, joinUrl } from '../lib/qr';
-import { isRevealed, rollsHtml } from './book';
+import { rollsHtml } from './book';
 import { wakeLock } from '../lib/wake';
 import { rollExpr, rollDice, rollDamage, type Mode } from '../lib/dice';
 import { heroToken, applyArtVars, img, warmArt } from '../components/art';
@@ -38,8 +38,10 @@ const TABS: [Tab, string, string][] = [
 ];
 const ROMAN = ['', 'I', 'II', 'III', 'IV', '☀'];
 
-export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
-  const host = new Host(c.id, c.heroes);
+export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
+  // The DM's screen holds everything it can reveal; the phones and the TV get each piece once it is revealed.
+  const c: DmCampaign = { ...campaign, ...g.secrets };
+  const host = new Host(c.id, c.heroes, s => shownFor(c, s, c.art));
   let S: GameState = host.state;
   let showGuideTab: (i: number) => void = () => {};
   /** The roll request on the table, or the last one, kept so its result stays in view after everyone has answered. */
@@ -747,7 +749,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     $('#endChips', con).innerHTML = c.endings.map(x => `<button data-end="${x.id}" class="${S.ending === x.id ? 'on' : ''}">${esc(x.name)}</button>`).join('') + (S.ending ? '<button data-end="" class="ghost">Hide the ending</button><button data-keep class="keep">Make a keepsake</button>' : '');
   };
   con.addEventListener('click', e => { const t = (e.target as HTMLElement).closest<HTMLElement>('[data-end=""]'); if (t) host.dm({ t: 'ending', id: null }); });
-  const keepsake = async () => { const { openKeepsake } = await import('../components/keepsake'); void openKeepsake(root, c, S); };
+  const keepsake = async () => { const { openKeepsake } = await import('../components/keepsake'); void openKeepsake(root, c, host.view); };
   con.addEventListener('click', e => { if ((e.target as HTMLElement).closest('[data-keep]')) void keepsake(); });
 
   /**
@@ -1073,6 +1075,8 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     $('.tHere', bar).textContent = `${online} ${online === 1 ? 'player' : 'players'}${tvs ? ` · ${tvs} TV` : ''}`;
   };
   host.onChange(draw);
+  // The talk gets its name from the guide once it starts, so who it is with isn't sent to the phones before then.
+  host.onChange(st => { if (g.talk && st.challenge.on && st.challenge.label === 'The talk') host.dm({ t: 'chal', label: `Talk to ${g.talk.who.split(' ')[0]}` }); });
   let warnT = 0 as unknown as ReturnType<typeof setTimeout>;
   const drawStatus = () => {
     const st = host.net.status, off = st !== 'online', warn = $('.ckwarn', bar);

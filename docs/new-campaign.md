@@ -8,17 +8,20 @@ Every campaign is set in the world of Thornwick and lives in its own folder unde
 cp -r src/campaigns/lost-lantern src/campaigns/the-next-tale
 ```
 
-The folder has four files. Keep the split: it keeps spoilers away from players.
+Keep the split between the files: it keeps spoilers away from players.
 
 | File | Who loads it | What goes in it |
 | --- | --- | --- |
-| `index.ts` | Everyone | Content players may see: acts, map labels, heroes, items, handouts, endings, rewards, and the rules for what shows by default. |
-| `art.ts` | Everyone | The scene, map, tower and item SVGs, the faces (people the heroes meet) and the tower floors. |
-| `dm.ts` | DM only | The secret (HTML), and exports the run sheet from `guide.ts`. |
+| `index.ts` | Everyone | Content players may see from the start: acts, map labels, heroes and rewards. |
+| `art.ts` | Everyone | The scene, map, tower and item SVGs. |
+| `dm-content.ts` | DM, and the solo handbook | Everything the DM reveals as the story goes: the faces (people the heroes meet), the tower floors, items, handouts and endings, and the rules for what shows by default. |
+| `dm.ts` | DM only | The secret (HTML), and exports the run sheet from `guide.ts` and the content from `dm-content.ts`. |
 | `guide.ts` | DM only | The DM's guide: each act as a run sheet of steps. |
 | `dm-tools.ts` | DM only | Monster stat blocks, fight presets and roll presets for the DM's screen. |
 
 Anything that would spoil the story belongs in `dm.ts`, `guide.ts` or `dm-tools.ts`. Those files are loaded through `dmGuide: () => import('./dm')`, so they're a separate chunk that only the DM screen downloads.
+
+Phones and the TV never load `dm-content.ts` either. The DM's device sends each face, floor, item, handout or ending in the game state once it is revealed, and the screens show *Not discovered yet* for the rest. Only the solo handbook (no DM) loads the file, through `secrets: () => import('./dm-content')`. Its chunk name starts with `dm-`, which keeps it out of the app's offline download on phones, so keep the file name.
 
 ## 2. Fill in `index.ts`
 
@@ -30,7 +33,13 @@ Export one `Campaign` object (the type is in `src/campaigns/types.ts`):
 - `labels`: map place names. `a` is the act in which the label appears.
 - `decorateScene` and `decorateMap`: fill in the parts of the SVGs that are drawn from code (trees, stars, mist). Use a fixed seed so the art looks the same on every screen. The mist patches carry `data-c`, the act in which that patch clears.
 - `heroes`: the names of the pre-made heroes players can pick. They must exist in `src/world/rules.js` (`HEROES`). The DM's device rejects any other hero.
-- `items`, `handouts`, `endings`, `rewards`.
+- `rewards`.
+
+## 2a. Fill in `dm-content.ts`
+
+Export one `Secrets` object:
+
+- `faces`, `floors`, `items`, `handouts`, `endings`.
 - `defaultReveal(key, act)`: what players see before the DM reveals it by hand. Keys look like `face:bram`, `item:shard`, `handout:diary` and `tower`. The DM can override any of these from the console.
 
 ## 3. Fill in `dm.ts`, `guide.ts` and `dm-tools.ts`

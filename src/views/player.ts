@@ -1,6 +1,6 @@
 /** The player's own device: their hero, sheet, dice and notes, kept in step with the DM's table. */
 import { classOf, heroByName, IC } from '../world/rules.js';
-import type { Campaign } from '../campaigns/types';
+import type { Campaign, Secrets } from '../campaigns/types';
 import type { PublicState } from '../sync/state';
 import { Client, type ClientStatus } from '../sync/client';
 import { $, esc, num, editing } from '../lib/dom';
@@ -25,7 +25,8 @@ const STATUS: Record<ClientStatus, string> = {
   kicked: 'The DM removed you from this table'
 };
 
-export function playerView(root: HTMLElement, c: Campaign, room: string | null) {
+/** `secrets`: the solo handbook only (no room), which has no DM to send what is revealed. */
+export function playerView(root: HTMLElement, c: Campaign, room: string | null, secrets?: Secrets) {
   setSheetCampaign(c.id);
   const me = deviceId();
   const name = store.get<string>('name', '');
@@ -46,7 +47,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
   };
 
   const book = buildBook(root, {
-    role: room ? 'player' : 'solo', campaign: c, me, play: !!room,
+    role: room ? 'player' : 'solo', campaign: c, me, play: !!room, secrets: room ? undefined : secrets,
     onClaim(hero) {
       if (!client) { const x = sheetOf(hero); book.handbook.setMine(store.get<Record<string, 1>>('soloClaims:' + c.id, {})[hero] && x ? x.cl.k : ''); return; }
       const m = mine();
@@ -265,7 +266,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
   const drawNarration = () => {
     if (editing(narEl)) return;                                         // someone is writing their hero's last moment
     const n = state?.narration;
-    const end = state?.ending ? c.endings.find(e => e.id === state!.ending) : null;
+    const end = state?.shown.ending;
     const id = end ? 'end:' + end.id : n?.id || '';
     if (!showNar() || !id || id === closedNar) { narEl.hidden = true; return; }
     narEl.hidden = false;

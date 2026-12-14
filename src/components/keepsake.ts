@@ -8,12 +8,13 @@ import type { PublicState } from '../sync/state';
 import { esc } from '../lib/dom';
 import { heroToken } from './art';
 
-type S = Pick<PublicState, 'ending' | 'members' | 'recap' | 'room'>;
+/** The ending comes with the game state (`shown`), like everything else the DM reveals. */
+type S = Pick<PublicState, 'shown' | 'members' | 'recap' | 'room'>;
 const W = 1080, H = 1350;
 
 /** The same story in words, for devices that can't share a picture. */
 export function keepsakeText(c: Campaign, s: S) {
-  const e = c.endings.find(x => x.id === s.ending), r = s.recap, ms = Object.values(s.members);
+  const e = s.shown.ending, r = s.recap, ms = Object.values(s.members);
   const best = bestMoment(s);
   return [
     `${c.title}${e ? `: ${e.name}` : ''}`,
@@ -49,7 +50,7 @@ export async function drawKeepsake(c: Campaign, s: S): Promise<Blob | null> {
   await (document as any).fonts?.ready;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const g = cv.getContext('2d'); if (!g) return null;
-  const e = c.endings.find(x => x.id === s.ending), ms = Object.values(s.members).sort((a, b) => a.hero.localeCompare(b.hero)), r = s.recap;
+  const e = s.shown.ending, ms = Object.values(s.members).sort((a, b) => a.hero.localeCompare(b.hero)), r = s.recap;
   const serif = '"IM Fell English", Georgia, serif', sans = '"Alegreya Sans", system-ui, sans-serif';
   // ground
   const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#15291f'); bg.addColorStop(1, '#0a1613');
