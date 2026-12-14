@@ -1278,5 +1278,19 @@
   "textBox": null,
   "frame": null,
   "sha256": "52eb9d34c1a3d9ca8c8f0fce15f1237b69ba2f7b9bbda3f2c5532497dfb057ee"
+ },
+ "ui.undiscovered": {
+  "path": "ui.undiscovered.webp",
+  "pack": "lost-lantern-assets-5@1.0.0",
+  "w": 1200,
+  "h": 900,
+  "alt": "Soft layers of grey-green mist.",
+  "vis": "public",
+  "z": 0,
+  "anchor": null,
+  "anim": null,
+  "textBox": null,
+  "frame": null,
+  "sha256": "a6a987e1a9482079b9bca4e0b66040458971df34cdcb571d7832fdcf463a244d"
  }
 }
