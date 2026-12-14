@@ -141,7 +141,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null, 
       ${usable && a.extras?.length ? `<div class="row">${a.extras.map(x => `<button data-aext="${esc(x.name)}" aria-pressed="${atkExtras.has(x.name)}">+ ${esc(x.name)} ${x.dice ? esc(x.dice) : '+' + x.plus}</button>`).join('')}</div>` : ''}
       ${usable && a.save ? `<p class="hint">The target makes a DC ${a.dc} ${ABILITY[a.save.ab]} save${a.save.half ? ' (half damage if it saves)' : ''}. The DM rolls it.</p>` : ''}
       ${aim}
-      <div class="row endrow"><button data-aend class="${acted ? 'go' : ''}">${spent ? 'Done: end my turn' : acted ? 'End my turn' : 'Skip my turn'}</button><span>${spent ? 'You have used your action and bonus action.' : 'Moving and talking are free: say them out loud.'}</span></div>
+      <div class="row endrow"><button data-aend class="${acted ? 'go' : ''}">${spent ? 'Done: end my turn' : acted ? 'End my turn' : 'Skip my turn'}</button><span>${spent ? 'You have used your action and bonus action.' : `Moving${Number(sheetOf(hero)?.s.spd) > 0 ? ` (up to ${Number(sheetOf(hero)!.s.spd)} ft)` : ''} and talking are free: say them out loud.`}</span></div>
     </div>`;
   };
   fightEl.addEventListener('input', ev => { const i = ev.target as HTMLInputElement; if (i.dataset.layamt !== undefined) layAmount = Math.max(1, num(i.value, 1)); });

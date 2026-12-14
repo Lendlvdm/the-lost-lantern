@@ -502,7 +502,10 @@ try {
   if (!(await sam.$('.patk'))) await sam.click('.pfight [data-atkt]');
   const tip = await sam.textContent('.patk .hint1');
   if (!/You get one action and one bonus action each turn\. Move up to 30 ft, before or after your action\./.test(tip)) throw new Error('turn tip: ' + tip);
-  ok('the tip on Maren\'s first turn says she can move up to 30 ft, before or after her action');
+  // …and so does the line by End my turn, which stays after the tip has gone
+  const endLine = await sam.textContent('.patk .endrow span');
+  if (!/Moving \(up to 30 ft\) and talking are free/.test(endLine)) throw new Error('end-of-turn line: ' + endLine);
+  ok('the tip on Maren\'s first turn, and the line by End my turn, say she can move up to 30 ft');
   await tv.waitForTimeout(700);
   await tvAudit('a hero\'s turn in a fight');
   for (const [who, p] of [['the DM\'s screen', dm], ['a player\'s phone', sam], ['the TV', tv]]) {
