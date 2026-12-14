@@ -7,7 +7,7 @@ import type { Campaign } from '../campaigns/types';
 import { outcome, type Member, type PublicState, type Roll } from '../sync/state';
 import { $, $$, esc, num, armed, editing } from '../lib/dom';
 import { store } from '../lib/store';
-import { rollDice, type DiceResult, type Mode } from '../lib/dice';
+import { rollDice, parseDice, type DiceResult, type Mode } from '../lib/dice';
 import { mountMap, type MapView } from '../components/map';
 import { mountHandbook, getSheet, rollOptions, setSheetPicture, type Handbook } from '../components/handbook';
 import { sceneHtml, decorateSceneIn, faceFigure, itemPicture, handoutPage, towerInner, setTowerOpen, hydrate, heroBadge, heroPortrait, heroToken, applyArtVars, img } from '../components/art';
@@ -173,6 +173,7 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
     <div class="dice">
       <div class="roller">
         <div class="dz" role="group" aria-label="Die">${[4, 6, 8, 10, 12, 20].map(d => `<button data-d="${d}" aria-pressed="${d === 20}">d${d}</button>`).join('')}</div>
+        <div class="row typed"><label for="expr">Or type dice</label><input id="expr" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="2d6+3" aria-describedby="exprHint"><p class="hint" id="exprHint" aria-live="polite"></p></div>
         <div class="row rollfor"><label for="rollFor">Roll for</label><select id="rollFor"><option value="">Anything (type a bonus)</option></select></div>
         <div class="row"><label for="mod">Bonus</label><div class="step"><button type="button" data-step="-1" aria-label="Bonus down 1">−</button><input id="mod" type="number" value="0" min="-5" max="15"><button type="button" data-step="1" aria-label="Bonus up 1">+</button></div>${dm ? '<label class="secretbox"><input type="checkbox" id="secret"> Secret roll (only you see it)</label>' : ''}</div>
         <div class="row"><div class="md" role="group" aria-label="Roll mode">
@@ -359,13 +360,24 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
   /* ---- dice ---- */
   let die = 20, mode: Mode = 'n', reqId: string | undefined, label = '';
   const DCS: [string, number][] = [['Easy', 10], ['Medium', 13], ['Hard', 15]];
-  const ladder = (total: number) => { $('.ladder', root).innerHTML = die === 20 ? DCS.map(([n, v]) => `<div class="${total >= v ? 'hit' : ''}"><b>${v}</b>${n}${total >= v ? ' ✓' : ''}</div>`).join('') : ''; };
+  // How hard was that? Only for a single d20; anything else clears it.
+  const ladder = (total: number | null) => { $('.ladder', root).innerHTML = total == null ? '' : DCS.map(([n, v]) => `<div class="${total >= v ? 'hit' : ''}"><b>${v}</b>${n}${total >= v ? ' ✓' : ''}</div>`).join(''); };
   ladder(13);
-  $$('.dz button', root).forEach(b => b.addEventListener('click', () => { die = +b.dataset.d!; $$('.dz button', root).forEach(x => x.setAttribute('aria-pressed', String(x === b))); }));
+  const pressDie = () => $$('.dz button', root).forEach(x => x.setAttribute('aria-pressed', String(!expr.value.trim() && +x.dataset.d! === die)));
+  // Typed dice ("2d6+3") replace the die buttons and the Bonus box; touching either goes back to them.
+  const expr = $<HTMLInputElement>('#expr', root), ehint = $('#exprHint', root);
+  const EHINT = 'Like 2d6+3, d8-1 or 3d6. Put the bonus in what you type: the Bonus box is not added.';
+  const exprOk = () => { expr.removeAttribute('aria-invalid'); ehint.textContent = EHINT; ehint.classList.remove('bad'); };
+  const untype = () => { if (expr.value) { expr.value = ''; exprOk(); pressDie(); } };
+  exprOk();
+  expr.addEventListener('input', () => { exprOk(); pressDie(); if (sel.value) { sel.value = ''; label = ''; } });
+  expr.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); doRoll(); } });
+  $$('.dz button', root).forEach(b => b.addEventListener('click', () => { die = +b.dataset.d!; expr.value = ''; exprOk(); pressDie(); }));
   $$('.md button', root).forEach(b => b.addEventListener('click', () => { mode = b.dataset.m as Mode; $$('.md button', root).forEach(x => x.setAttribute('aria-pressed', String(x === b))); }));
   // The iPhone number keypad (inputmode=numeric) has no minus key: the box opens the keyboard that has one, and −/+ sit beside it.
   const modIn = $<HTMLInputElement>('#mod', root);
-  $$('.step button', root).forEach(b => b.addEventListener('click', () => { modIn.value = String(Math.max(-5, Math.min(15, (parseInt(modIn.value, 10) || 0) + +b.dataset.step!))); }));
+  modIn.addEventListener('input', untype);
+  $$('.step button', root).forEach(b => b.addEventListener('click', () => { untype(); modIn.value = String(Math.max(-5, Math.min(15, (parseInt(modIn.value, 10) || 0) + +b.dataset.step!))); }));
   const sel = $<HTMLSelectElement>('#rollFor', root);
   const mySheet = () => {
     const m = myMember();
@@ -381,22 +393,29 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
   };
   sel.addEventListener('change', () => {
     const opt = sel.selectedOptions[0];
-    reqId = undefined;
+    reqId = undefined; untype();
     label = sel.value ? opt.textContent!.replace(/ \([+-]\d+\)$/, '') : '';
-    if (sel.value) { modIn.value = opt.dataset.mod!; die = 20; $$('.dz button', root).forEach(x => x.setAttribute('aria-pressed', String(x.dataset.d === '20'))); }
+    if (sel.value) { modIn.value = opt.dataset.mod!; die = 20; pressDie(); }
   });
-  const showRoll = (r: DiceResult, d: number, lbl: string) => {
+  const showRoll = (r: DiceResult, d: number, lbl: string, one = true) => {
     const big = $('.big', root);
     big.textContent = String(r.total); big.classList.remove('pop'); void big.offsetWidth; big.classList.add('pop');
     $('.how', root).textContent = (lbl ? lbl + ': ' : '') + r.how;
     $('.flair', root).textContent = r.flair;
-    if (d === 20) ladder(r.total);
+    ladder(d === 20 && one ? r.total : null);
     if (!state) { localRolls.unshift({ id: String(Date.now()), who: 'You', hero: '', label: lbl, how: r.how, total: r.total, die: d, flair: r.flair, at: Date.now() }); localRolls.length = Math.min(localRolls.length, 12); drawRolls(); }
   };
   const doRoll = () => {
-    let m = parseInt(modIn.value, 10); if (isNaN(m)) m = 0;
-    const r = rollDice(die, mode, m);
-    showRoll(r, die, label);
+    let r: DiceResult, d = die, one = true;
+    if (expr.value.trim()) {
+      const p = parseDice(expr.value);
+      if (!p) { expr.setAttribute('aria-invalid', 'true'); ehint.textContent = 'Dice look like 2d6+3, d8-1 or 3d6: how many, a d, the die, then any bonus.'; ehint.classList.add('bad'); expr.focus(); return; }
+      r = rollDice(p.die, mode, p.mod, p.n); d = p.die; one = p.n === 1;
+    } else {
+      let m = parseInt(modIn.value, 10); if (isNaN(m)) m = 0;
+      r = rollDice(die, mode, m);
+    }
+    showRoll(r, d, label, one);
     o.onRoll(r, label, reqId);
     reqId = undefined;
   };

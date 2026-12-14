@@ -17,11 +17,20 @@ export function rollDice(die: number, mode: Mode, mod: number, count = 1): DiceR
   const flair = die === 20 && count === 1 && kept === 20 ? 'Natural 20! Something amazing happens.' : die === 20 && count === 1 && kept === 1 ? 'Natural 1. Oh no.' : '';
   return { die, mode, mod, rolls, kept, total, how, flair };
 }
-/** Parse "2d6+3", "d20", "1d8 + 2" into a roll. */
-export function rollExpr(expr: string) {
-  const m = expr.replace(/\s+/g, '').match(/^(\d*)d(\d+)([+-]\d+)?$/i);
+/**
+ * Read typed dice: "2d6+3", "d20", "1d8 - 1", "3d6". One kind of die and an optional bonus; null for anything
+ * else. Capped at 10 dice of up to d100 so the roll's wording fits the table's roll list.
+ */
+export function parseDice(expr: string) {
+  const m = expr.replace(/\s+/g, '').replace(/[−–]/g, '-').match(/^(\d{0,2})d(\d{1,3})([+-]\d{1,2})?$/i);
   if (!m) return null;
-  return rollDice(+m[2], 'n', m[3] ? +m[3] : 0, m[1] ? +m[1] : 1);
+  const n = m[1] ? +m[1] : 1, die = +m[2], mod = m[3] ? +m[3] : 0;
+  return n >= 1 && n <= 10 && die >= 2 && die <= 100 ? { n, die, mod } : null;
+}
+/** Roll typed dice (see parseDice). Advantage only applies to a single d20. */
+export function rollExpr(expr: string, mode: Mode = 'n') {
+  const p = parseDice(expr);
+  return p ? rollDice(p.die, mode, p.mod, p.n) : null;
 }
 
 /**

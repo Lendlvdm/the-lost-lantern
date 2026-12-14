@@ -271,6 +271,9 @@ html{scroll-padding-top:68px}
 .row{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-bottom:16px}
 .row label{font-weight:700}
 .row input{width:90px;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0b1a16;color:var(--ink)}
+.row.typed .hint{flex-basis:100%;margin:-6px 0 0}
+.row.typed .hint.bad{color:var(--ember);font-weight:700}
+#expr{width:130px;min-height:44px}
 .step{display:flex;gap:6px;align-items:center}
 .step button{min-width:44px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:#0f211b;font-weight:700;font-size:22px;line-height:1}
 .row .step input{width:72px;min-height:44px;text-align:center}
