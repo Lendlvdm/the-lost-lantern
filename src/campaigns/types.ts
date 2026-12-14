@@ -166,6 +166,8 @@ export type ArtSet = Partial<Record<string, ArtAsset>>;
 
 export interface Campaign {
   id: string; title: string; world: string; tagline: string; blurb: string;
+  /** A line of credit ("Dedicated to Alex"): on the campaign card and the TV's last screen. */
+  dedication?: string;
   players: string; length: string; level: number;
   acts: (Act | null)[];                 // 1-based; the last one is the epilogue (e.g. Dawn)
   sceneSvg: string; mapSvg: string; towerSvg: string; shardSvg: string;
@@ -183,4 +185,4 @@ export interface Campaign {
 /** The campaign as the DM's screen holds it: the public part and everything it can reveal. */
 export type DmCampaign = Campaign & Secrets;
 
-export interface CampaignCard { id: string; title: string; world: string; blurb: string; status: 'ready' | 'soon'; order: number; follows?: string }
+export interface CampaignCard { id: string; title: string; world: string; blurb: string; dedication?: string; status: 'ready' | 'soon'; order: number; follows?: string }

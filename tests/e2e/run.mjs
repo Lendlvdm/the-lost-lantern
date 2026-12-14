@@ -61,6 +61,10 @@ const shot = (p, n) => p.screenshot({ path: SHOTS + n + '.png' });
 try {
   // DM opens the table
   const dm = await device('dm', { width: 1400, height: 900 }, { tours: true });
+  // The home page's campaign card carries the dedication
+  await dm.goto(base);
+  await dm.waitForSelector('.hcamp');
+  if ((await dm.textContent('.hcamp .dedic')) !== 'Dedicated to Alex') throw new Error('the campaign card should carry the dedication');
   await dm.goto(base + '#/dm/lost-lantern');
   await dm.waitForFunction(() => document.querySelector('.dmbar .dotl')?.classList.contains('on'), null, { timeout: 20000 });
   const code = (await dm.textContent('.dmbar .code')).replace('-', '');
@@ -1666,6 +1670,7 @@ try {
   await tv.waitForTimeout(700);
   await tvAudit('the ending');
   if (!/rolls · \d+ natural/.test(await tv.textContent('.spotcard.ending .tally'))) throw new Error('the TV\'s ending should carry the table\'s tally');
+  if ((await tv.textContent('.spotcard.ending .dedic')) !== 'Dedicated to Alex') throw new Error('the TV\'s last screen should carry the dedication');
   ok('ending shown on the TV');
   // The keepsake: a picture of how it ended, made on the phone
   await sam.click('#pt-me');

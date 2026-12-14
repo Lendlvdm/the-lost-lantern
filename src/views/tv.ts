@@ -164,7 +164,7 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
     const sp = s.spotlight;
     if (s.ending) {
       const e = s.shown.ending;
-      if (e) return `<div class="spotcard ending"><div class="k">The end</div><h2>${esc(e.name)}</h2><p>${esc(e.text)}</p><p class="rw"><b>Rewards:</b> ${esc(c.rewards)}</p><p class="rw tally">${s.recap.rolls} rolls · ${s.recap.nat20} natural ${s.recap.nat20 === 1 ? '20' : '20s'} · ${s.recap.nat1} natural ${s.recap.nat1 === 1 ? '1' : '1s'} · ${s.recap.fights} ${s.recap.fights === 1 ? 'fight' : 'fights'}</p>${(() => { const ls = Object.values(s.members).filter(m => m.last).sort((a, b) => a.hero.localeCompare(b.hero)); return ls.length ? `<ul class="lasts">${ls.map(m => `<li><b>${esc(m.hero)}</b><span>${esc(m.last)}</span></li>`).join('')}</ul>` : ''; })()}</div>`;
+      if (e) return `<div class="spotcard ending"><div class="k">The end</div><h2>${esc(e.name)}</h2><p>${esc(e.text)}</p><p class="rw"><b>Rewards:</b> ${esc(c.rewards)}</p><p class="rw tally">${s.recap.rolls} rolls · ${s.recap.nat20} natural ${s.recap.nat20 === 1 ? '20' : '20s'} · ${s.recap.nat1} natural ${s.recap.nat1 === 1 ? '1' : '1s'} · ${s.recap.fights} ${s.recap.fights === 1 ? 'fight' : 'fights'}</p>${(() => { const ls = Object.values(s.members).filter(m => m.last).sort((a, b) => a.hero.localeCompare(b.hero)); return ls.length ? `<ul class="lasts">${ls.map(m => `<li><b>${esc(m.hero)}</b><span>${esc(m.last)}</span></li>`).join('')}</ul>` : ''; })()}${c.dedication ? `<p class="dedic">${esc(c.dedication)}</p>` : ''}</div>`;
     }
     if (!sp || sp.kind === 'map') return '';
     if (sp.kind === 'hero') {

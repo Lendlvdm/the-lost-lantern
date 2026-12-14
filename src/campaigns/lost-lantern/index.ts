@@ -89,6 +89,7 @@ export const lostLantern: Campaign = {
   id: 'lost-lantern',
   title: 'The Lost Lantern',
   world: 'Thornwick and the Mistwood',
+  dedication: 'Dedicated to Alex',
   tagline: 'For three hundred years, the Hearthlantern has kept the Grey Mist out of Thornwick. Tonight it was stolen. You are going to bring it home.',
   blurb: 'A one-shot for 5 or 6 new heroes at level 3. About 3 hours.',
   players: '5 or 6', length: 'About 3 hours', level: 3,

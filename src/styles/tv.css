@@ -65,6 +65,7 @@
 .tv .spotcard.ending{max-width:calc(var(--u)*58)}
 .tv .spotcard.ending p{font-size:1.7em}
 .tv .spotcard.ending .rw{font-size:1em}
+.tv .spotcard.ending .dedic{font-size:1em}
 .tv .spotscroll{max-width:calc(var(--u)*52);padding:3cqh 3cqw;max-height:94cqh;overflow:hidden}
 .tv .spotscroll h3{font-size:calc(var(--u)*3)}
 .tv .spotscroll blockquote{font-size:1.9em}
