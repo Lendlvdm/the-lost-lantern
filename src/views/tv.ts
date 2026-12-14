@@ -14,6 +14,7 @@ import { $, esc, reduceMotion } from '../lib/dom';
 import { fmtCode } from '../lib/store';
 import { qrSvg, joinUrl } from '../lib/qr';
 import { mountMap } from '../components/map';
+import { mountBattle } from '../components/battle';
 import { LANTERN } from './book';
 import { wakeLock } from '../lib/wake';
 import { helpButton, firstVisit } from '../components/tour';
@@ -42,6 +43,7 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
     <div class="tvmain">
       <div class="tvknown" hidden aria-label="What the party has seen"></div>
       <div class="tvmapwrap"><div class="tvmapbox"></div></div>
+      <div class="tvbattle" hidden></div>
       <div class="tvspot" hidden></div>
       <div class="tvmoment" hidden aria-live="polite"></div>
       <div class="tvcheers" aria-hidden="true"></div>
@@ -66,6 +68,7 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
   decorateSceneIn(c, tvWait);
   applyArtVars(c);
   const map = mountMap($('.tvmapbox', root), c);
+  const bm = mountBattle($('.tvbattle', root), { role: 'tv' });
   map.setAct(1, true);
 
   const fs = $('.tvfs', root);
@@ -236,6 +239,9 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
     const lj = $('.lj', root);
     if (lj.dataset.room !== s.room) { lj.dataset.room = s.room; $('.qr', lj).innerHTML = qrSvg(joinUrl(s.room, 'join', s.campaign)); $('b', lj).textContent = fmtCode(s.room); }
 
+    // The battle map takes the story map's place while the DM shows it.
+    $('.tvbattle', root).hidden = !s.battle.show; $('.tvmapwrap', root).hidden = s.battle.show;
+    if (s.battle.show) bm.update(s);
     map.setAct(s.act);
     map.reveal(s.shown);
     const A = c.acts[s.act];
@@ -249,7 +255,8 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
     lastAct = s.act;
     // the scene: a spotlight, or the map
     const sp = $('.tvspot', root);
-    const html = spotHtml(s);
+    // With the battle map up, the turn-by-turn pictures stay off it (the token glows instead); anything else the DM shows still covers it.
+    const html = s.battle.show && !s.ending && (s.spotlight?.kind === 'hero' || s.spotlight?.kind === 'monster') ? '' : spotHtml(s);
     sp.hidden = !html;
     const bd = s.ending ? s.shown.art['ending.' + s.ending] : c.art[`act.${s.act}.backdrop`];
     sp.classList.toggle('hasbd', !!bd); sp.classList.toggle('endbd', !!(s.ending && bd));

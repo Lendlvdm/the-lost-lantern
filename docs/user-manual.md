@@ -53,6 +53,7 @@ Your phone has four tabs along the bottom.
 
 - **Hit points** with **−5 −1 +1 +5**. The DM and the TV see them change.
 - **Armour, Speed and Initiative** under them, from your sheet: what a monster needs to hit you, how far you can move on your turn, and what you add when a fight starts.
+- **Battle map:** while the DM has it out, your hero's token to move (see [The battle map](#the-battle-map)).
 - **Roll:** the rolls your hero is best at (initiative, and the saves and skills you're proficient in), each with its bonus. Tap one and it's rolled. Tap **Advantage** or **Disadvantage** first if the DM says so. **More** has every skill, every save and plain dice.
 - **Attacks and healing:** tap one to roll it outside a fight. In a fight they open at the bottom of the screen on your turn.
 - **My sheet** opens your full character sheet in the Book tab. **Change hero** takes you back to the heroes.
@@ -111,7 +112,7 @@ Everything is worked out from your character sheet, so if you change an ability 
 2. **Tick any extras** that apply this time: Rage, Sneak Attack, Hunter's Mark, Divine Smite or Hex. Their damage is added. (The app doesn't stop you using Sneak Attack twice in a turn or Divine Smite without a spell slot: that's up to you and the DM.)
 3. **Choose** *Normal*, *Advantage* or *Disadvantage*.
 4. **Tap the monster** you're aiming at. The card at the top of your screen shows your roll, then whether it hit and what it did: *Hit: 7 damage to Monster 1*. You never see a monster's Armour Class.
-5. **Tap End my turn** when you're done. Moving and talking are free: just say them.
+5. **Tap End my turn** when you're done. Talking is free: just say it. Move on the battle map if the DM has it out (see below), or just say where you go.
 
 **On your turn** the panel leaves the top of the screen free, so the card with your roll never covers it; a roll the DM asks for takes its place until you've answered. **Between your turns** the strip has four buttons: **Huzzah! · Oh no! · Ha! · Careful!** Tap one and it rises on the TV with your hero's name, for the whole table. Some fights add something of their own to the strip; the DM will tell you what it means when it matters.
 
@@ -119,6 +120,20 @@ Everything is worked out from your character sheet, so if you change an ability 
 - **Burning Hands:** tap every monster caught in the cone, then **Cast**.
 - **Healing:** tap who to heal. A downed hero can be healed. **Second Wind** only works on yourself. **Lay on Hands:** type how many hit points (up to 15) first.
 - **A save card** appears when the DM's monster uses something you save against. Tap **Roll**; your bonus is already added.
+
+### The battle map
+
+The DM can put a battle map on the TV and the phones: a grid of 5-foot squares with a token for each hero and every monster the party can see. While it's out, a **Battle map** card appears on **Me**, above **Roll**.
+
+- **Move your hero** by dragging your token, or tap your name under **Tokens as a list** and use the arrow keys. Only your own hero moves. The token waits where you dropped it until the DM's screen takes the move, and goes back with a short note if it doesn't.
+- **In a fight** you move on your own turn, up to your hero's speed, counted from where you stood when your turn began (a faint ring marks the spot). Dragging shows how far that is. Outside a fight you can move whenever the map is out.
+- You can't move at 0 hit points, or while the DM has **locked** the map. The DM can move any token, and can put a move of yours back.
+- **Measure** by dragging on an empty part of the map. Tap any token for range circles at 5, 10, 30, 60 and 120 feet.
+- **Templates.** **Template…** lists your hero's own area spells, plus any shape at a size you type. Pick one, then tap the map to place it (drag to aim a cone or a line). The table sees it with your hero's name. You have one at a time; **Clear my template** takes it away. If you then cast that spell, the monsters inside it are already picked; you can still change them before you tap **Cast**.
+- **Zoom** with the + and − buttons or two fingers, and **Centre on me** to find your hero.
+- Parts of the map can be hidden under fog, and some monsters may not be on the map at all until the DM shows them.
+
+On the TV the map takes the place of the scene while it's out, with the same tokens, templates and fog.
 
 ### On the TV
 
@@ -159,7 +174,7 @@ Keep these at the table, as you would on paper:
 - spell slots, including the ones Divine Smite spends;
 - once-a-turn extras like Sneak Attack;
 - conditions such as prone, and how long effects like Moonbeam or Hex last;
-- anything that depends on where people are standing: Pack Tactics, who is caught in a cone, opportunity attacks.
+- rules that depend on where people stand, such as Pack Tactics, cover and opportunity attacks. The battle map shows where everyone is, but it doesn't apply them, and who is caught in an area is still the player's and the DM's call.
 
 ## Saving, moving and starting over
 

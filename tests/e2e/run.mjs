@@ -545,6 +545,77 @@ try {
     if (bad.length) throw new Error(`accessibility on ${who}: ${bad.join('; ')}`);
   }
   ok('no serious accessibility problems (contrast, names, labels, focus) on the DM\'s screen, a phone or the TV in the middle of a fight');
+  // The battle map (#23). Setting up the wolves' fight put the map on their clearing, with everyone in their places.
+  // Nobody at the table has its picture until the DM shows it.
+  const tokAt = (p, sel) => p.evaluate(sel => { const m = /translate\(([-\d.]+) ([-\d.]+)\)/.exec(document.querySelector(sel)?.getAttribute('transform') || ''); return m && { x: +m[1], y: +m[2] }; }, sel);
+  const fetchedMap = p => p.evaluate(() => performance.getEntriesByType('resource').some(e => /\/assets\/battle\./.test(e.name)));
+  if (await fetchedMap(sam) || await fetchedMap(tv)) throw new Error('a phone or the TV fetched a battle map\'s picture before the DM showed it');
+  await dm.click('.ckbattle');
+  await dm.waitForSelector('.bmdlg[open] .bmsvg .btok');
+  if (await dm.$eval('.bmdlg .bmscene', s => s.value) !== 'clearing' || await dm.locator('.bmdlg .btok').count() !== 5) throw new Error('the fight should have put the map on the clearing with 5 tokens');
+  await dm.check('.bmdlg .bmshow');
+  await tv.waitForFunction(() => { const b = document.querySelector('.tvbattle:not([hidden])'); return b && /\/assets\/battle\.clearing-/.test(b.querySelector('.bmscn image')?.getAttribute('href') || '') && b.querySelectorAll('.btok').length === 5 && document.querySelector('.tvmapwrap').hidden; });
+  await sam.click('[data-ptab="me"]'); await alex.click('[data-ptab="me"]');
+  await sam.waitForSelector('#meBattle:not([hidden]) .btok.mine');
+  ok('the DM shows the battle map: the TV swaps its map for the clearing with every token, and each phone gets a Battle map card');
+  // The DM hides a wolf: it goes from the TV and the phones, and stays (faded) on the DM's map
+  const wolfId = await dm.$eval('.bmdlg .btok.monster', g => g.dataset.id);
+  await dm.click(`.bmdlg .btok[data-id="${wolfId}"]`);
+  await dm.click('.bmdlg .bmsel [data-hide="1"]');
+  await dm.waitForSelector(`.bmdlg .btok.hid[data-id="${wolfId}"]`);
+  await tv.waitForFunction(id => document.querySelectorAll('.tvbattle .btok').length === 4 && !document.querySelector(`.tvbattle [data-id="${id}"]`), wolfId);
+  await sam.waitForFunction(id => !document.querySelector(`#meBattle [data-id="${id}"]`), wolfId);
+  ok('a wolf the DM hides is on the DM\'s map only, faded; the TV and the phones have no token for it');
+  // Moss can't move: it isn't his turn
+  if (!/^Wait for your turn to move\./.test(await alex.textContent('#meBattle .bmtip'))) throw new Error('Moss\'s phone should say to wait for his turn: ' + await alex.textContent('#meBattle .bmtip'));
+  // Maren drags her token. The attack panel is closed first so the map is clear.
+  if (await sam.$('.pfight [data-atkt][aria-expanded="true"]')) await sam.click('.pfight [data-atkt]');
+  const samId = await sam.$eval('#meBattle .btok.mine', g => g.dataset.id), mine = '#meBattle .btok.mine', start = await tokAt(sam, mine);
+  const drag = async (dx) => {
+    await sam.$eval(mine, g => g.scrollIntoView({ block: 'center' }));
+    const pts = await sam.evaluate(([x, y, dx]) => { const m = document.querySelector('#meBattle .bmsvg').getScreenCTM(), at = (x, y) => { const p = new DOMPoint(x, y).matrixTransform(m); return { x: p.x, y: p.y }; }; return [at(x, y), at(x + dx, y)]; }, [start.x, start.y, dx]);
+    await sam.mouse.move(pts[0].x, pts[0].y); await sam.mouse.down();
+    for (let k = 1; k <= 6; k++) await sam.mouse.move(pts[0].x + (pts[1].x - pts[0].x) * k / 6, pts[0].y + (pts[1].y - pts[0].y) * k / 6);
+    await sam.mouse.up();
+  };
+  const dir = start.x < 60 ? 1 : -1;
+  // 50 ft is more than her 30: the DM's device refuses it, and her token goes back
+  await drag(50 * dir);
+  await sam.waitForFunction(() => /further than your speed/.test(document.querySelector('#meBattle .bmtip')?.textContent || ''), null, { timeout: 8000 });
+  const back = await tokAt(sam, mine), onDm = await tokAt(dm, `.bmdlg .btok[data-id="${samId}"]`);
+  if (back.x !== start.x || back.y !== start.y || onDm.x !== start.x || onDm.y !== start.y) throw new Error('a move beyond her speed should be refused: ' + JSON.stringify({ start, back, onDm }));
+  ok('Maren\'s phone asks to move 50 ft: the DM\'s device refuses it, her token goes back, and the phone says why');
+  // 15 ft is fine: the DM and the TV see it
+  await drag(15 * dir);
+  const want = Math.round((start.x + 15 * dir) * 10) / 10;
+  await dm.waitForFunction(([id, x]) => (document.querySelector(`.bmdlg .btok[data-id="${id}"]`)?.getAttribute('transform') || '').startsWith(`translate(${x} `), [samId, want]);
+  await tv.waitForFunction(([id, x]) => (document.querySelector(`.tvbattle .btok[data-id="${id}"]`)?.getAttribute('transform') || '').startsWith(`translate(${x} `), [samId, want]);
+  await sam.waitForFunction(() => !document.querySelector('#meBattle .btok.asked'));
+  if (!(await dm.$eval('.bmdlg .bmundo', b => b.disabled))) throw new Error('a player\'s move should not become the DM\'s own Undo last move');
+  ok('Maren moves 15 ft from her phone: the DM\'s map and the TV follow, and the DM\'s own Undo last move is untouched');
+  await dm.waitForSelector('.bmdlg .bmpm [data-bundo]');
+  await dm.locator('.bmdlg').screenshot({ path: SHOTS + 'dm-battle.png' });
+  await sam.setViewportSize({ width: 390, height: 844 });
+  await sam.$eval('#meBattle', el => el.scrollIntoView({ block: 'start' }));
+  await shot(sam, 'player-battle');
+  await sam.setViewportSize({ width: 400, height: 860 });
+  await shot(tv, 'tv-battle');
+  // The DM puts her move back
+  if (await dm.textContent('.bmdlg .bmpm [data-bundo]') !== 'Undo Maren Holt\'s move') throw new Error('the DM should have a button to undo Maren\'s move');
+  await dm.click('.bmdlg .bmpm [data-bundo]');
+  await sam.waitForFunction(([s]) => (document.querySelector('#meBattle .btok.mine')?.getAttribute('transform') || '').startsWith(`translate(${s.x} ${s.y})`), [start]);
+  await dm.waitForSelector('.bmdlg .bmpm', { state: 'hidden' });
+  ok('the DM undoes Maren\'s move with its own button, and her token is back on every screen');
+  // Back as it was for the rest of the fight: the wolf revealed, the map put away
+  // (still picked from hiding it: a tap on it again would put it down)
+  if (!(await dm.$('.bmdlg .bmsel:not([hidden]) [data-hide="0"]'))) await dm.click(`.bmdlg .btok[data-id="${wolfId}"]`);
+  await dm.click('.bmdlg .bmsel:not([hidden]) [data-hide="0"]');
+  await dm.waitForSelector(`.bmdlg .btok[data-id="${wolfId}"]:not(.hid)`);
+  await dm.uncheck('.bmdlg .bmshow');
+  await dm.click('.bmdlg .bmclose');
+  await tv.waitForFunction(() => document.querySelector('.tvbattle').hidden && !document.querySelector('.tvmapwrap').hidden && document.querySelector('.tvspot:not([hidden]) .spotcard.herocard h2')?.textContent === 'Maren Holt');
+  await sam.waitForSelector('#meBattle', { state: 'hidden' });
+  ok('the DM reveals the wolf and puts the map away: the TV is back on Maren and the phones\' map card goes');
   // A player attacks from the phone: a natural 20 is a critical hit, judged against the wolf's armour and applied at once
   await force(sam, 19);
   if (!(await sam.$('.patk [data-atgt]'))) await sam.click('.pfight [data-atkt]');
