@@ -764,6 +764,34 @@
   "frame": null,
   "sha256": "4d0c109956a5698a2dbfca0451658a45d7d22ed1da4a99c640ff522d4f35d42d"
  },
+ "item.badge": {
+  "path": "item.badge.webp",
+  "pack": "lost-lantern-assets-8@1.0.0",
+  "w": 1024,
+  "h": 1024,
+  "alt": "A small worn brass badge stamped with a lantern.",
+  "vis": "on-reveal",
+  "z": 0,
+  "anchor": null,
+  "anim": null,
+  "textBox": null,
+  "frame": null,
+  "sha256": "370d0499fd8f7ef590cfb2776bcafcaea75c7492a2a4cedfae9cccec308bdadd"
+ },
+ "item.drawing": {
+  "path": "item.drawing.webp",
+  "pack": "lost-lantern-assets-8@1.0.0",
+  "w": 1024,
+  "h": 1024,
+  "alt": "A child's crayon drawing of a girl and an old man beside a glowing lantern.",
+  "vis": "on-reveal",
+  "z": 0,
+  "anchor": null,
+  "anim": null,
+  "textBox": null,
+  "frame": null,
+  "sha256": "23786c5c35397ad05eb4ca7c6bc44f534796197c8b1881bb865adc2c5335d560"
+ },
  "item.hymn": {
   "path": "item.hymn.webp",
   "pack": "lost-lantern-assets-2@1.0.0",
