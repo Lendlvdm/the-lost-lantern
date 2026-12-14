@@ -59,7 +59,7 @@ export function partJoiner() {
   let id = '', got: string[] = [];
   return (d: any): { msg: unknown } | null => {
     if (!d || d.t !== '~part') return { msg: d };
-    if (typeof d.d !== 'string' || !(d.n > 0 && d.n <= 400) || !(d.i >= 0 && d.i < d.n)) return null;
+    if (typeof d.d !== 'string' || !Number.isInteger(d.n) || !Number.isInteger(d.i) || !(d.n > 0 && d.n <= 400) || !(d.i >= 0 && d.i < d.n)) return null;
     if (d.id !== id) { id = d.id; got = new Array(d.n); }
     got[d.i] = d.d;
     for (let i = 0; i < d.n; i++) if (got[i] === undefined) return null;

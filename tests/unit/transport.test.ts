@@ -25,6 +25,8 @@ describe('messages too big for one PeerJS message', () => {
     expect(join(a)).toBeNull(); expect(join(b)).toBeNull();
     expect(join({ ...c, d: 5 })).toBeNull();                               // not text: ignored
     expect(join({ t: '~part', id: 'z', i: 0, n: 1, d: '{' })).toBeNull();  // not JSON once joined
+    expect(join({ t: '~part', id: 'y', i: 0, n: 2.5, d: '{' })).toBeNull(); // counts that aren't whole numbers: ignored, not thrown
+    expect(join({ t: '~part', id: 'y', i: 0.5, n: 2, d: '{' })).toBeNull();
     for (const p of toParts(big, 'two')) { const r = join(p); if (r) expect(r).toEqual({ msg: big }); }
   });
 });
