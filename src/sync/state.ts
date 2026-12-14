@@ -231,6 +231,10 @@ export type DmAction =
   | { t: 'bond'; id: string; on: boolean }
   /** Something the party earned earlier counts as a success in the talk, once (Bram's message, the diary, Cinder). */
   | { t: 'gift'; id: string }
+  /** Open the talk afresh, named and with its tally from the campaign. */
+  | { t: 'talk'; label?: string; need?: number }
+  /** The party earned everything that counts in the talk (see earnedGifts): what is left of it is counted and the talk is won, with nobody rolling. */
+  | { t: 'gift-all'; ids: string[] }
   /** A friend comes to the rescue, once: `revive` puts a hero at 0 hit points back on 1; `hinder` is the DM's to apply. */
   | { t: 'boon'; id: string; title: string; text: string; effect: 'revive' | 'hinder'; target?: string }
   | { t: 'request-clear' }
@@ -284,7 +288,7 @@ export function freshState(campaign: string, room: string): GameState {
     v: 1, campaign, room, started: Date.now(), rev: 0, act: 1, reveals: {}, narration: null, spotlight: null,
     members: {}, rolls: [], request: null, check: null, yielded: null, cheers: [], bonds: [], used: [], beat: null,
     encounter: { on: false, round: 1, turn: 0, list: [] },
-    challenge: { on: false, s: 0, f: 0, label: 'The talk', need: 2 },   // the DM's screen names it from its guide
+    challenge: { on: false, s: 0, f: 0, label: 'The talk', need: 3 },   // the DM's screen names it and sets its tally from its guide
     ending: null, showJoin: true, begun: false, tvSound: false, recap: freshRecap(), pending: [], auto: true
   };
 }
@@ -300,7 +304,24 @@ export function restore(saved: Partial<GameState> | null, campaign: string, room
   for (const m of Object.values(s.members)) m.online = false;
   // A talk that isn't on goes back to its plain name (older games saved it with who it is with).
   if (!s.challenge.on) s.challenge = { ...s.challenge, label: base.challenge.label };
+  // A talk with nothing counted yet takes today's tally (older games saved 2 before 2), and what the party earned is
+  // free to count (an older Reset kept it spent); one under way keeps the tally it began with.
+  if (!talkCounted(s.challenge)) {
+    s.challenge = { ...s.challenge, need: base.challenge.need };
+    if ((s.used || []).some(k => k.startsWith('gift:'))) s.used = s.used.filter(k => !k.startsWith('gift:'));
+  }
   return s;
+}
+
+/** Something has been counted on the talk, for or against. */
+export const talkCounted = (ch: GameState['challenge']) => ch.s > 0 || ch.f > 0;
+/** The talk is settled, either way. */
+export const talkSettled = (ch: GameState['challenge']) => ch.s >= ch.need || ch.f >= ch.need;
+/** Once the talk is settled, its roll is no longer asked for. */
+const talkAsked = (s: GameState) => s.request?.tally && talkSettled(s.challenge) ? closeRequest(s) : s;
+/** What the party has earned on the way that counts in the talk (the campaign's list): a friend made, or something found. */
+export function earnedGifts(sec: Secrets, s: Pick<GameState, 'act' | 'reveals' | 'bonds'>, gifts: { id: string; needs?: string }[]): string[] {
+  return gifts.filter(x => !x.needs || (x.needs.startsWith('bond:') ? (s.bonds || []).includes(x.needs.slice(5)) : isRevealed(sec, s, x.needs))).map(x => x.id);
 }
 
 /** A natural 20 or 1 on a d20, read from how the roll describes itself ("d20 rolled 20, plus 5", "kept 1"). */
@@ -403,7 +424,7 @@ function applyIntentInner(s: GameState, from: string, i: Intent, now = Date.now(
         // The talk: each answer is a success or a failure on the tally, until it is settled either way.
         if (rq.tally && roll.ok !== undefined) {
           const ch = next.challenge;
-          if (ch.s < ch.need && ch.f < ch.need) next = { ...next, challenge: { ...ch, on: true, s: ch.s + (roll.ok ? 1 : 0), f: ch.f + (roll.ok ? 0 : 1) } };
+          if (!talkSettled(ch)) next = { ...next, challenge: { ...ch, on: true, s: ch.s + (roll.ok ? 1 : 0), f: ch.f + (roll.ok ? 0 : 1) } };
         }
       }
       return bump(rq ? finishRequest(next) : next);
@@ -515,7 +536,7 @@ function finishRequest(s: GameState): GameState {
   const rq = s.request; if (!rq) return s;
   const got = new Set(s.rolls.filter(r => r.reqId === rq.id).map(r => r.hero));
   const waiting = Object.values(s.members).some(m => m.online && (rq.to === 'all' || rq.to.includes(m.id)) && !got.has(m.hero));
-  const settled = (!!rq.tally && (s.challenge.s >= s.challenge.need || s.challenge.f >= s.challenge.need))
+  const settled = (!!rq.tally && talkSettled(s.challenge))
     || (!!rq.flag && s.rolls.some(r => r.reqId === rq.id && r.ok === true));
   if (waiting && !settled) return s;
   const next = closeRequest(s);
@@ -634,7 +655,8 @@ function applyDmInner(s: GameState, a: DmAction, now = Date.now()): GameState {
       let turn = s.encounter.turn; if (idx >= 0 && idx < turn) turn--; if (turn >= list.length) turn = 0;
       return bump({ ...s, members, encounter: { ...s.encounter, list, turn } });
     }
-    case 'request': return bump({ ...s, request: {
+    case 'request': if (a.tally && talkSettled(s.challenge)) return s;     // the talk is settled: nobody rolls for it now
+      return bump({ ...s, request: {
       id: newId(), label: s40(a.label, 80), key: s40(a.key, 40), dc: int(a.dc, 0, 0, 40), showDC: !!a.showDC, to: a.to, at: now,
       ...(a.effect ? { effect: { dmg: int(a.effect.dmg, 0, 0, 500), half: !!a.effect.half, type: s40(a.effect.type, 20), source: s40(a.effect.source, 60) } } : {}),
       ...(a.fightInit ? { fightInit: true } : {}), ...(a.fightInit && a.start ? { start: true } : {}), ...(a.tally ? { tally: true } : {}), ...(a.group ? { group: true } : {}), ...(a.flag ? { flag: s40(a.flag, 20) } : {}), ...(a.bond ? { bond: s40(a.bond, 20) } : {}),
@@ -648,8 +670,18 @@ function applyDmInner(s: GameState, a: DmAction, now = Date.now()): GameState {
     }
     case 'gift': {
       const key = 'gift:' + s40(a.id, 20), ch = s.challenge;
-      if ((s.used || []).includes(key) || ch.s >= ch.need || ch.f >= ch.need) return s;
-      return bump({ ...s, used: [...(s.used || []), key], challenge: { ...ch, on: true, s: ch.s + 1 } });
+      if ((s.used || []).includes(key) || talkSettled(ch)) return s;
+      return bump(talkAsked({ ...s, used: [...(s.used || []), key], challenge: { ...ch, on: true, s: ch.s + 1 } }));
+    }
+    case 'gift-all': {
+      const ch = s.challenge, keys = [...new Set((a.ids || []).map(x => 'gift:' + s40(x, 20)))].filter(k => !(s.used || []).includes(k));
+      if (!keys.length || talkSettled(ch)) return s;
+      return bump(talkAsked({ ...s, used: [...(s.used || []), ...keys], challenge: { ...ch, on: true, s: Math.max(ch.need, ch.s) } }));
+    }
+    case 'talk': {
+      // Starting again frees what was counted before.
+      const need = int(a.need ?? s.challenge.need, 3, 1, 9);
+      return bump({ ...s, used: (s.used || []).filter(k => !k.startsWith('gift:')), challenge: { on: true, s: 0, f: 0, label: a.label ? s40(a.label) : s.challenge.label, need } });
     }
     case 'boon': {
       const key = 'boon:' + s40(a.id, 20);
@@ -751,7 +783,12 @@ function applyDmInner(s: GameState, a: DmAction, now = Date.now()): GameState {
       if (!c || c.kind === 'hero' || c.ac === ac) return s;                // a hero's comes from their sheet
       return bump({ ...s, encounter: { ...s.encounter, list: s.encounter.list.map(x => x.id === a.id ? { ...x, ac } : x) } });
     }
-    case 'chal': return bump({ ...s, challenge: { ...s.challenge, ...Object.fromEntries(Object.entries(a).filter(([k, v]) => k !== 't' && v !== undefined)) } });
+    case 'chal': {
+      const challenge = { ...s.challenge, ...Object.fromEntries(Object.entries(a).filter(([k, v]) => k !== 't' && v !== undefined)) };
+      // Back to nothing counted: what the party earned can be counted again.
+      const free = !challenge.s && !challenge.f && (s.used || []).some(k => k.startsWith('gift:'));
+      return bump(talkAsked({ ...s, challenge, ...(free ? { used: s.used.filter(k => !k.startsWith('gift:')) } : {}) }));
+    }
     case 'ending': return bump({ ...s, ending: a.id, act: a.id ? 5 : s.act, narration: a.id ? null : s.narration, spotlight: a.id ? null : s.spotlight });
     case 'show-join': return bump({ ...s, showJoin: a.on });
     case 'begin': return a.on === s.begun ? s : bump({ ...s, begun: a.on });
@@ -843,6 +880,9 @@ export function publicView(s: GameState, show: (s: GameState) => Shown = () => N
     shown: sh,
     spotlight: s.spotlight && !seen(s.spotlight.kind, s.spotlight.id) ? null : s.spotlight,
     bonds: (s.bonds || []).filter(id => seen('face', id)),
+    // What was counted in the talk would name what the party earned (the diary, the raven) before it is revealed, and
+    // nothing on a phone or the TV reads it.
+    used: (s.used || []).filter(k => !k.startsWith('gift:')),
     // The talk's name says who it is with, so it goes out only once the talk is on.
     challenge: s.challenge.on ? s.challenge : { ...s.challenge, label: 'The talk' },
     encounter: {
@@ -896,7 +936,9 @@ export function applyDmUndoable(s: GameState, a: DmAction): { state: GameState; 
     case 'bond': u = { label: a.on ? 'Made a friend' : 'Took the friendship back', keys: ['bonds'], quiet: true }; break;
     case 'clock': u = { label: 'Changed the count-down', keys: ['encounter'], quiet: true }; break;
     case 'enc-ac': u = { label: `${nameOf(a.id)}'s Armour Class is now ${state.encounter.list.find(c => c.id === a.id)?.ac}`, keys: ['encounter'] }; break;
-    case 'chal': if (a.s !== undefined || a.f !== undefined) u = { label: 'Changed the talk\'s tally', keys: ['challenge'], quiet: true }; break;
+    case 'chal': if (a.s !== undefined || a.f !== undefined) u = { label: 'Changed the talk\'s tally', keys: state.used !== s.used ? ['challenge', 'used'] : ['challenge'], quiet: true }; break;
+    case 'talk': u = { label: 'Started the talk', keys: ['challenge', 'used'], quiet: true }; break;
+    case 'gift-all': u = { label: 'The talk is won without a roll', keys: ['challenge', 'used'] }; break;
   }
   return { state, undo: u ? { ...u, before: s, after: state } : null };
 }

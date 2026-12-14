@@ -205,10 +205,11 @@ export const acts: ActGuide[] = [
           { hero: 'Wren Blackthorn', text: 'Wren knows what it is to listen to a voice in the dark. "A patron who asks you to put out a light is no friend." Wren\'s attempt has Advantage.' },
           { hero: 'Tess Quickfingers', text: 'If Tess empties her pockets onto the floor, festival prizes and all, and says that Thornwick knows exactly what she is and lets her stay anyway, her attempt has Advantage.' }
         ],
-        text: 'She is scared, not attacking (read <i>Morwen speaks</i>). The heroes need <b>2 successes before 2 failures</b>. Each player gets one attempt with whatever skill fits what they say (DC 13). These count as automatic successes: Bram\'s message ("the door\'s still open"), quoting her diary, or Cinder landing on her shoulder. Meanwhile the shadow whispers: "They\'re lying. They\'ll leave you, just like before."',
+        text: 'She is scared, not attacking (read <i>Morwen speaks</i>). The heroes need <b>3 successes before 3 failures</b>. Each player gets one attempt with whatever skill fits what they say (DC 13). These count as automatic successes: Bram\'s message ("the door\'s still open"), quoting her diary, or Cinder landing on her shoulder. If they have all three, the talk succeeds without anyone rolling. Meanwhile the shadow whispers: "They\'re lying. They\'ll leave you, just like before."',
         actions: [{ do: 'act', act: 4 }, { do: 'face', id: 'morwen' }, { do: 'talk' }],
         read: [{ title: 'Morwen speaks', text: '"Did they send you to drag me back in chains?"' }],
-        rolls: [{ moment: 'Convince Morwen', roll: 'Persuasion, Insight or any fitting skill', dc: '13', what: '2 successes before 2 failures', ask: 'Convince Morwen' }]
+        rolls: [{ moment: 'Convince Morwen', roll: 'Persuasion, Insight or any fitting skill', dc: '13', what: '3 successes before 3 failures', ask: 'Convince Morwen' }],
+        app: ['The talk\'s card in Live shows what they earned on the way: tap each one as the heroes use it. With all three, one tap on <b>All three earned: Morwen is convinced</b> settles it with no roll, and the TV shows it.']
       },
       {
         title: 'If they succeed', sub: true,
@@ -265,9 +266,9 @@ export const acts: ActGuide[] = [
   }
 ];
 
-/** What Morwen says as the talk goes for or against the heroes, and what the shadow on the wall says between attempts. */
+/** The talk: 3 successes before 3 failures; what Morwen says as it goes, and what the shadow on the wall says between attempts. */
 export const talk = {
-  who: 'Morwen Vell',
+  who: 'Morwen Vell', need: 3,
   success: [
     'You… you came all this way to talk? Nobody from Thornwick has said a word to me in twenty years.',
     'No more. NO MORE! You lied to me, shadow. You never wanted them to need me. You only wanted the dark.'
