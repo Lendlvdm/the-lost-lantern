@@ -19,6 +19,7 @@ import { rollExpr, rollDice, rollDamage, type Mode } from '../lib/dice';
 import { heroToken, applyArtVars, img, warmArt, warmDmCode } from '../components/art';
 import { runTour, firstVisit } from '../components/tour';
 import { DM as TOUR, VERSION } from './tours';
+import { mountSell, kitLine } from './sell';
 import { guideHtml, updateGuide, toggleStep, currentStep, markStep, markBefore, markAct, fightStep } from './guide';
 import { hintHtml, hintDone } from '../components/hint';
 import { mountBattle } from '../components/battle';
@@ -112,7 +113,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
       <div class="crow wrapr"><button id="chS">+ Success</button><button id="chF">+ Failure</button><button id="chReset">Reset</button><button id="chOn"></button></div>
     </div>
     <div class="cbox" id="cEndNow" hidden></div>
-    <div class="cbox" id="cParty"><h3>The party</h3><div class="tparty"></div></div>
+    <div class="cbox" id="cParty"><div class="cbh"><h3>The party</h3>${g.shops?.length ? '<button type="button" data-shop="" aria-haspopup="dialog" title="Sell from a price list: the money comes off the hero\'s sheet">Sell…</button>' : ''}</div><div class="tparty"></div></div>
     <div class="cbox" id="cRolls"><div class="cbh"><h3>Rolls</h3><button type="button" id="askMore" title="Ask for any roll, with any DC">Ask for a roll…</button></div><ul class="rolls" aria-live="polite" tabindex="0" aria-label="Rolls, newest first"></ul></div>
   </section>
 
@@ -429,11 +430,12 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     else if (t.dataset.req) { const to = t.closest('#reqPresets') ? ($('#reqTo', con) as HTMLSelectElement).value : 'all'; askPreset(+t.dataset.req, to === 'all' ? 'all' : [to]); needLive(); }
     else if (t.dataset.enc) { addPreset(+t.dataset.enc, !S.encounter.list.length); flash(t, 'Added'); }
     else if (t.dataset.spotoff !== undefined) host.dm({ t: 'spotlight', s: null });
+    else if (t.dataset.shop !== undefined) sell?.open(t.dataset.shop);
     else if (t.dataset.monshow) { const k = t.dataset.monshow; host.dm({ t: 'spotlight', s: { kind: 'monster', id: k, name: g.monsters[k]?.name || k, src: portraitOf(k)?.src } }); flash(t, 'On the TV'); }
   }
   con.addEventListener('click', e => {
     const t = (e.target as HTMLElement).closest<HTMLElement>('button'); if (!t) return;
-    if (t.closest('#spotChips, #reqPresets, #encPresets, #encShow, #endChips')) quick(t);
+    if (t.closest('#spotChips, #reqPresets, #encPresets, #encShow, #endChips, #cParty .cbh')) quick(t);
     else if (t.closest('#cRev')) revClick(t);
   });
 
@@ -905,12 +907,15 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     if (up && tk && voicesOn()) queueMicrotask(() => { if (quiet()) speak(tk.who, up); });
   };
 
+  /* ---------------- selling: Tamsin's stall and Hobb's rooms (the money comes off the hero's sheet) ---------------- */
+  const sell = g.shops?.length ? mountSell(root, g.shops, host, () => doUndo()) : null;
+
   /* ---------------- the party: one line a hero ---------------- */
   const partyHtml = (p: Member) => {
     const tok = heroToken(c, p.hero), pct = Math.max(0, Math.min(100, p.hp / Math.max(1, p.max) * 100));
     return `<article class="pm prow${p.hp <= 0 ? ' down' : ''}${p.online ? '' : ' away'}" data-id="${esc(p.id)}">
       <i class="dotl${p.online ? ' on' : ''}" title="${p.online ? 'Here now' : 'Away'}"></i>${tok ? img({ a: tok, cls: 'tok', alt: '' }) : '<span class="tok"></span>'}
-      <div class="pn"><b>${esc(p.hero)}</b><span>${esc(p.name || 'A player')}${p.online ? '' : ' · away'} · AC ${p.ac} · Passive Perception ${p.pp}${p.cond ? ` · <em>${esc(p.cond)}</em>` : ''}${p.prizes?.length ? ` · <i class="won" title="${esc(p.prizes.map(x => x.name).join(', '))}">won ${p.prizes.length === 1 ? esc(p.prizes[0].name.replace(/^A /, 'a ')) : `${p.prizes.length} prizes`}</i>` : ''}</span></div>
+      <div class="pn"><b>${esc(p.hero)}</b><span>${esc(p.name || 'A player')}${p.online ? '' : ' · away'} · AC ${p.ac} · Passive Perception ${p.pp}${p.cond ? ` · <em>${esc(p.cond)}</em>` : ''}${kitLine(S, p)}${p.prizes?.length ? ` · <i class="won" title="${esc(p.prizes.map(x => x.name).join(', '))}">won ${p.prizes.length === 1 ? esc(p.prizes[0].name.replace(/^A /, 'a ')) : `${p.prizes.length} prizes`}</i>` : ''}</span></div>
       <button class="hpb" data-pad title="Damage, healing or remove" aria-label="${esc(p.hero)}: ${p.hp}/${p.max}${p.temp ? ` +${p.temp} temp` : ''} hit points. Damage, healing or remove"><b>${p.hp}</b>/${p.max}${p.temp ? ` <small>+${p.temp}</small>` : ''}</button>
       <div class="hpbar"><i style="width:${pct}%"></i></div>
     </article>`;
@@ -1095,6 +1100,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     c.faces.forEach(f => add(`Show ${f.name}`, () => { revealOn('face:' + f.id); host.dm({ t: 'spotlight', s: { kind: 'face', id: f.id } }); }, 'On the TV'));
     c.items.forEach(i => add(`Give: ${i.name}`, () => { revealOn('item:' + i.id); host.dm({ t: 'spotlight', s: { kind: 'item', id: i.id } }); }, 'On the TV and phones'));
     c.handouts.forEach(h => add(`Show ${h.name}`, () => { revealOn('handout:' + h.id); host.dm({ t: 'spotlight', s: { kind: 'handout', id: h.id } }); }, 'On the TV'));
+    (g.shops || []).forEach(sh => add(sh.button, () => sell?.open(sh.id), `${sh.who}: the money comes off the hero's sheet`));
     add('Show the tower', () => { showTower(); host.dm({ t: 'spotlight', s: { kind: 'tower', id: 'tower' } }); }, 'On the TV');
     g.encounters.filter(x => !e.list.length || (x.name !== e.name && !e.also?.includes(x.name))).forEach(x => add(`Start the fight: ${x.name}`, () => setupFight(g.encounters.indexOf(x)), e.on && foesLeft(e) ? 'They join the fight that\'s running' : 'Fight', '', x.act === S.act ? 0 : 1));
     if (e.list.length) add('End the fight', () => endFight(), 'Fight', '', e.on && !foesLeft(e) ? 0 : 1);
@@ -1203,6 +1209,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     drawTvNow();
     drawUndo();
     drawBattle();
+    sell?.update();
     const gEl = dmSec.querySelector<HTMLElement>('.guide'); if (gEl && gEl.querySelector('.run')) updateGuide(gEl, c, g, S, askView());
     const online = Math.max(Object.values(S.members).filter(m => m.online).length, host.connected.filter(p => p.role === 'player').length);
     const tvs = host.connected.filter(p => p.role === 'tv').length;

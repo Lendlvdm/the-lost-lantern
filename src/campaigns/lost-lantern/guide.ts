@@ -6,6 +6,15 @@
  * DM-only: imported by ./dm.ts, which only the DM screen loads.
  */
 import type { ActGuide } from '../types';
+import { shops } from './dm-shop';
+import { coinsText } from '../../lib/coins';
+
+// Tamsin's price list for the DM, with what each thing does in this adventure (the prices are the ones the app sells at).
+const stall = shops.find(x => x.id === 'stall')!;
+const SHOP_HTML = `<h4>Tamsin's stall (${coinsText(stall.purse!.coins, true)} each to spend)</h4>
+<div class="tbl"><table><thead><tr><th>Item</th><th>Price</th><th>What it does</th></tr></thead><tbody>
+${stall.items.map(i => `  <tr><td>${i.name}</td><td class="n">${coinsText(i.price)}</td><td>${i.dm || i.text}</td></tr>`).join('\n')}
+</tbody></table></div>`;
 
 const WHISPER_BLOCK = `<h4>The Pale Whisper</h4><i>Large undead, neutral evil</i><hr>
   <p><b>Armour Class</b> 13 · <b>Hit Points</b> 85 for 5 players, 100 for 6 (15 fewer for each hero under 5, down to 55)</p>
@@ -21,6 +30,12 @@ export const acts: ActGuide[] = [
     act: 1, tab: 'Act I', title: 'Act I: The light goes out', minutes: 40,
     goal: 'the players know their heroes, have tried a roll and a fight, know the thief went north to a tower, and are carrying the Ember Shard and the Keeper\'s Hymn.',
     steps: [
+      {
+        title: 'Before the game: healing potions',
+        text: 'Every hero starts with one <i>potion of healing</i>. Explain it when you hand out the heroes: drinking one, or pouring it into a fallen friend, takes an action and heals 2d4 + 2.',
+        actions: [{ do: 'item', id: 'potion', label: 'Show: Potion of healing' }],
+        app: ['Each phone shows its hero\'s potions on <b>Me</b>, with a <b>Drink</b> button. Your device counts them: in a fight a potion takes the hero\'s action on their turn, out of one it can be drunk at any time. You see each one as it lands, with <b>Undo</b> (which gives the potion back).']
+      },
       {
         title: 'Set the scene', min: 5,
         hooks: [
@@ -84,16 +99,27 @@ export const acts: ActGuide[] = [
           { hero: 'Seraphine Vale', text: 'Seraphine was a child at the mill fire. She swore her oath to protect Thornwick that same night. When Bram says "Morwen", she knows the name. Ask the player what she remembers: an arsonist, or a frightened girl?' },
           { hero: 'Pemberton Fizzlewick', text: 'Pemberton has read the Keeper\'s Hymn before, in a book about the first lantern-keepers. The book says they lit the flame to hold something in, a thing of cold and forgetting. Pemberton has always thought that was a story.' }
         ],
-        text: 'Bram wakes up, says the thief is Morwen, his old apprentice, and asks the heroes to bring the light back (read <i>Bram\'s plea</i>). He gives them the Ember Shard and the Keeper\'s Hymn. Make sure a player writes the Hymn down.',
+        text: 'Bram wakes up, says the thief is Morwen, his old apprentice, and asks the heroes to bring the light back (read <i>Bram\'s plea</i>). He gives them the Ember Shard and the Keeper\'s Hymn. Make sure a player writes down the Hymn <b>and Bram\'s message, "The door\'s still open."</b> The message wins an automatic success in Act IV.',
         read: [{ title: 'Bram\'s plea', text: '"Black feathers. It\'s Morwen. My old apprentice. We drove her out for an accident, and I said nothing. Bring the light back. And if she\'ll listen, tell her the door\'s still open."' }],
-        actions: [{ do: 'face', id: 'bram' }, { do: 'item', id: 'shard' }, { do: 'item', id: 'hymn' }]
+        actions: [{ do: 'face', id: 'bram' }, { do: 'item', id: 'shard' }, { do: 'item', id: 'hymn' }, { do: 'item', id: 'message' }]
+      },
+      {
+        title: 'Shopping at Tamsin\'s stall', min: 5,
+        says: [{ who: 'Widow Tamsin', lines: ['Off into the Mist? Not with empty pockets, you\'re not.', 'Hero\'s discount on everything.', 'Rope. Everyone needs rope.'] }],
+        text: 'Widow Tamsin calls out from her festival stall, already packing up. Go around the table once. Each player spends up to <b>15 gold</b> and says one line to Tamsin. If someone can\'t decide, Tamsin picks for them: "Rope. Everyone needs rope." The 15 gold is a festival purse on top of the gold on each hero\'s sheet.',
+        actions: [{ do: 'face', id: 'tamsin' }, { do: 'item', id: 'stall', label: 'Show Tamsin\'s price list' }, { do: 'shop', id: 'stall' }],
+        app: ['<b>Sell from Tamsin\'s stall</b> gives each hero the festival purse in one tap, then sells: pick the hero, tap what they buy. The price comes off the money on their sheet (their phone follows), a potion goes onto their count, and <b>Undo</b> takes a sale back.'],
+        notes: [
+          { html: SHOP_HTML },
+          { warn: true, html: '<b>Running late at the stall?</b> Skip the shopping: Tamsin hands rope and cheese to whoever asks.' }
+        ]
       }
     ],
     next: { text: 'Leads to Act II: the heroes head north into the Mistwood.', tab: 2, label: 'On to Act II' }
   },
   {
     act: 2, tab: 'Act II', title: 'Act II: The Mistwood', minutes: 40,
-    goal: 'the party has crossed the forest, met Pip, dealt with the wolves (by fighting, sneaking or a trick), and reached the edge of the Hollow Fen.',
+    goal: 'the party has crossed the forest, met Pip, dealt with the wolves (by fighting, sneaking or a trick), and spent the night at the Fen-Edge Kitchen at the edge of the Hollow Fen.',
     steps: [
       {
         title: 'Into the fog', min: 2,
@@ -132,9 +158,18 @@ export const acts: ActGuide[] = [
           { html: '<b>Monsters:</b> 3 wolves for 5 players, 4 for 6 (one fewer for each player under 5, minimum 2), and a pack leader with 16 hit points. Wolves have Pack Tactics: advantage on attacks when another wolf is next to the target. Explain this when it first happens.' },
           { warn: true, html: '<b>Running late?</b> The wolves snarl at the Ember Shard and back away into the fog.' }
         ]
+      },
+      {
+        title: 'A night at the Fen-Edge Kitchen', min: 8,
+        says: [{ who: 'Hobb Reedly', lines: ['Who\'s knocking at this hour? Do you know what\'s out there?', 'Five silver a room. Do I look like a charity?', 'Eel stew. What else would it be?'] }],
+        text: 'At the edge of the fen stands an inn on stilts, run by a grumpy halfling, Hobb Reedly (read <i>The Fen-Edge Kitchen</i>). He opens up once coins slide under the door: 5 silver a room, two or three heroes to a room. (If they\'re broke, Bram\'s name works too.) Nobody crosses the fen at night, and the lantern\'s flame will last until tomorrow\'s dusk. <b>The heroes take a long rest: everyone gets back all hit points, spells and abilities.</b> This is also the real-life break.',
+        read: [{ title: 'The Fen-Edge Kitchen', text: 'The trees thin out and the ground turns soft and wet. Close by, a ramshackle building squats on stilts at the water\'s edge, its shutters nailed tight against the Mist. A painted sign creaks over the door: a fish, a mug and a frying pan. The Fen-Edge Kitchen. It smells of eel stew.' }],
+        actions: [{ do: 'face', id: 'hobb' }, { do: 'shop', id: 'inn' }],
+        app: ['<b>Pay Hobb for a room</b> takes 5 silver off the sheet of the hero who pays (each room is one sale). Their phone follows, and <b>Undo</b> gives it back.'],
+        notes: [{ warn: true, html: '<b>Running late at the inn?</b> Narrate it in two sentences: they pay Hobb, eat eel stew, sleep, and everything comes back. Move straight on.' }]
       }
     ],
-    next: { text: 'Leads to Act III: the forest opens into the marsh, and the crooked tower appears.', tab: 3, label: 'On to Act III' }
+    next: { text: 'Leads to Act III: at first light the heroes cross the marsh to the crooked tower.', tab: 3, label: 'On to Act III' }
   },
   {
     act: 3, tab: 'Act III', title: 'Act III: The crooked tower', minutes: 25,

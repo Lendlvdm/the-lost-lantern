@@ -11,9 +11,10 @@ import { wakeLock } from '../lib/wake';
 import { helpButton, firstVisit } from '../components/tour';
 import { PLAYER, SOLO, VERSION } from './tours';
 import { img, heroToken, warmArt } from '../components/art';
-import { heroAttacks, ABN as ABILITY } from '../world/attacks';
+import { heroAttacks, POTION, ABN as ABILITY } from '../world/attacks';
 import { rollDice, rollDamage, type Mode } from '../lib/dice';
-import { canUse, CHEERS } from '../sync/state';
+import { canUse, CHEERS, drinkCheck, kitOf, type DrinkNo } from '../sync/state';
+import { coinsText } from '../lib/coins';
 import { mountPlay, type Play } from './play';
 import { mountBattle, caughtBy } from '../components/battle';
 import { hintHtml, hintDone } from '../components/hint';
@@ -35,8 +36,11 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null, 
   let state: PublicState | null = null;
   const seenKey = `hpRev:${room}`;
   let seenRev = store.get<number>(seenKey, 0);
+  // The last change the DM made to this hero's money (a sale) that has been copied onto the sheet here.
+  const coinsKey = `coinsId:${room}`;
+  let seenCoins = store.get<string>(coinsKey, '');
   const answered = new Set<string>(store.get<string[]>('answered:' + room, []));
-  let savedHero = '';
+  let savedHero = '', toldCoins = false;
 
   const sheetOf = (hero: string) => { const cl = classOf(heroByName(hero)); return cl ? { cl, s: getSheet(cl) } : null; };
   const mine = () => state?.members[me];
@@ -44,8 +48,10 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null, 
     const m = mine(); if (!m || !client) return;
     const x = sheetOf(m.hero); if (!x) return;
     const s = x.s;
-    client.send({ t: 'me', hp: s.hp, max: s.max, temp: s.temp, ac: s.ac, cond: s.cond, pp: passive(s), rev: seenRev });
+    client.send({ t: 'me', hp: s.hp, max: s.max, temp: s.temp, ac: s.ac, cond: s.cond, pp: passive(s), rev: seenRev, coins: purseOf(s), cid: seenCoins });
   };
+  /** The money on a sheet, for the DM's device (which sells against it). */
+  const purseOf = (s: { gold: number; sp?: number; cp?: number }) => ({ gp: Number(s.gold) || 0, sp: Number(s.sp) || 0, cp: Number(s.cp) || 0 });
 
   const book = buildBook(root, {
     role: room ? 'player' : 'solo', campaign: c, me, play: !!room, secrets: room ? undefined : secrets,
@@ -55,9 +61,9 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null, 
       if (m && m.hero === hero) { client.send({ t: 'release' }); return; }
       const x = sheetOf(hero); if (!x) return;
       const s = x.s, h: any = heroByName(hero);
-      client.send({ t: 'claim', hero, name, cls: x.cl.k, hp: s.hp ?? h.hp, max: s.max ?? h.hp, temp: s.temp, ac: s.ac ?? h.ac, cond: s.cond, pp: passive(s) });
+      client.send({ t: 'claim', hero, name, cls: x.cl.k, hp: s.hp ?? h.hp, max: s.max ?? h.hp, temp: s.temp, ac: s.ac ?? h.ac, cond: s.cond, pp: passive(s), coins: purseOf(s) });
     },
-    onSheet(cls) { if (mine()?.cls === cls) sendMe(); },
+    onSheet(cls) { if (mine()?.cls === cls) { sendMe(); drawPotions(); } },
     onRoll(r, label, reqId) {
       const rid = play?.rid(), pk = reqId && picked?.req === reqId ? picked : null;
       client?.send({ t: 'roll', roll: { label, how: r.how, total: r.total, die: r.die, flair: r.flair, hero: '', reqId, rid, ...(pk && pk.i >= 0 ? { opt: pk.i } : {}) } });
@@ -97,6 +103,48 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null, 
     requestAnimationFrame(() => root.querySelector('.cpanel .sheet')?.scrollIntoView({ block: 'start' }));
   });
 
+  /* ---- potions of healing: counted on the DM's device, drunk here with a tap and checked there (drinkCheck) ---- */
+  const potCard = play ? Object.assign(document.createElement('div'), { className: 'mecard', id: 'mePot', hidden: true }) : null;
+  if (potCard) {
+    potCard.innerHTML = '<h3>Potions and money</h3><div class="potrow"><p class="potn"></p><button type="button" class="go" data-drink="">Drink</button></div><div class="potfr"></div><p class="hint potwhy" role="status"></p><p class="potpurse"></p>';
+    $('#meAtk', root).after(potCard);                                     // after the attacks: they stay on the first screen
+    potCard.addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-drink]'); if (b && !b.disabled) drink(b.dataset.drink || me); });
+  }
+  const DRINK_NO: Record<DrinkNo, string> = {
+    none: 'No potions left.', down: 'You can\'t drink at 0 hit points. A friend can pour one into you on their turn.', target: '',
+    reach: 'In a fight, a potion only goes into a friend who is in it too.', turn: 'In a fight you drink on your turn: it takes your action.', action: 'Your action is used this turn.'
+  };
+  /** The DM's device checks the same rule: this only offers what it will accept. */
+  const drinkable = (target: string) => state?.kit ? drinkCheck(state, me, target, state.encounter.spent) : { ok: false as const, why: 'none' as DrinkNo };
+  /** Friends at 0 hit points a potion can be poured into now. */
+  const fallenFriends = () => state ? Object.values(state.members).filter(x => x.id !== me && x.hero && x.hp <= 0 && drinkable(x.id).ok) : [];
+  const potionsLeft = () => { const m = mine(); return m && state?.kit ? kitOf(state, m.hero).potions : 0; };
+  function drink(target: string) {
+    const t = state?.members[target], ck = drinkable(target); if (!client || !t || !ck.ok) return;
+    const d = rollDamage([POTION.dice], POTION.plus || 0), rid = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    client.send({ t: 'drink', rid, target, amount: d.normal, how: d.how });
+    play?.rolled({ rid, big: `+${d.normal}`, label: `Potion of healing → ${t.hero}`, how: d.how });
+    if (ck.fight) hintDone('turn');                                     // the turn tip is about fights: one drunk outside doesn't count
+  }
+  function drawPotions() {
+    if (!potCard) return;
+    const m = mine(), x = m && sheetOf(m.hero);
+    potCard.hidden = !m || !state?.kit;                                 // a DM on an older app doesn't count potions
+    if (!m || potCard.hidden) return;
+    const k = kitOf(state!, m.hero), ck = drinkable(me), fr = fallenFriends();
+    $('.potn', potCard).innerHTML = `<b>${k.potions}</b> <span>${k.potions === 1 ? 'potion' : 'potions'} of healing <small>Each heals 2d4 + 2</small></span>`;
+    $<HTMLButtonElement>('[data-drink=""]', potCard).disabled = !ck.ok;
+    $('.potfr', potCard).innerHTML = fr.map(f => `<button type="button" class="go heal" data-drink="${esc(f.id)}">Pour one into ${esc(f.hero)}</button>`).join('');
+    $('.potwhy', potCard).textContent = !ck.ok ? DRINK_NO[ck.why] : ck.fight ? 'It takes your action.' : 'Out of a fight you can drink one at any time.';
+    $('.potpurse', potCard).textContent = [x ? `Money on your sheet: ${coinsText(purseOf(x.s))}.` : '', k.bought.length ? `Bought: ${k.bought.join(', ')}.` : ''].filter(Boolean).join(' ');
+  }
+  /** A potion on your turn, in the fight panel: for you, or poured into a fallen friend. */
+  const potionRow = () => {
+    const n = potionsLeft(), ck = drinkable(me), fr = fallenFriends();
+    if (!n || (!ck.ok && !fr.length)) return '';
+    return `<div class="row tg potr"><span>Potion (${n} left):</span>${ck.ok ? '<button class="go heal" data-drink="">Drink one</button>' : ''}${fr.map(f => `<button class="go heal" data-drink="${esc(f.id)}">Pour into ${esc(f.hero)}</button>`).join('')}</div>`;
+  };
+
   /** Your attacks, worked out from your sheet, and the monsters you can see to aim them at. */
   const myAttacks = (hero: string) => heroAttacks(hero, sheetOf(hero)?.s ?? null);
   const areaPick = new Set<string>();
@@ -112,7 +160,8 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null, 
   const turnTip = (spd?: number) => [
     'Pick an attack, then tap who to aim at.',
     'You get one action and one bonus action each turn.',
-    Number(spd) > 0 ? `Move up to ${Number(spd)} ft, before or after your action.` : ''
+    Number(spd) > 0 ? `Move up to ${Number(spd)} ft, before or after your action.` : '',
+    potionsLeft() ? 'Drinking a potion takes your action.' : ''
   ].filter(Boolean).join(' ');
   /** Your attacks and healing, worked out from your sheet, with this turn's used-up actions greyed out. */
   const attackPanel = (hero: string, list: Fighter[], myTurn: boolean) => {
@@ -151,6 +200,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null, 
       ${usable && a.extras?.length ? `<div class="row">${a.extras.map(x => `<button data-aext="${esc(x.name)}" aria-pressed="${atkExtras.has(x.name)}">+ ${esc(x.name)} ${x.dice ? esc(x.dice) : '+' + x.plus}</button>`).join('')}</div>` : ''}
       ${usable && a.save ? `<p class="hint">The target makes a DC ${a.dc} ${ABILITY[a.save.ab]} save${a.save.half ? ' (half damage if it saves)' : ''}. The DM rolls it.</p>` : ''}
       ${aim}
+      ${potionRow()}
       <div class="row endrow"><button data-aend class="${acted ? 'go' : ''}">${spent ? 'Done: end my turn' : acted ? 'End my turn' : 'Skip my turn'}</button><span>${spent ? 'You have used your action and bonus action.' : `Moving${Number(sheetOf(hero)?.s.spd) > 0 ? ` (up to ${Number(sheetOf(hero)!.s.spd)} ft)` : ''} and talking are free: say them out loud.`}</span></div>
     </div>`;
   };
@@ -165,6 +215,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null, 
     if (b.dataset.aext) { const n = b.dataset.aext; atkExtras.has(n) ? atkExtras.delete(n) : atkExtras.add(n); drawFight(); return; }
     if (b.dataset.amode) { atkMode = atkMode === b.dataset.amode ? 'n' : b.dataset.amode as Mode; drawFight(); return; }   // tap again for a plain roll
     if (b.dataset.aarea) { const id = b.dataset.aarea; areaPick.has(id) ? areaPick.delete(id) : areaPick.add(id); drawFight(); return; }
+    if (b.dataset.drink !== undefined) { drink(b.dataset.drink || me); return; }
     const a = myAttacks(hero)[atkSel]; if (!a) return;
     const rid = 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const ex = (a.extras || []).filter(x => atkExtras.has(x.name));
@@ -320,18 +371,29 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null, 
       // The DM changed our HP or conditions: copy it into the sheet on this device.
       if (m && m.hpRev > seenRev) {
         const x = sheetOf(m.hero);
-        if (x) { x.s.hp = m.hp; x.s.temp = m.temp; x.s.cond = m.cond; putSheet(x.cl, x.s); book.handbook.refresh(); }
+        if (x) {
+          if ((Number(x.s.hp) || 0) <= 0 && m.hp > 0) { x.s.dss = 0; x.s.dsf = 0; }   // back on their feet (a potion poured in): the death saves start again
+          x.s.hp = m.hp; x.s.temp = m.temp; x.s.cond = m.cond; putSheet(x.cl, x.s); book.handbook.refresh();
+        }
         seenRev = m.hpRev; store.set(seenKey, seenRev);
+      }
+      // The DM sold this hero something (or took a sale back): copy the money onto the sheet here.
+      if (m?.coins && m.coinsId && m.coinsId !== seenCoins) {
+        const x = sheetOf(m.hero);
+        if (x) { x.s.gold = m.coins.gp; x.s.sp = m.coins.sp; x.s.cp = m.coins.cp; putSheet(x.cl, x.s); book.handbook.refresh(); }
+        seenCoins = m.coinsId; store.set(coinsKey, seenCoins);
       }
       // Gold won as a prize goes onto this hero's own sheet, once (the sheet lives on this phone).
       if (m?.prizes?.length) {
         const got = new Set(store.get<string[]>('prizes:' + room, [])), fresh = m.prizes.filter(p => !got.has(p.id));
         if (fresh.length) {
           const gold = fresh.reduce((t, p) => t + (p.gold || 0), 0), x = gold ? sheetOf(m.hero) : null;
-          if (x) { x.s.gold = (Number(x.s.gold) || 0) + gold; putSheet(x.cl, x.s); book.handbook.refresh(); }
+          if (x) { x.s.gold = (Number(x.s.gold) || 0) + gold; putSheet(x.cl, x.s); book.handbook.refresh(); sendMe(); }
           store.set('prizes:' + room, [...got, ...fresh.map(p => p.id)].slice(-40));
         }
       }
+      // A DM that counts money but hasn't heard this sheet's (the hero was claimed on an older app): say it, once.
+      if (m && s.kit && !m.coins && !toldCoins) { toldCoins = true; sendMe(); }
       if (m && !m.name && name) client.rename(name);
       if (m && m.hero !== savedHero) { savedHero = m.hero; store.set('lastJoin', { room, campaign: c.id, name, role: 'player', hero: m.hero, col: (heroByName(m.hero) as any)?.col || '' }); }
       book.update(s);
@@ -339,7 +401,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null, 
       if (bmCard && bmap) { bmCard.hidden = !s.battle.show; if (s.battle.show) bmap.update(s); }
       const here = Object.values(s.members).filter(x => x.online).length;
       root.querySelector('.tHere')!.textContent = `${here} ${here === 1 ? 'hero' : 'heroes'} at the table`;
-      drawRequest(); drawFight(); drawNarration();                       // the request first: the fight panel makes room for it
+      drawRequest(); drawFight(); drawNarration(); drawPotions();         // the request first: the fight panel makes room for it
     });
     client.start();
     wakeLock(true);

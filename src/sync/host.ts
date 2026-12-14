@@ -1,7 +1,7 @@
 /** Runs on the DM's device: owns the game, saves it on this device, and keeps every screen in step. */
 import { store, roomCode } from '../lib/store';
 import { HostNet, type Link, type Status } from './transport';
-import { applyDm, applyDmUndoable, applyIntent, canUndo, publicView, restore, settle, surrender, turnWork, undoDm, type DmAction, type GameState, type Intent, type Role, type Shown, type Undo } from './state';
+import { applyDm, applyDmUndoable, applyIntent, intentUndo, canUndo, publicView, restore, settle, surrender, turnWork, undoDm, type DmAction, type GameState, type Intent, type Role, type Shown, type Undo } from './state';
 import { rollDice, rollDamage, d } from '../lib/dice';
 
 interface Peer { link: Link; device: string; role: Role; name: string; seen: number }
@@ -130,6 +130,8 @@ export class Host {
   private intent(device: string, i: Intent) {
     const prev = this.state;
     this.state = applyIntent(this.state, device, i, Date.now(), this.heroes);
+    // A potion drunk lands at once, so the DM is offered Undo for it (which gives the potion back).
+    const u = intentUndo(prev, this.state, i); if (u) this.last = u;
     if (this.state !== prev) { this.turnStart(); this.settle(); }
     if (this.state !== prev) this.changed();
   }

@@ -56,6 +56,7 @@ Your phone has four tabs along the bottom.
 - **Battle map:** while the DM has it out, your hero's token to move (see [The battle map](#the-battle-map)).
 - **Roll:** the rolls your hero is best at (initiative, and the saves and skills you're proficient in), each with its bonus. Tap one and it's rolled. Tap **Advantage** or **Disadvantage** first if the DM says so. **More** has every skill, every save and plain dice.
 - **Attacks and healing:** tap one to roll it outside a fight. In a fight they open at the bottom of the screen on your turn.
+- **Potions and money:** how many potions of healing you have (every hero starts with one) and the money on your sheet. **Drink** rolls 2d4 + 2 and heals you at once. When a friend is at 0 hit points, **Pour one into** them instead: someone at 0 can't drink by themselves. Out of a fight you can drink at any time; in a fight only on your turn, and it takes your action. The DM's screen keeps the count, so it can't go up by itself, and the DM can undo a potion drunk by mistake: you get it back.
 - **How to play:** what you can do on your turn. It's open until your first fight, then folds away; tap it to open it again.
 - **My sheet** opens your full character sheet in the Book tab. **Change hero** takes you back to the heroes.
 - **Sound on my turn** adds a chime to the buzz.
@@ -69,6 +70,7 @@ Cards open at the bottom of the screen, whichever tab you're on:
 
 - **The DM asks for a roll:** tap **Roll**, or choose *Advantage* or *Disadvantage*. Your bonus is already added. The phone buzzes. If only one hero is doing the thing, only that player gets the card.
 - **The DM asks you to choose:** at the festival the card lists the three games, each with your own bonus for it and what you win. Tap one and it rolls. **If you win, the prize is yours:** it appears under **Story**, *What you carry*, marked *Yours* (only on your phone), and the crowd's coins go straight onto the Gold on your sheet.
+- **Buying things:** when you shop or pay for a room, tell the DM what you want. The DM sells it from their screen and the price comes off the Gold, Silver and Copper on your sheet (10 copper make a silver, 10 silver a gold; change comes back in silver and copper). A potion you buy adds to your count on **Me**. If the DM undoes a sale, the money goes back on your sheet.
 - **It's your turn in a fight:** the strip turns gold, opens your attacks and the phone buzzes. See [Fights](#fights) below.
 - **New:** when the party finds something (a gift, a new face, the tower), a card names it. **See it** opens it in Story. The card steps aside after a few seconds; a number on the Story tab and a dot on its sections show what you haven't looked at yet.
 - **Story text** the DM reads out. You can close it.
@@ -120,6 +122,7 @@ Everything is worked out from your character sheet, so if you change an ability 
 - **Spells a monster saves against** (Sacred Flame, Vicious Mockery, Moonbeam) show the save and DC. The monster's save is rolled for you, and your card says how it went: *Monster 2: failed, 8 damage*.
 - **Burning Hands:** tap every monster caught in the cone, then **Cast**.
 - **Healing:** tap who to heal. A downed hero can be healed. **Second Wind** only works on yourself. **Lay on Hands:** type how many hit points (up to 15) first.
+- **A potion:** if you have one, your turn shows **Drink one**, and **Pour into** for a friend at 0 hit points who is in the fight. It takes your action.
 - **A save card** appears when the DM's monster uses something you save against. Tap **Roll**; your bonus is already added.
 
 ### The battle map

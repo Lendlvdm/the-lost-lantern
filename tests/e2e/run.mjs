@@ -36,7 +36,7 @@ const dmArt = {};
 let step = 0;
 const ok = (msg) => console.log(`  ✓ ${++step}. ${msg}`);
 // Words and picture names that must not reach a phone or the TV before the DM reveals them (matched in lower case).
-const SECRET = ['morwen', 'two places at supper', 'glows behind the door', 'bram watches the forest', 'face.cinder', 'face.pip', 'handout.diary', 'ending.helped'];
+const SECRET = ['morwen', 'two places at supper', 'glows behind the door', 'bram watches the forest', 'face.cinder', 'face.pip', 'handout.diary', 'ending.helped', 'hobb reedly', 'fen-edge kitchen', 'door\'s still open', 'hero\'s discount'];
 // waitForFunction doesn't wait for an async check (it takes the promise itself as a yes), so poll an evaluate instead.
 const until = async (p, fn, arg, timeout = 30000) => { const t0 = Date.now(); while (!(await p.evaluate(fn, arg))) { if (Date.now() - t0 > timeout) throw new Error('timed out waiting for ' + String(fn).slice(0, 120)); await new Promise(r => setTimeout(r, 250)); } };
 async function device(name, viewport, { tours = false } = {}) {
@@ -197,19 +197,19 @@ try {
   // People you've met: the faces met so far sit beside the map on the TV, and nothing else
   const knownOnTv = () => tv.evaluate(() => { const el = document.querySelector('.tvknown'); return el.hidden ? null : [el.querySelector('.k')?.textContent, ...[...el.querySelectorAll('.kn > span:last-child')].map(x => x.firstChild.textContent)].join(' / '); });
   await until(tv, () => !document.querySelector('.tvknown').hidden);
-  if (await knownOnTv() !== 'People you\'ve met / Old Bram / Snik' || !(await dm.isChecked('#showKnown'))) throw new Error('at Act I the TV should list Old Bram and Snik, with the DM\'s switch on: ' + await knownOnTv());
-  ok('the TV lists the people the party has met at Act I (Old Bram and Snik) beside the map, and the DM\'s Show known characters switch starts on');
+  if (await knownOnTv() !== 'People you\'ve met / Old Bram / Snik / Widow Tamsin' || !(await dm.isChecked('#showKnown'))) throw new Error('at Act I the TV should list Old Bram, Snik and Widow Tamsin, with the DM\'s switch on: ' + await knownOnTv());
+  ok('the TV lists the people the party has met at Act I (Old Bram, Snik and Widow Tamsin) beside the map, and the DM\'s Show known characters switch starts on');
 
   // ---- "Each player picks a game": one button puts the festival's three games on every phone, and each player
   // chooses their own. Sam arm-wrestles (20 + 5 against 14) and wins a free meal; Alex charms the crowd (a 20) and wins
   // a few coins, which are 3 gold on Moss's own sheet. Prizes are theirs to keep.
   // What people say and what the app does are folded on the steps the DM isn't running, and open on the one they are
-  const folded = () => dm.evaluate(() => ({ games: document.querySelector('#p1 [data-step="1.2"] details.appn').open, snik: document.querySelector('#p1 [data-step="1.5"] details.saybox').open, now: document.querySelector('#p1 .stepc.now').dataset.step }));
+  const folded = () => dm.evaluate(() => ({ games: document.querySelector('#p1 [data-step="1.3"] details.appn').open, snik: document.querySelector('#p1 [data-step="1.6"] details.saybox').open, now: document.querySelector('#p1 .stepc.now').dataset.step }));
   const fold0 = await folded();
   if (fold0.now !== '1.1' || fold0.games || fold0.snik) throw new Error('extras on steps that aren\'t current should start folded: ' + JSON.stringify(fold0));
   await dm.click('#p1 [data-pick]');
   const fold1 = await folded();
-  if (fold1.now !== '1.2' || !fold1.games || fold1.snik) throw new Error('the step being run should open its extras: ' + JSON.stringify(fold1));
+  if (fold1.now !== '1.3' || !fold1.games || fold1.snik) throw new Error('the step being run should open its extras: ' + JSON.stringify(fold1));
   for (const p of [sam, alex]) await p.waitForFunction(() => document.querySelectorAll('.preq:not([hidden]) .popts [data-opt]').length === 3);
   const games = await sam.$$eval('.preq .popts [data-opt]', l => l.map(b => b.textContent));
   if (!/Archery game/.test(games[0]) || !/Arm-wrestling.*Athletics.*\+ 5/.test(games[1]) || !/Win a free meal at the inn/.test(games[1]) || !/Charm the crowd/.test(games[2]) || /\d+ or more/.test(games.join())) throw new Error('each game should show this hero\'s bonus and its prize, and keep its DC to the DM: ' + games.join(' | '));
@@ -238,6 +238,68 @@ try {
   await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });
   ok('festival prizes are real: the TV names the winners, Sam\'s free meal is announced and kept under What you carry on Sam\'s phone alone, Alex\'s coins are 3 gold on Moss\'s own sheet, and the DM sees who won what');
 
+  // ---- Tamsin's stall (#17). The DM gives everyone the festival purse and sells Maren a potion from the Sell dialog:
+  // the price comes off the gold on her sheet, her phone follows, one each, and Undo puts the money and potion back.
+  const rowSays = (hero, re) => until(dm, ([h, r]) => [...document.querySelectorAll('.tparty .pm')].some(x => x.textContent.includes(h) && new RegExp(r).test(x.textContent)), [hero, re]);
+  const potSays = (p, n, money) => until(p, ([n, money]) => (document.querySelector('#mePot .potn')?.textContent || '').startsWith(n) && (document.querySelector('#mePot .potpurse')?.textContent || '').includes(`Money on your sheet: ${money}.`), [n, money]);
+  await rowSays('Maren Holt', '1 potion · 10 gp'); await rowSays('Moss', '1 potion · 8 gp');
+  await potSays(sam, '1 potion of healing', '10 gp');
+  await dm.click('#cParty [data-shop]');
+  await dm.waitForSelector('dialog.selldlg[open]');
+  if (await dm.textContent('#sellT') !== 'Widow Tamsin\'s stall') throw new Error('Sell should open on Tamsin\'s stall: ' + await dm.textContent('#sellT'));
+  await dm.click('.selldlg [data-spurse]');
+  await rowSays('Maren Holt', '1 potion · 25 gp'); await rowSays('Moss', '1 potion · 23 gp');
+  if (!(await dm.locator('.selldlg [data-spurse]').isDisabled())) throw new Error('the festival purse is once per hero');
+  await dm.locator('.selldlg [data-swho]', { hasText: 'Maren Holt' }).click();
+  const potBtn = dm.locator('.selldlg [data-sbuy]', { hasText: 'Potion of healing' });
+  await potBtn.click();
+  await until(dm, () => /Sold Potion of healing to Maren Holt\. Maren Holt has 10 gp left and 2 potions\./.test(document.querySelector('.selldlg .sellsay')?.textContent || ''));
+  if (!(await potBtn.isDisabled()) || !/One each: Maren Holt has had theirs/.test(await dm.textContent('.selldlg .sellitems'))) throw new Error('a potion from Tamsin is one each');
+  await potSays(sam, '2 potions of healing', '10 gp');
+  if (!/Bought: Potion of healing\./.test(await sam.textContent('#mePot .potpurse'))) throw new Error('the phone should list what was bought');
+  await dm.locator('dialog.selldlg').screenshot({ path: SHOTS + 'dm-sell.png' });
+  await dm.click('.selldlg [data-sundo]');
+  await potSays(sam, '1 potion of healing', '25 gp');
+  await rowSays('Maren Holt', '1 potion · 25 gp');
+  await potBtn.click();                                                    // she buys it after all
+  await potSays(sam, '2 potions of healing', '10 gp');
+  // Hobb's room is 5 silver: Moss pays with a gold piece and gets 5 silver back.
+  await dm.click('.selldlg [data-sshop="inn"]');
+  if (await dm.textContent('#sellT') !== 'The Fen-Edge Kitchen') throw new Error('the shop buttons should switch to the inn');
+  await dm.locator('.selldlg [data-swho]', { hasText: 'Moss' }).click();
+  await dm.locator('.selldlg [data-sbuy]', { hasText: 'A room for the night' }).click();
+  await potSays(alex, '1 potion of healing', '22 gp 5 sp');
+  await alex.click('.youc [data-sheet]');
+  await alex.waitForFunction(() => document.querySelector('.cpanel [data-f="gold"]')?.value === '22' && document.querySelector('.cpanel [data-f="sp"]')?.value === '5');
+  await alex.click('#pt-me');
+  await dm.click('.selldlg .sellfoot .pri');
+  await dm.waitForSelector('dialog.selldlg', { state: 'hidden' });
+  ok('the DM sells from Tamsin\'s stall: the festival purse once each, a potion for Maren off the 25 gold on her sheet (one each, her phone shows 2 potions and 10 gp), Undo puts both back, and Hobb\'s 5-silver room gives Moss change in silver');
+
+  // ---- A potion drunk on a phone (#17): Maren is hurt, Sam taps Drink, and the DM's device heals 2d4 + 2 at once,
+  // takes the potion and offers Undo, which gives it back.
+  const rowHp = (hero, v) => until(dm, ([h, v]) => [...document.querySelectorAll('.tparty .pm')].some(x => x.textContent.includes(h) && x.querySelector('.hpb b')?.textContent === v), [hero, v]);
+  const marenPm = () => dm.locator('.tparty .pm', { hasText: 'Maren Holt' });
+  await pad(marenPm(), 9, 'dmg');
+  await rowHp('Maren Holt', '19');
+  await until(sam, () => /Out of a fight you can drink one at any time/.test(document.querySelector('#mePot .potwhy')?.textContent || '') && !document.querySelector('#mePot [data-drink=""]').disabled);
+  await sam.click('#mePot [data-drink=""]');
+  await until(dm, () => /Maren Holt drank a potion: \+\d+ hit points/.test(document.querySelector('.cktoast .msg')?.textContent || ''));
+  const potHeal = +(await dm.textContent('.cktoast .msg')).match(/\+(\d+)/)[1];
+  if (potHeal < 4 || potHeal > 10) throw new Error('a potion heals 2d4 + 2: ' + potHeal);
+  await rowHp('Maren Holt', String(19 + potHeal));
+  await potSays(sam, '1 potion of healing', '10 gp');
+  await sam.locator('#mePot').scrollIntoViewIfNeeded();
+  await shot(sam, 'player-potions');
+  await dm.click('.cktoast .tundo');
+  await rowHp('Maren Holt', '19');
+  await potSays(sam, '2 potions of healing', '10 gp');
+  await rowSays('Maren Holt', '2 potions · 10 gp');
+  await pad(marenPm(), 9, 'heal');
+  await rowHp('Maren Holt', '28');
+  await sam.evaluate(() => scrollTo(0, 0));
+  ok(`a potion drunk on a phone: Sam taps Drink and Maren heals ${potHeal} (2d4 + 2) at once, her count drops to 1, and the DM's Undo gives back the hit points and the potion`);
+
   // Act I on a phone: each face, item and handout not revealed yet, and the tower, is one "Not discovered yet" block
   // with no name or picture, and their words aren't in anything the phone has downloaded.
   await sam.click('#pt-story'); await sam.click('.ssub [data-sub="faces"]');
@@ -249,9 +311,9 @@ try {
     things: [document.querySelectorAll('.gear .undiscovered').length, document.querySelectorAll('.handouts .undiscovered').length],
     page: document.documentElement.outerHTML
   }));
-  if (act1.faces.join() !== 'bram,snik,? Not discovered yet 0,? Not discovered yet 0,? Not discovered yet 0' || /Pip|Cinder|Morwen|not met/.test(act1.faceText)) throw new Error('hidden faces should each be a bare "Not discovered yet": ' + act1.faces.join(' | '));
+  if (act1.faces.join() !== 'bram,snik,tamsin,? Not discovered yet 0,? Not discovered yet 0,? Not discovered yet 0,? Not discovered yet 0' || /Pip|Hobb|Cinder|Morwen|not met/.test(act1.faceText)) throw new Error('hidden faces should each be a bare "Not discovered yet": ' + act1.faces.join(' | '));
   if (act1.tower[0] !== 1 || act1.tower[1] !== 0 || /Act III|floor|front door/i.test(act1.tower[2])) throw new Error('the hidden tower should be the placeholder alone, with no floors or hint: ' + act1.tower.join(' | '));
-  if (act1.things.join() !== '2,1') throw new Error('the two items and the diary should be placeholders at Act I: ' + act1.things);
+  if (act1.things.join() !== '4,1') throw new Error('the four items (the potion is known from the start) and the diary should be placeholders at Act I: ' + act1.things);
   if (/morwen|silhouette|two places at supper|face\.(pip|cinder)|handout\.|ending\./i.test(act1.page)) throw new Error('the phone\'s page should hold nothing the DM hasn\'t revealed');
   const leaks = await sam.evaluate(async secret => {
     const js = [...new Set(performance.getEntriesByType('resource').map(e => e.name).filter(u => /\.js(\?|$)/.test(u)))];
@@ -261,7 +323,7 @@ try {
   }, SECRET);
   if (leaks.n < 3 || leaks.hits.length) throw new Error(`the phone's code should hold no unrevealed text (${leaks.n} scripts): ${leaks.hits.join(', ')}`);
   await sam.click('#pt-me');
-  ok(`Act I on a phone: the three faces not met yet, the tower, both items and the diary are each "Not discovered yet", with no name, picture or hint, and none of their words are in the ${leaks.n} scripts the phone loaded`);
+  ok(`Act I on a phone: the four faces not met yet, the tower, four items (Bram's message and Tamsin's price list among them) and the diary are each "Not discovered yet", with no name, picture or hint, and none of their words are in the ${leaks.n} scripts the phone loaded`);
   // …nor in anything the app downloads to keep for offline play (the service worker's precache list), apart from
   // DM-only chunks (dm-*), which phones skip. The players' manual (help-*) is in that list and is checked too.
   const precached = [...readFileSync(new URL('../../dist/sw.js', import.meta.url), 'utf8').matchAll(/url:"([^"]+)"/g)].map(m => m[1]);
@@ -278,12 +340,12 @@ try {
   // Items and the tower unlock in Act II; Pip is revealed
   await sam.waitForSelector('.pnew:not([hidden])');
   const news = await sam.textContent('.pnew');
-  if (!/Pip/.test(news) || !/Ember Shard/.test(news) || !/The crooked tower/.test(news) || (await sam.textContent('#pt-story .badge')) !== '4') throw new Error('the phone should announce Pip, the Ember Shard, the Hymn and the tower: ' + news);
+  if (!/Pip/.test(news) || !/Hobb Reedly/.test(news) || !/Ember Shard/.test(news) || !/The crooked tower/.test(news) || (await sam.textContent('#pt-story .badge')) !== '5') throw new Error('the phone should announce Pip, Hobb, the Ember Shard, the Hymn and the tower: ' + news);
   if ((await sam.evaluate(() => window.__buzz.length)) < 1) throw new Error('the phone should buzz when something new is found');
   await sam.click('.pnew [data-see]');
   await sam.waitForSelector('.gear .item');
   await sam.waitForSelector('.pnew', { state: 'hidden' });
-  if (!(await sam.locator('.ssub [data-sub="faces"].new').count()) || !(await sam.locator('.ssub [data-sub="tower"].new').count()) || (await sam.textContent('#pt-story .badge')) !== '2') throw new Error('Faces and the tower should still be marked new until they are opened');
+  if (!(await sam.locator('.ssub [data-sub="faces"].new').count()) || !(await sam.locator('.ssub [data-sub="tower"].new').count()) || (await sam.textContent('#pt-story .badge')) !== '3') throw new Error('Faces and the tower should still be marked new until they are opened');
   await sam.click('.ssub [data-sub="faces"]');
   await sam.waitForSelector('.face[data-face="pip"]');
   if (await sam.locator('.faces .undiscovered').count() !== 2) throw new Error('Cinder and Morwen should still be "Not discovered yet"');
@@ -291,11 +353,11 @@ try {
   await sam.waitForFunction(() => document.querySelectorAll('#towerSec .floors li').length === 4 && !document.querySelector('#towerSec .undiscovered') && document.querySelector('#towerSec .towerart.open, #towerSec .tw svg'));
   if (await sam.locator('#pt-story .badge').isVisible()) throw new Error('nothing should be marked new once it has been looked at');
   await sam.click('#pt-me');
-  ok('Act II unlocks the Ember Shard, Pip and the tower with its four floors: the phone says "New", See them opens What you carry, and Faces and the tower stay marked until they are opened');
+  ok('Act II unlocks the Ember Shard, Pip, Hobb and the tower with its four floors: the phone says "New", See them opens What you carry, and Faces and the tower stay marked until they are opened');
   // On the TV, Pip joins the people the party has met; the Ember Shard, the Hymn and the tower don't, nor anyone not met yet.
   await until(tv, () => /Pip/.test(document.querySelector('.tvknown:not([hidden])')?.textContent || ''));
   const met2 = await knownOnTv();
-  if (met2 !== 'People you\'ve met / Old Bram / Snik / Pip') throw new Error('at Act II the TV should list only Old Bram, Snik and Pip: ' + met2);
+  if (met2 !== 'People you\'ve met / Old Bram / Snik / Widow Tamsin / Pip / Hobb Reedly') throw new Error('at Act II the TV should list only Old Bram, Snik, Widow Tamsin, Pip and Hobb Reedly: ' + met2);
   await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });   // after the act's title card
   await shot(tv, 'tv-known');
   await dm.click('#showKnown');
@@ -305,13 +367,13 @@ try {
   await until(tv, () => !document.querySelector('.tvknown').hidden);
   await dm.locator('#cTv').screenshot({ path: SHOTS + 'dm-tv-switches.png' });
   await view('live');
-  ok('Act II: the TV\'s People you\'ve met adds Pip and nothing else (no Ember Shard, Hymn or tower, nobody not met yet), and the DM\'s Show known characters switch hides it and brings it back');
+  ok('Act II: the TV\'s People you\'ve met adds Pip and Hobb and nothing else (no Ember Shard, Hymn or tower, nobody not met yet), and the DM\'s Show known characters switch hides it and brings it back');
   // What players can see: the DM shows a place on the map early and hides a floor of the tower, and Act default puts
   // both back. Each switch says in words what it is doing; the phone and the TV follow, and get nothing else.
   const place = p => p.evaluate(() => [...document.querySelectorAll('.lbl:not(.off)')].map(l => l.dataset.l).join());
   const revSays = k => dm.evaluate(k => { const r = document.querySelector(`[data-revrow="${k}"]`); return `${r.querySelector('.revsw').getAttribute('aria-pressed')} ${r.querySelector('.revst').textContent} ${r.querySelector('.revreset').hidden ? '' : 'reset'}`.trim(); }, k);
-  await until(sam, () => [...document.querySelectorAll('.lbl:not(.off)')].map(l => l.dataset.l).join() === 'thornwick,mistwood,hollow');
-  if (await place(tv) !== 'thornwick,mistwood,hollow') throw new Error('at Act II the TV map should name Thornwick, the Mistwood and Silver-eyes hollow: ' + await place(tv));
+  await until(sam, () => [...document.querySelectorAll('.lbl:not(.off)')].map(l => l.dataset.l).join() === 'thornwick,mistwood,hollow,kitchen');
+  if (await place(tv) !== 'thornwick,mistwood,hollow,kitchen') throw new Error('at Act II the TV map should name Thornwick, the Mistwood, Silver-eyes hollow and the Fen-Edge Kitchen: ' + await place(tv));
   if (!(await tv.locator('.tvmapbox .maptower image').count()) || !(await sam.locator('.mapbox .maptower image').count())) throw new Error('the tower should be on the map from Act II, like its floors');
   if (await revSays('label:fen') !== 'false Hidden, follows the act: from Act III') throw new Error('the Hollow Fen should say it follows the act: ' + await revSays('label:fen'));
   await dm.click('[data-rev="label:fen"]');
@@ -324,8 +386,8 @@ try {
   await dm.click('[data-revreset="label:fen"]');
   await dm.click('[data-revreset="floor:4"]');
   if (await revSays('label:fen') !== 'false Hidden, follows the act: from Act III' || await revSays('floor:4') !== 'true Shown, follows the act: from Act II') throw new Error('Act default should hand each switch back to the act: ' + await revSays('label:fen') + ' / ' + await revSays('floor:4'));
-  await until(sam, () => [...document.querySelectorAll('.lbl')].map(l => l.dataset.l).join() === 'thornwick,mistwood,hollow' && document.querySelectorAll('#towerSec .floors li').length === 4 && !document.querySelector('#towerSec .floors li.hid'));
-  await until(tv, () => [...document.querySelectorAll('.lbl')].map(l => l.dataset.l).join() === 'thornwick,mistwood,hollow');
+  await until(sam, () => [...document.querySelectorAll('.lbl')].map(l => l.dataset.l).join() === 'thornwick,mistwood,hollow,kitchen' && document.querySelectorAll('#towerSec .floors li').length === 4 && !document.querySelector('#towerSec .floors li.hid'));
+  await until(tv, () => [...document.querySelectorAll('.lbl')].map(l => l.dataset.l).join() === 'thornwick,mistwood,hollow,kitchen');
   if (await dm.locator('#revAll').isEnabled()) throw new Error('with every switch back to the act there is nothing for Everything back to the act to do');
   await view('live');                                                     // back where the DM was
   ok('What players can see: the DM shows the Hollow Fen early and hides the top floor, each switch says so in words with Act default beside it, the phone and the TV follow (the top floor becomes "Not discovered yet", above the rest), and Act default puts both back');
@@ -340,7 +402,7 @@ try {
   if (!/On the TV/.test(await dm.textContent('#p2 .ontv'))) throw new Error('the read-aloud button should say it is on the TV');
   if (await dm.$eval('#p2 .stepc.now', li => li.dataset.step) !== '2.1') throw new Error('Act II should start at step 1');
   await dm.click('#p2 [data-tick="2.1"]');
-  await dm.waitForFunction(() => document.querySelector('#p2 .stepc.now')?.dataset.step === '2.2' && /1\/3/.test(document.querySelector('#t2')?.textContent || ''));
+  await dm.waitForFunction(() => document.querySelector('#p2 .stepc.now')?.dataset.step === '2.2' && /1\/4/.test(document.querySelector('#t2')?.textContent || ''));
   await dm.evaluate(() => scrollTo(0, 0));
   await dm.click('[data-guidenow]');
   await dm.waitForFunction(() => { const r = document.querySelector('#p2 .stepc.now')?.getBoundingClientRect(); return r && r.top >= 0 && r.top < innerHeight; });
@@ -392,7 +454,7 @@ try {
   ok('the Me tab shows Maren\'s Armour 18, Speed 30 ft and Initiative +2 together, just under her hit points');
   // How to play: what a turn is, open on Me until the hero's first fight
   const how = await sam.evaluate(() => { const d = document.querySelector('#playMe details.mehow'); return d && { open: d.open, text: d.textContent.replace(/\s+/g, ' ').trim(), after: !!(document.querySelector('#meAtk').compareDocumentPosition(d) & Node.DOCUMENT_POSITION_FOLLOWING) }; });
-  if (!how || !how.open || !how.after || !/^How to play On your turn: move up to your speed .* one action: attack, cast a spell, Help a friend, Dash or Dodge .* bonus action only if your sheet has one\.$/.test(how.text)) throw new Error('How to play on Me: ' + JSON.stringify(how));
+  if (!how || !how.open || !how.after || !/^How to play On your turn: move up to your speed .* one action: attack, cast a spell, drink a potion, Help a friend, Dash or Dodge .* bonus action only if your sheet has one\.$/.test(how.text)) throw new Error('How to play on Me: ' + JSON.stringify(how));
   await sam.locator('#playMe details.mehow').screenshot({ path: SHOTS + 'player-howto.png' });
   ok('the Me tab has How to play under the attacks, open before the first fight: move, one action, a bonus action if the sheet has one');
 
@@ -1198,7 +1260,7 @@ try {
   if (await tv.locator('.tvenc').isVisible()) throw new Error('the turn order should leave the TV when the fight ends');
   await sam.waitForFunction(() => !document.querySelector('.pfight:not([hidden])') && /The goblins surrender!/.test(document.querySelector('.pres:not([hidden]) .rv')?.textContent || ''), null, { timeout: 8000 });
   if (!/The goblins surrender! The fight is over/.test(await dm.textContent('.cktoast .msg')) || !(await dm.locator('.cktoast .tundo').isVisible())) throw new Error('the DM should be told, with an Undo: ' + await dm.textContent('.cktoast'));
-  if (!(await dm.$$eval('.stepc.done', l => l.map(x => x.dataset.step))).includes('1.4')) throw new Error('the goblins\' step should tick itself when they surrender');
+  if (!(await dm.$$eval('.stepc.done', l => l.map(x => x.dataset.step))).includes('1.5')) throw new Error('the goblins\' step should tick itself when they surrender');
   ok('when 2 of the 4 goblins are down the rest surrender: the fight ends by itself, the TV and the phones say "The goblins surrender!", and the goblins\' step ticks itself off');
   // The DM would rather they fought on: Undo brings the fight back, and this time it runs to the last goblin
   await dm.click('.cktoast .tundo');
@@ -1373,7 +1435,8 @@ try {
   await dm.click('#spotChips [data-spotoff]');
   await tv.waitForFunction(() => getComputedStyle(document.querySelector('.tvspot')).display === 'none' && !!document.querySelector('.tvknown:not([hidden])'));
   const met4 = await knownOnTv();
-  if (met4 !== 'People you\'ve met / Old Bram / Snik / Pip / Cinder / Morwen Vell') throw new Error('back on the map the TV should list the people met, and not the diary: ' + met4);
+  // Seven met and room for six: Old Bram, who sent them, stays with the latest, and Snik goes.
+  if (met4 !== 'People you\'ve met / Old Bram / Widow Tamsin / Pip / Hobb Reedly / Cinder / Morwen Vell') throw new Error('back on the map the TV should list the people met, and not the diary: ' + met4);
   ok('"The map" takes the TV back to the map, with People you\'ve met beside it: only people, so not the diary');
   await shot(tv, 'tv-seen');
   // With everything earned on the way the talk can be won with no roll. The diary is found now; once Cinder is won over
