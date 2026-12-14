@@ -43,7 +43,7 @@ describe('what the DM has revealed, in the public state', () => {
     s = applyDm(s, { t: 'reveal', key: 'face:morwen', on: false });
     pub = JSON.stringify(view(s));
     for (const m of ['Morwen Vell', 'face.morwen', 'face:morwen']) expect(pub, m).not.toContain(m);   // not her, her picture or her switch
-    expect(view(s)).not.toHaveProperty('reveals');
+    expect(view(s).reveals).toEqual({});
     // The tower opens by itself at Act II, and the DM can close it again
     s = applyDm(s, { t: 'act', act: 2 });
     expect(view(s).shown.floors!.map(f => f.d)).toEqual(secrets.floors.map(f => f.d));
@@ -64,9 +64,31 @@ describe('what the DM has revealed, in the public state', () => {
     let s = freshState('lost-lantern', 'ROOM');
     for (const [key, on] of [['face:morwen', true], ['face:morwen', false], ['tower', false], ['handout:diary', null]] as const) {
       s = applyDm(s, { t: 'reveal', key, on });
-      expect(view(s)).not.toHaveProperty('reveals');
-      expect(publicView(s)).not.toHaveProperty('reveals');
+      // Always empty: phones and TVs on an older app read it, and crash without it.
+      expect(view(s).reveals).toEqual({});
+      expect(publicView(s).reveals).toEqual({});
     }
+  });
+  it('drops a spotlight or a friend the DM has hidden again', () => {
+    // "Show Morwen Vell" reveals her and puts her on the TV; flipping her switch back off must not leave her id in the spotlight.
+    let s = applyDm(freshState('lost-lantern', 'ROOM'), { t: 'reveal', key: 'face:morwen', on: true });
+    s = applyDm(s, { t: 'spotlight', s: { kind: 'face', id: 'morwen' } });
+    expect(view(s).spotlight).toEqual({ kind: 'face', id: 'morwen' });
+    s = applyDm(s, { t: 'reveal', key: 'face:morwen', on: false });
+    expect(view(s).spotlight).toBeNull();
+    expect(JSON.stringify(view(s)).toLowerCase()).not.toContain('morwen');
+    s = applyDm(applyDm(s, { t: 'reveal', key: 'handout:diary', on: true }), { t: 'spotlight', s: { kind: 'handout', id: 'diary' } });
+    expect(view(applyDm(s, { t: 'reveal', key: 'handout:diary', on: false })).spotlight).toBeNull();
+    s = applyDm(applyDm(s, { t: 'act', act: 2 }), { t: 'spotlight', s: { kind: 'tower', id: 'tower' } });
+    expect(view(s).spotlight).toEqual({ kind: 'tower', id: 'tower' });
+    expect(view(applyDm(s, { t: 'reveal', key: 'tower', on: false })).spotlight).toBeNull();
+    // Heroes and monsters are never revealable, so their spotlights always go out.
+    expect(view(applyDm(s, { t: 'spotlight', s: { kind: 'monster', id: 'whisper', name: 'The Pale Whisper' } })).spotlight).toMatchObject({ kind: 'monster' });
+    // A friend made before the party has met them (Cinder) isn't named until their face is revealed.
+    s = applyDm(freshState('lost-lantern', 'ROOM'), { t: 'bond', id: 'cinder', on: true });
+    expect(s.bonds).toEqual(['cinder']);
+    expect(view(s).bonds).toEqual([]);
+    expect(view(applyDm(s, { t: 'reveal', key: 'face:cinder', on: true })).bonds).toEqual(['cinder']);
   });
   it('names the talk to the phones only while it is on, and forgets an old saved name when it is off', () => {
     expect(freshState('lost-lantern', 'ROOM').challenge.label).toBe('The talk');

@@ -4,7 +4,7 @@ import { connectToHost, type Link } from './transport';
 import { NOTHING_SHOWN, type Intent, type PublicState, type Role } from './state';
 
 /** A table saved, or sent by a DM's device, from before revealed content travelled in the state. */
-const filled = (s: PublicState | null) => s && (s.shown ? s : { ...s, shown: NOTHING_SHOWN });
+const filled = (s: PublicState | null) => s && (s.shown ? (s.shown.art ? s : { ...s, shown: { ...s.shown, art: {} } }) : { ...s, shown: NOTHING_SHOWN });
 
 /** A notice for when the DM's app is too old to send what it reveals (see Client.dmOutdated). Hidden to start with. */
 export function outdatedNotice(root: HTMLElement) {

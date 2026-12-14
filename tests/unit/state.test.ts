@@ -767,7 +767,8 @@ describe('fight dice', () => {
     s = applyIntent(s, 'p2', { t: 'roll', roll: { label: 'Win over Cinder', how: '', total: 14, die: 20, flair: '', hero: '', reqId: id } }, 2);
     expect(s.bonds).toEqual(['cinder']);
     s = applyDm(s, { t: 'bond', id: 'pip', on: true });
-    expect(publicView(s).bonds).toEqual(['cinder', 'pip']);
+    expect(s.bonds).toEqual(['cinder', 'pip']);
+    expect(publicView(s).bonds).toEqual([]);                 // a friend is named to phones only once their face is revealed (reveal.test.ts)
     expect(applyDm(s, { t: 'bond', id: 'pip', on: false }).bonds).toEqual(['cinder']);
     // In the talk each thing they earned is one success, once
     let t = applyDm(s, { t: 'gift', id: 'diary' });

@@ -186,6 +186,8 @@ export const NOTHING_SHOWN: Shown = { faces: [], items: [], handouts: [], floors
 /** What players and the TV receive: no reveal switches (only what they reveal, in `shown`), no monster HP, no hidden monsters, no secret rolls, no hidden DCs. */
 export interface PublicCombatant { id: string; name: string; kind: Combatant['kind']; init: number; status: string; ref?: string; hp?: number; max?: number; art?: string }
 export type PublicState = Omit<GameState, 'encounter' | 'rolls' | 'request' | 'pending' | 'reveals'> & {
+  /** Always empty: kept only so phones and TVs on an older app don't crash. */
+  reveals: Record<string, never>;
   shown: Shown;
   encounter: { on: boolean; round: number; turn: number; list: PublicCombatant[]; spent?: Spent; name?: string; art?: string; clock?: Clock };
   rolls: Roll[];
@@ -819,9 +821,17 @@ export function publicView(s: GameState, show: (s: GameState) => Shown = () => N
   const turn = Math.max(0, visible.findIndex(c => c.id === cur?.id));
   // The DM's damage queue and reveal switches never leave the DM's device ("face:morwen": false would name her).
   const { pending: _dmOnly, reveals: _switches, ...shared } = s;
+  const sh = show(s);
+  // A face, item, handout, ending or the tower stays named in the spotlight, or as a friend, only while it is revealed.
+  const seen = (kind: string, id: string) =>
+    kind === 'tower' ? !!sh.floors : kind === 'ending' ? sh.ending?.id === id : (kind === 'face' ? sh.faces : kind === 'item' ? sh.items : kind === 'handout' ? sh.handouts : null)?.some(x => x?.id === id) ?? true;
   return {
     ...shared,
-    shown: show(s),
+    // Phones and TVs still running an older app read `reveals`, and crash without it; empty, it names nothing.
+    reveals: {},
+    shown: sh,
+    spotlight: s.spotlight && !seen(s.spotlight.kind, s.spotlight.id) ? null : s.spotlight,
+    bonds: (s.bonds || []).filter(id => seen('face', id)),
     // The talk's name says who it is with, so it goes out only once the talk is on.
     challenge: s.challenge.on ? s.challenge : { ...s.challenge, label: 'The talk' },
     encounter: {
