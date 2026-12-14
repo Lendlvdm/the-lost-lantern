@@ -19,7 +19,10 @@ export interface Secrets {
   labels: MapLabel[];
   /** Their pictures (face.*, item.*, handout.*, ending.*, tower.*, map.tower): each travels with its thing once revealed. */
   revealArt: ArtSet;
-  /** Whether `key` ("face:pip", "item:shard", "handout:diary", "floor:2", "label:fen") shows at `act` before the DM overrides it. */
+  /** The battle map's scenes (`n`: the DM's name for it, `a`: the act it is fought in). A scene left hidden is sent to
+   * the table as a bare grid, so its picture can't give away where the party is going. */
+  scenes?: { id: string; n: string; a: number }[];
+  /** Whether `key` ("face:pip", "item:shard", "handout:diary", "floor:2", "label:fen", "scene:door") shows at `act` before the DM overrides it. */
   defaultReveal(key: string, act: number): boolean;
 }
 /** A monster's attack: to hit and damage dice (e.g. "2d4+2"), or a save its targets make. */
@@ -80,7 +83,7 @@ export interface EncounterPreset {
  * is none. `foe` and `hero`: where tokens start, in the order they join (feet, centres). DM-only, like everything
  * that names a place before the party gets there: the DM's device sends the table only the picture and the grid.
  */
-export interface BattleScene { n: string; w: number; h: number; art: string; img?: string; foe?: number[][]; hero?: number[][] }
+export interface BattleScene { n: string; w: number; h: number; art: string; img?: string; foe?: number[][]; hero?: number[][]; /** The act it is fought in: its picture shows on the table from then on, unless the DM says otherwise. */ act?: number }
 export interface RollPreset { act: number; label: string; key: string; dc: number; /** Each answer counts on the talk's tally (a pass for, a miss against). */ tally?: boolean; /** A group check: half or more must pass. */ group?: boolean; /** The first success makes this story moment happen. */ flag?: string; /** The first success makes this friend. */ bond?: string; /** One hero does this, not the table: Ask for it asks who. */ one?: boolean; /** What a success wins: a memento for that hero, and gold if it says so. */ award?: { name: string; gold?: number } }
 /** Something for sale. `text` is what the players read on the price list, `dm` what the DM needs to know. */
 export interface ShopItem { id: string; name: string; price: Price; text: string; dm?: string;

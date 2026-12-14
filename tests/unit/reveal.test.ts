@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { freshState, applyDm, applyIntent, applyDmUndoable, battleView, packFog, undoDm, canUndo, publicView, restore, shownFor, isRevealed, revealKeys, migrateReveals, fromOlderDm, NOTHING_SHOWN, type DmAction, type GameState, type Undo } from '../../src/sync/state';
 import { secrets } from '../../src/campaigns/lost-lantern/dm-content';
+import { encounters, scenes } from '../../src/campaigns/lost-lantern/dm';
 import { knownHtml, metFaces } from '../../src/components/known';
 
 // What the DM's device sends to phones and the TV (see Host): the public state plus what has been revealed.
@@ -312,7 +313,7 @@ describe('the battle map, in the public state', () => {
     applyIntent(s, id, { t: 'claim', hero, name: 'P', cls: 'x', hp: 20, max: 20, temp: 0, ac: 14, cond: '', pp: 12 });
   /** Act V: the Whisper waits hidden at the far end of the room, and a wolf in the fog, as the party comes up the stairs. */
   function room(): GameState {
-    let s = claim(freshState('lost-lantern', 'ROOM'), 'a', 'Maren Holt');
+    let s = claim(applyDm(freshState('lost-lantern', 'ROOM'), { t: 'act', act: 4 }), 'a', 'Maren Holt');   // the lantern room's own act
     s = applyDm(s, { t: 'battle', scene: 'lantern', art: '/assets/battle.lantern-x.webp', w: 24, h: 24, show: true });
     s = applyDm(s, { t: 'enc-add', list: [
       { id: 'pw', name: 'The Pale Whisper', kind: 'monster', init: 12, hp: 60, max: 60, ac: 13, hidden: true },
@@ -358,6 +359,72 @@ describe('the battle map, in the public state', () => {
     expect(on.fog).toBe(packFog('1'.repeat(72)));
     // The scene key goes out, but none of the DM's scene names or spots do.
     expect(JSON.stringify(on)).not.toMatch(/Lantern room|Whisper|foe|hero"/);
+  });
+});
+
+describe('the battle map\'s scenes in What players can see (#43)', () => {
+  const K = revealKeys(secrets);
+  const at = (act: number) => applyDm(freshState('lost-lantern', 'ROOM'), { t: 'act', act });
+  /** The DM's device with `scene` on the table, as the DM's map puts it there (its picture and grid from the guide). */
+  const onMap = (s: GameState, scene: string) => applyDm(s, { t: 'battle', scene, art: `/assets/battle.${scene}-x.webp`, w: 24, h: 24, show: true });
+  const pic = (s: GameState) => view(s).battle.art ?? null;
+
+  it('has a switch for each of the adventure\'s scenes, from its list of scenes', () => {
+    expect(K.scenes).toEqual(Object.keys(scenes).map(k => 'scene:' + k));
+    expect(K.scenes).toEqual(['scene:festival', 'scene:clearing', 'scene:door', 'scene:lantern']);
+  });
+  it('shows each scene from its own act on, the act its fight is in', () => {
+    const want: Record<string, number> = { festival: 1, clearing: 2, door: 3, lantern: 4 };
+    for (const [k, sc] of Object.entries(scenes)) {
+      expect(sc.act, k).toBe(want[k]);
+      expect(sc.act, `${k}: its fights`).toBe(Math.min(...encounters.filter(e => e.scene === k).map(e => e.act)));
+      for (let act = 1; act <= 5; act++) {
+        expect(isRevealed(secrets, at(act), 'scene:' + k), `${k} at ${act}`).toBe(act >= want[k]);
+        expect(pic(onMap(at(act), k)), `${k}'s picture at ${act}`).toBe(act >= want[k] ? `/assets/battle.${k}-x.webp` : null);
+      }
+    }
+  });
+  it('lets the DM hide a scene on the table or show one early, and Act default gives it back to its act', () => {
+    let s = onMap(at(2), 'clearing');
+    expect(pic(s)).toBe('/assets/battle.clearing-x.webp');
+    s = applyDm(s, { t: 'reveal', key: 'scene:clearing', on: false });
+    expect(s.reveals).toEqual({ 'scene:clearing': false });
+    expect(pic(s)).toBeNull();
+    s = applyDm(s, { t: 'reveal', key: 'scene:clearing', on: null });
+    expect(s.reveals).toEqual({});
+    expect(pic(s)).toBe('/assets/battle.clearing-x.webp');
+    // The other way: the door before Act III, and back to hidden
+    s = onMap(at(2), 'door');
+    expect(pic(s)).toBeNull();
+    s = applyDm(s, { t: 'reveal', key: 'scene:door', on: true });
+    expect(pic(s)).toBe('/assets/battle.door-x.webp');
+    s = applyDm(s, { t: 'reveal', key: 'scene:door', on: null });
+    expect(pic(s)).toBeNull();
+    // A switch the DM set stays as the acts go by; and the blank grid has no switch, so nothing hides it
+    s = applyDm(applyDm(onMap(at(1), 'lantern'), { t: 'reveal', key: 'scene:lantern', on: true }), { t: 'act', act: 2 });
+    expect(pic(s)).toBe('/assets/battle.lantern-x.webp');
+    expect(view(onMap(at(1), 'blank')).battle.scene).toBe('blank');
+  });
+  it('sends a hidden scene to the TV and the phones as a bare grid with its tokens, and nothing of its picture', () => {
+    let s = applyIntent(onMap(at(3), 'lantern'), 'a', { t: 'claim', hero: 'Maren Holt', name: 'P', cls: 'x', hp: 20, max: 20, temp: 0, ac: 14, cond: '', pp: 12 });
+    s = applyDm(s, { t: 'bmove', id: 'a', x: 62.5, y: 112.5 });
+    s = applyDm(s, { t: 'bfog', scene: 'lantern', c: packFog('1'.repeat(24)) });
+    const b = view(s).battle;
+    expect(b).toMatchObject({ show: true, scene: '', w: 24, h: 24, pos: { a: { x: 62.5, y: 112.5 } }, fog: packFog('1'.repeat(24)) });
+    expect(b).not.toHaveProperty('art');
+    const pub = JSON.stringify(view(s));
+    expect(pub).not.toMatch(/battle\.lantern|"lantern"|hideScene/);
+    // The DM's own map still has it
+    expect(battleView(s, true)).toMatchObject({ scene: 'lantern', art: '/assets/battle.lantern-x.webp' });
+  });
+  it('is one undoable action: Undo gives the table the picture back', () => {
+    const s = onMap(at(2), 'clearing'), r = applyDmUndoable(s, { t: 'reveal', key: 'scene:clearing', on: false, label: 'Hid Mistwood clearing (wolves)' });
+    expect(r.undo).toMatchObject({ label: 'Hid Mistwood clearing (wolves)', keys: ['reveals'], quiet: true });
+    expect(pic(r.state)).toBeNull();
+    expect(canUndo(r.state, r.undo!)).toBe(true);
+    const back = undoDm(r.state, r.undo!);
+    expect(back.reveals).toEqual({});
+    expect(pic(back)).toBe('/assets/battle.clearing-x.webp');
   });
 });
 

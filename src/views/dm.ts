@@ -373,7 +373,8 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
   const revName = (k: string) => {
     const [kind, id] = k.split(':');
     return kind === 'face' ? c.faces.find(f => f.id === id)?.name : kind === 'item' ? c.items.find(i => i.id === id)?.name
-      : kind === 'handout' ? c.handouts.find(h => h.id === id)?.name : kind === 'floor' ? floorName(+id) : c.labels.find(l => l.id === id)?.t;
+      : kind === 'handout' ? c.handouts.find(h => h.id === id)?.name : kind === 'floor' ? floorName(+id)
+      : kind === 'scene' ? c.scenes?.find(x => x.id === id)?.n : c.labels.find(l => l.id === id)?.t;
   };
   /** How Undo names a switch: "floor 4", "the Hollow Fen", "Pip". */
   const undoName = (k: string) => k.startsWith('floor:') ? `floor ${k.slice(6)}` : (revName(k) ?? k).replace(/^The /, 'the ');
@@ -389,7 +390,9 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     // The whole tower is a shortcut that sets every floor: each floor's own switch is the only thing stored.
     const tower = `<div class="crow wrapr revtower" role="group" aria-label="Every floor of the tower at once"><button type="button" data-revfloors="1">Show every floor</button><button type="button" data-revfloors="0">Hide every floor</button><button type="button" data-revfloors="">Every floor back to the act</button></div>`;
     return group('Faces', RK.faces) + group('Items', RK.items) + group('Handouts', RK.handouts)
-      + group('The tower, floor by floor', [...RK.floors].sort((a, b) => +a.split(':')[1] - +b.split(':')[1]), tower) + group('Places on the map', RK.labels);
+      + group('The tower, floor by floor', [...RK.floors].sort((a, b) => +a.split(':')[1] - +b.split(':')[1]), tower) + group('Places on the map', RK.labels)
+      // Hidden, a scene is a bare grid on the TV and the phones; this screen keeps its picture.
+      + group('Scenes', RK.scenes);
   }
   $('#cRev .revgs', con).innerHTML = revPanel();
   function drawRev() {

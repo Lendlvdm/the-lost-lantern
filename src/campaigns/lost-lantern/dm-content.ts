@@ -1,12 +1,13 @@
 /**
- * What the DM reveals as the story goes: the faces, the tower's floors, the map's place names, the items, the
- * handouts and the endings, with their text. DM-only: only the DM's screen (through ./dm.ts) and the solo handbook import it, and its chunk
+ * What the DM reveals as the story goes: the faces, the tower's floors, the map's place names, the battle map's scenes,
+ * the items, the handouts and the endings, with their text. DM-only: only the DM's screen (through ./dm.ts) and the solo handbook import it, and its chunk
  * is named dm-content so the service worker keeps it off players' phones. The DM's device sends each piece in the
  * game state once it is revealed (see shownFor in src/sync/state.ts).
  */
 import type { Face, Floor, MapLabel, Secrets } from '../types';
 import { revealArt } from './art-pack-reveal';
 import { shops } from './dm-shop';
+import { scenes as battleScenes } from './dm-battle';
 import { coinsText } from '../../lib/coins';
 
 const faces: Face[] = [
@@ -27,6 +28,8 @@ const labels: MapLabel[] = [
   { id: 'fen', t: 'The Hollow Fen', x: 28, y: 12, a: 3 },
   { id: 'tower', t: 'The crooked tower', x: 61, y: 9, a: 3 }
 ];
+// The battle map's scenes, each shown from the act it is fought in (dm-battle.ts).
+const scenes = Object.entries(battleScenes).map(([id, sc]) => ({ id, n: sc.n, a: sc.act ?? 9 }));
 const floors: Floor[] = [{"n": 4, "t": "The top room", "d": "A golden light glows behind the door."}, {"n": 3, "t": "The winding stairs", "d": "Something with feathers keeps watch here."}, {"n": 2, "t": "The living rooms", "d": "A kitchen, hanging herbs and books. Someone lives here alone."}, {"n": 1, "t": "The front door", "d": "Something made of metal stands guard. The old walls have good handholds, though."}];
 
 // Tamsin's price list, as the players read it: the prices are the ones the DM sells at (dm-shop.ts).
@@ -36,7 +39,7 @@ const stall = shops.find(x => x.id === 'stall')!;
 const SHOWN_BY_DM = ['message', 'stall', 'drawing', 'badge'];
 
 export const secrets: Secrets = {
-  faces, floors, labels, revealArt,
+  faces, floors, labels, scenes, revealArt,
   items: [
     { id: 'shard', kind: 'Wondrous item', name: 'Ember Shard', text: 'A chip of the Hearthlantern\'s glass. It glows like a torch, and the Grey Mist can\'t hurt or confuse anyone within 10 feet of it. Don\'t drop it.' },
     { id: 'hymn', kind: 'Song', name: 'The Keeper\'s Hymn', text: 'Little flame, remember the hands that tended you.<br>Burn, and we will keep you.<br>Burn, and you will keep us.', note: 'Bram says: "Sing it beside the lantern if ever its flame grows weak."' },
@@ -65,6 +68,7 @@ export const secrets: Secrets = {
     if (kind === 'handout') return false;            // the DM shows these when the heroes find them
     if (kind === 'floor') return act >= 2;           // the brief (B-12): the tower from Act II, every floor at once
     if (kind === 'label') return act >= (labels.find(l => l.id === id)?.a ?? 9);
+    if (kind === 'scene') return act >= (scenes.find(x => x.id === id)?.a ?? 9);
     return false;
   }
 };

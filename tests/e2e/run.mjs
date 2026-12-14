@@ -746,6 +746,29 @@ try {
   await sam.waitForFunction(([s]) => (document.querySelector('#meBattle .btok.mine')?.getAttribute('transform') || '').startsWith(`translate(${s.x} ${s.y})`), [start]);
   await dm.waitForSelector('.bmdlg .bmpm', { state: 'hidden' });
   ok('the DM undoes Maren\'s move with its own button, and her token is back on every screen');
+  // A scene in What players can see (#43): the DM hides the clearing, and the TV and the phones keep the grid and the
+  // tokens but lose its picture, while the DM's own map keeps it; Act default gives it back to Act II, which shows it.
+  // A screen's battle map as "picture|grid lines|tokens" ("bare" when it has no picture).
+  const bmPic = (p, sel) => p.evaluate(sel => { const b = document.querySelector(sel); return `${b?.querySelector('.bmscn image')?.getAttribute('href') || 'bare'}|${b?.querySelectorAll('.bmgrid line').length}|${b?.querySelectorAll('.btok').length}`; }, sel);
+  const tvToks = (await bmPic(tv, '.tvbattle')).split('|')[2], samToks = (await bmPic(sam, '#meBattle')).split('|')[2];
+  await dm.click('.bmdlg .bmclose');
+  await view('tools');
+  if (await revSays('scene:clearing') !== 'true Shown, follows the act: from Act II') throw new Error('the clearing should follow the act: ' + await revSays('scene:clearing'));
+  await dm.click('[data-rev="scene:clearing"]');
+  if (await revSays('scene:clearing') !== 'false Hidden, set by you; the act would show it reset') throw new Error('the hidden clearing should say the DM set it: ' + await revSays('scene:clearing'));
+  // 24 × 24 squares: 25 lines each way
+  const bareMap = async (p, sel, n) => { const t0 = Date.now(); while (await bmPic(p, sel) !== `bare|50|${n}`) { if (Date.now() - t0 > 30000) throw new Error(`${sel} should be a bare grid with ${n} tokens: ${await bmPic(p, sel)}`); await new Promise(r => setTimeout(r, 250)); } };
+  await bareMap(tv, '.tvbattle:not([hidden])', tvToks);
+  await bareMap(sam, '#meBattle:not([hidden])', samToks);
+  if (!/^\/assets\/battle\.clearing-/.test(await bmPic(dm, '.bmdlg'))) throw new Error('the DM\'s own map should keep the clearing\'s picture: ' + await bmPic(dm, '.bmdlg'));
+  await dm.click('[data-revreset="scene:clearing"]');
+  if (await revSays('scene:clearing') !== 'true Shown, follows the act: from Act II') throw new Error('Act default should hand the clearing back to the act: ' + await revSays('scene:clearing'));
+  await until(tv, () => /\/assets\/battle\.clearing-/.test(document.querySelector('.tvbattle .bmscn image')?.getAttribute('href') || ''));
+  await until(sam, () => /\/assets\/battle\.clearing-/.test(document.querySelector('#meBattle .bmscn image')?.getAttribute('href') || ''));
+  await view('live');
+  await dm.click('.ckbattle');
+  await dm.waitForSelector('.bmdlg[open] .bmsvg .btok');
+  ok('What players can see has a switch for each battle map scene: the DM hides the clearing, the TV and Maren\'s phone keep the grid and every token but lose its picture (the DM\'s map keeps it), and Act default brings it back');
   // Back as it was for the rest of the fight: the wolf revealed, the map put away
   // (still picked from hiding it: a tap on it again would put it down)
   if (!(await dm.$('.bmdlg .bmsel:not([hidden]) [data-hide="0"]'))) await dm.click(`.bmdlg .btok[data-id="${wolfId}"]`);
