@@ -9,14 +9,19 @@ import a_face_bram_portrait from './art/face.bram.portrait.webp?no-inline';
 import a_face_cinder_avatar from './art/face.cinder.avatar.webp?no-inline';
 import a_face_cinder_blink from './art/face.cinder.blink.webp?no-inline';
 import a_face_cinder_portrait from './art/face.cinder.portrait.webp?no-inline';
+import a_face_hobb_avatar from './art/face.hobb.avatar.webp?no-inline';
+import a_face_hobb_portrait from './art/face.hobb.portrait.webp?no-inline';
 import a_face_morwen_avatar from './art/face.morwen.avatar.webp?no-inline';
 import a_face_morwen_portrait from './art/face.morwen.portrait.webp?no-inline';
 import a_face_pip_avatar from './art/face.pip.avatar.webp?no-inline';
 import a_face_pip_portrait from './art/face.pip.portrait.webp?no-inline';
 import a_face_snik_avatar from './art/face.snik.avatar.webp?no-inline';
 import a_face_snik_portrait from './art/face.snik.portrait.webp?no-inline';
+import a_face_tamsin_avatar from './art/face.tamsin.avatar.webp?no-inline';
+import a_face_tamsin_portrait from './art/face.tamsin.portrait.webp?no-inline';
 import a_handout_diary from './art/handout.diary.webp?no-inline';
 import a_item_hymn from './art/item.hymn.webp?no-inline';
+import a_item_potion from './art/item.potion.webp?no-inline';
 import a_item_shard from './art/item.shard.webp?no-inline';
 import a_item_shard_glow from './art/item.shard.glow.webp?no-inline';
 import a_map_tower from './art/map.tower.webp?no-inline';
@@ -33,14 +38,19 @@ export const revealArt: ArtSet = {
   "face.cinder.avatar": { src: a_face_cinder_avatar, ...{"w": 256, "h": 256, "alt": "Cinder's dark purple head frames a bright gold eye and grey beak.", "vis": "on-reveal", "z": 0} },
   "face.cinder.blink": { src: a_face_cinder_blink, ...{"w": 1200, "h": 900, "alt": "A closed eyelid covers Cinder's gold eye.", "vis": "on-reveal", "z": 10, "anim": {"preset": "blink", "everyMs": 6200, "overlay": "face.cinder.blink"}} },
   "face.cinder.portrait": { src: a_face_cinder_portrait, ...{"w": 1200, "h": 900, "alt": "Cinder watches to the right with one golden eye and a sharp grey beak.", "vis": "on-reveal", "z": 0} },
+  "face.hobb.avatar": { src: a_face_hobb_avatar, ...{"w": 256, "h": 256, "alt": "Brown-haired Hobb Reedly frowns beneath heavy brows with a cream apron visible at his collar.", "vis": "on-reveal", "z": 0} },
+  "face.hobb.portrait": { src: a_face_hobb_portrait, ...{"w": 1200, "h": 900, "alt": "Hobb Reedly frowns in a stained cream apron as he holds a ladle in his marshside kitchen.", "vis": "on-reveal", "z": 0} },
   "face.morwen.avatar": { src: a_face_morwen_avatar, ...{"w": 256, "h": 256, "alt": "Morwen has a pale face and short brown hair.", "vis": "on-reveal", "z": 0} },
   "face.morwen.portrait": { src: a_face_morwen_portrait, ...{"w": 1200, "h": 900, "alt": "Morwen looks tired and wary above the feathered shoulders of her dark cloak.", "vis": "on-reveal", "z": 0} },
   "face.pip.avatar": { src: a_face_pip_avatar, ...{"w": 256, "h": 256, "alt": "Pip has a triangular orange face, dot eyes and one white ear.", "vis": "on-reveal", "z": 0} },
   "face.pip.portrait": { src: a_face_pip_portrait, ...{"w": 1200, "h": 900, "alt": "Pip looks forward with a pointed white muzzle and one white ear.", "vis": "on-reveal", "z": 0} },
   "face.snik.avatar": { src: a_face_snik_avatar, ...{"w": 256, "h": 256, "alt": "Snik has a green face, wide yellow eyes and long pointed ears.", "vis": "on-reveal", "z": 0} },
   "face.snik.portrait": { src: a_face_snik_portrait, ...{"w": 1200, "h": 900, "alt": "Snik grins with two tiny teeth and long ears above a patched coat.", "vis": "on-reveal", "z": 0} },
+  "face.tamsin.avatar": { src: a_face_tamsin_avatar, ...{"w": 256, "h": 256, "alt": "Widow Tamsin wears a silver bun and a plum shawl and smiles warmly.", "vis": "on-reveal", "z": 0} },
+  "face.tamsin.portrait": { src: a_face_tamsin_portrait, ...{"w": 1200, "h": 900, "alt": "Widow Tamsin smiles in a plum shawl at her festival stall, her silver hair tied in a bun.", "vis": "on-reveal", "z": 0} },
   "handout.diary": { src: a_handout_diary, ...{"w": 1600, "h": 1000, "alt": "A raven feather and a pressed leaf border a blank parchment diary page.", "vis": "on-reveal", "z": 0, "textBox": {"x": 15, "y": 14, "w": 70, "h": 72}} },
   "item.hymn": { src: a_item_hymn, ...{"w": 1024, "h": 1024, "alt": "A rolled cream parchment sheet is tied with gold ribbon.", "vis": "on-reveal", "z": 0} },
+  "item.potion": { src: a_item_potion, ...{"w": 1024, "h": 1024, "alt": "A round glass bottle holds glowing red healing potion beneath a cork stopper tied with twine.", "vis": "on-reveal", "z": 0} },
   "item.shard": { src: a_item_shard, ...{"w": 1024, "h": 1024, "alt": "A faceted shard of lantern glass shines yellow and amber.", "vis": "on-reveal", "z": 10} },
   "item.shard.glow": { src: a_item_shard_glow, ...{"w": 1024, "h": 1024, "alt": "A soft amber halo surrounds the Ember Shard.", "vis": "on-reveal", "z": 0, "anim": {"preset": "pulse", "durationMs": 2700, "scale": 1.065}} },
   "map.tower": { src: a_map_tower, ...{"w": 160, "h": 260, "alt": "A crooked stone tower with a plum roof shows one golden window.", "vis": "on-reveal", "z": 30, "anchor": {"x": 480, "y": 128, "origin": "bottom-center", "w": 50}, "frame": {"w": 1000, "h": 700}} },

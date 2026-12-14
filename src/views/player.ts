@@ -132,7 +132,8 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null, 
     potCard.hidden = !m || !state?.kit;                                 // a DM on an older app doesn't count potions
     if (!m || potCard.hidden) return;
     const k = kitOf(state!, m.hero), ck = drinkable(me), fr = fallenFriends();
-    $('.potn', potCard).innerHTML = `<b>${k.potions}</b> <span>${k.potions === 1 ? 'potion' : 'potions'} of healing <small>Each heals 2d4 + 2</small></span>`;
+    const art = state?.shown?.art['item.potion'];
+    $('.potn', potCard).innerHTML = `${art ? img({ a: art, cls: 'potimg', alt: '' }) : ''}<b>${k.potions}</b> <span>${k.potions === 1 ? 'potion' : 'potions'} of healing <small>Each heals 2d4 + 2</small></span>`;
     $<HTMLButtonElement>('[data-drink=""]', potCard).disabled = !ck.ok;
     $('.potfr', potCard).innerHTML = fr.map(f => `<button type="button" class="go heal" data-drink="${esc(f.id)}">Pour one into ${esc(f.hero)}</button>`).join('');
     $('.potwhy', potCard).textContent = !ck.ok ? DRINK_NO[ck.why] : ck.fight ? 'It takes your action.' : 'Out of a fight you can drink one at any time.';

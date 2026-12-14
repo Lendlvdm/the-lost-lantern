@@ -19,10 +19,10 @@ from PIL import Image
 
 REPO = Path(__file__).resolve().parent.parent
 
-FACES = ['bram', 'snik', 'pip', 'cinder', 'morwen']
+FACES = ['bram', 'snik', 'pip', 'cinder', 'morwen', 'tamsin', 'hobb']
 HEROES = ['maren-holt', 'grug-ashfoot', 'tess-quickfingers', 'faelin-ashwood', 'brother-odo', 'seraphine-vale',
           'pemberton-fizzlewick', 'ember', 'wren-blackthorn', 'lark-merriweather', 'moss', 'sister-juniper']
-MONSTERS = ['goblin', 'wolf', 'armour', 'whisper', 'morwen']
+MONSTERS = ['goblin', 'wolf', 'leader', 'armour', 'whisper', 'morwen']
 
 # slot -> (folder, (w, h) or None for SVG viewBox, ext, alpha required, budget bytes)
 K = 1000
@@ -51,6 +51,7 @@ for h in HEROES:
 add('paper.parchment', 'paper', (1024, 1024), 'webp', False, 300 * K)
 add('handout.diary', 'paper', (1600, 1000), 'webp', False, 600 * K)
 add('item.hymn', 'items', (1024, 1024), 'webp', True, 300 * K)
+add('item.potion', 'items', (1024, 1024), 'webp', True, 300 * K)
 for m in MONSTERS:
     add(f'monster.{m}.token', 'monsters', (256, 256), 'webp', False, 60 * K)
     add(f'monster.{m}.portrait', 'monsters', (1600, 900), 'webp', False, 600 * K)

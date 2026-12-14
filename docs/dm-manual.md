@@ -143,7 +143,7 @@ Hits, saves and healing are applied as they are rolled. You keep the last word: 
 
 Now and then:
 
-- **Tap a fighter's hit points** for everything about that one fighter: a number pad (**Damage**, **Heal**, **Set HP**), **Hide from players and the TV** for a monster that hasn't appeared yet (its turn doesn't show on the TV; **Reveal** brings it back), **Remove from the fight**, and for a hero **Remove from the table**.
+- **Tap a fighter's hit points** for everything about that one fighter: a number pad (**Damage**, **Heal**, **Set HP**), for a monster or ally **Conditions the table sees** (type "Prone, Frightened" and tap **Set**: its token on the battle map wears the first one as a badge, beside its health word), **Hide from players and the TV** for a monster that hasn't appeared yet (its turn doesn't show on the TV; **Reveal** brings it back), **Remove from the fight**, and for a hero **Remove from the table**.
 - **A weak spot the party can find.** The animated armour has AC 18 until the party spots its rusty joints. Tap **Rusty joints spotted** under the turn order and its AC is 15; tap it again to put it back to 18, or use **Undo**. Players and the TV never see a monster's AC, only that more of their attacks land.
 - **Tap a monster's name** to open its attacks when it isn't its turn, for a reaction or an opportunity attack.
 - You can type any initiative into the box at the start of a row.

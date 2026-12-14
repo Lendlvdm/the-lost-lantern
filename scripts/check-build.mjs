@@ -13,7 +13,7 @@ const dist = new URL('../dist/', import.meta.url);
 // Text that only the DM's code contains. Pick lines a rewrite of the adventure is unlikely to touch.
 const MARKERS = ['The secret behind the story', 'Goblins in the square',
   'Festival square (goblins)', 'Mistwood clearing (wolves)', 'Tower door (armour)', 'Lantern room (the Whisper)',
-  'climbable wall', 'stair door', 'Wave of Forgetting', 'Reach ring',
+  'climbable wall', 'stair door', 'Wave of Forgetting', 'Reach ring', 'Ember Shard',
   ...['festival', 'clearing', 'door', 'lantern'].map(k => `/assets/battle.${k}-`)];
 
 const fail = msg => { console.error(`check-build: ${msg}`); process.exitCode = 1; };

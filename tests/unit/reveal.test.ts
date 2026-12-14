@@ -24,9 +24,10 @@ describe('what the DM has revealed, in the public state', () => {
     expect(sh.handouts).toEqual([null]);
     expect(sh.floors).toBeNull();
     expect(sh.ending).toBeNull();
-    // Only the pictures of the two faces met so far come along, and no silhouettes.
-    expect(Object.keys(sh.art).every(k => /^face\.(bram|snik)\.(portrait|avatar)$/.test(k))).toBe(true);   // Tamsin has no painted face yet
-    expect(Object.keys(sh.art)).toHaveLength(4);
+    expect(Object.keys(sh.art).sort()).toEqual([
+      'face.bram.avatar', 'face.bram.portrait', 'face.snik.avatar', 'face.snik.portrait',
+      'face.tamsin.avatar', 'face.tamsin.portrait', 'item.potion',
+    ]);
   });
   it('keeps Bram\'s message, the child\'s drawing and the apprentice badge hidden in every act until the DM shows them', () => {
     const fresh = ['message', 'drawing', 'badge'].map(id => secrets.items.find(i => i.id === id)!);
