@@ -1,0 +1,24 @@
+name: Question or decision
+description: Something to decide or check before it changes, such as the decisions in review.md section F.
+labels: ["question"]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+    validations:
+      required: true
+  - type: textarea
+    id: options
+    attributes:
+      label: Options
+      description: The choices you can see, and which you'd pick. Optional.
+    validations:
+      required: false
+  - type: textarea
+    id: where
+    attributes:
+      label: Where
+      description: Where in the brief, the review or the app this matters. Optional.
+    validations:
+      required: false

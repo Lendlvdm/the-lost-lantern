@@ -1,0 +1,50 @@
+name: Something is wrong
+description: The app doesn't work as it should, or shows something it shouldn't.
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: screen
+    attributes:
+      label: Screen
+      description: Where did it happen?
+      multiple: true
+      options:
+        - DM screen
+        - TV
+        - Player's phone
+        - Solo handbook
+        - Help (user manual)
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: where
+    attributes:
+      label: Where
+      description: What you were doing when it happened, step by step.
+      placeholder: |
+        1. Started the Act II wolves fight from the guide
+        2. A player tapped End my turn
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: Now
+      description: What happened. Screenshots help; paste them here.
+    validations:
+      required: true
+  - type: textarea
+    id: should-be
+    attributes:
+      label: Should be
+      description: What should have happened.
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      placeholder: "iPhone 13, Safari"
+    validations:
+      required: false

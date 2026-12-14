@@ -1,0 +1,52 @@
+name: Change to the adventure or the app
+description: Change some text, a number or a rule, or add something new. For example, an item from the DM's brief.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One change per issue. Start the title with the brief's ID if it has one, for example **DM-4.6 Whisper stat block: 100 HP for 6 players**.
+  - type: dropdown
+    id: screen
+    attributes:
+      label: Screen
+      description: Where does this show up?
+      multiple: true
+      options:
+        - DM screen
+        - TV
+        - Player's phone
+        - Solo handbook
+        - Help (user manual)
+        - Not sure
+    validations:
+      required: false
+  - type: textarea
+    id: where
+    attributes:
+      label: Where
+      description: The act and step, or the file and line. To link a line on GitHub, click its line number, then the … button and Copy permalink.
+      placeholder: "Act IV, step 3 (src/campaigns/lost-lantern/guide.ts)"
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: Now
+      description: What it says or does now. Quote the text exactly if you can.
+    validations:
+      required: true
+  - type: textarea
+    id: should-be
+    attributes:
+      label: Should be
+      description: What it should say or do instead.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: For a rule change, the reason in a line. Optional.
+    validations:
+      required: false
