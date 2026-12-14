@@ -126,12 +126,13 @@ export interface Encounter {
   on: boolean; round: number; turn: number; list: Combatant[]; spent?: Spent; name?: string; art?: string;
   /** Fights from the guide that were folded into this one before the one it is now named after. */
   also?: string[];
-  /** DM-only: these monsters give up once this share of them is down (0.5: half). The fight then ends by itself. */
+  /** DM-only: these monsters give up once this share of them is down (0.5: half), or once `rounds` rounds are over.
+   * The fight then ends by itself. */
   giveUp?: GiveUp;
   /** A count-down for the fight, shown to everyone. */
   clock?: Clock;
 }
-export interface GiveUp { at: number; title: string; text: string }
+export interface GiveUp { at: number; rounds?: number; title: string; text: string }
 /** A fight that ended because the monsters still standing gave up. Every screen says so. */
 export interface Yielded { id: string; names: string[]; title: string; text: string }
 
@@ -250,6 +251,8 @@ export type DmAction =
   | { t: 'enc-init'; id: string; init: number }
   | { t: 'enc-remove'; id: string }
   | { t: 'enc-hide'; id: string; hidden: boolean }
+  /** A monster's Armour Class changes (the party has spotted the armour's rusty joints, or the DM puts it back). */
+  | { t: 'enc-ac'; id: string; ac: number }
   | { t: 'chal'; on?: boolean; s?: number; f?: number; label?: string; need?: number }
   | { t: 'ending'; id: string | null }
   | { t: 'show-join'; on: boolean }
@@ -707,7 +710,7 @@ function applyDmInner(s: GameState, a: DmAction, now = Date.now()): GameState {
       const also = joined ? [...(s.encounter.also || []), was!].slice(-6) : s.encounter.also;
       // A surrender rule belongs to the fight it came with: it is set when that fight is the whole fight, and dropped
       // if another fight is folded in (half of which monsters would no longer be clear).
-      const g = a.giveUp, fresh = !s.encounter.list.length && g && g.at > 0 && g.at <= 1 ? { at: Number(g.at), title: s40(g.title, 60), text: s40(g.text, 160) } : undefined;
+      const g = a.giveUp, fresh = !s.encounter.list.length && g && g.at > 0 && g.at <= 1 ? { at: Number(g.at), ...(g.rounds ? { rounds: int(g.rounds, 3, 1, 20) } : {}), title: s40(g.title, 60), text: s40(g.text, 160) } : undefined;
       const giveUp = joined ? undefined : s.encounter.list.length ? s.encounter.giveUp : fresh;
       // A clock comes with the fight that brings it (the Whisper's), even when that fight joins one already running.
       const k = a.clock, clock = k && k.max > 0 && !s.encounter.clock?.lit
@@ -739,6 +742,11 @@ function applyDmInner(s: GameState, a: DmAction, now = Date.now()): GameState {
       // Hiding a monster also takes its picture off the TV, if its turn put it there.
       const shown = a.hidden && s.spotlight?.kind === 'monster' && s.spotlight.name === c.name;
       return bump({ ...s, spotlight: shown ? null : s.spotlight, encounter: { ...s.encounter, list: s.encounter.list.map(x => x.id === a.id ? { ...x, hidden: a.hidden } : x) } });
+    }
+    case 'enc-ac': {
+      const c = s.encounter.list.find(x => x.id === a.id), ac = int(a.ac, 10, 0, 40);
+      if (!c || c.kind === 'hero' || c.ac === ac) return s;                // a hero's comes from their sheet
+      return bump({ ...s, encounter: { ...s.encounter, list: s.encounter.list.map(x => x.id === a.id ? { ...x, ac } : x) } });
     }
     case 'chal': return bump({ ...s, challenge: { ...s.challenge, ...Object.fromEntries(Object.entries(a).filter(([k, v]) => k !== 't' && v !== undefined)) } });
     case 'ending': return bump({ ...s, ending: a.id, act: a.id ? 5 : s.act, narration: a.id ? null : s.narration, spotlight: a.id ? null : s.spotlight });
@@ -884,6 +892,7 @@ export function applyDmUndoable(s: GameState, a: DmAction): { state: GameState; 
     case 'boon': u = { label: state.beat?.title || 'A friend helped', keys: ['used', 'beat', 'hp', 'encounter'] }; break;
     case 'bond': u = { label: a.on ? 'Made a friend' : 'Took the friendship back', keys: ['bonds'], quiet: true }; break;
     case 'clock': u = { label: 'Changed the count-down', keys: ['encounter'], quiet: true }; break;
+    case 'enc-ac': u = { label: `${nameOf(a.id)}'s Armour Class is now ${state.encounter.list.find(c => c.id === a.id)?.ac}`, keys: ['encounter'] }; break;
     case 'chal': if (a.s !== undefined || a.f !== undefined) u = { label: 'Changed the talk\'s tally', keys: ['challenge'], quiet: true }; break;
   }
   return { state, undo: u ? { ...u, before: s, after: state } : null };
@@ -970,14 +979,14 @@ export function giveUpCount(e: Encounter): { need: number; down: number } | null
 }
 
 /**
- * Some monsters give up rather than fight to the last (the goblins: "when half are down, the rest surrender").
- * Once enough of them are down and some are still standing, the fight ends by itself and every screen is told.
- * Undo brings the fight back with the rule switched off, so the DM can have them fight on.
+ * Some monsters give up rather than fight to the last (the goblins: "when 2 are down, or after 3 rounds, the rest
+ * surrender"). Once enough of them are down, or the rounds are over, and some are still standing, the fight ends by
+ * itself and every screen is told. Undo brings the fight back with the rule switched off, so the DM can have them fight on.
  */
 export function surrender(s: GameState): { state: GameState; undo: Undo | null } {
-  const e = s.encounter, n = e.on ? giveUpCount(e) : null;
-  if (!n || n.down < n.need || !foesLeft(e)) return { state: s, undo: null };
-  const g = e.giveUp!;
+  const e = s.encounter, g = e.on ? e.giveUp : undefined, n = g ? giveUpCount(e) : null;
+  const late = !!g?.rounds && e.round > g.rounds;
+  if (!g || !foesLeft(e) || (!late && (!n || n.down < n.need))) return { state: s, undo: null };
   const before: GameState = { ...s, encounter: { ...e, giveUp: undefined } };
   const after = bump({
     ...s, encounter: { on: false, round: 1, turn: 0, list: [] }, pending: [], request: s.request?.fightInit ? null : s.request,

@@ -444,11 +444,11 @@ try {
   if (kSam.dmCode || kTv.dmCode || !kDm.dmCode) throw new Error('only the DM\'s device should keep the DM\'s code: ' + JSON.stringify({ kSam, kTv, kDm }));
   ok('painted art loads everywhere; no DM-only art or DM code on phones or the TV; the up-front download has no pictures in it, and each device keeps its own');
 
-  // Fight: one tap on the step adds the wolves (sized for 2 players) and the heroes, opens the Fight view and the stat
-  // block, and asks for initiative. It starts by itself once both phones have rolled.
+  // Fight: one tap on the step adds the wolves (sized for 2 players: the least there are, 2, and their pack leader) and
+  // the heroes, opens the Fight view and the stat block, and asks for initiative. It starts by itself once both phones have rolled.
   await dm.click('#p2 [data-setup]');
-  await dm.waitForFunction(() => document.querySelectorAll('ol.enc li.k-monster').length === 2 && document.querySelectorAll('ol.enc li.k-hero').length === 2 && /Asking: Initiative/.test(document.querySelector('.tvnow')?.textContent || ''));
-  if (!(await dm.locator('#cFight').isVisible()) || !(await dm.locator('#encBlocks details[open] .sb').isVisible())) throw new Error('the Fight view should open with the wolf\'s stat block showing');
+  await dm.waitForFunction(() => document.querySelectorAll('ol.enc li.k-monster').length === 3 && document.querySelectorAll('ol.enc li.k-hero').length === 2 && /Asking: Initiative/.test(document.querySelector('.tvnow')?.textContent || ''));
+  if (!(await dm.locator('#cFight').isVisible()) || !(await dm.locator('#encBlocks details[open][data-k="wolf"] .sb').isVisible()) || !/Hit Points<\/b> 16/.test(await dm.innerHTML('#encBlocks details[open][data-k="leader"] .sb'))) throw new Error('the Fight view should open with the wolf\'s and the pack leader\'s stat blocks showing');
   if (!/Waiting for initiative from/.test(await dm.textContent('#encWait')) || await tv.locator('.tvenc li').count()) throw new Error('the fight should wait for initiative before it starts');
   for (const p of [sam, alex]) { await p.waitForFunction(() => /Initiative/.test(document.querySelector('.preq:not([hidden])')?.textContent || '')); await p.click('.preq [data-roll]'); }
   await dm.waitForSelector('ol.enc li.now');
@@ -460,9 +460,11 @@ try {
   if (rowsH.some(h => h > 64) || await dm.locator('#cParty').isVisible() || !(await dm.locator('#p2 .stepc.now').isVisible())) throw new Error('fight rows should be one line each, with the party folded into the turn order: ' + rowsH);
   const tvEnc = await tv.textContent('.tvenc');
   if (/\b11\b\/11/.test(tvEnc)) throw new Error('monster HP leaked to TV');
-  const wolves = await dm.$$eval('ol.enc li.k-monster', l => l.length);
-  if (wolves !== 2) throw new Error('expected 2 wolves for 2 players, got ' + wolves);
-  ok('Start the fight on a step sets up 2 wolves (sized for 2 players) and the heroes, and begins once both phones roll initiative; no monster HP on the TV');
+  const wolves = await dm.$$eval('ol.enc li.k-monster .nn', l => l.map(n => n.textContent).join(', '));
+  if (wolves !== 'Wolf 1, Wolf 2, Pack leader') throw new Error('expected 2 wolves and their leader for 2 players, got ' + wolves);
+  if (!/^16\/16$/.test((await fightRow('Pack leader').locator('.hp').textContent()).trim())) throw new Error('the pack leader should have 16 hit points');
+  if (await dm.$$eval('ol.enc li.k-monster input[data-init]', l => new Set(l.map(i => i.value)).size) !== 1) throw new Error('the pack leader should act with its pack');
+  ok('Start the fight on a step sets up 2 wolves and their pack leader (16 hit points, acting with the pack) for 2 players, and the heroes, and begins once both phones roll initiative; no monster HP on the TV');
   await tv.waitForFunction(() => [...document.querySelectorAll('.tvenc img.ftok')].some(i => /dm\.monster\.wolf\.token/.test(i.src) && i.naturalWidth > 0));
   // The TV follows the turn, so it may show a wolf's picture as well as its token, but nothing else of the DM's art.
   if ((dmArt.tv || []).some(f => !/wolf\.(token|portrait)/.test(f))) throw new Error('the TV fetched other DM art: ' + dmArt.tv);
@@ -474,7 +476,7 @@ try {
   const strip = await sam.textContent('.pfight');
   if (!/Wolf 1/.test(strip) || !/Maren Holt/.test(strip) || !/Unhurt/.test(strip)) throw new Error('phone fight strip is missing fighters: ' + strip);
   if (/\b11\/11\b/.test(strip)) throw new Error('monster HP leaked to a phone');
-  if (await sam.$$eval('.pfight li', l => l.length) !== 4) throw new Error('expected 4 fighters on the phone');
+  if (await sam.$$eval('.pfight li', l => l.length) !== 5) throw new Error('expected 5 fighters on the phone');
   ok('phones show the turn order with tokens and health words, never monster HP');
   await shot(sam, 'player-fight');
 
@@ -604,7 +606,7 @@ try {
   await alex.locator('.patk [data-atgt]', { hasText: 'The Pale Whisper' }).click();
   await tv.waitForFunction(() => /Constitution save vs Moonbeam/.test(document.querySelector('.tvroll')?.textContent || '') && /Failed the save: 20 damage \(weak to radiant: doubled\)/.test(document.querySelector('.tvroll')?.textContent || ''));
   await force(alex, null); await force(dm, null);
-  await dm.waitForFunction(() => /^15\/35$/.test([...document.querySelectorAll('ol.enc li')].find(li => /Pale Whisper/.test(li.textContent))?.querySelector('.hp')?.textContent.trim() || ''));
+  await dm.waitForFunction(() => /^35\/55$/.test([...document.querySelectorAll('ol.enc li')].find(li => /Pale Whisper/.test(li.textContent))?.querySelector('.hp')?.textContent.trim() || ''));   // 55 for a table of 2
   await alex.waitForFunction(() => { const c = document.querySelector('.pres:not([hidden])'); return c && /Moonbeam → The Pale Whisper/.test(c.textContent) && /The Pale Whisper: failed, 20 damage/.test(c.querySelector('.rv')?.textContent || ''); });
   ok('Moss\'s Moonbeam: the Whisper\'s save is rolled for the DM (1 + 2, a fail), the 10 radiant is doubled to 20 because it is weak to it, and the TV and Moss\'s phone say so');
 
@@ -766,7 +768,7 @@ try {
   const em2 = await join('Em', 'Ember');
   await dm.click('#encHeroes');
   const whisperHp = async () => (await fighterRow('The Pale Whisper').locator('.hp').textContent()).trim();
-  if (await whisperHp() !== '15/35') throw new Error('the Whisper should be at 15/35 after Moonbeam, is ' + await whisperHp());
+  if (await whisperHp() !== '35/55') throw new Error('the Whisper should be at 35/55 after Moonbeam, is ' + await whisperHp());
   await toTurn('Ember');
   await em2.waitForSelector('.pfight.mine .patk');
   await em2.locator('.patk [data-asel]', { hasText: 'Scorching Ray' }).click();
@@ -785,11 +787,14 @@ try {
   await tv.waitForFunction(() => /Scorching Ray → The Pale Whisper/.test(document.querySelector('.tvroll')?.textContent || '') && /Hit!/.test(document.querySelector('.tvroll')?.textContent || ''));
   const amounts = await dm.$$eval('#encPending li', l => l.filter(li => /Scorching Ray/.test(li.textContent)).map(li => li.querySelector('[data-pamt]').value));
   if (amounts.join(',') !== '6,6,6' || await rays() !== 3) throw new Error('three rays of 6 should be queued, got ' + amounts);
-  if (await whisperHp() !== '15/35') throw new Error('the rays changed HP before the DM applied them');
+  if (await whisperHp() !== '35/55') throw new Error('the rays changed HP before the DM applied them');
   await dm.click('#encPending [data-papplyall]');
+  await dm.waitForFunction(() => !document.querySelector('#encPending li'));
+  if (await whisperHp() !== '17/55') throw new Error('three rays of 6 should take the Whisper from 35 to 17, is ' + await whisperHp());
+  ok('Scorching Ray: three rays from one action, each rolled to hit; a fourth is greyed out, and Apply all takes the Whisper from 35 to 17');
+  // The DM finishes it off by hand, so the rest of this fight goes on without it
+  await pad(fighterRow('The Pale Whisper'), 17, 'dmg');
   await tv.waitForFunction(() => [...document.querySelectorAll('.tvenc li')].some(li => /Pale Whisper/.test(li.textContent) && /Down/.test(li.textContent)));
-  if (await whisperHp() !== '0/35') throw new Error('three rays of 6 should take the Whisper from 15 to 0');
-  ok('Scorching Ray: three rays from one action, each rolled to hit; a fourth is greyed out, and Apply all takes the Whisper from 15 to 0');
   await kick('Ember');
   await heroesInFight(2);
   await em2.context().close();
@@ -992,13 +997,15 @@ try {
   }
   // On a phone the whole fight still fits one view: the turn order, whose turn, and Next turn
   await view('live');
-  if (!(await dm.evaluate(() => { const v = el => { const r = el?.getBoundingClientRect(); return !!r && r.top >= 0 && r.bottom <= innerHeight; }; return v(document.querySelector('ol.enc li.now')) && v(document.querySelector('#encNext')); }))) throw new Error('on a phone the current turn and Next turn should be on screen together');
+  const fits = await dm.evaluate(() => { const r = el => { const b = el?.getBoundingClientRect(); return b ? [Math.round(b.top), Math.round(b.bottom)] : null; }; return { now: r(document.querySelector('ol.enc li.now')), next: r(document.querySelector('#encNext')), h: innerHeight, rows: document.querySelectorAll('ol.enc li').length }; });
+  const inView = b => !!b && b[0] >= 0 && b[1] <= fits.h;
+  if (!inView(fits.now) || !inView(fits.next)) throw new Error('on a phone the current turn and Next turn should be on screen together: ' + JSON.stringify(fits));
   await dm.setViewportSize({ width: 1400, height: 900 });
   ok('on a phone-sized screen the DM gets three bottom tabs (Guide, Live, Tools), one view at a time, nothing wider than the screen, every control at least 44px, and the fight on one screen');
 
   // ---- The fight is won: the DM is told, ends it in one tap, and its step ticks itself off ----
   await view('live');
-  for (const name of ['Lurker']) await pad(fightRow(name), 9, 'dmg');
+  for (const [name, hp] of [['Pack leader', 16], ['Lurker', 9]]) await pad(fightRow(name), hp, 'dmg');
   await dm.waitForSelector('#encWon:not([hidden])');
   if (!/Every monster is down/.test(await dm.textContent('#encWait')) || await dm.locator('#encEnd').isVisible()) throw new Error('with every monster down the DM should be offered one button to end the fight');
   await dm.click('#encWon');
@@ -1007,8 +1014,8 @@ try {
   if (!(await dm.$$eval('.stepc.done', l => l.map(x => x.dataset.step))).includes('2.3')) throw new Error('ending the wolves\' fight should tick its step');
   ok('when every monster is down the DM gets "The fight is won: end it"; one tap ends it, the party list comes back, the wolves\' step ticks itself off and the TV cheers');
 
-  // ---- Monsters that give up: when half the goblins are down the rest surrender, and the fight ends by itself ----
-  // A third player joins so there are two goblins (one a player, less one). One falls; the other gives up.
+  // ---- Monsters that give up: when 2 goblins are down the rest surrender, and the fight ends by itself ----
+  // A third player joins; there are 4 goblins whatever the size of the table. Two fall; the other two give up.
   const jo2 = await join('Jo', 'Seraphine Vale');
   await dm.waitForFunction(() => document.querySelectorAll('.tparty .pm').length === 3);
   await dm.keyboard.press('/');
@@ -1017,22 +1024,25 @@ try {
   if ((await dm.textContent('.ckpal [role=option][aria-selected=true] span')) !== 'Start the fight: Goblins in the square') throw new Error('search for "goblins" should offer their fight');
   await dm.keyboard.press('Enter');
   for (const p of [sam, alex, jo2]) { await p.waitForFunction(() => /Initiative/.test(document.querySelector('.preq:not([hidden])')?.textContent || '')); await p.click('.preq [data-roll]'); }
-  await dm.waitForFunction(() => !!document.querySelector('ol.enc li.now') && document.querySelectorAll('ol.enc li.k-monster').length === 2);
-  if (!/They give up once 1 is down \(0 so far\)/.test(await dm.textContent('.encyield'))) throw new Error('the DM should be told when these monsters give up: ' + await dm.textContent('#encList'));
+  await dm.waitForFunction(() => !!document.querySelector('ol.enc li.now') && document.querySelectorAll('ol.enc li.k-monster').length === 4);
+  if (!/They give up once 2 are down \(0 so far\), or when round 3 is over/.test(await dm.textContent('.encyield'))) throw new Error('the DM should be told when these monsters give up: ' + await dm.textContent('#encList'));
   await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });
   await pad(fightRow('Goblin 1'), 7, 'dmg');
+  if (!/They give up once 2 are down \(1 so far\)/.test(await dm.textContent('.encyield'))) throw new Error('one goblin down should not end the fight: ' + await dm.textContent('#encList'));
+  await pad(fightRow('Goblin 2'), 7, 'dmg');
   await dm.waitForFunction(() => !document.querySelector('ol.enc') && document.querySelector('#cFight').classList.contains('idle'));
   await tv.waitForFunction(() => { const m = document.querySelector('.tvmoment.pass:not([hidden])'); return m && /The goblins surrender!/.test(m.textContent) && /beg for mercy/.test(m.textContent); });
   if (await tv.locator('.tvenc').isVisible()) throw new Error('the turn order should leave the TV when the fight ends');
   await sam.waitForFunction(() => !document.querySelector('.pfight:not([hidden])') && /The goblins surrender!/.test(document.querySelector('.pres:not([hidden]) .rv')?.textContent || ''), null, { timeout: 8000 });
   if (!/The goblins surrender! The fight is over/.test(await dm.textContent('.cktoast .msg')) || !(await dm.locator('.cktoast .tundo').isVisible())) throw new Error('the DM should be told, with an Undo: ' + await dm.textContent('.cktoast'));
   if (!(await dm.$$eval('.stepc.done', l => l.map(x => x.dataset.step))).includes('1.4')) throw new Error('the goblins\' step should tick itself when they surrender');
-  ok('when half the goblins are down the rest surrender: the fight ends by itself, the TV and the phones say "The goblins surrender!", and the goblins\' step ticks itself off');
+  ok('when 2 of the 4 goblins are down the rest surrender: the fight ends by itself, the TV and the phones say "The goblins surrender!", and the goblins\' step ticks itself off');
   // The DM would rather they fought on: Undo brings the fight back, and this time it runs to the last goblin
   await dm.click('.cktoast .tundo');
-  await dm.waitForFunction(() => document.querySelectorAll('ol.enc li.k-monster:not(.out)').length === 1 && !!document.querySelector('ol.enc li.now') && !document.querySelector('.encyield'));
+  await dm.waitForFunction(() => document.querySelectorAll('ol.enc li.k-monster:not(.out)').length === 2 && !!document.querySelector('ol.enc li.now') && !document.querySelector('.encyield'));
   await sam.waitForSelector('.pfight:not([hidden])');
-  await pad(fightRow('Goblin 2'), 7, 'dmg');
+  await pad(fightRow('Goblin 3'), 7, 'dmg');
+  await pad(fightRow('Goblin 4'), 7, 'dmg');
   await dm.waitForSelector('#encWon:not([hidden])');
   await dm.click('#encWon');
   await dm.waitForFunction(() => !document.querySelector('ol.enc'));
@@ -1059,6 +1069,26 @@ try {
   await dm.click('#p3 [data-setup]');
   await rollInit();
   await dm.waitForSelector('ol.enc li.now');
+  // The party spots the rusty joints: one switch drops the armour's AC from 18 to 15 on the DM's screen only; it flips back
+  const armourAc = () => dm.textContent('ol.enc li.k-monster .nm small').then(t => (t.match(/AC (\d+)/) || [])[1]);
+  const joints = dm.locator('#encList [data-flaw]');
+  if (await armourAc() !== '18' || await joints.getAttribute('aria-pressed') !== 'false' || !/Rusty joints spotted/.test(await joints.textContent())) throw new Error('the armour should start at AC 18 with the switch off');
+  // What the TV and Sam's phone show for the armour: its name, initiative and a health word, never its AC
+  const tableRows = async () => {
+    await tv.waitForFunction(() => [...document.querySelectorAll('.tvenc li')].some(li => /Animated armour/.test(li.textContent)));
+    await sam.waitForFunction(() => [...document.querySelectorAll('.pfight li')].some(li => /Animated armour/.test(li.textContent)));
+    return Promise.all([[tv, '.tvenc li'], [sam, '.pfight li']].map(([p, sel]) => p.$$eval(sel, l => l.find(li => /Animated armour/.test(li.textContent))?.innerHTML || '')));
+  };
+  const seen = await tableRows();
+  await joints.click();
+  await dm.waitForFunction(() => /AC 15/.test(document.querySelector('ol.enc li.k-monster .nm small')?.textContent || '') && document.querySelector('#encList [data-flaw]')?.getAttribute('aria-pressed') === 'true');
+  if (!/Armour Class is now 15/.test(await dm.textContent('.cktoast .msg'))) throw new Error('the switch should be undoable from the reminder: ' + await dm.textContent('.cktoast'));
+  await tv.waitForTimeout(500);
+  const seenAfter = await tableRows();
+  if (seenAfter.join() !== seen.join() || seen.some(r => /\bAC\b|Armour Class/.test(r))) throw new Error('a monster\'s AC should never reach the table: ' + JSON.stringify([seen, seenAfter]));
+  await dm.locator('#encList [data-flaw]').click();
+  await dm.waitForFunction(() => /AC 18/.test(document.querySelector('ol.enc li.k-monster .nm small')?.textContent || '') && document.querySelector('#encList [data-flaw]')?.getAttribute('aria-pressed') === 'false');
+  ok('"Rusty joints spotted" drops the armour from AC 18 to 15 on the DM\'s screen, with an Undo, and back again; the TV and the phones never see the number');
   await pad(fightRow('Animated armour'), 33, 'dmg');
   await dm.waitForSelector('#encWon:not([hidden])');
   await dm.click('#p3 .nextact [data-tab]');
@@ -1146,7 +1176,7 @@ try {
   await dm.click('#encNext');
   await toTurn('The Pale Whisper');
   await force(dm, null);
-  await dm.waitForFunction(() => /^15\/35$/.test([...document.querySelectorAll('ol.enc li')].find(li => /Pale Whisper/.test(li.textContent))?.querySelector('.hp')?.textContent.trim() || ''));
+  await dm.waitForFunction(() => /^35\/55$/.test([...document.querySelectorAll('ol.enc li')].find(li => /Pale Whisper/.test(li.textContent))?.querySelector('.hp')?.textContent.trim() || ''));
   const lightRoll = await dm.$$eval('#cRolls .rolls li', l => l.map(li => li.textContent).find(t => /The lantern's light/.test(t)) || '');
   if (!/Hit: 20 damage to The Pale Whisper \(weak to radiant: doubled\)/.test(lightRoll) || !/rolled 5, ready again/.test(await pw.locator('.rech').textContent()) || /recharging/.test(await pw.locator('[data-atk="1"]').textContent())) throw new Error('the start of its turn should burn it and recharge the Wave: ' + lightRoll + ' | ' + await pw.locator('.atkrow').textContent());
   await tv.waitForFunction(() => /NOT THAT SONG/.test(document.querySelector('.tvnar:not([hidden])')?.textContent || ''));
@@ -1159,7 +1189,7 @@ try {
   if (!/join the fight that's running/.test(await dm.textContent('.ckpal [role=option][aria-selected=true]'))) throw new Error('search should say the goblins would join the running fight');
   await dm.keyboard.press('Enter');
   await dm.waitForFunction(() => /Goblin/.test(document.querySelector('ol.enc')?.textContent || '') && /The Pale Whisper/.test(document.querySelector('ol.enc')?.textContent || '') && !!document.querySelector('ol.enc li.now'));
-  if ((await pw.locator('.hp').textContent()).trim() !== '15/35') throw new Error('fighters joining mid-turn must not start the Whisper\'s turn again (the light would burn it twice): ' + await pw.locator('.hp').textContent());
+  if ((await pw.locator('.hp').textContent()).trim() !== '35/55') throw new Error('fighters joining mid-turn must not start the Whisper\'s turn again (the light would burn it twice): ' + await pw.locator('.hp').textContent());
   ok('a fight left open never blocks the next: moving to Act IV clears the armour\'s finished fight, Morwen\'s finished fight gives way to "Start the fight: The Pale Whisper", the TV shows the Whisper as its fight begins and on its turn, and a second fight started while one is running joins it');
   await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });
   await shot(tv, 'tv-whisper');
