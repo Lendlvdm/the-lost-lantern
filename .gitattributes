@@ -1,0 +1,10 @@
+# Check out every text file with LF, on every OS: the manuals are read line by line
+# (tests/unit/manual.test.ts, src/lib/md.ts) and a CRLF checkout breaks them.
+* text=auto eol=lf
+
+# Never touch these
+*.webp binary
+*.jpg  binary
+*.png  binary
+*.zip  binary
+*.woff2 binary

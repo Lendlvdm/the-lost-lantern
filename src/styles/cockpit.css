@@ -336,6 +336,8 @@ body.cockpit{overflow:hidden}
 .ck .gifts button,.ck .boons button{min-height:44px;padding:4px 12px;border-radius:10px;border:1px solid #3f5a2a;background:#14261a;color:#cfe8a0;font:700 14px "Alegreya Sans",sans-serif;cursor:pointer;text-align:left}
 .ck .boons button small{display:block;font-weight:400;font-size:12px;color:var(--dim)}
 .ck .gifts button:disabled,.ck .boons button:disabled{cursor:default;opacity:.75}
+.ck #cChal .crow button:disabled{opacity:.45;cursor:default}
+.ck .gifts button[data-giftall]{border-color:var(--gold);color:var(--gold)}
 .ck .gifts button.lack{border-style:dashed;border-color:var(--line);background:transparent;color:var(--dim);font-weight:400}
 .ck .gifts button.used,.ck .boons button.used{border-color:var(--line);background:transparent;color:var(--dim)}
 .ck .boons .lack{flex-basis:100%;margin:0;font-size:13px}
@@ -367,6 +369,11 @@ body.cockpit{overflow:hidden}
 .ckguide details.appn .box.app{border:0;background:transparent;padding:0;margin:0}
 .ckguide details.appn .box.app+.box.app{margin-top:8px}
 .ckguide details.appn .box.app::before{content:none}
+/* a weak spot the party can find (the armour's rusty joints): a switch under the turn order */
+.ck .encflaw{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 6px;font-size:13px}
+.ck .encflaw button{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#13261f;color:var(--ink);font:700 14px "Alegreya Sans",sans-serif;cursor:pointer}
+.ck .encflaw button[aria-pressed="true"]{border-color:var(--gold);background:#2b2410;color:var(--gold)}
+.ck .encflaw button[aria-pressed="true"]::before{content:"✓ "}
 
 /* ---- what players can see: one switch per thing, its state in words, and a way back to the act ---- */
 .ck .revgs{display:grid;gap:4px 16px}

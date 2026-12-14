@@ -149,7 +149,11 @@ describe('hero attacks', () => {
 describe('the DM guide run sheet', () => {
   // The original page (ref/), to prove the run sheet kept every word of the artifact's DM guide.
   const ref = Object.values(import.meta.glob('../../ref/*.html', { query: '?raw', import: 'default', eager: true }))[0] as string;
-  const guide = ref.slice(ref.indexOf('class="secret"'), ref.indexOf('Show dawn on the map'));   // just the DM guide
+  // Where the rebalance brief changes a number on purpose, the original is read with the new number.
+  const REBALANCED: [string, string][] = [
+    ['2 successes before 2 failures', '3 successes before 3 failures']      // the talk with Morwen (DM-4.2, DM-4.3)
+  ];
+  const guide = REBALANCED.reduce((g, [was, now]) => g.split(was).join(now), ref.slice(ref.indexOf('class="secret"'), ref.indexOf('Show dawn on the map')));   // just the DM guide
   const plain = (h: string) => h.replace(/<[^>]+>/g, '').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
   const all = <T,>(re: RegExp, f: (m: RegExpMatchArray) => T) => [...guide.matchAll(re)].map(f);
   const steps = dm.acts.flatMap(a => a.steps);
@@ -173,7 +177,17 @@ describe('the DM guide run sheet', () => {
     const rows = all(/<tr><td>([^<]+)<\/td><td>([^<]+)<\/td><td class="n">([^<]+)<\/td><td>([^<]+)<\/td><\/tr>/g, m => [m[1], m[2], m[3], m[4]].map(plain).join(' | '));
     expect(steps.flatMap(s => (s.rolls || []).map(r => [r.moment, r.roll, r.dc, r.what].join(' | '))).sort()).toEqual(rows.sort());
     const boxes = all(/<div class="box(?: warn)?">([\s\S]*?)<\/div>/g, m => plain(m[1]));
-    expect(steps.flatMap(s => (s.notes || []).map(n => plain(n.html))).sort()).toEqual(boxes.sort());
+    // The rebalance (review.md A-6, issue #15) changed these on purpose: the artifact's note, and what replaces it.
+    const rebalanced: Record<string, string> = {
+      'Monsters: one goblin per player, minus one. Goblins are scared, not evil. They beg for mercy once half are down.':
+        'Monsters: 4 goblins. Goblins are scared, not evil. They beg for mercy once 2 are down, or after 3 rounds.',
+      'Monsters: one wolf per player, minus one (minimum 2). Wolves have Pack Tactics: advantage on attacks when another wolf is next to the target. Explain this when it first happens.':
+        'Monsters: 3 wolves for 5 players, 4 for 6 (one fewer for each player under 5, minimum 2), and a pack leader with 16 hit points. Wolves have Pack Tactics: advantage on attacks when another wolf is next to the target. Explain this when it first happens.',
+      'Monsters: one animated armour (AC 18, so remind spellcasters that saving-throw spells ignore armour). Skip it if the party climbs.':
+        'Monsters: one animated armour (AC 18, so remind spellcasters that saving-throw spells ignore armour). Once the party spots its rusty joints its AC is 15: tap Rusty joints spotted under the fight. Skip it if the party climbs.'
+    };
+    for (const k of Object.keys(rebalanced)) expect(boxes, k).toContain(k);
+    expect(steps.flatMap(s => (s.notes || []).map(n => plain(n.html))).sort()).toEqual(boxes.map(b => rebalanced[b] ?? b).sort());
     const goals = all(/<p class="goal">([\s\S]*?)<\/p>/g, m => plain(m[1]));
     dm.acts.forEach((a, i) => expect(goals[i]).toContain(plain(a.goal)));
   });
@@ -188,7 +202,9 @@ describe('the DM guide run sheet', () => {
     const unsaid = ['Faelin Ashwood', 'Moss', 'Pemberton Fizzlewick', 'Lark Merriweather', 'Ember', 'Wren Blackthorn'];
     for (const h of hooks.filter(h => unsaid.includes(h.hero))) expect(h.text.replace(/Morwen[^.]*\./g, ''), h.hero).not.toMatch(/\b(she|her|hers|he|him|his)\b/i);
   });
-  it('gives the talk a line for every success and failure it can count, and the monsters that speak something to say', () => {
+  it('gives the talk a line for the count that settles it and the first on the way, and the monsters that speak something to say', () => {
+    // 3 before 3: the last line answers the count that settles the talk; the ones before it, the counts on the way.
+    expect(dm.talk.need).toBe(3);
     expect(dm.talk.success).toHaveLength(2);
     expect(dm.talk.failure).toHaveLength(2);
     expect(dm.monsters.whisper.taunts!.length).toBeGreaterThanOrEqual(5);

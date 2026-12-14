@@ -8,17 +8,17 @@
 import type { ActGuide } from '../types';
 
 const WHISPER_BLOCK = `<h4>The Pale Whisper</h4><i>Large undead, neutral evil</i><hr>
-  <p><b>Armour Class</b> 13 · <b>Hit Points</b> 50 (35 for 3 players, 65 for 5)</p>
+  <p><b>Armour Class</b> 13 · <b>Hit Points</b> 85 for 5 players, 100 for 6 (15 fewer for each hero under 5, down to 55)</p>
   <p><b>Speed</b> fly 30 ft. (hover)</p><hr>
   <p>STR 10 · DEX 16 · CON 14 · INT 14 · WIS 12 · CHA 16</p><hr>
   <p><b>Resists</b> cold, necrotic (lost when the Hymn is sung) · <b>Vulnerable</b> radiant · <b>Immune</b> charmed, frightened, poisoned</p><hr>
   <p><b>Multiattack.</b> Two Cold Touch attacks.</p>
-  <p><b>Cold Touch.</b> +5 to hit, reach 10 ft. Hit: 6 (1d8+2) cold.</p>
+  <p><b>Cold Touch.</b> +5 to hit, reach 10 ft. Hit: 7 (1d8+3) cold.</p>
   <p><b>Wave of Forgetting (recharge 5-6).</b> 15-ft cone, DC 13 Wisdom save, 9 (2d8) psychic, half on a success.</p>`;
 
 export const acts: ActGuide[] = [
   {
-    act: 1, tab: 'Act I', title: 'Act I: The light goes out', minutes: 25,
+    act: 1, tab: 'Act I', title: 'Act I: The light goes out', minutes: 40,
     goal: 'the players know their heroes, have tried a roll and a fight, know the thief went north to a tower, and are carrying the Ember Shard and the Keeper\'s Hymn.',
     steps: [
       {
@@ -59,11 +59,11 @@ export const acts: ActGuide[] = [
         hooks: [
           { hero: 'Grug Ashfoot', text: 'The goblins are making off with the mill\'s flour sacks, the ones Grug carried to the square himself. He is gentle until something threatens the village. When he roars, the nearest goblin drops its sack: let it skip its first turn.' }
         ],
-        text: 'Goblins rush in from the Mist to grab food. Have everyone roll initiative. Teach attacks on the first turn. When half the goblins are down, the rest surrender.',
+        text: 'Goblins rush in from the Mist to grab food. Have everyone roll initiative. Teach attacks on the first turn. When 2 goblins are down, or after 3 rounds, the rest surrender.',
         actions: [{ do: 'fight', name: 'Goblins in the square' }],
         rolls: [{ moment: 'Start of the fight', roll: 'Initiative (d20 + Dexterity)', dc: 'none', what: 'Highest goes first' }],
         notes: [
-          { html: '<b>Monsters:</b> one goblin per player, minus one. Goblins are scared, not evil. They beg for mercy once half are down.' },
+          { html: '<b>Monsters:</b> 4 goblins. Goblins are scared, not evil. They beg for mercy once 2 are down, or after 3 rounds.' },
           { warn: true, html: '<b>Running late?</b> Skip the fight. Snik runs up on his own and gives the clue.' }
         ]
       },
@@ -92,7 +92,7 @@ export const acts: ActGuide[] = [
     next: { text: 'Leads to Act II: the heroes head north into the Mistwood.', tab: 2, label: 'On to Act II' }
   },
   {
-    act: 2, tab: 'Act II', title: 'Act II: The Mistwood', minutes: 25,
+    act: 2, tab: 'Act II', title: 'Act II: The Mistwood', minutes: 40,
     goal: 'the party has crossed the forest, met Pip, dealt with the wolves (by fighting, sneaking or a trick), and reached the edge of the Hollow Fen.',
     steps: [
       {
@@ -129,7 +129,7 @@ export const acts: ActGuide[] = [
         ],
         actions: [{ do: 'fight', name: 'The silver-eyed wolves' }],
         notes: [
-          { html: '<b>Monsters:</b> one wolf per player, minus one (minimum 2). Wolves have Pack Tactics: advantage on attacks when another wolf is next to the target. Explain this when it first happens.' },
+          { html: '<b>Monsters:</b> 3 wolves for 5 players, 4 for 6 (one fewer for each player under 5, minimum 2), and a pack leader with 16 hit points. Wolves have Pack Tactics: advantage on attacks when another wolf is next to the target. Explain this when it first happens.' },
           { warn: true, html: '<b>Running late?</b> The wolves snarl at the Ember Shard and back away into the fog.' }
         ]
       }
@@ -137,7 +137,7 @@ export const acts: ActGuide[] = [
     next: { text: 'Leads to Act III: the forest opens into the marsh, and the crooked tower appears.', tab: 3, label: 'On to Act III' }
   },
   {
-    act: 3, tab: 'Act III', title: 'Act III: The crooked tower', minutes: 30,
+    act: 3, tab: 'Act III', title: 'Act III: The crooked tower', minutes: 25,
     goal: 'the party is inside the tower, has read Morwen\'s diary (the key to the best ending), ideally befriended her raven, and is standing at the door to the top room.',
     steps: [
       {
@@ -156,7 +156,7 @@ export const acts: ActGuide[] = [
         rolls: [{ moment: 'Climb the tower wall', roll: 'Strength (Athletics)', dc: '13', what: 'Fail: slip, take 1d6 damage, try again. A rope from the first climber gives everyone else advantage.', ask: 'Climb the tower wall' }],
         actions: [{ do: 'fight', name: 'Animated armour at the door' }],
         notes: [
-          { html: '<b>Monsters:</b> one animated armour (AC 18, so remind spellcasters that saving-throw spells ignore armour). Skip it if the party climbs.' },
+          { html: '<b>Monsters:</b> one animated armour (AC 18, so remind spellcasters that saving-throw spells ignore armour). Once the party spots its rusty joints its AC is 15: tap <b>Rusty joints spotted</b> under the fight. Skip it if the party climbs.' },
           { warn: true, html: '<b>Running late?</b> The door is unlocked and the armour is just decoration. Go straight to the diary. Don\'t skip the diary.' }
         ]
       },
@@ -192,7 +192,7 @@ export const acts: ActGuide[] = [
     next: { text: 'Leads to Act IV: the heroes step into the top room.', tab: 4, label: 'On to Act IV' }
   },
   {
-    act: 4, tab: 'Act IV', title: 'Act IV: The Pale Whisper', minutes: 35,
+    act: 4, tab: 'Act IV', title: 'Act IV: The Pale Whisper', minutes: 55,
     goal: 'the party has tried to talk Morwen round, fought the Pale Whisper, and (hopefully) relit the lantern with the Keeper\'s Hymn.',
     steps: [
       {
@@ -205,10 +205,11 @@ export const acts: ActGuide[] = [
           { hero: 'Wren Blackthorn', text: 'Wren knows what it is to listen to a voice in the dark. "A patron who asks you to put out a light is no friend." Wren\'s attempt has Advantage.' },
           { hero: 'Tess Quickfingers', text: 'If Tess empties her pockets onto the floor, festival prizes and all, and says that Thornwick knows exactly what she is and lets her stay anyway, her attempt has Advantage.' }
         ],
-        text: 'She is scared, not attacking (read <i>Morwen speaks</i>). The heroes need <b>2 successes before 2 failures</b>. Each player gets one attempt with whatever skill fits what they say (DC 13). These count as automatic successes: Bram\'s message ("the door\'s still open"), quoting her diary, or Cinder landing on her shoulder. Meanwhile the shadow whispers: "They\'re lying. They\'ll leave you, just like before."',
+        text: 'She is scared, not attacking (read <i>Morwen speaks</i>). The heroes need <b>3 successes before 3 failures</b>. Each player gets one attempt with whatever skill fits what they say (DC 13). These count as automatic successes: Bram\'s message ("the door\'s still open"), quoting her diary, or Cinder landing on her shoulder. If they have all three, the talk succeeds without anyone rolling. Meanwhile the shadow whispers: "They\'re lying. They\'ll leave you, just like before."',
         actions: [{ do: 'act', act: 4 }, { do: 'face', id: 'morwen' }, { do: 'talk' }],
         read: [{ title: 'Morwen speaks', text: '"Did they send you to drag me back in chains?"' }],
-        rolls: [{ moment: 'Convince Morwen', roll: 'Persuasion, Insight or any fitting skill', dc: '13', what: '2 successes before 2 failures', ask: 'Convince Morwen' }]
+        rolls: [{ moment: 'Convince Morwen', roll: 'Persuasion, Insight or any fitting skill', dc: '13', what: '3 successes before 3 failures', ask: 'Convince Morwen' }],
+        app: ['The talk\'s card in Live shows what they earned on the way: tap each one as the heroes use it. With all three, one tap on <b>All three earned: Morwen is convinced</b> settles it with no roll, and the TV shows it.']
       },
       {
         title: 'If they succeed', sub: true,
@@ -265,9 +266,9 @@ export const acts: ActGuide[] = [
   }
 ];
 
-/** What Morwen says as the talk goes for or against the heroes, and what the shadow on the wall says between attempts. */
+/** The talk: 3 successes before 3 failures; what Morwen says as it goes, and what the shadow on the wall says between attempts. */
 export const talk = {
-  who: 'Morwen Vell',
+  who: 'Morwen Vell', need: 3,
   success: [
     'You… you came all this way to talk? Nobody from Thornwick has said a word to me in twenty years.',
     'No more. NO MORE! You lied to me, shadow. You never wanted them to need me. You only wanted the dark.'

@@ -7,8 +7,9 @@
  */
 import { SKILLS, ABN, heroByName } from '../world/rules.js';
 import type { Campaign, DmCampaign, DmGuide } from '../campaigns/types';
+import { hpFor } from '../campaigns/scale';
 import { Host } from '../sync/host';
-import { newId, healthWord, spentNow, foesLeft, giveUpCount, outcome, isRevealed, shownFor, revealKeys, migrateReveals, type Combatant, type GameState, type Member, type RollRequest } from '../sync/state';
+import { newId, healthWord, spentNow, foesLeft, giveUpCount, outcome, isRevealed, shownFor, earnedGifts, talkCounted, talkSettled, revealKeys, migrateReveals, type Combatant, type GameState, type Member, type RollRequest } from '../sync/state';
 import { $, $$, esc, num, armed, editing } from '../lib/dom';
 import { fmtCode, store } from '../lib/store';
 import { qrSvg, joinUrl } from '../lib/qr';
@@ -44,8 +45,10 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
   const host = new Host(c.id, c.heroes, s => shownFor(c, s));
   // The talk is named from the guide as the table opens, before anything can be undone. The DM's device keeps the
   // name; the phones and the TV get it only while the talk is on (see publicView).
-  const talkName = g.talk ? `Talk to ${g.talk.who.split(' ')[0]}` : '';
-  if (talkName && host.state.challenge.label !== talkName) host.dm({ t: 'chal', label: talkName });
+  const talkName = g.talk ? `Talk to ${g.talk.who.split(' ')[0]}` : '', talkNeed = g.talk?.need;
+  // Its tally comes from the guide too, unless something is already counted (that talk keeps the tally it began with).
+  const setNeed = talkNeed && !talkCounted(host.state.challenge) && host.state.challenge.need !== talkNeed ? { need: talkNeed } : {};
+  if (talkName && host.state.challenge.label !== talkName || 'need' in setNeed) host.dm({ t: 'chal', ...(talkName ? { label: talkName } : {}), ...setNeed });
   const talk = talkName ? { label: talkName } : {};               // and again in each action that starts it (after a reset)
   // A game saved with one switch for the whole tower gets one per floor (on opening, and on loading a save).
   const upgrade = () => { for (const a of migrateReveals(c, host.state)) host.dm(a); };
@@ -183,8 +186,18 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     paintTabs();
     if (again) toStep();
   };
+  /**
+   * Keep whose turn it is in view: a big fight (6 heroes, 4 wolves and their leader) is taller than a phone. Done when
+   * the DM opens Live or moves the turn, never when a player's roll or damage opens Live, so it never pulls the page
+   * from under the DM. The redraw is synchronous: `bringTurn` is used up by it, or dropped if the turn didn't move.
+   */
+  let bringTurn = false;
+  const showTurn = () => { const li = con.querySelector<HTMLElement>('ol.enc li.now'); if (li?.offsetParent) li.scrollIntoView({ block: 'nearest' }); };
+  const moveTurn = (dir: 1 | -1) => { bringTurn = true; host.dm({ t: 'enc-next', dir }); bringTurn = false; };
+  /** The DM picks a tab themselves (not `needLive`): Live comes up at whose turn it is. */
+  const pickTab = (t: Tab) => { showTab(t); if (t === 'live') showTurn(); };
   tabBtns.forEach((b, i) => {
-    b.addEventListener('click', () => showTab(b.dataset.tab as Tab));
+    b.addEventListener('click', () => pickTab(b.dataset.tab as Tab));
     b.addEventListener('keydown', e => {
       if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
       const vis = tabBtns.filter(x => x.offsetParent), k = (vis.indexOf(b) + (e.key === 'ArrowRight' ? 1 : vis.length - 1)) % vis.length;
@@ -208,7 +221,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
   $('.tvclear', ck).addEventListener('click', clearTv);
   $('.ckbegin', ck).addEventListener('click', () => { host.dm({ t: 'begin', on: true }); if (!wide.matches) showTab('guide'); });
   $('#askMore', ck).addEventListener('click', () => { showTab('tools'); $('#cReq', ck).scrollIntoView({ block: 'start' }); $<HTMLInputElement>('#reqLabel', ck).focus({ preventScroll: true }); });
-  $('.tvnow', ck).addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-goto]'); if (b) showTab(b.dataset.goto as Tab); });
+  $('.tvnow', ck).addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-goto]'); if (b) pickTab(b.dataset.goto as Tab); });
   const menu = $('#ckMenu', ck);
   if (!('popover' in HTMLElement.prototype)) { menu.hidden = true; $('.ckmore', bar).addEventListener('click', () => { menu.hidden = !menu.hidden; }); }
   menu.addEventListener('click', e => {
@@ -326,8 +339,12 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
   };
   const startFight = () => { host.dm({ t: 'enc-start' }); if (S.request?.fightInit) host.dm({ t: 'request-clear' }); };
   const flash = (b: HTMLElement, txt: string) => { const o = b.textContent; b.textContent = txt; b.classList.add('done'); setTimeout(() => { b.textContent = o; b.classList.remove('done'); }, 1500); };
-  /** Ask the table for one of the guide's rolls. */
-  const askPreset = (k: number, to: 'all' | string[] = 'all') => { const r = g.rolls[k]; if (r) host.dm({ t: 'request', label: r.label, key: r.key, dc: r.dc, showDC: false, to, tally: r.tally, group: r.group && to === 'all', flag: r.flag, bond: r.bond, award: r.award }); };
+  /** The party has earned everything that counts in the talk (Bram's message, the diary, Cinder): those ids, else none. */
+  const allEarned = () => { const gs = g.gifts || [], got = earnedGifts(c, S, gs); return gs.length && got.length === gs.length ? got : []; };
+  /** Open the talk afresh, named and with its tally from the guide. */
+  const openTalk = () => host.dm({ t: 'talk', ...talk, ...(talkNeed ? { need: talkNeed } : {}) });
+  /** Ask the table for one of the guide's rolls. Once the talk is settled, nobody rolls for it. */
+  const askPreset = (k: number, to: 'all' | string[] = 'all') => { const r = g.rolls[k]; if (r?.tally && talkSettled(S.challenge)) { showToast('The talk is settled: nobody needs to roll for it. Reset it in Live to run it again.', false); return; } if (r) host.dm({ t: 'request', label: r.label, key: r.key, dc: r.dc, showDC: false, to, tally: r.tally, group: r.group && to === 'all', flag: r.flag, bond: r.bond, award: r.award }); };
   /** A step that lets every player choose: all its rolls go to every phone, and each player picks one to make. */
   const askPick = (stepId: string) => {
     const [act, n] = stepId.split('.').map(Number), st = g.acts.find(a => a.act === act)?.steps[n - 1], p = st?.pick; if (!st || !p) return;
@@ -402,7 +419,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     else if (t.dataset.give) { revealOn('item:' + t.dataset.give); host.dm({ t: 'spotlight', s: { kind: 'item', id: t.dataset.give } }); flash(t, 'Given'); }
     else if (t.dataset.handout) { revealOn('handout:' + t.dataset.handout); host.dm({ t: 'spotlight', s: { kind: 'handout', id: t.dataset.handout } }); flash(t, 'On the TV'); }
     else if (t.dataset.end !== undefined) { host.dm({ t: 'ending', id: t.dataset.end || null }); if (t.dataset.end) flash(t, 'On the TV'); }
-    else if (t.dataset.chal) { host.dm({ t: 'chal', on: true, s: 0, f: 0, ...talk }); flash(t, 'Started'); }
+    else if (t.dataset.chal) { openTalk(); flash(t, 'Started'); }
     else if (t.dataset.bond) host.dm({ t: 'bond', id: t.dataset.bond, on: !(S.bonds || []).includes(t.dataset.bond) });
     else if (t.dataset.req) { const to = t.closest('#reqPresets') ? ($('#reqTo', con) as HTMLSelectElement).value : 'all'; askPreset(+t.dataset.req, to === 'all' ? 'all' : [to]); needLive(); }
     else if (t.dataset.enc) { addPreset(+t.dataset.enc, !S.encounter.list.length); flash(t, 'Added'); }
@@ -441,9 +458,10 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
   /* ---------------- fight ---------------- */
   const playersN = () => Math.max(1, Object.keys(S.members).length);
   const lastInit = (hero: string) => S.rolls.find(r => r.hero === hero && /initiative/i.test(r.label) && Date.now() - r.at < 15 * 60000)?.total;
-  /** DM-only art: the token for a monster key, and its portrait for the stat block. */
-  const tokenOf = (key: string) => g.art[`monster.${key}.token`]?.src;
-  const portraitOf = (key: string) => g.art[`monster.${key}.portrait`];
+  /** DM-only art: the token for a monster key, and its portrait for the stat block (another monster's, if it borrows them). */
+  const looksOf = (key: string) => g.art[`monster.${key}.portrait`] || g.art[`monster.${key}.token`] ? key : g.monsters[key]?.looks || key;
+  const tokenOf = (key: string) => g.art[`monster.${looksOf(key)}.token`]?.src;
+  const portraitOf = (key: string) => g.art[`monster.${looksOf(key)}.portrait`];
   /* ---- fight dice: monster attacks, saves, and the damage queue the DM applies ---- */
   let pick: { cid: string; ai: number } | null = null, pickMode: Mode = 'n';
   const monsterOf = (x: Combatant) => x.ref?.startsWith('mon:') ? g.monsters[x.ref.slice(4)] : undefined;
@@ -476,6 +494,11 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
       + (dark ? `<p class="hint mtip dark"><b>${esc(S.encounter.clock!.name)} is out.</b> Roll its attacks with Advantage until ${esc(rc!.label.toLowerCase())}.</p>` : '');
     return `<div class="atkrow">${btns}${pk}${more}${md.tip && !pk ? `<p class="hint mtip">${esc(md.tip)}</p>` : ''}</div>`;
   };
+  /** A switch for each weak spot the party can find (the armour's rusty joints): on, its AC drops; off, it goes back. */
+  const flawHtml = (list: Combatant[]) => list.filter(x => x.kind === 'monster' && x.hp > 0 && monsterOf(x)?.flaw).map(x => {
+    const md = monsterOf(x)!, f = md.flaw!, on = x.ac === f.ac, who = list.filter(y => y.ref === x.ref).length > 1 ? `${x.name}: ` : '';
+    return `<p class="hint encflaw" data-cid="${x.id}"><button type="button" data-flaw aria-pressed="${on}">${esc(who + f.label)}</button><span>${on ? `Its AC is ${f.ac}. Tap again to put it back to ${md.ac}.` : `Tap when the party spots them: its AC drops from ${md.ac} to ${f.ac}.`} Players never see the number.</span></p>`;
+  }).join('');
   /** Monsters whose attacks the DM has opened out of turn (a reaction, an opportunity attack). */
   const openRows = new Set<string>();
 
@@ -523,11 +546,11 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
   /** Put a preset's monsters into the fight. `named`: this is the fight (its name and picture go with it). */
   function addPreset(i: number, named = false) {
     const p = g.encounters[i]; const n = playersN();
-    const list: Combatant[] = [];
+    const list: Combatant[] = [], packs: Record<string, number> = {};
     const made = p.make(n);
     for (const { key, count } of made) {
       const m = g.monsters[key];
-      const hp = m.scale ? (m.scale[Math.max(3, Math.min(5, n))] ?? m.hp) : m.hp;
+      const hp = hpFor(m, n);
       const roll = () => 1 + Math.floor(Math.random() * 20) + m.init;
       const mods = Object.fromEntries([...(m.immune || []).map(t => [t, 0]), ...(m.resist || []).map(t => [t, 0.5]), ...(m.weak || []).map(t => [t, 2])]);
       const rech = Object.fromEntries((m.attacks || []).filter(a => a.recharge).map(a => [a.name, a.recharge!]));
@@ -535,8 +558,9 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
       // Don't reuse a name that's already in the fight ("Wolf 1" from earlier): number on from there.
       const taken = (name: string) => S.encounter.list.some(x => x.name === name) || list.some(x => x.name === name);
       const nameFor = (k: number) => { if (count === 1 && !taken(m.name)) return m.name; let q = k + 1; while (taken(`${m.name} ${q}`)) q++; return `${m.name} ${q}`; };
-      if (key === 'wolf' || key === 'goblin') {
-        const init = roll(); // a pack acts together
+      const pack = m.looks || key;
+      if (pack === 'wolf' || pack === 'goblin') {
+        const init = packs[pack] ??= roll(); // a pack acts together, its leader with it
         for (let k = 0; k < count; k++) list.push({ id: newId(), name: nameFor(k), kind: 'monster', init, ...base });
       } else for (let k = 0; k < count; k++) list.push({ id: newId(), name: nameFor(k), kind: key === 'morwen' && S.challenge.s >= S.challenge.need ? 'ally' : 'monster', init: roll(), ...base });
     }
@@ -554,8 +578,8 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     host.dm({ t: 'enc-add', list: [{ id: newId(), name, kind: 'monster', init, hp, max: hp, ac }] });
   });
   $('#encStart', con).addEventListener('click', startFight);
-  $('#encNext', con).addEventListener('click', () => { hintDone('fight'); host.dm({ t: 'enc-next', dir: 1 }); });
-  $('#encPrev', con).addEventListener('click', () => host.dm({ t: 'enc-next', dir: -1 }));
+  $('#encNext', con).addEventListener('click', () => { hintDone('fight'); moveTurn(1); });
+  $('#encPrev', con).addEventListener('click', () => moveTurn(-1));
   $('#encEnd', con).addEventListener('click', e => { if (armed(e.currentTarget as HTMLElement, 'End the fight', 'Tap again to end')) endFight(); });
   $('#encWon', con).addEventListener('click', () => endFight());
   /** Cinder is in a monster's eyes: its next attack is rolled with Disadvantage. */
@@ -581,6 +605,11 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     if (b.dataset.say) { sayButton(b, S.encounter.list.find(c => c.id === id)?.name || ''); return; }
     if (b.dataset.open !== undefined) { openRows.has(id) ? openRows.delete(id) : openRows.add(id); if (pick?.cid === id) pick = null; drawConsole(); return; }
     if (b.dataset.lit) { host.dm({ t: 'enc-lit', flag: b.dataset.lit }); return; }
+    if (b.dataset.flaw !== undefined) {
+      const x = S.encounter.list.find(c => c.id === id), md = x && monsterOf(x);
+      if (x && md?.flaw) host.dm({ t: 'enc-ac', id, ac: x.ac === md.flaw.ac ? md.ac : md.flaw.ac });
+      return;
+    }
     if (b.dataset.atk !== undefined) {
       const j = +b.dataset.atk; pick = pick?.cid === id && pick.ai === j ? null : { cid: id, ai: j };
       // With the fight's clock run out, the monster it emboldens attacks with Advantage.
@@ -649,13 +678,15 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
   pendEl.addEventListener('keydown', e => { const i = e.target as HTMLInputElement; if (e.key === 'Enter' && i.dataset.pamt !== undefined) i.closest('li')?.querySelector<HTMLButtonElement>('[data-papply]')?.click(); });
 
   /* ---------------- challenge ---------------- */
-  $('#chOn', con).addEventListener('click', () => host.dm({ t: 'chal', on: !S.challenge.on, ...talk }));
-  $('#chS', con).addEventListener('click', () => host.dm({ t: 'chal', on: true, s: Math.min(S.challenge.need, S.challenge.s + 1), ...talk }));
-  $('#chF', con).addEventListener('click', () => host.dm({ t: 'chal', on: true, f: Math.min(S.challenge.need, S.challenge.f + 1), ...talk }));
+  $('#chOn', con).addEventListener('click', () => { if (!S.challenge.on && !talkCounted(S.challenge)) openTalk(); else host.dm({ t: 'chal', on: !S.challenge.on, ...talk }); });
+  // Once it is settled either way, neither side can be added to (Undo and Reset still can).
+  $('#chS', con).addEventListener('click', () => { if (!talkSettled(S.challenge)) host.dm({ t: 'chal', on: true, s: S.challenge.s + 1, ...talk }); });
+  $('#chF', con).addEventListener('click', () => { if (!talkSettled(S.challenge)) host.dm({ t: 'chal', on: true, f: S.challenge.f + 1, ...talk }); });
   $('#chReset', con).addEventListener('click', () => host.dm({ t: 'chal', s: 0, f: 0 }));
   $('#cChal', con).addEventListener('click', e => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('[data-say]'); if (b && g.talk) sayButton(b, b.dataset.say === 'aside' ? g.talk.aside?.who || '' : g.talk.who);
     const gift = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-gift]'); if (gift && !gift.disabled) host.dm({ t: 'gift', id: gift.dataset.gift! });
+    const all = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-giftall]'); if (all && !all.disabled) host.dm({ t: 'gift-all', ids: allEarned() });
   });
 
   /* ---------------- quick dice ---------------- */
@@ -767,7 +798,8 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
         ${can && !now ? `<button type="button" class="nm" data-open aria-expanded="${open}" title="Its attacks, out of turn">${inner}</button>` : `<span class="nm">${inner}</span>`}
         <button class="hp hpb" data-pad title="Damage, healing${mon ? ', hide' : ''} or remove" aria-label="${esc(x.name)}: ${x.hp}/${x.max} hit points. Damage, healing or remove"><b>${x.hp}</b>/${x.max}</button>
         ${open ? atkRow(x) : ''}${open && tauntFor(x) ? saysHtml('It says', tauntFor(x), 'taunt') : ''}</li>`;
-    }).join('')}</ol>${(() => { const y = giveUpCount(e); return y && y.need > y.down ? `<p class="hint encyield"><b>They give up</b> once ${y.need} ${y.need === 1 ? 'is' : 'are'} down (${y.down} so far): the fight ends by itself and the TV says so.</p>` : ''; })()}<p class="hint encsee">Players and the TV see monsters as Unhurt, Hurt, Bloodied or Down, never their numbers.</p>` : '<p class="hint">No fight on. <b>Start the fight</b> on a step in the guide sets one up in one tap.</p>';
+    }).join('')}</ol>${flawHtml(e.list)}${(() => { const y = giveUpCount(e), r = e.giveUp?.rounds; return y && y.need > y.down ? `<p class="hint encyield"><b>They give up</b> once ${y.need} ${y.need === 1 ? 'is' : 'are'} down (${y.down} so far)${r ? `, or when round ${r} is over` : ''}: the fight ends by itself and the TV says so.</p>` : ''; })()}<p class="hint encsee">Players and the TV see monsters as Unhurt, Hurt, Bloodied or Down, never their numbers.</p>` : '<p class="hint">No fight on. <b>Start the fight</b> on a step in the guide sets one up in one tap.</p>';
+    if (bringTurn) { bringTurn = false; showTurn(); }
     const ckEl = $('#encClock', con), k = e.clock;
     ckEl.hidden = !k || !e.list.length;
     if (k) ckEl.innerHTML = `<div class="clock${k.lit ? ' lit' : k.v <= 0 ? ' out' : k.v <= k.low ? ' low' : ''}"><span class="ckn">${esc(k.name)}</span><span class="pips" role="img" aria-label="${k.lit ? 'blazing' : `${k.v} of ${k.max}`}">${Array.from({ length: k.max }, (_, i) => `<i class="${i < k.v ? 'on' : ''}"></i>`).join('')}</span><span class="ckt">${k.lit ? 'Blazing: the Hymn is sung' : k.v <= 0 ? esc(k.outText) : k.v <= k.low ? esc(k.lowText) : 'One goes out each round.'}</span>${k.lit ? '' : '<span class="ckb"><button type="button" data-clock="-1" aria-label="One less">−</button><button type="button" data-clock="1" aria-label="One more">+</button></span>'}</div>`;
@@ -789,7 +821,8 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     ($('#encAuto', con) as HTMLInputElement).checked = S.auto;
     if (hadFight !== !!e.list.length) { hadFight = !!e.list.length; $<HTMLDetailsElement>('.encadd', con).open = false; }
     $('.encadd summary', con).textContent = e.list.length ? 'Add to the fight' : 'Build a fight by hand';
-    const keys = [...new Set(e.list.map(x => x.ref).filter(r => r?.startsWith('mon:')).map(r => r!.slice(4)))];
+    // Only monsters this build knows: a game saved by a newer one may hold a monster it doesn't (it then has no block).
+    const keys = [...new Set(e.list.map(x => x.ref).filter(r => r?.startsWith('mon:')).map(r => r!.slice(4)))].filter(k => g.monsters[k]);
     const showable = keys.filter(k => portraitOf(k));
     $('#encShow', con).innerHTML = showable.length ? `<span class="hint">Show on the TV:</span>` + showable.map(k => `<button data-monshow="${k}" class="${S.spotlight?.kind === 'monster' && S.spotlight.id === k ? 'on' : ''}">${esc(g.monsters[k].name)}</button>`).join('') + (S.spotlight?.kind === 'monster' ? '<button data-spotoff class="ghost">Back to the map</button>' : '') : '';
     const open = new Set([...$$<HTMLDetailsElement>('#encBlocks details', con).filter(d => d.open).map(d => d.dataset.k), ...wantOpen]);
@@ -799,11 +832,15 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     const ch = S.challenge;
     $('#cChal', con).hidden = !(ch.on || (S.act === 4 && !S.ending));
     $('#chOn', con).textContent = ch.on ? 'Hide from the TV' : 'Show on the TV';
-    const tk = g.talk, tried = ch.s + ch.f, settled = ch.s >= ch.need || ch.f >= ch.need;
+    const tk = g.talk, tried = ch.s + ch.f, settled = talkSettled(ch);
+    ($('#chS', con) as HTMLButtonElement).disabled = ($('#chF', con) as HTMLButtonElement).disabled = settled;
     const talkSays = (tk && talkNow ? saysHtml(`${tk.who} says`, talkNow, 'main') : '') + (tk?.aside && !settled ? saysHtml(`${tk.aside.who} whispers`, tk.aside.lines[tried % tk.aside.lines.length], 'aside', 'aside') : '');
-    const has = (needs?: string) => !needs || (needs.startsWith('bond:') ? (S.bonds || []).includes(needs.slice(5)) : isRevealed(c, S, needs));
-    const earned = (g.gifts || []).map(x => { const used = (S.used || []).includes('gift:' + x.id), ok = has(x.needs); return `<button type="button" data-gift="${esc(x.id)}" class="${used ? 'used' : ok ? '' : 'lack'}"${used || !ok || settled ? ' disabled' : ''}>${used ? '✓ ' : ok ? '+ ' : ''}${esc(ok ? x.label : x.lacking || x.label)}</button>`; }).join('');
-    $('.chal', con).innerHTML = `${talkSays}${earned ? `<div class="gifts"><span class="k2">Earned on the way: each is a success, once</span>${earned}</div>` : ''}<div class="marks"><span>Successes</span>${Array.from({ length: ch.need }, (_, i) => `<i class="ok${i < ch.s ? ' on' : ''}"></i>`).join('')}<span>Failures</span>${Array.from({ length: ch.need }, (_, i) => `<i class="no${i < ch.f ? ' on' : ''}"></i>`).join('')}</div><p class="hint">${ch.s >= ch.need ? '<b>Morwen is convinced.</b> She shouts "No more!" and fights with the heroes.' : ch.f >= ch.need ? '<b>The talk failed.</b> Morwen attacks (cult fanatic). At 0 hit points she falls unconscious.' : '2 successes before 2 failures. Each player gets one attempt, DC 13: <b>Ask for it</b> on the step counts the answers here. Bram\'s message, quoting her diary or Cinder on her shoulder are automatic successes.'}</p>`;
+    const got = earnedGifts(c, S, g.gifts || []), usedAll = !!g.gifts?.length && g.gifts.every(x => (S.used || []).includes('gift:' + x.id));
+    const noRoll = usedAll && ch.s >= ch.need && !ch.f;              // won on what they earned alone: nobody rolled
+    // Everything earned: one tap wins the talk with nobody rolling (the DM's call, so it can still be played out).
+    const winAll = !settled && allEarned().length ? `<button type="button" data-giftall class="pri">All three earned: Morwen is convinced</button>` : '';
+    const earned = (g.gifts || []).map(x => { const used = (S.used || []).includes('gift:' + x.id), ok = got.includes(x.id); return `<button type="button" data-gift="${esc(x.id)}" class="${used ? 'used' : ok ? '' : 'lack'}"${used || !ok || settled ? ' disabled' : ''}>${used ? '✓ ' : ok ? '+ ' : ''}${esc(ok ? x.label : x.lacking || x.label)}</button>`; }).join('');
+    $('.chal', con).innerHTML = `${talkSays}${earned ? `<div class="gifts"><span class="k2">${noRoll ? 'Earned on the way: all three, so nobody had to roll' : 'Earned on the way: each is a success, once'}</span>${earned}${winAll}</div>` : ''}<div class="marks"><span>Successes</span>${Array.from({ length: ch.need }, (_, i) => `<i class="ok${i < ch.s ? ' on' : ''}"></i>`).join('')}<span>Failures</span>${Array.from({ length: ch.need }, (_, i) => `<i class="no${i < ch.f ? ' on' : ''}"></i>`).join('')}</div><p class="hint">${ch.s >= ch.need ? `<b>Morwen is convinced${noRoll ? ' without a roll' : ''}.</b> ${noRoll ? 'They earned all three: Bram\'s message, her diary and Cinder. ' : ''}She shouts "No more!" and fights with the heroes.` : ch.f >= ch.need ? '<b>The talk failed.</b> Morwen attacks (cult fanatic). At 0 hit points she falls unconscious.' : `${ch.need} successes before ${ch.need} failures. Each player gets one attempt, DC 13: <b>Ask for it</b> on the step counts the answers here. Bram\'s message, quoting her diary or Cinder on her shoulder are automatic successes. All three together win it without a roll.`}</p>`;
     // the ending that is showing
     const end = S.ending ? c.endings.find(x => x.id === S.ending) : null;
     $('#cEndNow', con).hidden = !end;
@@ -850,7 +887,12 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
   const followTalk = () => {
     const ch = S.challenge, tk = g.talk;
     if (ch.s === talkWas.s && ch.f === talkWas.f) return;
-    const up = ch.s > talkWas.s ? tk?.success[Math.min(ch.s, tk.success.length) - 1] : ch.f > talkWas.f ? tk?.failure[Math.min(ch.f, tk.failure.length) - 1] : '';
+    // Her last line for each side is kept for the count that settles the talk; the ones before go in order, and a count
+    // past them says nothing new.
+    const line = (ls: string[] | undefined, n: number) => !ls?.length ? '' : n >= ch.need ? ls[ls.length - 1] : n < ls.length ? ls[n - 1] : '';
+    const up = ch.s > talkWas.s ? line(tk?.success, ch.s) : ch.f > talkWas.f ? line(tk?.failure, ch.f) : '';
+    // A count taken back (Undo, Reset) takes her answer to it off the TV.
+    if (ch.s < talkWas.s || ch.f < talkWas.f) queueMicrotask(() => { if (tk && S.narration?.title === tk.who) hush(); });
     talkWas = { s: ch.s, f: ch.f };
     talkNow = up || '';
     if (up && tk && voicesOn()) queueMicrotask(() => { if (quiet()) speak(tk.who, up); });
@@ -1030,7 +1072,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     const L: Cmd[] = [], e = S.encounter, here = Math.min(4, S.act);
     const add = (label: string, run: () => void, hint = '', key = '', rank = 1) => L.push({ label, run, hint, key, rank });
     const keyName = (k: string) => KEYS.find(x => x[0] === k)?.[1] || '';
-    if (e.on) { add('Next turn', () => host.dm({ t: 'enc-next', dir: 1 }), 'Fight', 'N', 0); add('Back a turn', () => host.dm({ t: 'enc-next', dir: -1 }), 'Fight', 'B', 0); }
+    if (e.on) { add('Next turn', () => moveTurn(1), 'Fight', 'N', 0); add('Back a turn', () => moveTurn(-1), 'Fight', 'B', 0); }
     if (!e.on && e.list.length) add('Start the fight now', startFight, 'Fight', '', 0);
     const u = host.undoable; if (u) add(`Undo: ${u.label}`, () => doUndo(), '', 'Z', 0);
     add('Tick this step', tickStep, 'Guide', 'Space', 0);
@@ -1040,7 +1082,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     g.acts.filter(a => a.act === here).concat(g.acts.filter(a => a.act !== here)).forEach(a => a.steps.forEach(st => (st.read || []).forEach(r => add(`Read: ${r.title}`, () => host.dm({ t: 'narrate', title: r.title, text: r.text }), `${a.tab} · on the TV`, '', a.act === here ? 0 : 1))));
     g.rolls.filter(r => r.act === here).concat(g.rolls.filter(r => r.act !== here)).forEach(r => add(`Ask: ${r.label}`, () => { askPreset(g.rolls.indexOf(r)); needLive(); }, `${keyName(r.key)}${r.dc ? ' · DC ' + r.dc : ''}`, '', r.act === here ? 0 : 1));
     [...new Map(e.list.filter(x => x.react && !x.lit).map(x => [x.react!.flag, x.react!])).values()].forEach(r => add(r.label, () => host.dm({ t: 'enc-lit', flag: r.flag }), r.done, '', 0));
-    add('Start the talk with Morwen', () => { host.dm({ t: 'chal', on: true, s: 0, f: 0, ...talk }); toLive('#cChal'); }, 'The tally shows on the TV', '', here === 4 ? 0 : 1);
+    add('Start the talk with Morwen', () => { openTalk(); toLive('#cChal'); }, 'The tally shows on the TV', '', here === 4 ? 0 : 1);
     add(S.auto ? 'Check every hit myself before it lands' : 'Apply hits and healing for me', () => host.dm({ t: 'auto', on: !S.auto }), S.auto ? 'Each one waits for your Apply' : 'As they are rolled', '', 3);
     c.faces.forEach(f => add(`Show ${f.name}`, () => { revealOn('face:' + f.id); host.dm({ t: 'spotlight', s: { kind: 'face', id: f.id } }); }, 'On the TV'));
     c.items.forEach(i => add(`Give: ${i.name}`, () => { revealOn('item:' + i.id); host.dm({ t: 'spotlight', s: { kind: 'item', id: i.id } }); }, 'On the TV and phones'));
@@ -1054,7 +1096,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     KEYS.filter(([k]) => k !== 'none').forEach(([k, l]) => add(`Ask everyone: ${l}`, () => host.dm({ t: 'request', label: l, key: k, dc: 0, showDC: false, to: 'all' }), 'No DC', '', 2));
     c.endings.forEach(x => add(`Show the ending: ${x.name}`, () => host.dm({ t: 'ending', id: x.id }), 'On the TV'));
     if (S.ending) add('Make a keepsake', () => void keepsake(), 'A picture of how it ended', '', 0);
-    TABS.forEach(([t, l], i) => add(`Go to ${l}`, () => showTab(t), '', String(i + 1), 3));
+    TABS.forEach(([t, l], i) => add(`Go to ${l}`, () => pickTab(t), '', String(i + 1), 3));
     add('Invite players and the TV', () => $<HTMLButtonElement>('.invite', bar).click(), 'QR codes', '', 3);
     return L;
   };
@@ -1101,12 +1143,12 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     if (t.closest('input, textarea, select, [contenteditable], dialog[open], [popover]')) return;
     const k = e.key.toLowerCase();
     if (k === '/' || k === '?') openPalette('');
-    else if (k === 'n' && S.encounter.on) host.dm({ t: 'enc-next', dir: 1 });
-    else if (k === 'b' && S.encounter.on) host.dm({ t: 'enc-next', dir: -1 });
+    else if (k === 'n' && S.encounter.on) moveTurn(1);
+    else if (k === 'b' && S.encounter.on) moveTurn(-1);
     else if (k === 'z') doUndo();
     else if (k === 'e' && S.encounter.on && !foesLeft(S.encounter)) endFight();
     else if (k === ' ' && !t.closest('button, a, summary, [role=tab]')) tickStep();
-    else if (/^[1-3]$/.test(k)) showTab(TABS[+k - 1][0]);
+    else if (/^[1-3]$/.test(k)) pickTab(TABS[+k - 1][0]);
     else return;
     e.preventDefault();
   };

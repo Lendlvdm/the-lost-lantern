@@ -1,6 +1,6 @@
 # The Lost Lantern
 
-A table companion for **The Lost Lantern**, a Dungeons & Dragons one-shot for 3 to 5 new heroes at level 3 (about 2 hours). It's built as an installable web app (PWA) and follows the original handbook page closely: same text, art, map, heroes, class handbook, editable character sheets and dice.
+A table companion for **The Lost Lantern**, a Dungeons & Dragons one-shot for 5 or 6 new heroes at level 3 (about 3 hours). It's built as an installable web app (PWA) and follows the original handbook page closely: same text, art, map, heroes, class handbook, editable character sheets and dice.
 
 The Lost Lantern is the first tale set in **Thornwick and the Mistwood**. More short campaigns can be added in the same world. Each one stands on its own (see [docs/new-campaign.md](docs/new-campaign.md)).
 

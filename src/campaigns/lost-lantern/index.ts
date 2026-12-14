@@ -1,5 +1,5 @@
 /**
- * The Lost Lantern: a one-shot for 3 to 5 new heroes at level 3, about 2 hours.
+ * The Lost Lantern: a one-shot for 5 or 6 new heroes at level 3, about 3 hours.
  * This module is in every player's and TV's download, so it holds only what everyone may see from the start.
  * What the DM reveals as the story goes (faces, the tower's floors, the map's place names and its tower, items,
  * handouts, endings) is in
@@ -90,8 +90,8 @@ export const lostLantern: Campaign = {
   title: 'The Lost Lantern',
   world: 'Thornwick and the Mistwood',
   tagline: 'For three hundred years, the Hearthlantern has kept the Grey Mist out of Thornwick. Tonight it was stolen. You are going to bring it home.',
-  blurb: 'A one-shot for 3 to 5 new heroes at level 3. About 2 hours.',
-  players: '3 to 5', length: 'About 2 hours', level: 3,
+  blurb: 'A one-shot for 5 or 6 new heroes at level 3. About 3 hours.',
+  players: '5 or 6', length: 'About 3 hours', level: 3,
   acts: ACTS as Campaign['acts'],
   sceneSvg, towerSvg, shardSvg,
   mapSvg: mapArt ? artMapSvg() : mapSvg,

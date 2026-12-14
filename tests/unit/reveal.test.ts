@@ -89,6 +89,12 @@ describe('what the DM has revealed, in the public state', () => {
     expect(s.bonds).toEqual(['cinder']);
     expect(view(s).bonds).toEqual([]);
     expect(view(applyDm(s, { t: 'reveal', key: 'face:cinder', on: true })).bonds).toEqual(['cinder']);
+    // Nor is what the party earned for the talk (the raven, the diary): what was counted stays on the DM's device.
+    let t = applyDm(applyDm(s, { t: 'chal', on: true, label: 'Talk to Morwen' }), { t: 'gift', id: 'cinder' });
+    t = applyDm(applyDm(t, { t: 'gift', id: 'diary' }), { t: 'boon', id: 'pip', title: 'Pip', text: '', effect: 'hinder' });
+    expect(t.used).toEqual(['gift:cinder', 'gift:diary', 'boon:pip']);
+    expect(view(t).used).toEqual(['boon:pip']);
+    expect(JSON.stringify(view(t))).not.toMatch(/gift:|cinder|diary/);
   });
   it('names the talk to the phones only while it is on, and forgets an old saved name when it is off', () => {
     expect(freshState('lost-lantern', 'ROOM').challenge.label).toBe('The talk');
