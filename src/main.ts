@@ -14,7 +14,7 @@ import { applyTextSize } from './lib/textsize';
 const app = document.getElementById('app')!;
 applyTextSize();
 
-/** #/ · #/help · #/dm/<campaign> · #/join/<code>/<campaign> · #/play/<code>/<campaign> · #/tv/<code>/<campaign> · #/solo/<campaign> */
+/** #/ · #/help · #/help/dm · #/dm/<campaign> · #/join/<code>/<campaign> · #/play/<code>/<campaign> · #/tv/<code>/<campaign> · #/solo/<campaign> */
 async function route() {
   const [, view = '', a = '', b = ''] = location.hash.split('/');
   document.body.className = '';
@@ -42,6 +42,11 @@ async function route() {
       const { tvView } = await import('./views/tv');
       document.title = `${c.title} · TV`;
       tvView(app, c, code);
+    } else if (view === 'help' && a === 'dm') {
+      // The DM's part gives the adventure away: its own chunk (assets/dm-*), only ever linked from the DM screen.
+      const { dmManualView } = await import('./views/dm-manual');
+      document.title = 'DM manual · Tales of Thornwick';
+      dmManualView(app);
     } else if (view === 'help') {
       const { helpView } = await import('./views/help');
       document.title = 'User manual · Tales of Thornwick';

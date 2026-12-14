@@ -68,7 +68,7 @@ Measured the same way as the table above, after the build:
 | Undo | none | last change, from the bar, a reminder or `Z` |
 | First-visit tour | 15 cards | 10 cards (the target of 3 belongs to Phase 4) |
 
-What was built is described in the [user manual](user-manual.md#running-the-game-dm). The list below is the original plan.
+What was built is described in the [DM manual](dm-manual.md#running-the-game-dm). The list below is the original plan.
 
 The DM sets the pace for the whole table, so this is where time is lost first.
 
