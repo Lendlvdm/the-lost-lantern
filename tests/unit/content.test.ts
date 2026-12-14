@@ -172,7 +172,17 @@ describe('the DM guide run sheet', () => {
     const rows = all(/<tr><td>([^<]+)<\/td><td>([^<]+)<\/td><td class="n">([^<]+)<\/td><td>([^<]+)<\/td><\/tr>/g, m => [m[1], m[2], m[3], m[4]].map(plain).join(' | '));
     expect(steps.flatMap(s => (s.rolls || []).map(r => [r.moment, r.roll, r.dc, r.what].join(' | '))).sort()).toEqual(rows.sort());
     const boxes = all(/<div class="box(?: warn)?">([\s\S]*?)<\/div>/g, m => plain(m[1]));
-    expect(steps.flatMap(s => (s.notes || []).map(n => plain(n.html))).sort()).toEqual(boxes.sort());
+    // The rebalance (review.md A-6, issue #15) changed these on purpose: the artifact's note, and what replaces it.
+    const rebalanced: Record<string, string> = {
+      'Monsters: one goblin per player, minus one. Goblins are scared, not evil. They beg for mercy once half are down.':
+        'Monsters: 4 goblins. Goblins are scared, not evil. They beg for mercy once 2 are down, or after 3 rounds.',
+      'Monsters: one wolf per player, minus one (minimum 2). Wolves have Pack Tactics: advantage on attacks when another wolf is next to the target. Explain this when it first happens.':
+        'Monsters: 3 wolves for 5 players, 4 for 6 (one fewer for each player under 5, minimum 2), and a pack leader with 16 hit points. Wolves have Pack Tactics: advantage on attacks when another wolf is next to the target. Explain this when it first happens.',
+      'Monsters: one animated armour (AC 18, so remind spellcasters that saving-throw spells ignore armour). Skip it if the party climbs.':
+        'Monsters: one animated armour (AC 18, so remind spellcasters that saving-throw spells ignore armour). Once the party spots its rusty joints its AC is 15: tap Rusty joints spotted under the fight. Skip it if the party climbs.'
+    };
+    for (const k of Object.keys(rebalanced)) expect(boxes, k).toContain(k);
+    expect(steps.flatMap(s => (s.notes || []).map(n => plain(n.html))).sort()).toEqual(boxes.map(b => rebalanced[b] ?? b).sort());
     const goals = all(/<p class="goal">([\s\S]*?)<\/p>/g, m => plain(m[1]));
     dm.acts.forEach((a, i) => expect(goals[i]).toContain(plain(a.goal)));
   });

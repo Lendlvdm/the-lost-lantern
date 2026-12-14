@@ -6,7 +6,7 @@
 import type { Campaign, CampaignCard } from './types';
 
 export const CAMPAIGNS: CampaignCard[] = [
-  { id: 'lost-lantern', title: 'The Lost Lantern', world: 'Thornwick and the Mistwood', blurb: 'The Hearthlantern has been stolen and the Grey Mist is coming. A one-shot for 3 to 5 new heroes at level 3, about 2 hours.', status: 'ready', order: 1 }
+  { id: 'lost-lantern', title: 'The Lost Lantern', world: 'Thornwick and the Mistwood', blurb: 'The Hearthlantern has been stolen and the Grey Mist is coming. A one-shot for 5 or 6 new heroes at level 3, about 3 hours.', status: 'ready', order: 1 }
 ];
 
 const LOADERS: Record<string, () => Promise<Campaign>> = {
