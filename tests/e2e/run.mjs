@@ -1432,6 +1432,23 @@ try {
   if (!/Moved the party to Act III/.test(await dm.textContent('.cktoast .msg'))) throw new Error('moving the act should be undoable from the reminder');
   ok('"On to Act III" ticks Act II off, moves the party on every screen, opens Act III\'s run sheet, and can be undone');
 
+  // ---- The tower, floor by floor as the heroes climb: Act III alone shows none; each step's button adds its floor ----
+  const towerRows = () => sam.evaluate(() => [...document.querySelectorAll('#towerSec .floors li')].map(li => li.classList.contains('hid') ? '?' : li.querySelector('b').textContent).join(''));
+  // (Search showed the whole tower earlier: put every floor back to the act first.)
+  await dm.evaluate(() => document.querySelector('[data-revfloors=""]').click());
+  await until(sam, () => !document.querySelector('#towerSec .floors li') && !!document.querySelector('#towerSec .undiscovered'));
+  await dm.evaluate(() => document.querySelector('#p3 [data-floor="1"]').click());
+  await until(sam, () => [...document.querySelectorAll('#towerSec .floors li')].map(li => li.classList.contains('hid') ? '?' : li.querySelector('b').textContent).join('') === '?1');
+  await tv.waitForFunction(() => /The front door/.test(document.querySelector('.tvspot .spotcard.tower')?.textContent || '') && !/living rooms/i.test(document.querySelector('.tvspot').textContent));
+  await dm.waitForFunction(() => document.querySelector('.ckundo')?.title === 'Undo: Showed floor 1 (Z)', null, { timeout: 8000 }).catch(async () => { throw new Error('showing a floor should be undoable: ' + await dm.getAttribute('.ckundo', 'title')); });
+  const climbed = await sam.evaluate(() => ({ text: document.querySelector('#towerSec').textContent, cut: !!document.querySelector('#towerSec img[src*="tower.cutaway"], #towerSec img[data-src*="tower.cutaway"]') }));
+  if (/living rooms|The top room|winding stairs|feathers/i.test(climbed.text) || climbed.cut) throw new Error('floors not reached yet should stay hidden, with the drawing in the mist: ' + JSON.stringify(climbed) + ' ' + await towerRows());
+  // The later floors wait for their own steps (tapping them here would tick off the door's step, which the fight below uses)
+  const floorBtns = await dm.evaluate(() => [...document.querySelectorAll('#p3 [data-floor]')].map(b => b.closest('.step, li, details')?.querySelector('h3, h4, summary, .sth')?.textContent.trim().slice(0, 20) + ' > ' + b.textContent));
+  if (floorBtns.length !== 4 || !/Show floor 2 on the TV: The living rooms/.test(floorBtns[1]) || !/Show floor 4 on the TV: The top room/.test(floorBtns[3])) throw new Error('each floor should have its button in its own step: ' + JSON.stringify(floorBtns));
+  await dm.locator('.tvclear').click();
+  ok('Act III shows the tower floor by floor: with every floor back to the act, nothing in Act III alone, the front door from the Arrive step (on the TV, and undoable), with the other floors and the drawing still hidden, each waiting for its own step\'s button');
+
   // ---- A fight left open never blocks the next one (this hid the Pale Whisper) ----
   // The armour's fight is fought and won but never ended. Moving on to Act IV clears it away, and the Whisper's
   // button starts the Whisper's fight.

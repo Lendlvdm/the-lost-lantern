@@ -71,8 +71,8 @@ export const secrets: Secrets = {
     // and what is found in Morwen's rooms.
     if (kind === 'item') return id === 'potion' || (act >= 2 && !SHOWN_BY_DM.includes(id));
     if (kind === 'handout') return false;            // the DM shows these when the heroes find them
-    // The heroes first see the tower at the start of Act III, where its step shows it (every floor at once). The act
-    // only catches a skipped step, from Act IV.
+    // Act III shows the tower floor by floor as the heroes climb: the front door when they arrive, then each floor at
+    // its own step. The act only catches a skipped step, from Act IV.
     if (kind === 'floor') return act >= 4;
     if (kind === 'label') return act >= (labels.find(l => l.id === id)?.a ?? 9);
     if (kind === 'scene') return act >= (scenes.find(x => x.id === id)?.a ?? 9);
