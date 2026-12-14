@@ -106,6 +106,9 @@ body.playmode .youc .btn{grid-column:auto;min-height:44px;padding:0 10px;font-si
 .meatk button span{font-weight:400;font-size:14px;color:var(--dim)}
 .meatk button:disabled{opacity:.6;cursor:default}
 .mecard .hint{margin:8px 0 0;font-size:13px}
+.mehow summary{cursor:pointer;min-height:44px;padding:10px 0;box-sizing:border-box}
+.mehow summary h3{display:inline;margin:0}
+.mehow p{margin:.4em 0;font-size:15px;line-height:1.45}
 .merow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .merow button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:#13261f;color:var(--ink);font:700 15px "Alegreya Sans",sans-serif;cursor:pointer}
 

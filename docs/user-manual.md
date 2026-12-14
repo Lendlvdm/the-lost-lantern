@@ -55,13 +55,14 @@ Your phone has four tabs along the bottom.
 - **Armour, Speed and Initiative** under them, from your sheet: what a monster needs to hit you, how far you can move on your turn, and what you add when a fight starts.
 - **Roll:** the rolls your hero is best at (initiative, and the saves and skills you're proficient in), each with its bonus. Tap one and it's rolled. Tap **Advantage** or **Disadvantage** first if the DM says so. **More** has every skill, every save and plain dice.
 - **Attacks and healing:** tap one to roll it outside a fight. In a fight they open at the bottom of the screen on your turn.
+- **How to play:** what you can do on your turn. It's open until your first fight, then folds away; tap it to open it again.
 - **My sheet** opens your full character sheet in the Book tab. **Change hero** takes you back to the heroes.
 - **Sound on my turn** adds a chime to the buzz.
 - **Text size:** three sizes, **A A A**. It makes everything on your phone larger. The DM has the same setting under **⋯**, and it's at the bottom of the start screen.
 
 **Whatever you roll shows in a card at the top of your screen,** on whichever tab you're on: the number, what it was for, and, a moment later, what came of it. Green is good news (*Success*, *Hit: 7 damage to Monster 1*), orange is bad (*Failure*, *Miss*), gold is a critical hit. The same card tells you when something happens *to* you: *Monster 2's Bite hits you: you take 7 damage*, or *Brother Odo's Healing Word: you heal 10 hit points*, and how a group check came out for the whole party. It stays for a few seconds; ✕ closes it. Every roll is also in *Table rolls* and on the TV.
 
-**Table** is the party's hit points and everyone's rolls. **Story** is the map, what you carry, the faces you've met and the tower. All four are there from the start: whatever the party hasn't found yet shows as *Not discovered yet* until the DM reveals it. **Book** is your full character sheet (spell slots, conditions, rests), the class handbook and the rules.
+**Table** is the party's hit points and everyone's rolls. **Story** is the map, what you carry, the faces you've met and the tower. All four are there from the start: whatever the party hasn't found yet shows as *Not discovered yet* until the DM reveals it. **Book** is your full character sheet (spell slots, conditions, rests), the class handbook, the rules and a dice roller: pick a die, set **How many** and **Bonus** with **−** and **+**, or type dice like `2d6+3`.
 
 Cards open at the bottom of the screen, whichever tab you're on:
 
@@ -124,7 +125,7 @@ Everything is worked out from your character sheet, so if you change an ability 
 
 The TV is laid out like a stage, so nothing ever sits on top of anything else:
 
-- **The scene** takes most of the screen: the map, a picture the DM is showing, or whoever's turn it is.
+- **The scene** takes most of the screen: the map, a picture the DM is showing, or whoever's turn it is. Above the map, **People you've met** shows the faces the party has met so far (the DM can switch it off).
 - **Read-aloud text** has its own band underneath the scene.
 - **The rail** on the right shows where the party is, the party's hit points, the rolls, and the join code (small, once the adventure has begun).
 

@@ -92,6 +92,9 @@ export function mountPlay(root: HTMLElement, c: Campaign, book: Book, dock: HTML
       <div class="mechips"></div>
     </div>
     <div class="mecard" id="meAtk"><h3>Attacks and healing</h3><div class="meatk"></div><p class="hint"></p></div>
+    <details class="mecard mehow"${store.get('fought', false) ? '' : ' open'}><summary><h3>How to play</h3></summary>
+      <p><b>On your turn:</b> move up to your speed (usually 30 feet, 6 squares) · take <b>one action</b>: attack, cast a spell, Help a friend, Dash or Dodge · take a <b>bonus action</b> only if your sheet has one.</p>
+    </details>
     <div class="merow"><button type="button" data-me="change">Change hero</button><label class="chk"><input type="checkbox" id="meSound"> Sound on my turn</label></div>
     <div class="meinstall" hidden></div>
   </div>`;
@@ -379,6 +382,7 @@ export function mountPlay(root: HTMLElement, c: Campaign, book: Book, dock: HTML
   return {
     bar, go,
     update(s) {
+      if (s.encounter.on && !store.get('fought', false)) store.set('fought', true);   // How to play folds away after the first fight
       const m = s.members[api.me];
       $('.pwho', bar).textContent = m ? m.hero : 'Choose your hero';
       $('.pact', bar).textContent = c.acts[s.act]?.short || '';
