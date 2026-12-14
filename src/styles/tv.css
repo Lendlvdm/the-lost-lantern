@@ -54,6 +54,7 @@
 .tv .spotcard .floors li{font-size:1em;padding:.4em .6em;grid-template-columns:2em minmax(0,1fr);gap:.6em}
 .tv .spotcard .floors b{width:1.9em;height:1.9em;font-size:1em}
 .tv .spotcard .floors span{font-size:1em}
+.tv .spotcard .floors .floorpic{max-height:13cqh}
 .tv .spotcard.monster img{max-height:74cqh;width:auto;max-width:100%}
 .tv .spotcard.monster h2{margin-top:2cqh}
 .tv .spotcard.herocard{max-width:calc(var(--u)*64)}

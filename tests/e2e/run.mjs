@@ -36,6 +36,7 @@ const dmArt = {};
 const hobbArt = new Set();
 const itemArt = [];
 const shopArt = [];
+const floorArt = [];
 let step = 0;
 const ok = (msg) => console.log(`  ✓ ${++step}. ${msg}`);
 // Words and picture names that must not reach a phone or the TV before the DM reveals them (matched in lower case).
@@ -55,6 +56,7 @@ async function device(name, viewport, { tours = false } = {}) {
   page.on('request', r => { if (/\/assets\/face\.hobb\./.test(r.url())) hobbArt.add(name); });
   page.on('request', r => { const m = r.url().match(/\/assets\/item\.(drawing|badge)(?=[.-])/); if (m) itemArt.push({ name, slot: m[1] }); });
   page.on('request', r => { const m = r.url().match(/\/assets\/item\.(rope|cheese|seeds|healer|caltrops|torch|charm)(?=[.-])/); if (m) shopArt.push({ name, slot: m[1] }); });
+  page.on('request', r => { const m = r.url().match(/\/assets\/tower\.floor\.(\d)(?=[.-])/); if (m) floorArt.push({ name, floor: +m[1] }); });
   page.on('console', m => { if (m.type() === 'error' && !/favicon|ERR_|peerjs|WebSocket|Failed to load resource/i.test(m.text())) errors.push(`[${name}] ${m.text()}`); });
   return page;
 }
@@ -365,6 +367,7 @@ try {
   const precached = [...readFileSync(new URL('../../dist/sw.js', import.meta.url), 'utf8').matchAll(/url:"([^"]+)"/g)].map(m => m[1]);
   if (precached.some(u => /face\.hobb\./.test(u))) throw new Error('Hobb’s pictures are in the up-front download');
   if (precached.some(u => /item\.(drawing|badge)(?=[.-])/.test(u))) throw new Error('the drawing or badge is in the precache');
+  if (precached.some(u => /tower\.floor\.\d(?=[.-])/.test(u))) throw new Error('tower floor pictures are in the precache');
   const offline = precached.filter(u => /\.(js|css|html|svg|json|webmanifest)$/.test(u) && !/^dm-/.test(u.split('/').pop()));
   const kept = offline.flatMap(u => { const t = readFileSync(new URL('../../dist/' + u, import.meta.url), 'utf8').toLowerCase(); return SECRET.filter(m => t.includes(m)).map(m => `${u}: ${m}`); });
   if (offline.length < 10 || kept.length) throw new Error(`the offline download should hold no unrevealed text (${offline.length} files): ${kept.join(', ')}`);
@@ -428,6 +431,18 @@ try {
   if (await tv.locator('.tvmapbox .maptower image').count() || await sam.locator('.mapbox .maptower image').count()) throw new Error('the tower should not be on the map before Act III, like its floors');
   if (await revSays('label:fen') !== 'false Hidden, follows the act: from Act III') throw new Error('the Hollow Fen should say it follows the act: ' + await revSays('label:fen'));
   if (await revSays('floor:4') !== 'false Hidden, follows the act: from Act IV') throw new Error('the top floor should say it follows the act: ' + await revSays('floor:4'));
+  if (floorArt.some(x => ['Sam', 'Alex', 'tv'].includes(x.name))) throw new Error('a tower floor picture was fetched before its floor was shown: ' + JSON.stringify(floorArt));
+  await dm.click('[data-rev="floor:2"]');
+  await sam.click('#pt-story'); await sam.click('.ssub [data-sub="tower"]');
+  await sam.waitForFunction(() => [...document.querySelectorAll('#towerSec .floors img.floorpic')].some(i => /tower\.floor\.2/.test(i.src) && i.naturalWidth > 0));
+  const oneFloor = await sam.evaluate(() => ({ visible: document.querySelectorAll('#towerSec .floors li:not(.hid)').length, hidden: document.querySelectorAll('#towerSec .floors li.hid').length, pictures: [...document.querySelectorAll('#towerSec .floors img.floorpic')].map(i => i.src), cut: !!document.querySelector('#towerSec img[src*="tower.cutaway"], #towerSec img[data-src*="tower.cutaway"]') }));
+  if (oneFloor.visible !== 1 || oneFloor.hidden !== 2 || oneFloor.pictures.length !== 1 || oneFloor.cut || floorArt.some(x => ['Sam', 'Alex', 'tv'].includes(x.name) && x.floor !== 2)) throw new Error('one revealed floor should show only its own picture: ' + JSON.stringify({ oneFloor, floorArt }));
+  await sam.locator('#towerSec .floors img.floorpic').evaluate(i => i.closest('li').scrollIntoView({ block: 'center' }));
+  await shot(sam, 'phone-tower-one-floor');
+  await dm.click('[data-revreset="floor:2"]');
+  await sam.waitForSelector('#towerSec .undiscovered');
+  await sam.click('#pt-me');
+  ok('one tower floor revealed from What players can see loads only its picture on the phone; the others stay undiscovered, and no floor art is fetched early or precached');
   await dm.click('[data-rev="label:fen"]');
   await dm.click('[data-revfloors="1"]');
   await dm.click('[data-rev="floor:4"]');
@@ -1379,6 +1394,7 @@ try {
   if (!/They give up once 3 are down \(0 so far\), or when round 3 is over/.test(await dm.textContent('.encyield'))) throw new Error('the DM should be told when these monsters give up: ' + await dm.textContent('#encList'));
   await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });
   // The second wave waits off the table until the DM reveals it
+  await tv.waitForFunction(() => /Goblin 1/.test(document.querySelector('.tvenc')?.textContent || ''));
   const gobTv = await tv.textContent('.tvenc');
   if (!/Goblin 1/.test(gobTv) || /Grizzlenose|Goblin 3/.test(gobTv)) throw new Error('the TV should show only the first wave of goblins: ' + gobTv);
   await pad(fightRow('Goblin 1'), 7, 'dmg');

@@ -181,7 +181,7 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
       if (it) return `<div class="scroll spotscroll">${s.shown.art['item.' + it.id] ? `<div class="scrollpic">${itemPicture(c, s.shown.art, it.id)}</div>` : ''}<h3>${esc(it.name)}</h3><blockquote>${it.text}</blockquote>${it.note ? `<p class="k">${esc(it.note)}</p>` : ''}</div>`;
     }
     if (sp.kind === 'handout') { const h = s.shown.handouts.find(x => x?.id === sp.id); if (h) return handoutPage(s.shown.art, h, 'spotpage') ?? `<div class="scroll spotscroll"><h3>${esc(h.name)}</h3><blockquote>${h.text}</blockquote></div>`; }
-    if (sp.kind === 'tower') return `<div class="spotcard tower"><div class="tw">${towerInner(c, s.shown.art, towerOpen(s.shown))}</div>${floorsOf(s.shown) ? floorsList(s.shown) : ''}</div>`;
+    if (sp.kind === 'tower') return `<div class="spotcard tower"><div class="tw">${towerInner(c, s.shown.art, towerOpen(s.shown))}</div>${floorsOf(s.shown) ? floorsList(s.shown, s.shown.art) : ''}</div>`;
     return '';
   };
 

@@ -120,10 +120,13 @@ export function towerInner(c: Campaign, art: ArtSet, open: boolean) {
  * "Not discovered yet" row stands for each run of them, without saying how many. The drawing stays in the mist until
  * every floor is revealed: it shows them all.
  */
-export function floorsList(sh: Pick<Shown, 'floors' | 'someFloors' | 'moreFloors' | 'hiddenAt'>) {
+export function floorsList(sh: Pick<Shown, 'floors' | 'someFloors' | 'moreFloors' | 'hiddenAt'>, art: ArtSet) {
   const fl = floorsOf(sh) || [], at = new Set(sh.hiddenAt ?? (sh.moreFloors ? [0] : []));
   const hid = `<li class="hid"><b aria-hidden="true">?</b><div>Not discovered yet</div></li>`;
-  return `<ol class="floors">${fl.map((f, i) => `${at.has(i) ? hid : ''}<li><b>${esc(f.n)}</b><div>${esc(f.t)}<span>${esc(f.d)}</span></div></li>`).join('')}${at.has(fl.length) ? hid : ''}</ol>`;
+  return `<ol class="floors">${fl.map((f, i) => {
+    const pic = art['tower.floor.' + f.n];
+    return `${at.has(i) ? hid : ''}<li><b>${esc(f.n)}</b><div>${esc(f.t)}<span>${esc(f.d)}</span></div>${pic ? img({ a: pic, cls: 'floorpic' }) : ''}</li>`;
+  }).join('')}${at.has(fl.length) ? hid : ''}</ol>`;
 }
 /** The whole tower is revealed: its drawing comes out of the mist. */
 export const towerOpen = (sh: Pick<Shown, 'floors' | 'someFloors' | 'moreFloors'>) => !!floorsOf(sh) && !sh.moreFloors;

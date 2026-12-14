@@ -35,6 +35,10 @@ import a_item_shard_glow from './art/item.shard.glow.webp?no-inline';
 import a_item_torch from './art/item.torch.webp?no-inline';
 import a_map_tower from './art/map.tower.webp?no-inline';
 import a_tower_cutaway from './art/tower.cutaway.webp?no-inline';
+import a_tower_floor_1 from './art/tower.floor.1.webp?no-inline';
+import a_tower_floor_2 from './art/tower.floor.2.webp?no-inline';
+import a_tower_floor_3 from './art/tower.floor.3.webp?no-inline';
+import a_tower_floor_4 from './art/tower.floor.4.webp?no-inline';
 import a_tower_fog from './art/tower.fog.webp?no-inline';
 import a_tower_glow from './art/tower.glow.webp?no-inline';
 
@@ -73,6 +77,10 @@ export const revealArt: ArtSet = {
   "item.torch": { src: a_item_torch, ...{"w": 1024, "h": 1024, "alt": "A wooden torch with a cloth-wrapped tip.", "vis": "on-reveal", "z": 0} },
   "map.tower": { src: a_map_tower, ...{"w": 160, "h": 260, "alt": "A crooked stone tower with a plum roof shows one golden window.", "vis": "on-reveal", "z": 30, "anchor": {"x": 480, "y": 128, "origin": "bottom-center", "w": 50}, "frame": {"w": 1000, "h": 700}} },
   "tower.cutaway": { src: a_tower_cutaway, ...{"w": 640, "h": 800, "alt": "A four-floor tower houses an empty suit of armour, living quarters, a raven on the stair and a golden door.", "vis": "on-reveal", "z": 0, "frame": {"w": 320, "h": 400}} },
+  "tower.floor.1": { src: a_tower_floor_1, ...{"w": 1200, "h": 600, "alt": "An empty suit of armour stands left of a wooden tower door amid grassy marsh and mossy stone.", "vis": "on-reveal", "z": 0} },
+  "tower.floor.2": { src: a_tower_floor_2, ...{"w": 1200, "h": 600, "alt": "A candle lights a quiet stone kitchen with herbs, a table, a chair and books.", "vis": "on-reveal", "z": 0} },
+  "tower.floor.3": { src: a_tower_floor_3, ...{"w": 1200, "h": 600, "alt": "A dark raven shape watches from a winding wooden stair beside a hanging lantern.", "vis": "on-reveal", "z": 0} },
+  "tower.floor.4": { src: a_tower_floor_4, ...{"w": 1200, "h": 600, "alt": "Gold light spills around a closed door at the top of the tower stairs.", "vis": "on-reveal", "z": 0} },
   "tower.fog": { src: a_tower_fog, ...{"w": 640, "h": 800, "alt": "Dense cold mist conceals the rooms of the tower.", "vis": "on-reveal", "z": 20, "frame": {"w": 320, "h": 400}} },
   "tower.glow": { src: a_tower_glow, ...{"w": 640, "h": 800, "alt": "Soft gold light blooms around the top room's door.", "vis": "on-reveal", "z": 10, "anim": {"preset": "flicker", "durationMs": 3200, "intensity": 0.19}, "frame": {"w": 320, "h": 400}} },
 };
