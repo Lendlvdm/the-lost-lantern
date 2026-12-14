@@ -1,7 +1,7 @@
 /** Runs on player phones and the TV: keeps a live link to the DM's device and reconnects on its own. */
 import { deviceId, store } from '../lib/store';
 import { connectToHost, type Link } from './transport';
-import { NOTHING_SHOWN, type Intent, type PublicState, type Role } from './state';
+import { NOTHING_SHOWN, fromOlderDm, type Intent, type PublicState, type Role } from './state';
 
 /** A table saved, or sent by a DM's device, from before revealed content travelled in the state. */
 const filled = (s: PublicState | null) => s && (s.shown ? (s.shown.art ? s : { ...s, shown: { ...s.shown, art: {} } }) : { ...s, shown: NOTHING_SHOWN });
@@ -83,7 +83,7 @@ export class Client {
         if (m.t === 'ping') { link.send({ t: 'pong' }); return; }
         if (m.t === 'kicked') { this.setStatus('kicked'); this.stop(); return; }
         if ((m.t === 'state' || m.t === 'welcome') && m.s) {
-          this.dmOutdated = !(m.s as PublicState).shown;
+          this.dmOutdated = fromOlderDm(m.s as PublicState);
           this.state = filled(m.s as PublicState);
           store.set('last:' + this.room, this.state);
           if (m.t === 'welcome') {

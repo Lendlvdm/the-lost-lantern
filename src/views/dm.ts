@@ -9,7 +9,7 @@ import { SKILLS, ABN, heroByName } from '../world/rules.js';
 import type { Campaign, DmCampaign, DmGuide } from '../campaigns/types';
 import { hpFor } from '../campaigns/scale';
 import { Host } from '../sync/host';
-import { newId, healthWord, spentNow, foesLeft, giveUpCount, outcome, isRevealed, shownFor, earnedGifts, talkCounted, talkSettled, type Combatant, type GameState, type Member, type RollRequest } from '../sync/state';
+import { newId, healthWord, spentNow, foesLeft, giveUpCount, outcome, isRevealed, shownFor, earnedGifts, talkCounted, talkSettled, revealKeys, migrateReveals, type Combatant, type GameState, type Member, type RollRequest } from '../sync/state';
 import { $, $$, esc, num, armed, editing } from '../lib/dom';
 import { fmtCode, store } from '../lib/store';
 import { qrSvg, joinUrl } from '../lib/qr';
@@ -50,6 +50,10 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
   const setNeed = talkNeed && !talkCounted(host.state.challenge) && host.state.challenge.need !== talkNeed ? { need: talkNeed } : {};
   if (talkName && host.state.challenge.label !== talkName || 'need' in setNeed) host.dm({ t: 'chal', ...(talkName ? { label: talkName } : {}), ...setNeed });
   const talk = talkName ? { label: talkName } : {};               // and again in each action that starts it (after a reset)
+  // A game saved with one switch for the whole tower gets one per floor (on opening, and on loading a save).
+  const upgrade = () => { for (const a of migrateReveals(c, host.state)) host.dm(a); };
+  upgrade();
+  const RK = revealKeys(c);
   let S: GameState = host.state;
   let showGuideTab: (i: number) => void = () => {};
   /** The roll request on the table, or the last one, kept so its result stays in view after everyone has answered. */
@@ -121,11 +125,15 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
       <h4>Spotlight</h4><div class="chips" id="spotChips"></div>
       <label class="fld">Read-aloud text<textarea id="narText" rows="3" placeholder="Type, or use the Show on TV buttons in the guide"></textarea></label>
       <div class="crow"><input id="narTitle" placeholder="Heading (optional)" aria-label="Heading"><button class="pri" id="narGo">Show on TV</button><button id="narClear">Hide text</button></div>
-      <h4>What players can see</h4><p class="hint">Faces, items and handouts unlock with the act. Tap to show or hide one early; the dot shows if players see it now.</p><div class="chips" id="revChips"></div>
       <label class="chk"><input type="checkbox" id="showJoin"> Show the join code on the TV</label>
       <label class="chk"><input type="checkbox" id="tvSound"> Sound on the TV: dice, a turn chime and quiet ambience</label>
       <p class="hint">The TV only makes sound after someone has tapped it once. It asks when it needs to.</p>
       <div class="crow"><button id="tvLobby">Back to the lobby</button></div>
+    </div>
+    <div class="cbox" id="cRev"><h3 tabindex="-1">What players can see</h3>
+      <p class="hint">Each thing shows on the phones and the TV from its act. Tap one to show or hide it now; <b>Act default</b> gives it back to the act.</p>
+      <div class="crow wrapr"><button type="button" id="revAll">Everything back to the act</button><span class="hint revn"></span></div>
+      <div class="revgs"></div>
     </div>
     <div class="cbox" id="cAuto"><h3>Dice that settle themselves</h3>
       <label class="chk"><input type="checkbox" id="encAuto"> Work out hits, saves and healing, and apply them, as they are rolled</label>
@@ -352,23 +360,76 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     box.hidden = false;
   };
 
+  /* ---------------- what players can see: one switch per thing, each following its act until the DM sets it ---------------- */
+  const floorName = (n: number) => `Floor ${n}: ${c.floors.find(f => f.n === n)?.t ?? ''}`;
+  const revName = (k: string) => {
+    const [kind, id] = k.split(':');
+    return kind === 'face' ? c.faces.find(f => f.id === id)?.name : kind === 'item' ? c.items.find(i => i.id === id)?.name
+      : kind === 'handout' ? c.handouts.find(h => h.id === id)?.name : kind === 'floor' ? floorName(+id) : c.labels.find(l => l.id === id)?.t;
+  };
+  /** How Undo names a switch: "floor 4", "the Hollow Fen", "Pip". */
+  const undoName = (k: string) => k.startsWith('floor:') ? `floor ${k.slice(6)}` : (revName(k) ?? k).replace(/^The /, 'the ');
+  const revId = (k: string) => 'rv-' + k.replace(/[^\w-]/g, '-');
+  /** When the act shows it by itself ("from Act II"), so the DM knows what Act default will do. */
+  const fromAct = (k: string) => {
+    const a = [1, 2, 3, 4, 5].find(n => c.defaultReveal(k, n));
+    return !a ? 'you show it when they find it' : `follows the act: ${a === 1 ? 'from the start' : `from ${c.acts[a]?.short ?? 'Act ' + ROMAN[a]}`}`;
+  };
+  function revPanel() {
+    const row = (k: string) => `<li class="revr" data-revrow="${esc(k)}"><button type="button" class="revsw" data-rev="${esc(k)}" aria-pressed="false" aria-describedby="${revId(k)}"><i aria-hidden="true"></i><span>${esc(revName(k))}</span></button><span class="revst" id="${revId(k)}"></span><button type="button" class="revreset" data-revreset="${esc(k)}" aria-label="Act default for ${esc(revName(k))}" hidden>Act default</button></li>`;
+    const group = (title: string, keys: string[], extra = '') => keys.length ? `<section class="revg" aria-label="${esc(title)}"><h4>${esc(title)}</h4>${extra}<ul class="revl">${keys.map(row).join('')}</ul></section>` : '';
+    // The whole tower is a shortcut that sets every floor: each floor's own switch is the only thing stored.
+    const tower = `<div class="crow wrapr revtower" role="group" aria-label="Every floor of the tower at once"><button type="button" data-revfloors="1">Show every floor</button><button type="button" data-revfloors="0">Hide every floor</button><button type="button" data-revfloors="">Every floor back to the act</button></div>`;
+    return group('Faces', RK.faces) + group('Items', RK.items) + group('Handouts', RK.handouts)
+      + group('The tower, floor by floor', [...RK.floors].sort((a, b) => +a.split(':')[1] - +b.split(':')[1]), tower) + group('Places on the map', RK.labels);
+  }
+  $('#cRev .revgs', con).innerHTML = revPanel();
+  function drawRev() {
+    const box = $('#cRev', con), set = Object.keys(S.reveals).length;
+    for (const row of $$<HTMLElement>('[data-revrow]', box)) {
+      const k = row.dataset.revrow!, on = isRevealed(c, S, k), mine = typeof S.reveals[k] === 'boolean', act = c.defaultReveal(k, S.act);
+      row.classList.toggle('on', on); row.classList.toggle('mine', mine);
+      $('.revsw', row).setAttribute('aria-pressed', String(on));
+      // In words, not only the dot's colour: shown or hidden, and whether that is the act's doing or the DM's.
+      const st = `<b>${on ? 'Shown' : 'Hidden'}</b><span class="sronly">,</span> <small>${mine ? (on === act ? 'set by you, same as the act' : `set by you; the act would ${act ? 'show' : 'hide'} it`) : fromAct(k)}</small>`;
+      const el = $('.revst', row); if (el.innerHTML !== st) el.innerHTML = st;
+      const rs = $<HTMLButtonElement>('.revreset', row);
+      if (!mine && rs === document.activeElement) $<HTMLButtonElement>('.revsw', row).focus();      // it is about to go: keep the DM's place
+      rs.hidden = !mine;
+    }
+    const all = $<HTMLButtonElement>('#revAll', box);
+    if (!set && all === document.activeElement) $('h3', box).focus();                         // it is about to be disabled
+    all.disabled = !set;
+    $('.revn', box).textContent = set ? `${set} set by you` : 'Everything follows the act';
+  }
+  function revClick(t: HTMLElement) {
+    if (t.dataset.rev) { const k = t.dataset.rev, on = !isRevealed(c, S, k); host.dm({ t: 'reveal', key: k, on, label: `${on ? 'Showed' : 'Hid'} ${undoName(k)}` }); }
+    else if (t.dataset.revreset) host.dm({ t: 'reveal', key: t.dataset.revreset, on: null, label: `Act default for ${undoName(t.dataset.revreset)}` });
+    else if (t.dataset.revfloors !== undefined) { const on = t.dataset.revfloors === '' ? null : t.dataset.revfloors === '1'; host.dm({ t: 'reveal', key: RK.floors, on, label: on === null ? 'Put every floor back to the act' : `${on ? 'Showed' : 'Hid'} every floor` }); }
+    else if (t.id === 'revAll' && armed(t, 'Everything back to the act', 'Tap again: everything back to the act')) host.dm({ t: 'reveal', key: Object.keys(S.reveals), on: null, label: 'Put every switch back to the act' });
+  }
+  /** "Show the tower": every floor, unless the DM has already chosen which floors the party knows. */
+  const showTower = () => { if (!RK.floors.some(k => isRevealed(c, S, k))) host.dm({ t: 'reveal', key: RK.floors, on: true, label: 'Showed every floor' }); };
+  /** Show one face, item or handout (the buttons that also put it on the TV). */
+  const revealOn = (k: string) => host.dm({ t: 'reveal', key: k, on: true, label: `Showed ${undoName(k)}` });
+
   /** Shared handler for chip buttons in the guide and in Live and Tools. */
   function quick(t: HTMLElement) {
-    if (t.dataset.spot) { const [kind, id] = t.dataset.spot.split(':'); if (kind === 'face') host.dm({ t: 'reveal', key: 'face:' + id, on: true }); if (kind === 'tower') host.dm({ t: 'reveal', key: 'tower', on: true }); host.dm({ t: 'spotlight', s: { kind: kind as any, id } }); flash(t, 'On the TV'); }
-    else if (t.dataset.give) { host.dm({ t: 'reveal', key: 'item:' + t.dataset.give, on: true }); host.dm({ t: 'spotlight', s: { kind: 'item', id: t.dataset.give } }); flash(t, 'Given'); }
-    else if (t.dataset.handout) { host.dm({ t: 'reveal', key: 'handout:' + t.dataset.handout, on: true }); host.dm({ t: 'spotlight', s: { kind: 'handout', id: t.dataset.handout } }); flash(t, 'On the TV'); }
+    if (t.dataset.spot) { const [kind, id] = t.dataset.spot.split(':'); if (kind === 'face') revealOn('face:' + id); if (kind === 'tower') showTower(); host.dm({ t: 'spotlight', s: { kind: kind as any, id } }); flash(t, 'On the TV'); }
+    else if (t.dataset.give) { revealOn('item:' + t.dataset.give); host.dm({ t: 'spotlight', s: { kind: 'item', id: t.dataset.give } }); flash(t, 'Given'); }
+    else if (t.dataset.handout) { revealOn('handout:' + t.dataset.handout); host.dm({ t: 'spotlight', s: { kind: 'handout', id: t.dataset.handout } }); flash(t, 'On the TV'); }
     else if (t.dataset.end !== undefined) { host.dm({ t: 'ending', id: t.dataset.end || null }); if (t.dataset.end) flash(t, 'On the TV'); }
     else if (t.dataset.chal) { openTalk(); flash(t, 'Started'); }
     else if (t.dataset.bond) host.dm({ t: 'bond', id: t.dataset.bond, on: !(S.bonds || []).includes(t.dataset.bond) });
     else if (t.dataset.req) { const to = t.closest('#reqPresets') ? ($('#reqTo', con) as HTMLSelectElement).value : 'all'; askPreset(+t.dataset.req, to === 'all' ? 'all' : [to]); needLive(); }
     else if (t.dataset.enc) { addPreset(+t.dataset.enc, !S.encounter.list.length); flash(t, 'Added'); }
-    else if (t.dataset.rev) { const k = t.dataset.rev; host.dm({ t: 'reveal', key: k, on: !isRevealed(c, S, k) }); }
     else if (t.dataset.spotoff !== undefined) host.dm({ t: 'spotlight', s: null });
     else if (t.dataset.monshow) { const k = t.dataset.monshow; host.dm({ t: 'spotlight', s: { kind: 'monster', id: k, name: g.monsters[k]?.name || k, src: portraitOf(k)?.src } }); flash(t, 'On the TV'); }
   }
   con.addEventListener('click', e => {
     const t = (e.target as HTMLElement).closest<HTMLElement>('button'); if (!t) return;
-    if (t.closest('#spotChips, #revChips, #reqPresets, #encPresets, #encShow, #endChips')) quick(t);
+    if (t.closest('#spotChips, #reqPresets, #encPresets, #encShow, #endChips')) quick(t);
+    else if (t.closest('#cRev')) revClick(t);
   });
 
   /* ---------------- notes ---------------- */
@@ -652,7 +713,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
   });
   $('#sImport', con).addEventListener('change', async e => {
     const f = (e.target as HTMLInputElement).files?.[0]; if (!f) return;
-    try { const s = JSON.parse(await f.text()); if (s.v !== 1 || s.campaign !== c.id) throw new Error('not a save for this adventure'); host.load(s); alert('Save loaded.'); } catch (err) { alert('Could not load that file: ' + (err as Error).message); }
+    try { const s = JSON.parse(await f.text()); if (s.v !== 1 || s.campaign !== c.id) throw new Error('not a save for this adventure'); host.load(s); upgrade(); alert('Save loaded.'); } catch (err) { alert('Could not load that file: ' + (err as Error).message); }
   });
   $('#sRoom', con).addEventListener('click', e => { if (armed(e.currentTarget as HTMLElement, 'New room code', 'Tap again: everyone must rejoin')) host.newRoom(); });
   $('#sReset', con).addEventListener('click', e => { if (armed(e.currentTarget as HTMLElement, 'Restart the adventure', 'Tap again to restart from Act I')) host.reset(); });
@@ -704,8 +765,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     c.handouts.forEach(h => spots.push(`<button data-handout="${h.id}" class="${S.spotlight?.id === h.id ? 'on' : ''}">${esc(h.name)}</button>`));
     spots.push(`<button data-spot="tower:tower" class="${S.spotlight?.kind === 'tower' ? 'on' : ''}">The tower</button>`);
     $('#spotChips', con).innerHTML = spots.join('');
-    const revs = [...c.faces.map(f => ['face:' + f.id, f.name]), ...c.items.map(i => ['item:' + i.id, i.name]), ...c.handouts.map(h => ['handout:' + h.id, h.name]), ['tower', 'The tower']];
-    $('#revChips', con).innerHTML = revs.map(([k, n]) => `<button data-rev="${k}" class="rev${isRevealed(c, S, k) ? ' on' : ''}" aria-pressed="${isRevealed(c, S, k)}"><i></i>${esc(n)}</button>`).join('');
+    drawRev();
     ($('#showJoin', con) as HTMLInputElement).checked = S.showJoin;
     ($('#tvSound', con) as HTMLInputElement).checked = S.tvSound;
     ($('#tvLobby', con) as HTMLButtonElement).disabled = !S.begun;
@@ -1024,10 +1084,10 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     [...new Map(e.list.filter(x => x.react && !x.lit).map(x => [x.react!.flag, x.react!])).values()].forEach(r => add(r.label, () => host.dm({ t: 'enc-lit', flag: r.flag }), r.done, '', 0));
     add('Start the talk with Morwen', () => { openTalk(); toLive('#cChal'); }, 'The tally shows on the TV', '', here === 4 ? 0 : 1);
     add(S.auto ? 'Check every hit myself before it lands' : 'Apply hits and healing for me', () => host.dm({ t: 'auto', on: !S.auto }), S.auto ? 'Each one waits for your Apply' : 'As they are rolled', '', 3);
-    c.faces.forEach(f => add(`Show ${f.name}`, () => { host.dm({ t: 'reveal', key: 'face:' + f.id, on: true }); host.dm({ t: 'spotlight', s: { kind: 'face', id: f.id } }); }, 'On the TV'));
-    c.items.forEach(i => add(`Give: ${i.name}`, () => { host.dm({ t: 'reveal', key: 'item:' + i.id, on: true }); host.dm({ t: 'spotlight', s: { kind: 'item', id: i.id } }); }, 'On the TV and phones'));
-    c.handouts.forEach(h => add(`Show ${h.name}`, () => { host.dm({ t: 'reveal', key: 'handout:' + h.id, on: true }); host.dm({ t: 'spotlight', s: { kind: 'handout', id: h.id } }); }, 'On the TV'));
-    add('Show the tower', () => { host.dm({ t: 'reveal', key: 'tower', on: true }); host.dm({ t: 'spotlight', s: { kind: 'tower', id: 'tower' } }); }, 'On the TV');
+    c.faces.forEach(f => add(`Show ${f.name}`, () => { revealOn('face:' + f.id); host.dm({ t: 'spotlight', s: { kind: 'face', id: f.id } }); }, 'On the TV'));
+    c.items.forEach(i => add(`Give: ${i.name}`, () => { revealOn('item:' + i.id); host.dm({ t: 'spotlight', s: { kind: 'item', id: i.id } }); }, 'On the TV and phones'));
+    c.handouts.forEach(h => add(`Show ${h.name}`, () => { revealOn('handout:' + h.id); host.dm({ t: 'spotlight', s: { kind: 'handout', id: h.id } }); }, 'On the TV'));
+    add('Show the tower', () => { showTower(); host.dm({ t: 'spotlight', s: { kind: 'tower', id: 'tower' } }); }, 'On the TV');
     g.encounters.filter(x => !e.list.length || (x.name !== e.name && !e.also?.includes(x.name))).forEach(x => add(`Start the fight: ${x.name}`, () => setupFight(g.encounters.indexOf(x)), e.on && foesLeft(e) ? 'They join the fight that\'s running' : 'Fight', '', x.act === S.act ? 0 : 1));
     if (e.list.length) add('End the fight', () => endFight(), 'Fight', '', e.on && !foesLeft(e) ? 0 : 1);
     [1, 2, 3, 4, 5].forEach(a => add(a === 5 ? 'Move the party to dawn' : `Move the party to Act ${ROMAN[a]}`, () => setAct(a), 'The map'));

@@ -6,7 +6,7 @@
  */
 import { SKILLS, ABN, turnStats } from '../world/rules.js';
 import type { Campaign } from '../campaigns/types';
-import { outcome, natOf, type PublicState, type Roll } from '../sync/state';
+import { outcome, natOf, floorsOf, type PublicState, type Roll } from '../sync/state';
 import type { Book } from './book';
 import { $, $$, esc } from '../lib/dom';
 import { store } from '../lib/store';
@@ -302,7 +302,7 @@ export function mountPlay(root: HTMLElement, c: Campaign, book: Book, dock: HTML
   /** What has been revealed, by key ("face:pip", "tower", "prize:…"), with its name: only that reaches the phone. */
   const names = new Map<string, string>();
   const nameOf = (k: string) => names.get(k);
-  const subOf = (k: string): Sub => k.startsWith('face') ? 'faces' : k === 'tower' ? 'tower' : 'things';
+  const subOf = (k: string): Sub => k.startsWith('face') ? 'faces' : k === 'tower' || k.startsWith('floor:') ? 'tower' : 'things';
   /** Where "See it" goes: something you were given first, then a place, then a face. */
   const firstNew = (): Sub | undefined => (['things', 'tower', 'faces'] as Sub[]).find(x => fresh.some(k => subOf(k) === x));
   const saveSeen = () => store.set(seenKey, [...(seen || [])]);
@@ -329,18 +329,23 @@ export function mountPlay(root: HTMLElement, c: Campaign, book: Book, dock: HTML
     // Every part is always there: what isn't found yet shows as "Not discovered yet", which gives nothing away.
     ssub.innerHTML = SUBS.map(([k, l]) => `<button type="button" data-sub="${k}" aria-pressed="${k === sub}">${l}</button>`).join('');
     // Something this hero has won counts as found too: it gets the same "New" card and a place under What you carry.
-    const won = s.members[api.me]?.prizes || [], sh = s.shown;
+    const won = s.members[api.me]?.prizes || [], sh = s.shown, fls = floorsOf(sh) || [];
     const found: [string, string][] = [
       ...sh.faces.flatMap(f => f ? [['face:' + f.id, f.name] as [string, string]] : []),
       ...sh.items.flatMap(i => i ? [['item:' + i.id, i.name] as [string, string]] : []),
       ...sh.handouts.flatMap(h => h ? [['handout:' + h.id, h.name] as [string, string]] : []),
-      ...(sh.floors ? [['tower', 'The crooked tower'] as [string, string]] : []),
+      ...(fls.length ? [['tower', 'The crooked tower'] as [string, string]] : []),
+      ...fls.map(f => ['floor:' + f.n, `The crooked tower: ${f.t}`] as [string, string]),
       ...won.map(p => ['prize:' + p.id, p.name] as [string, string])
     ];
     found.forEach(([k, n]) => names.set(k, n));
     const now = found.map(([k]) => k);
     if (!seen) { seen = new Set(now); saveSeen(); }                   // first time at this table: nothing is "new" yet
-    const add = now.filter(k => !seen!.has(k) && !fresh.includes(k));
+    // The tower arrives with the floors revealed so far, as one piece of news (so does a tower seen before floors had
+    // keys of their own); each floor revealed after that is news of its own.
+    const sn = seen;
+    if (fls.length && (!sn.has('tower') || ![...sn].some(k => k.startsWith('floor:')))) { fls.forEach(f => sn.add('floor:' + f.n)); saveSeen(); }
+    const add = now.filter(k => !sn.has(k) && !fresh.includes(k));
     if (add.length) {
       fresh.push(...add);
       if (tab === 'story') { add.forEach(k => carded.add(k)); seeSub(); } else navigator.vibrate?.(60);

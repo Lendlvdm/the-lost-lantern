@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { freshState, applyDm, publicView, restore, shownFor, type GameState } from '../../src/sync/state';
+import { freshState, applyDm, applyDmUndoable, undoDm, canUndo, publicView, restore, shownFor, isRevealed, revealKeys, migrateReveals, fromOlderDm, NOTHING_SHOWN, type DmAction, type GameState, type Undo } from '../../src/sync/state';
 import { secrets } from '../../src/campaigns/lost-lantern/dm-content';
 
 // What the DM's device sends to phones and the TV (see Host): the public state plus what has been revealed.
@@ -27,7 +27,7 @@ describe('what the DM has revealed, in the public state', () => {
     expect(Object.keys(sh.art)).toHaveLength(4);
   });
   it('without the DM\'s content (a bare public view), nothing at all is revealed', () => {
-    expect(publicView(applyDm(freshState('lost-lantern', 'ROOM'), { t: 'act', act: 5 })).shown).toEqual({ faces: [], items: [], handouts: [], floors: null, ending: null, art: {} });
+    expect(publicView(applyDm(freshState('lost-lantern', 'ROOM'), { t: 'act', act: 5 })).shown).toEqual({ faces: [], items: [], handouts: [], floors: null, someFloors: null, moreFloors: false, hiddenAt: [], labels: [], ending: null, art: {} });
   });
   it('sends a face, a handout and the tower once revealed, and takes them back if the DM hides them again', () => {
     let s = applyDm(freshState('lost-lantern', 'ROOM'), { t: 'reveal', key: 'face:morwen', on: true });
@@ -48,7 +48,7 @@ describe('what the DM has revealed, in the public state', () => {
     s = applyDm(s, { t: 'act', act: 2 });
     expect(view(s).shown.floors!.map(f => f.d)).toEqual(secrets.floors.map(f => f.d));
     expect(view(s).shown.items.every(Boolean)).toBe(true);                   // Bram's gifts arrive at Act II too
-    expect(view(applyDm(s, { t: 'reveal', key: 'tower', on: false })).shown.floors).toBeNull();
+    expect(view(applyDm(s, { t: 'reveal', key: revealKeys(secrets).floors, on: false })).shown.floors).toBeNull();
   });
   it('sends the chosen ending\'s text, and only that one', () => {
     const s = applyDm(freshState('lost-lantern', 'ROOM'), { t: 'ending', id: 'fought' });
@@ -62,7 +62,7 @@ describe('what the DM has revealed, in the public state', () => {
   });
   it('never sends the DM\'s reveal switches', () => {
     let s = freshState('lost-lantern', 'ROOM');
-    for (const [key, on] of [['face:morwen', true], ['face:morwen', false], ['tower', false], ['handout:diary', null]] as const) {
+    for (const [key, on] of [['face:morwen', true], ['face:morwen', false], ['floor:3', false], ['label:hollow', true], ['handout:diary', null]] as const) {
       s = applyDm(s, { t: 'reveal', key, on });
       // Always empty: phones and TVs on an older app read it, and crash without it.
       expect(view(s).reveals).toEqual({});
@@ -81,7 +81,7 @@ describe('what the DM has revealed, in the public state', () => {
     expect(view(applyDm(s, { t: 'reveal', key: 'handout:diary', on: false })).spotlight).toBeNull();
     s = applyDm(applyDm(s, { t: 'act', act: 2 }), { t: 'spotlight', s: { kind: 'tower', id: 'tower' } });
     expect(view(s).spotlight).toEqual({ kind: 'tower', id: 'tower' });
-    expect(view(applyDm(s, { t: 'reveal', key: 'tower', on: false })).spotlight).toBeNull();
+    expect(view(applyDm(s, { t: 'reveal', key: revealKeys(secrets).floors, on: false })).spotlight).toBeNull();
     // Heroes and monsters are never revealable, so their spotlights always go out.
     expect(view(applyDm(s, { t: 'spotlight', s: { kind: 'monster', id: 'whisper', name: 'The Pale Whisper' } })).spotlight).toMatchObject({ kind: 'monster' });
     // A friend made before the party has met them (Cinder) isn't named until their face is revealed.
@@ -106,5 +106,171 @@ describe('what the DM has revealed, in the public state', () => {
     const saved = { ...freshState('lost-lantern', 'ROOM'), challenge: { on: false, s: 0, f: 0, label: 'Talk to Morwen', need: 2 } };
     expect(restore(saved, 'lost-lantern', 'ROOM').challenge.label).toBe('The talk');
     expect(restore({ ...saved, challenge: { ...saved.challenge, on: true } }, 'lost-lantern', 'ROOM').challenge.label).toBe('Talk to Morwen');
+  });
+});
+
+describe('the DM\'s switches: one per floor and per place on the map, each following its act until the DM sets it', () => {
+  const K = revealKeys(secrets);
+  const at = (act: number) => applyDm(freshState('lost-lantern', 'ROOM'), { t: 'act', act });
+  const floorsOf = (s: GameState) => view(s).shown.someFloors?.map(f => f.n) ?? null;
+  const labelsOf = (s: GameState) => (view(s).shown.labels ?? []).map(l => l.id);
+  // Where each place first shows on the map, by act, before the DM touches anything.
+  const labelAct = Object.fromEntries(secrets.labels.map(l => [l.id, l.a]));
+
+  it('has a switch for every floor and every place, and nothing for the tower as a whole', () => {
+    expect(K.floors).toEqual(['floor:4', 'floor:3', 'floor:2', 'floor:1']);
+    expect(K.labels).toEqual(['label:thornwick', 'label:mistwood', 'label:hollow', 'label:fen', 'label:tower']);
+    expect(Object.values(K).flat()).not.toContain('tower');
+  });
+  it('shows each floor and each place from its act by default', () => {
+    for (let act = 1; act <= 5; act++) {
+      const s = at(act);
+      for (const k of K.floors) expect(isRevealed(secrets, s, k), `${k} at ${act}`).toBe(act >= 2);
+      expect(floorsOf(s), `floors at ${act}`).toEqual(act >= 2 ? [4, 3, 2, 1] : null);
+      expect(labelsOf(s), `labels at ${act}`).toEqual(secrets.labels.filter(l => act >= l.a).map(l => l.id));
+      for (const l of secrets.labels) expect(isRevealed(secrets, s, 'label:' + l.id), `${l.id} at ${act}`).toBe(act >= labelAct[l.id]);
+    }
+    expect(labelsOf(at(1))).toEqual(['thornwick']);
+    expect(labelsOf(at(2))).toEqual(['thornwick', 'mistwood', 'hollow']);
+  });
+  it('lets the DM show or hide one floor or one place, and Act default puts it back', () => {
+    let s = applyDm(at(2), { t: 'reveal', key: 'floor:4', on: false });
+    expect(floorsOf(s)).toEqual([3, 2, 1]);
+    expect(view(s).shown.moreFloors).toBe(true);
+    s = applyDm(s, { t: 'reveal', key: 'label:fen', on: true });
+    s = applyDm(s, { t: 'reveal', key: 'label:hollow', on: false });
+    expect(labelsOf(s)).toEqual(['thornwick', 'mistwood', 'fen']);
+    expect(s.reveals).toEqual({ 'floor:4': false, 'label:fen': true, 'label:hollow': false });
+    // Act default, one at a time
+    s = applyDm(s, { t: 'reveal', key: 'floor:4', on: null });
+    expect(floorsOf(s)).toEqual([4, 3, 2, 1]);
+    expect(view(s).shown.moreFloors).toBe(false);
+    s = applyDm(s, { t: 'reveal', key: 'label:fen', on: null });
+    expect(labelsOf(s)).toEqual(['thornwick', 'mistwood']);
+    // …and everything at once
+    s = applyDm(s, { t: 'reveal', key: Object.keys(s.reveals), on: null });
+    expect(s.reveals).toEqual({});
+    expect(labelsOf(s)).toEqual(labelsOf(at(2)));
+    // A switch the DM set stays set as the acts go by; the rest follow the act.
+    s = applyDm(applyDm(at(1), { t: 'reveal', key: 'floor:1', on: true }), { t: 'reveal', key: 'label:tower', on: false });
+    expect(floorsOf(s)).toEqual([1]);
+    s = applyDm(s, { t: 'act', act: 3 });
+    expect(floorsOf(s)).toEqual([4, 3, 2, 1]);
+    expect(labelsOf(s)).toEqual(['thornwick', 'mistwood', 'hollow', 'fen']);
+  });
+  it('sets the whole tower in one go, as a shortcut for every floor\'s own switch', () => {
+    let s = applyDm(at(1), { t: 'reveal', key: K.floors, on: true });
+    expect(s.reveals).toEqual(Object.fromEntries(K.floors.map(k => [k, true])));
+    expect(floorsOf(s)).toEqual([4, 3, 2, 1]);
+    s = applyDm(s, { t: 'reveal', key: K.floors, on: null });
+    expect(s.reveals).toEqual({});
+    expect(floorsOf(s)).toBeNull();
+  });
+  it('sends nothing about a floor, a place or the tower on the map until it is revealed', () => {
+    const text = (s: GameState) => JSON.stringify(view(s));
+    // Act I: no floor, no tower picture, and only Thornwick on the map.
+    let s = at(1), pub = text(s);
+    for (const f of secrets.floors) { expect(pub).not.toContain(f.t); expect(pub).not.toContain(f.d); }
+    for (const l of secrets.labels.filter(l => l.id !== 'thornwick')) expect(pub, l.t).not.toContain(l.t);
+    expect(pub).not.toContain('map.tower');
+    expect(pub).not.toContain(secrets.revealArt['map.tower']!.src);
+    expect(view(s).shown.moreFloors).toBe(false);                            // not even that there is a tower to find
+    // One floor: that floor and the tower on the map, but no other floor and no cut-away (it shows every floor).
+    s = applyDm(s, { t: 'reveal', key: 'floor:1', on: true });
+    pub = text(s);
+    const [top, stairs, rooms, door] = secrets.floors;
+    expect(view(s).shown.someFloors).toEqual([door]);
+    for (const f of [top, stairs, rooms]) { expect(pub).not.toContain(f.t); expect(pub).not.toContain(f.d); }
+    expect(Object.keys(view(s).shown.art).filter(k => /tower/.test(k))).toEqual(['map.tower']);
+    expect(view(s).shown.moreFloors).toBe(true);
+    // Every floor: now the cut-away and its mist and glow come too.
+    s = applyDm(s, { t: 'reveal', key: K.floors, on: true });
+    expect(Object.keys(view(s).shown.art).filter(k => /tower/.test(k)).sort()).toEqual(['map.tower', 'tower.cutaway', 'tower.fog', 'tower.glow']);
+    // A place the DM hides again is gone, with its name; the act a place belongs to never travels.
+    s = applyDm(at(3), { t: 'reveal', key: 'label:hollow', on: false });
+    expect(text(s)).not.toContain('Silver-eyes');
+    expect(view(s).shown.labels!.every(l => !('a' in l))).toBe(true);
+    // The DM's switches themselves never leave the DM's device.
+    expect(view(s).reveals).toEqual({});
+    expect(text(s)).not.toContain('label:');
+  });
+  it('keeps the shape older phones and TVs read: floors null until every floor is revealed, and an empty reveals', () => {
+    // An older app draws the whole cut-away (every floor) as soon as `floors` is set, so it waits for the last floor.
+    for (const n of [1, 2, 3]) {
+      const s = applyDm(at(1), { t: 'reveal', key: K.floors.slice(0, n), on: true });
+      expect(view(s).shown.someFloors, `${n} floors`).toHaveLength(n);
+      expect(view(s).shown.floors, `${n} floors`).toBeNull();
+      expect(view(s).reveals).toEqual({});
+    }
+    const all = view(applyDm(at(1), { t: 'reveal', key: K.floors, on: true })).shown;
+    expect(all.floors).toEqual(secrets.floors);
+    for (const f of all.floors!) expect(Object.keys(f).sort()).toEqual(['d', 'n', 't']);
+    expect(NOTHING_SHOWN.floors).toBeNull();
+  });
+  it('says where the hidden floors are, but not how many', () => {
+    const where = (shown: number[]) => { const sh = view(applyDm(at(1), { t: 'reveal', key: shown.map(n => 'floor:' + n), on: true })).shown; return [sh.someFloors!.map(f => f.n), sh.hiddenAt]; };
+    expect(where([4])).toEqual([[4], [1]]);                 // only the top: the rest are below it
+    expect(where([1])).toEqual([[1], [0]]);                 // only the bottom: the rest are above it
+    expect(where([4, 1])).toEqual([[4, 1], [1]]);           // two hidden between them: one row
+    expect(where([3, 2])).toEqual([[3, 2], [0, 2]]);        // above and below
+    expect(where([4, 3, 2, 1])).toEqual([[4, 3, 2, 1], []]);
+  });
+  it('tells a new phone or TV when the DM\'s app is too old to send place names', () => {
+    expect(fromOlderDm(view(at(1)))).toBe(false);
+    expect(fromOlderDm(publicView(at(1)))).toBe(false);
+    const { labels: _, moreFloors: _m, someFloors: _s, hiddenAt: _h, ...older } = view(at(2)).shown;   // what the last app sent
+    expect(fromOlderDm({ shown: older })).toBe(true);
+    expect(fromOlderDm({})).toBe(true);
+  });
+  it('gives a game saved with one switch for the whole tower a switch per floor, the old switch winning', () => {
+    // The app that wrote "tower" knew nothing of floors, so its value is the DM's last word on every floor.
+    for (const tower of [true, false]) {
+      const old = { ...at(1), reveals: { tower, 'floor:4': !tower, 'floor:2': !tower, 'face:pip': true } };
+      let s = restore(old, 'lost-lantern', 'ROOM');
+      for (const a of migrateReveals(secrets, s)) s = applyDm(s, a);
+      expect(s.reveals).toEqual({ ...Object.fromEntries(K.floors.map(k => [k, tower])), 'face:pip': true });
+      expect(floorsOf(s)).toEqual(tower ? [4, 3, 2, 1] : null);
+      expect(migrateReveals(secrets, s)).toEqual([]);                           // once only
+    }
+    expect(migrateReveals(secrets, at(2))).toEqual([]);
+    // Bringing a save up to date isn't something to undo.
+    const s = restore({ ...at(1), reveals: { tower: true } }, 'lost-lantern', 'ROOM');
+    for (const a of migrateReveals(secrets, s)) expect(applyDmUndoable(s, a).undo).toBeNull();
+  });
+});
+
+describe('Undo for what players can see', () => {
+  const K = revealKeys(secrets);
+  // What the Host does: each action that can be undone replaces the last one; an action that can't leaves it.
+  const play = (s: GameState, acts: DmAction[]) => { let last: Undo | null = null; for (const a of acts) { const r = applyDmUndoable(s, a); s = r.state; if (r.undo) last = r.undo; } return { s, last: last && canUndo(s, last) ? last : null }; };
+  const base = () => applyDm(applyDm(applyDm(freshState('lost-lantern', 'ROOM'), { t: 'act', act: 2 }), { t: 'reveal', key: 'floor:4', on: false }), { t: 'reveal', key: 'label:fen', on: true });
+
+  it('undoes "Everything back to the act", putting back exactly the switches there were, and not the act before it', () => {
+    const before = base();
+    const { s, last } = play(before, [{ t: 'act', act: 3 }, { t: 'reveal', key: Object.keys(before.reveals), on: null, label: 'Put every switch back to the act' }]);
+    expect(s.reveals).toEqual({});
+    expect(last).toMatchObject({ label: 'Put every switch back to the act', keys: ['reveals'], quiet: false });
+    const back = undoDm(s, last!);
+    expect(back.reveals).toEqual({ 'floor:4': false, 'label:fen': true });
+    expect(back.act).toBe(3);                                                   // the act stays where the DM moved it
+  });
+  it('undoes one switch, and Act default, with what they did as the label', () => {
+    let { s, last } = play(base(), [{ t: 'reveal', key: 'label:hollow', on: false, label: 'Hid Silver-eyes hollow' }]);
+    expect(last).toMatchObject({ label: 'Hid Silver-eyes hollow', quiet: true });
+    expect(undoDm(s, last!).reveals).toEqual({ 'floor:4': false, 'label:fen': true });
+    ({ s, last } = play(base(), [{ t: 'reveal', key: 'floor:4', on: null, label: 'Act default for floor 4' }]));
+    expect(s.reveals).toEqual({ 'label:fen': true });
+    expect(undoDm(s, last!).reveals).toEqual({ 'floor:4': false, 'label:fen': true });
+  });
+  it('never reaches past a switch to an older action', () => {
+    const { s, last } = play(base(), [{ t: 'act', act: 3 }, { t: 'reveal', key: 'floor:3', on: false }]);
+    expect(last?.keys).toEqual(['reveals']);
+    expect(last?.label).toBe('Changed what players can see');                   // the label it gets if the screen gives none
+    const back = undoDm(s, last!);
+    expect(back.act).toBe(3);
+    expect(back.reveals).toEqual({ 'floor:4': false, 'label:fen': true });
+    // A tap that changes nothing (a switch already set that way) is nothing to undo, and leaves the last Undo alone.
+    expect(applyDmUndoable(s, { t: 'reveal', key: 'floor:3', on: false }).undo).toBeNull();
+    expect(applyDmUndoable(s, { t: 'reveal', key: K.labels[0], on: null }).state).toBe(s);
   });
 });

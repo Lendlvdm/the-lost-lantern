@@ -282,6 +282,29 @@ try {
   if (await sam.locator('#pt-story .badge').isVisible()) throw new Error('nothing should be marked new once it has been looked at');
   await sam.click('#pt-me');
   ok('Act II unlocks the Ember Shard, Pip and the tower with its four floors: the phone says "New", See them opens What you carry, and Faces and the tower stay marked until they are opened');
+  // What players can see: the DM shows a place on the map early and hides a floor of the tower, and Act default puts
+  // both back. Each switch says in words what it is doing; the phone and the TV follow, and get nothing else.
+  const place = p => p.evaluate(() => [...document.querySelectorAll('.lbl:not(.off)')].map(l => l.dataset.l).join());
+  const revSays = k => dm.evaluate(k => { const r = document.querySelector(`[data-revrow="${k}"]`); return `${r.querySelector('.revsw').getAttribute('aria-pressed')} ${r.querySelector('.revst').textContent} ${r.querySelector('.revreset').hidden ? '' : 'reset'}`.trim(); }, k);
+  await until(sam, () => [...document.querySelectorAll('.lbl:not(.off)')].map(l => l.dataset.l).join() === 'thornwick,mistwood,hollow');
+  if (await place(tv) !== 'thornwick,mistwood,hollow') throw new Error('at Act II the TV map should name Thornwick, the Mistwood and Silver-eyes hollow: ' + await place(tv));
+  if (!(await tv.locator('.tvmapbox .maptower image').count()) || !(await sam.locator('.mapbox .maptower image').count())) throw new Error('the tower should be on the map from Act II, like its floors');
+  if (await revSays('label:fen') !== 'false Hidden, follows the act: from Act III') throw new Error('the Hollow Fen should say it follows the act: ' + await revSays('label:fen'));
+  await dm.click('[data-rev="label:fen"]');
+  await dm.click('[data-rev="floor:4"]');
+  if (await revSays('label:fen') !== 'true Shown, set by you; the act would hide it reset' || await revSays('floor:4') !== 'false Hidden, set by you; the act would show it reset') throw new Error('a switch the DM set should say so, with Act default: ' + await revSays('label:fen') + ' / ' + await revSays('floor:4'));
+  await until(sam, () => [...document.querySelectorAll('.lbl:not(.off)')].some(l => l.dataset.l === 'fen' && l.textContent === 'The Hollow Fen') && document.querySelectorAll('#towerSec .floors li:not(.hid)').length === 3 && document.querySelectorAll('#towerSec .floors li.hid').length === 1);
+  await until(tv, () => [...document.querySelectorAll('.lbl:not(.off)')].some(l => l.dataset.l === 'fen'));
+  const partly = await sam.evaluate(() => ({ text: document.querySelector('#towerSec').textContent, open: !!document.querySelector('#towerSec .towerart.open'), cut: !!document.querySelector('#towerSec img[src*="tower.cutaway"], #towerSec img[data-src*="tower.cutaway"]'), top: document.querySelector('#towerSec .floors li').className }));
+  if (/The top room|glows behind the door/.test(partly.text) || partly.open || partly.cut || !/Not discovered yet/.test(partly.text) || partly.top !== 'hid') throw new Error('a hidden top floor should be "Not discovered yet" above the others, with the drawing still in the mist: ' + JSON.stringify(partly));
+  await dm.click('[data-revreset="label:fen"]');
+  await dm.click('[data-revreset="floor:4"]');
+  if (await revSays('label:fen') !== 'false Hidden, follows the act: from Act III' || await revSays('floor:4') !== 'true Shown, follows the act: from Act II') throw new Error('Act default should hand each switch back to the act: ' + await revSays('label:fen') + ' / ' + await revSays('floor:4'));
+  await until(sam, () => [...document.querySelectorAll('.lbl')].map(l => l.dataset.l).join() === 'thornwick,mistwood,hollow' && document.querySelectorAll('#towerSec .floors li').length === 4 && !document.querySelector('#towerSec .floors li.hid'));
+  await until(tv, () => [...document.querySelectorAll('.lbl')].map(l => l.dataset.l).join() === 'thornwick,mistwood,hollow');
+  if (await dm.locator('#revAll').isEnabled()) throw new Error('with every switch back to the act there is nothing for Everything back to the act to do');
+  await view('live');                                                     // back where the DM was
+  ok('What players can see: the DM shows the Hollow Fen early and hides the top floor, each switch says so in words with Act default beside it, the phone and the TV follow (the top floor becomes "Not discovered yet", above the rest), and Act default puts both back');
 
   // Read-aloud text from the DM guide to the TV
   await dm.click('#p2 .ontv');

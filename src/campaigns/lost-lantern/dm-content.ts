@@ -1,10 +1,10 @@
 /**
- * What the DM reveals as the story goes: the faces, the tower's floors, the items, the handouts and the endings,
- * with their text. DM-only: only the DM's screen (through ./dm.ts) and the solo handbook import it, and its chunk
+ * What the DM reveals as the story goes: the faces, the tower's floors, the map's place names, the items, the
+ * handouts and the endings, with their text. DM-only: only the DM's screen (through ./dm.ts) and the solo handbook import it, and its chunk
  * is named dm-content so the service worker keeps it off players' phones. The DM's device sends each piece in the
  * game state once it is revealed (see shownFor in src/sync/state.ts).
  */
-import type { Face, Floor, Secrets } from '../types';
+import type { Face, Floor, MapLabel, Secrets } from '../types';
 import { revealArt } from './art-pack-reveal';
 
 const faces: Face[] = [
@@ -14,10 +14,18 @@ const faces: Face[] = [
   {id: "cinder", at: 3, name: "Cinder", text: "A black raven that always seems to be watching. It looks hungry, and a little lonely.", svg: `<svg viewBox="0 0 200 150" aria-hidden="true"><circle class="sil" cx="100" cy="80" r="40" fill="#2c4a3f"/><path d="M60 112 Q70 50 116 52 Q150 56 146 98 Q120 124 60 112Z" fill="#241f30"/><circle cx="128" cy="58" r="24" fill="#2c2438"/><path d="M150 56 L180 64 L150 70Z" fill="#4a4458"/><circle cx="134" cy="54" r="5" fill="#ffc94a"/><path d="M70 104 L36 128 L84 112Z" fill="#1a1624"/></svg>`},
   {id: "morwen", at: 4, name: "Morwen Vell", text: "The woman in the black feather cloak. Bram's apprentice, once. She took the lantern. Nobody knows why.", svg: `<svg viewBox="0 0 200 150" aria-hidden="true"><circle class="sil" cx="100" cy="80" r="40" fill="#2c4a3f"/><path d="M50 150 Q60 70 100 64 Q140 70 150 150Z" fill="#1c1826"/><path d="M50 150 L40 120 L60 128 L54 104 L74 112 Z M150 150 L160 120 L140 128 L146 104 L126 112Z" fill="#2c2438"/><circle cx="100" cy="56" r="26" fill="#d9b49a"/><path d="M72 56 Q74 20 100 24 Q126 20 128 56 Q118 36 100 38 Q82 36 72 56Z" fill="#3a2a22"/><circle cx="91" cy="58" r="3" fill="#1b1607"/><circle cx="109" cy="58" r="3" fill="#1b1607"/></svg>`},
 ];
+// Silver-eyes hollow names the wolves of Act II before the party meets them; the others are in the act titles.
+const labels: MapLabel[] = [
+  { id: 'thornwick', t: 'Thornwick', x: 50, y: 94, a: 1 },
+  { id: 'mistwood', t: 'The Mistwood', x: 25, y: 52, a: 2 },
+  { id: 'hollow', t: 'Silver-eyes hollow', x: 70, y: 45, a: 2 },
+  { id: 'fen', t: 'The Hollow Fen', x: 28, y: 12, a: 3 },
+  { id: 'tower', t: 'The crooked tower', x: 61, y: 9, a: 3 }
+];
 const floors: Floor[] = [{"n": 4, "t": "The top room", "d": "A golden light glows behind the door."}, {"n": 3, "t": "The winding stairs", "d": "Something with feathers keeps watch here."}, {"n": 2, "t": "The living rooms", "d": "A kitchen, hanging herbs and books. Someone lives here alone."}, {"n": 1, "t": "The front door", "d": "Something made of metal stands guard. The old walls have good handholds, though."}];
 
 export const secrets: Secrets = {
-  faces, floors, revealArt,
+  faces, floors, labels, revealArt,
   items: [
     { id: 'shard', kind: 'Wondrous item', name: 'Ember Shard', text: 'A chip of the Hearthlantern\'s glass. It glows like a torch, and the Grey Mist can\'t hurt or confuse anyone within 10 feet of it. Don\'t drop it.' },
     { id: 'hymn', kind: 'Song', name: 'The Keeper\'s Hymn', text: 'Little flame, remember the hands that tended you.<br>Burn, and we will keep you.<br>Burn, and you will keep us.', note: 'Bram says: "Sing it beside the lantern if ever its flame grows weak."' }
@@ -36,7 +44,8 @@ export const secrets: Secrets = {
     if (kind === 'face') return act >= (faces.find(f => f.id === id)?.at ?? 9);
     if (kind === 'item') return act >= 2;           // Bram hands them over at the end of Act I
     if (kind === 'handout') return false;            // the DM shows these when the heroes find them
-    if (kind === 'tower') return act >= 2;           // the brief (B-12): from Act II
+    if (kind === 'floor') return act >= 2;           // the brief (B-12): the tower from Act II, every floor at once
+    if (kind === 'label') return act >= (labels.find(l => l.id === id)?.a ?? 9);
     return false;
   }
 };

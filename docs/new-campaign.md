@@ -12,16 +12,16 @@ Keep the split between the files: it keeps spoilers away from players.
 
 | File | Who loads it | What goes in it |
 | --- | --- | --- |
-| `index.ts` | Everyone | Content players may see from the start: acts, map labels, heroes and rewards. |
+| `index.ts` | Everyone | Content players may see from the start: acts, heroes and rewards. |
 | `art.ts` | Everyone | The scene, map, tower and item SVGs. |
-| `dm-content.ts` | DM, and the solo handbook | Everything the DM reveals as the story goes: the faces (people the heroes meet), the tower floors, items, handouts and endings, and the rules for what shows by default. |
+| `dm-content.ts` | DM, and the solo handbook | Everything the DM reveals as the story goes: the faces (people the heroes meet), the tower floors, the map's place names, items, handouts and endings, and the rules for what shows by default. |
 | `dm.ts` | DM only | The secret (HTML), and exports the run sheet from `guide.ts` and the content from `dm-content.ts`. |
 | `guide.ts` | DM only | The DM's guide: each act as a run sheet of steps. |
 | `dm-tools.ts` | DM only | Monster stat blocks, fight presets and roll presets for the DM's screen. |
 
 Anything that would spoil the story belongs in `dm.ts`, `guide.ts` or `dm-tools.ts`. Those files are loaded through `dmGuide: () => import('./dm')`, so they're a separate chunk that only the DM screen downloads.
 
-Phones and the TV never load `dm-content.ts` either. The DM's device sends each face, floor, item, handout or ending in the game state once it is revealed, and the screens show *Not discovered yet* for the rest. Only the solo handbook (no DM) loads the file, through `secrets: () => import('./dm-content')`. Its chunk name starts with `dm-`, which keeps it out of the app's offline download on phones, so keep the file name.
+Phones and the TV never load `dm-content.ts` either. The DM's device sends each face, floor, place name, item, handout or ending in the game state once it is revealed, and the screens show *Not discovered yet* for the rest. Only the solo handbook (no DM) loads the file, through `secrets: () => import('./dm-content')`. Its chunk name starts with `dm-`, which keeps it out of the app's offline download on phones, so keep the file name.
 
 The same goes for the manuals. Players read `docs/user-manual.md` under **? Help**, so keep the new tale's secrets out of it (a unit test, `tests/unit/manual.test.ts`, lists The Lost Lantern's spoiler words; add the new tale's). Anything about running it, such as a monster's weakness or a friend who helps in the last fight, goes in `docs/dm-manual.md`, which only the DM screen opens.
 
@@ -32,7 +32,6 @@ Export one `Campaign` object (the type is in `src/campaigns/types.ts`):
 - `id`: the folder name. It's used in links (`#/dm/the-next-tale`) and in saved data keys, so don't change it after people have played.
 - `title`, `world`, `tagline`, `blurb`, `players`, `length`, `level`.
 - `acts`: index 0 is `null`, then one entry per act. The last one is the epilogue (like *Dawn*). `p` is how far along the road the party token sits on the map (0 to 1).
-- `labels`: map place names. `a` is the act in which the label appears.
 - `decorateScene` and `decorateMap`: fill in the parts of the SVGs that are drawn from code (trees, stars, mist). Use a fixed seed so the art looks the same on every screen. The mist patches carry `data-c`, the act in which that patch clears.
 - `heroes`: the names of the pre-made heroes players can pick. They must exist in `src/world/rules.js` (`HEROES`). The DM's device rejects any other hero.
 - `rewards`.
@@ -42,7 +41,8 @@ Export one `Campaign` object (the type is in `src/campaigns/types.ts`):
 Export one `Secrets` object:
 
 - `faces`, `floors`, `items`, `handouts`, `endings`.
-- `defaultReveal(key, act)`: what players see before the DM reveals it by hand. Keys look like `face:bram`, `item:shard`, `handout:diary` and `tower`. The DM can override any of these from the console.
+- `labels`: the map's place names, each with an `id`, where it sits (`x`, `y` in percent of the map) and `a`, the act in which it appears. They are here, not in `index.ts`, because a place the party hasn't reached can give the story away.
+- `defaultReveal(key, act)`: what players see before the DM reveals it by hand. Keys look like `face:bram`, `item:shard`, `handout:diary`, `floor:2` (by the floor's `n`) and `label:fen`. The DM can override any of these from the console. The cut-away tower picture shows every floor, so it only travels once every floor is revealed; the tower on the map (`map.tower`) comes with the first.
 
 ## 3. Fill in `dm.ts`, `guide.ts` and `dm-tools.ts`
 

@@ -2,6 +2,8 @@
 export interface Act { n: string; short: string; p: number; d: string }
 export interface Face { id: string; at: number; name: string; text: string; /** Vector picture, for when there is no painted one. */ svg?: string }
 export interface Floor { n: number; t: string; d: string }
+/** A place name on the map: where it sits (percent of the map's width and height) and `a`, the act it appears in by default. */
+export interface MapLabel { id: string; t: string; x: number; y: number; a: number }
 export interface Item { id: string; kind: string; name: string; text: string; note?: string }
 export interface Handout { id: string; name: string; act: number; text: string }
 export interface Ending { id: string; name: string; text: string }
@@ -12,9 +14,11 @@ export interface Ending { id: string; name: string; text: string }
  */
 export interface Secrets {
   faces: Face[]; floors: Floor[]; items: Item[]; handouts: Handout[]; endings: Ending[];
-  /** Their pictures (face.*, item.*, handout.*, ending.*, tower.*): each travels with its thing once revealed. */
+  /** The map's place names. A place the party hasn't reached can be a spoiler, so they travel like the rest. */
+  labels: MapLabel[];
+  /** Their pictures (face.*, item.*, handout.*, ending.*, tower.*, map.tower): each travels with its thing once revealed. */
   revealArt: ArtSet;
-  /** Whether `key` ("face:pip", "item:shard", "handout:diary", "tower") shows at `act` before the DM overrides it. */
+  /** Whether `key` ("face:pip", "item:shard", "handout:diary", "floor:2", "label:fen") shows at `act` before the DM overrides it. */
   defaultReveal(key: string, act: number): boolean;
 }
 /** A monster's attack: to hit and damage dice (e.g. "2d4+2"), or a save its targets make. */
@@ -122,7 +126,6 @@ export interface Campaign {
   id: string; title: string; world: string; tagline: string; blurb: string;
   players: string; length: string; level: number;
   acts: (Act | null)[];                 // 1-based; the last one is the epilogue (e.g. Dawn)
-  labels: { t: string; x: number; y: number; a: number }[];
   sceneSvg: string; mapSvg: string; towerSvg: string; shardSvg: string;
   decorateScene(root: ParentNode): void;
   decorateMap(root: ParentNode): void;

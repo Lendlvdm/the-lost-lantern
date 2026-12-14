@@ -19,6 +19,7 @@ import a_handout_diary from './art/handout.diary.webp?no-inline';
 import a_item_hymn from './art/item.hymn.webp?no-inline';
 import a_item_shard from './art/item.shard.webp?no-inline';
 import a_item_shard_glow from './art/item.shard.glow.webp?no-inline';
+import a_map_tower from './art/map.tower.webp?no-inline';
 import a_tower_cutaway from './art/tower.cutaway.webp?no-inline';
 import a_tower_fog from './art/tower.fog.webp?no-inline';
 import a_tower_glow from './art/tower.glow.webp?no-inline';
@@ -42,6 +43,7 @@ export const revealArt: ArtSet = {
   "item.hymn": { src: a_item_hymn, ...{"w": 1024, "h": 1024, "alt": "A rolled cream parchment sheet is tied with gold ribbon.", "vis": "on-reveal", "z": 0} },
   "item.shard": { src: a_item_shard, ...{"w": 1024, "h": 1024, "alt": "A faceted shard of lantern glass shines yellow and amber.", "vis": "on-reveal", "z": 10} },
   "item.shard.glow": { src: a_item_shard_glow, ...{"w": 1024, "h": 1024, "alt": "A soft amber halo surrounds the Ember Shard.", "vis": "on-reveal", "z": 0, "anim": {"preset": "pulse", "durationMs": 2700, "scale": 1.065}} },
+  "map.tower": { src: a_map_tower, ...{"w": 160, "h": 260, "alt": "A crooked stone tower with a plum roof shows one golden window.", "vis": "on-reveal", "z": 30, "anchor": {"x": 480, "y": 128, "origin": "bottom-center", "w": 50}, "frame": {"w": 1000, "h": 700}} },
   "tower.cutaway": { src: a_tower_cutaway, ...{"w": 640, "h": 800, "alt": "A four-floor tower houses an empty suit of armour, living quarters, a raven on the stair and a golden door.", "vis": "on-reveal", "z": 0, "frame": {"w": 320, "h": 400}} },
   "tower.fog": { src: a_tower_fog, ...{"w": 640, "h": 800, "alt": "Dense cold mist conceals the rooms of the tower.", "vis": "on-reveal", "z": 20, "frame": {"w": 320, "h": 400}} },
   "tower.glow": { src: a_tower_glow, ...{"w": 640, "h": 800, "alt": "Soft gold light blooms around the top room's door.", "vis": "on-reveal", "z": 10, "anim": {"preset": "flicker", "durationMs": 3200, "intensity": 0.19}, "frame": {"w": 320, "h": 400}} },

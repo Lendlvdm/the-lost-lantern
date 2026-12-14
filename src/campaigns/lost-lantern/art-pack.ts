@@ -36,7 +36,6 @@ import a_map_fog_fen from './art/map.fog.fen.webp';
 import a_map_fog_forest from './art/map.fog.forest.webp';
 import a_map_fog_veil from './art/map.fog.veil.webp';
 import a_map_token from './art/map.token.svg';
-import a_map_tower from './art/map.tower.webp';
 import a_map_town from './art/map.town.webp';
 import a_paper_parchment from './art/paper.parchment.webp';
 import a_scene_far from './art/scene.far.webp';
@@ -84,7 +83,6 @@ export const art: ArtSet = {
   "map.fog.forest": { src: a_map_fog_forest, ...{"w": 2000, "h": 1400, "alt": "A cool rolling bank of Grey Mist covers the forest.", "vis": "public", "z": 60, "anim": {"preset": "drift", "distance": 18, "durationMs": 58000, "direction": "left", "wrap": false}, "frame": {"w": 1000, "h": 700}} },
   "map.fog.veil": { src: a_map_fog_veil, ...{"w": 2000, "h": 1400, "alt": "A thin veil of mist softens the landscape around Thornwick.", "vis": "public", "z": 62, "anim": {"preset": "drift", "distance": 10, "durationMs": 81000, "direction": "left", "wrap": false}, "frame": {"w": 1000, "h": 700}} },
   "map.token": { src: a_map_token, ...{"w": 64, "h": 64, "alt": "A gold coin contains a dark teardrop flame.", "vis": "public", "z": 70, "frame": {"w": 1000, "h": 700}} },
-  "map.tower": { src: a_map_tower, ...{"w": 160, "h": 260, "alt": "A crooked stone tower with a plum roof shows one golden window.", "vis": "on-reveal", "z": 30, "anchor": {"x": 480, "y": 128, "origin": "bottom-center", "w": 50}, "frame": {"w": 1000, "h": 700}} },
   "map.town": { src: a_map_town, ...{"w": 400, "h": 320, "alt": "Six clustered cottages glow with little square windows.", "vis": "public", "z": 20, "anchor": {"x": 500, "y": 655, "origin": "bottom-center", "w": 200}, "frame": {"w": 1000, "h": 700}} },
   "paper.parchment": { src: a_paper_parchment, ...{"w": 1024, "h": 1024, "alt": "Pale warm parchment has subtle fibers and gently mottled colour.", "vis": "public", "z": 0} },
   "scene.far": { src: a_scene_far, ...{"w": 2400, "h": 1120, "alt": "Ranks of split-tone pines rise from low dark hills.", "vis": "public", "z": 10, "anim": {"preset": "parallax", "depth": 0.2}, "frame": {"w": 1200, "h": 560}} },

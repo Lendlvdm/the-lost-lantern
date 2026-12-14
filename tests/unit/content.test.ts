@@ -68,7 +68,7 @@ describe('content ported from the artifact', () => {
     expect(lostLantern).not.toHaveProperty('endings');
   });
   it('opens the tower at Act II, and only shows a handout when the DM does', () => {
-    expect([1, 2, 3].map(a => secrets.defaultReveal('tower', a))).toEqual([false, true, true]);
+    for (const f of secrets.floors) expect([1, 2, 3].map(a => secrets.defaultReveal('floor:' + f.n, a)), `floor ${f.n}`).toEqual([false, true, true]);
     expect(secrets.defaultReveal('handout:diary', 5)).toBe(false);
     expect([1, 2].map(a => secrets.defaultReveal('item:shard', a))).toEqual([false, true]);
     expect(secrets.faces.filter(f => secrets.defaultReveal('face:' + f.id, 1)).map(f => f.id)).toEqual(['bram', 'snik']);
@@ -99,7 +99,7 @@ describe('art packs', () => {
     expect(sources['../../src/campaigns/lost-lantern/index.ts']).not.toMatch(/from\s*['"][^'"]*dm-content/);
   });
   it('keeps the pictures of revealable things out of the public art set, and out of its code', () => {
-    const revealable = /^(face|item|handout|ending|tower)\./;
+    const revealable = /^(face|item|handout|ending|tower)\.|^map\.tower$/;
     expect(Object.keys(lostLantern.art).filter(s => revealable.test(s))).toEqual([]);
     expect(Object.keys(secrets.revealArt).every(s => revealable.test(s))).toBe(true);
     for (const a of Object.values(secrets.revealArt)) expect(a!.src, a!.alt).not.toMatch(/^data:/);   // never inlined
@@ -112,17 +112,18 @@ describe('art packs', () => {
   });
   it('fills every slot the screens use, so the vector fallbacks are only a fallback', () => {
     const A = lostLantern.art, R = secrets.revealArt;
-    for (const s of ['scene.sky', 'scene.village', 'map.base', 'map.fog.forest', 'map.fog.fen', 'map.fog.veil', 'map.town', 'map.tower', 'paper.parchment'])
+    for (const s of ['scene.sky', 'scene.village', 'map.base', 'map.fog.forest', 'map.fog.fen', 'map.fog.veil', 'map.town', 'paper.parchment'])
       expect(A[s], s).toBeTruthy();
-    for (const s of ['tower.cutaway', 'item.shard', 'handout.diary', 'ending.helped', 'ending.fought', 'ending.fell']) expect(R[s], s).toBeTruthy();
+    for (const s of ['map.tower', 'tower.cutaway', 'item.shard', 'handout.diary', 'ending.helped', 'ending.fought', 'ending.fell']) expect(R[s], s).toBeTruthy();
     for (const f of secrets.faces) for (const k of ['portrait', 'avatar']) expect(R[`face.${f.id}.${k}`], `${f.id} ${k}`).toBeTruthy();
     for (const h of lostLantern.heroes) {
       const slug = h.toLowerCase().replace(/[^a-z0-9]+/g, '-');
       expect(A[`hero.${slug}.portrait`], h).toBeTruthy();
       expect(A[`hero.${slug}.token`], h).toBeTruthy();
     }
-    expect(lostLantern.mapSvg).toContain('data-at="3"');          // the tower only loads from Act III
-    expect(lostLantern.mapSvg).not.toMatch(/\shref="[^"]*map\.tower/);
+    // The tower on the map comes with its reveal (Shown.art), not with the map everyone downloads.
+    expect(lostLantern.mapSvg).toContain('class="maptower"');
+    expect(lostLantern.mapSvg).not.toMatch(/map\.tower/);
   });
 });
 
