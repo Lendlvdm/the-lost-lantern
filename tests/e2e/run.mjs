@@ -34,6 +34,7 @@ const errors = [];
 // DM-only art (assets/dm.*) requested by each device, to prove players and the TV never get it early.
 const dmArt = {};
 const hobbArt = new Set();
+const itemArt = [];
 let step = 0;
 const ok = (msg) => console.log(`  ✓ ${++step}. ${msg}`);
 // Words and picture names that must not reach a phone or the TV before the DM reveals them (matched in lower case).
@@ -51,6 +52,7 @@ async function device(name, viewport, { tours = false } = {}) {
   await ctx.addInitScript(() => addEventListener('securitypolicyviolation', e => console.error(`CSP blocked ${e.violatedDirective}: ${e.blockedURI || 'inline'} (${e.sourceFile || ''}:${e.lineNumber || ''})`)));
   page.on('request', r => { if (/\/assets\/dm\./.test(r.url())) (dmArt[name] = dmArt[name] || []).push(r.url().split('/').pop()); });
   page.on('request', r => { if (/\/assets\/face\.hobb\./.test(r.url())) hobbArt.add(name); });
+  page.on('request', r => { const m = r.url().match(/\/assets\/item\.(drawing|badge)(?=[.-])/); if (m) itemArt.push({ name, slot: m[1] }); });
   page.on('console', m => { if (m.type() === 'error' && !/favicon|ERR_|peerjs|WebSocket|Failed to load resource/i.test(m.text())) errors.push(`[${name}] ${m.text()}`); });
   return page;
 }
@@ -329,12 +331,14 @@ try {
   }, SECRET);
   if (leaks.n < 3 || leaks.hits.length) throw new Error(`the phone's code should hold no unrevealed text (${leaks.n} scripts): ${leaks.hits.join(', ')}`);
   if (['Sam', 'Alex', 'tv'].some(name => hobbArt.has(name)) || /face\.hobb\./i.test(act1.page)) throw new Error(`Hobb's pictures reached a player or the TV in Act I: ${[...hobbArt].join(', ')}`);
+  if (itemArt.some(x => ['Sam', 'Alex', 'tv'].includes(x.name))) throw new Error('the drawing or badge was fetched before the DM showed it: ' + JSON.stringify(itemArt));
   await sam.click('#pt-me');
   ok(`Act I on a phone: the four faces not met yet, the tower, six items (Bram's message, Tamsin's price list, the child's drawing and the apprentice badge among them) and the diary are each "Not discovered yet", with no name, picture or hint, and none of their words are in the ${leaks.n} scripts the phone loaded. Neither phone nor the TV fetches Hobb's pictures`);
   // …nor in anything the app downloads to keep for offline play (the service worker's precache list), apart from
   // DM-only chunks (dm-*), which phones skip. The players' manual (help-*) is in that list and is checked too.
   const precached = [...readFileSync(new URL('../../dist/sw.js', import.meta.url), 'utf8').matchAll(/url:"([^"]+)"/g)].map(m => m[1]);
   if (precached.some(u => /face\.hobb\./.test(u))) throw new Error('Hobb’s pictures are in the up-front download');
+  if (precached.some(u => /item\.(drawing|badge)(?=[.-])/.test(u))) throw new Error('the drawing or badge is in the precache');
   const offline = precached.filter(u => /\.(js|css|html|svg|json|webmanifest)$/.test(u) && !/^dm-/.test(u.split('/').pop()));
   const kept = offline.flatMap(u => { const t = readFileSync(new URL('../../dist/' + u, import.meta.url), 'utf8').toLowerCase(); return SECRET.filter(m => t.includes(m)).map(m => `${u}: ${m}`); });
   if (offline.length < 10 || kept.length) throw new Error(`the offline download should hold no unrevealed text (${offline.length} files): ${kept.join(', ')}`);
@@ -1402,6 +1406,29 @@ try {
   // The door has two flying swords too (#48): all three must fall for the fight to be won.
   for (const [name, hp] of [['Animated armour', 33], ['Flying sword 1', 17], ['Flying sword 2', 17]]) await pad(fightRow(name), hp, 'dmg');
   await dm.waitForSelector('#encWon:not([hidden])');
+  // Each keepsake stays off both phones and the TV until its own button in Morwen's rooms is used.
+  if (itemArt.some(x => ['Sam', 'Alex', 'tv'].includes(x.name))) throw new Error('Morwen room art was fetched before either item was shown: ' + JSON.stringify(itemArt));
+  await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });
+  await dm.click('#p3 [data-give="drawing"]');
+  await sam.click('#pt-story'); await sam.click('.ssub [data-sub="things"]');
+  await alex.click('#pt-story'); await alex.click('.ssub [data-sub="things"]');
+  await sam.waitForFunction(() => [...document.querySelectorAll('.gear img.itempic')].some(i => /item\.drawing/.test(i.src) && i.naturalWidth > 0));
+  await tv.waitForFunction(() => { const i = document.querySelector('.tvspot:not([hidden]) .spotscroll img.itempic'); return !!i && /item\.drawing/.test(i.src) && i.naturalWidth > 0; });
+  if (!itemArt.some(x => x.name === 'Sam' && x.slot === 'drawing') || !itemArt.some(x => x.name === 'tv' && x.slot === 'drawing')) throw new Error('the drawing did not load on both phone and TV: ' + JSON.stringify(itemArt));
+  if (itemArt.some(x => ['Sam', 'Alex', 'tv'].includes(x.name) && x.slot === 'badge')) throw new Error('the badge was fetched before its own button: ' + JSON.stringify(itemArt));
+  await alex.locator('.gear img.itempic[src*="item.drawing"]').evaluate(i => i.closest('.scroll').scrollIntoView({ block: 'center' }));
+  await tv.waitForTimeout(700);
+  await shot(alex, 'phone-item-drawing'); await shot(tv, 'tv-item-drawing');
+  await dm.click('#p3 [data-give="badge"]');
+  await sam.waitForFunction(() => [...document.querySelectorAll('.gear img.itempic')].some(i => /item\.badge/.test(i.src) && i.naturalWidth > 0));
+  await tv.waitForFunction(() => { const i = document.querySelector('.tvspot:not([hidden]) .spotscroll img.itempic'); return !!i && /item\.badge/.test(i.src) && i.naturalWidth > 0; });
+  if (!itemArt.some(x => x.name === 'Sam' && x.slot === 'badge') || !itemArt.some(x => x.name === 'tv' && x.slot === 'badge')) throw new Error('the badge did not load on both phone and TV: ' + JSON.stringify(itemArt));
+  await alex.locator('.gear img.itempic[src*="item.badge"]').evaluate(i => i.closest('.scroll').scrollIntoView({ block: 'center' }));
+  await tv.waitForTimeout(700);
+  await shot(alex, 'phone-item-badge'); await shot(tv, 'tv-item-badge');
+  await sam.click('#pt-me'); await alex.click('#pt-me');
+  ok('Morwen’s rooms: neither item is fetched early or precached; each own Show button loads its picture on the phone’s Story tab and the TV');
+
   await dm.click('#p3 .nextact [data-tab]');
   await dm.waitForFunction(() => document.querySelector('.mini-acts [aria-pressed=true]')?.dataset.a === '4' && !document.querySelector('ol.enc'));
   const fightBtns = await dm.$$eval('#p4 [data-setup]', l => l.map(b => b.textContent));
