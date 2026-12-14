@@ -221,11 +221,11 @@ describe('the DM\'s switches: one per floor and per place on the map, each follo
     const [top, stairs, rooms, door] = secrets.floors;
     expect(view(s).shown.someFloors).toEqual([door]);
     for (const f of [top, stairs, rooms]) { expect(pub).not.toContain(f.t); expect(pub).not.toContain(f.d); }
-    expect(Object.keys(view(s).shown.art).filter(k => /tower/.test(k))).toEqual(['map.tower']);
+    expect(Object.keys(view(s).shown.art).filter(k => /tower/.test(k)).sort()).toEqual(['map.tower', 'tower.floor.1']);
     expect(view(s).shown.moreFloors).toBe(true);
     // Every floor: now the cut-away and its mist and glow come too.
     s = applyDm(s, { t: 'reveal', key: K.floors, on: true });
-    expect(Object.keys(view(s).shown.art).filter(k => /tower/.test(k)).sort()).toEqual(['map.tower', 'tower.cutaway', 'tower.fog', 'tower.glow']);
+    expect(Object.keys(view(s).shown.art).filter(k => /tower/.test(k)).sort()).toEqual(['map.tower', 'tower.cutaway', 'tower.floor.1', 'tower.floor.2', 'tower.floor.3', 'tower.floor.4', 'tower.fog', 'tower.glow']);
     // A place the DM hides again is gone, with its name; the act a place belongs to never travels.
     s = applyDm(at(3), { t: 'reveal', key: 'label:hollow', on: false });
     expect(text(s)).not.toContain('Silver-eyes');
@@ -233,6 +233,16 @@ describe('the DM\'s switches: one per floor and per place on the map, each follo
     // The DM's switches themselves never leave the DM's device.
     expect(view(s).reveals).toEqual({});
     expect(text(s)).not.toContain('label:');
+  });
+  it('sends only the painting for a single revealed floor, then all four with the cut-away', () => {
+    let s = applyDm(at(1), { t: 'reveal', key: 'floor:2', on: true });
+    const art = view(s).shown.art;
+    expect(art['tower.floor.2']).toBeTruthy();
+    for (const n of [1, 3, 4]) expect(art[`tower.floor.${n}`]).toBeUndefined();
+    expect(art['tower.cutaway']).toBeUndefined();
+    s = applyDm(s, { t: 'reveal', key: K.floors, on: true });
+    for (const n of [1, 2, 3, 4]) expect(view(s).shown.art[`tower.floor.${n}`]).toBeTruthy();
+    expect(view(s).shown.art['tower.cutaway']).toBeTruthy();
   });
   it('keeps the shape older phones and TVs read: floors null until every floor is revealed, and an empty reveals', () => {
     // An older app draws the whole cut-away (every floor) as soon as `floors` is set, so it waits for the last floor.

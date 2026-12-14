@@ -1354,6 +1354,7 @@ export function shownFor(sec: Secrets, s: RevealState & { ending?: string | null
     if (!on('floor:' + f.n)) { gap = true; continue; }
     if (gap) { hiddenAt.push(fl.length); gap = false; }
     fl.push(f);
+    take('tower.floor.' + f.n);
   }
   if (gap && fl.length) hiddenAt.push(fl.length);
   const whole = fl.length > 0 && fl.length === sec.floors.length;

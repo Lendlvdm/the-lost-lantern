@@ -363,7 +363,7 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
     // lifts off the drawing once every floor is.
     const fl = floorsOf(sh), tb = $('.tbody', root), open = towerOpen(sh);
     $('#towerSec .lede', root).hidden = !fl;
-    const floors = fl ? `<div class="towergrid"><div class="tw">${towerInner(c, sh.art, false)}</div><div>${floorsList(sh)}</div></div>` : undiscovered('tower');
+    const floors = fl ? `<div class="towergrid${sh.moreFloors ? ' partial' : ''}"><div class="tw">${towerInner(c, sh.art, false)}</div><div>${floorsList(sh, sh.art)}</div></div>` : undiscovered('tower');
     if (draw(tb, floors) && open) requestAnimationFrame(() => setTowerOpen(tb, true));
     map.reveal(sh);
     draw($('.handouts', root), sh.handouts.map(h => !h ? undiscovered('handout') : handoutPage(sh.art, h, 'handout') ?? `<div class="scroll handout"><h3>${esc(h.name)}</h3><blockquote>${h.text}</blockquote></div>`).join(''));

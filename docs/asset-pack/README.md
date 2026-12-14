@@ -45,7 +45,7 @@ Once a pack is ingested, delete its zip from `incoming/`: everything the app nee
 | `map.*` | The map on every screen and the TV | Base, town and fog always. Each fog fades at its act. The tower picture only loads from Act III. |
 | `face.*` | Faces in the mist, TV spotlight, TV "People you've met" | Only once revealed: until then the card says *Not discovered yet* over the shared mist. Cinder blinks. The silhouettes aren't used. |
 | `item.*`, `paper.*`, `handout.*` | What you carry, handouts, TV spotlight | Once revealed. |
-| `tower.*` | The crooked tower section, TV spotlight | Fog shows until revealed; the cut-away loads then. |
+| `tower.cutaway`, `tower.fog`, `tower.glow`, `tower.floor.1`–`tower.floor.4` | The crooked tower section, TV spotlight | Each floor picture travels with its revealed floor; the cut-away, fog and glow arrive once all four floors are revealed. |
 | `hero.*` | Hero cards, party lists, the "You are" banner, class sheet header, TV party and rolls, fight lists | Always. |
 | `monster.*` (DM-only) | DM: fight list and stat blocks. TV and phones: the token of each monster in a visible fight. TV: a monster's portrait when the DM taps Show on the TV | The DM's device only, until a monster is in a fight the DM hasn't hidden (tokens) or the DM shows it (portrait, TV only). Never precached on phones or the TV. |
 | `act.*`, `ending.*` | Behind TV spotlights; endings on the TV and phones | The current act, or the chosen ending. |
