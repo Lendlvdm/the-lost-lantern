@@ -844,14 +844,13 @@ try {
   if (!/Counted on the talk: 2 for, 0 against \(first to 3\)/.test(await dm.textContent('#reqNow .verdict')) || /Asking/.test(await dm.textContent('.tvnow'))) throw new Error('two successes should not settle the talk, and the request should close once everyone has rolled: ' + await dm.textContent('#reqNow'));
   // Bram's message only counts once the DM has shown it to the party: until then its button is greyed out.
   if (!(await dm.locator('#cChal [data-gift="bram"]').isDisabled()) || !/never shown/.test(await dm.textContent('#cChal .gifts'))) throw new Error('Bram\'s message should not count before the DM shows it: ' + await dm.textContent('#cChal .gifts'));
-  await dm.keyboard.press('/');
-  await dm.waitForSelector('dialog.ckpal[open]');
-  await dm.keyboard.type('give bram');
-  if ((await dm.textContent('.ckpal [role=option][aria-selected=true] span')) !== 'Give: Bram\'s message') throw new Error('search for "give bram" should offer Bram\'s message');
-  await dm.keyboard.press('Enter');
+  // The DM shows it with its switch under What players can see (giving it from the guide would also put it on the TV
+  // in place of the read-aloud).
+  await view('tools');
+  await dm.click('[data-rev="item:message"]');
+  await view('live');
   await sam.waitForFunction(() => /Bram's message/.test(document.body.textContent || ''));
   await dm.waitForFunction(() => !document.querySelector('#cChal [data-gift="bram"]').disabled);
-  await dm.locator('[data-spotoff]').first().click();
   await dm.click('#cChal [data-gift="bram"]');
   await dm.waitForFunction(() => document.querySelectorAll('#cChal:not([hidden]) .marks i.ok.on').length === 3 && /Morwen is convinced\./.test(document.querySelector('#cChal')?.textContent || ''));
   if (!/The talk is won/.test(await dm.textContent('#reqNow .verdict'))) throw new Error('the talk should be settled: ' + await dm.textContent('#reqNow'));
@@ -1331,7 +1330,7 @@ try {
   const fightBtns = await dm.$$eval('#p4 [data-setup]', l => l.map(b => b.textContent));
   if (fightBtns.join('|') !== 'Start the fight: Morwen (if the talk fails)|Start the fight: The Pale Whisper') throw new Error('each fight\'s button should speak for its own fight: ' + fightBtns.join('|'));
   await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });
-  // In Act IV the talk is not won before the fight: Morwen fights, the phones talk her round mid-fight, and again
+  // In Act IV the talk is not won before the fight: Morwen fights, the phones try to talk her round mid-fight, she falls, and again
   // nobody ends her fight. (The tally is reset first: she was talked round earlier in this run. Reset frees Bram's
   // message, counted then, to be counted again.) The Whisper's button still starts the Whisper's fight.
   await dm.click('#chReset');
@@ -1358,22 +1357,17 @@ try {
   await sam.waitForSelector('.pfight.mine [data-atalk]', { state: 'detached' });
   if (await talkMarks() !== 'sf') throw new Error('the failed talk should count against, beside Bram\'s message: ' + await talkMarks());
   ok('mid-fight, on Maren\'s turn Sam\'s phone offers "Talk her round" as her action with no DC; a natural 1 counts as a failure on the talk\'s tally and her one try this turn is gone');
-  // Two natural 20s, Moss's and then Maren's next turn, bring the successes to 3 with Bram's message: she turns.
+  // Moss's natural 20 is a success: 2 for, 1 against. Two successes don't turn her, so she fights on and falls.
   await toTurn('Moss');
   await alex.waitForSelector('.pfight.mine [data-atalk]');
   await force(alex, 19); await alex.click('.pfight.mine [data-atalk]'); await force(alex, null);
   await dm.waitForFunction(() => document.querySelectorAll('#cChal .marks i.ok.on').length === 2);
-  if (!(await dm.locator('ol.enc li.k-monster', { hasText: 'Morwen Vell' }).count())) throw new Error('two successes should not turn her');
-  await toTurn('Maren Holt');
-  await sam.waitForSelector('.pfight.mine [data-atalk]');
-  await force(sam, 19); await sam.click('.pfight.mine [data-atalk]'); await force(sam, null);
-  await dm.waitForFunction(() => document.querySelectorAll('#cChal .marks i.ok.on').length === 3 && !!document.querySelector('ol.enc li.k-ally') && /Morwen Vell/.test(document.querySelector('ol.enc li.k-ally')?.textContent || ''));
-  await tv.waitForFunction(() => /Morwen turns!/.test(document.querySelector('.tvmoment.pass:not([hidden])')?.textContent || ''));
-  await sam.waitForFunction(() => !document.querySelector('[data-atalk]'));
-  await shot(tv, 'tv-morwen-turns');
+  if (await talkMarks() !== 'ssf' || !(await dm.locator('ol.enc li.k-monster', { hasText: 'Morwen Vell' }).count())) throw new Error('Moss\'s success should count, and two should not turn her: ' + await talkMarks());
+  ok('on Moss\'s turn Alex\'s phone talks to her too: a natural 20 is a success on the same tally (2 for, 1 against), and two successes are not enough to turn her');
+  await pad(fightRow('Morwen Vell'), 33, 'dmg');
   await dm.waitForSelector('#encWon:not([hidden])');
-  ok('Moss and then Maren talk her round from their phones (two natural 20s): with Bram\'s message that is 3 successes, Morwen turns and fights beside the heroes, the TV shows "Morwen turns!", no phone offers the talk any more, and with no foe left the fight is won');
-  const whisperBtn = dm.locator('#p4 .stepc[data-step="4.4"] [data-setup]');
+  await sam.waitForFunction(() => !document.querySelector('[data-atalk]'));
+  const whisperBtn = dm.locator('#p4 .stepc[data-step="4.5"] [data-setup]');
   if ((await whisperBtn.textContent()) !== 'Start the fight: The Pale Whisper') throw new Error('a finished fight should not take over the Whisper\'s button: ' + await whisperBtn.textContent());
   await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });
   await whisperBtn.click();
@@ -1455,6 +1449,27 @@ try {
   await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });
   await shot(tv, 'tv-whisper');
   await shot(dm, 'dm-whisper');
+  await dm.click('#encEnd'); await dm.click('#encEnd');
+  await dm.waitForFunction(() => !document.querySelector('ol.enc'));
+
+  // Morwen's fight again, with the talk still at 2 for, 1 against: one more success from a phone turns her. Dice fixed:
+  // Maren's natural 20 is the third success, and she fights beside the heroes from then on.
+  await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });
+  await dm.click('#t4'); await dm.click('#p4 [data-tick="4.3"]');          // her step is done: open it again
+  await dm.locator('#p4 [data-setup]', { hasText: 'Morwen' }).click();
+  await rollInit();
+  await dm.waitForSelector('ol.enc li.now');
+  if (!(await dm.locator('ol.enc li.k-monster', { hasText: 'Morwen Vell' }).count()) || await talkMarks() !== 'ssf') throw new Error('Morwen should fight again with the talk where it was: ' + await talkMarks());
+  await toTurn('Maren Holt');
+  await sam.waitForSelector('.pfight.mine [data-atalk]');
+  await force(sam, 19); await sam.click('.pfight.mine [data-atalk]'); await force(sam, null);
+  await dm.waitForFunction(() => document.querySelectorAll('#cChal .marks i.ok.on').length === 3 && /Morwen Vell/.test(document.querySelector('ol.enc li.k-ally')?.textContent || '') && !document.querySelector('ol.enc li.k-monster'));
+  await tv.waitForFunction(() => /Morwen turns!/.test(document.querySelector('.tvmoment.pass:not([hidden])')?.textContent || ''));
+  await sam.waitForFunction(() => !document.querySelector('[data-atalk]'));
+  await shot(tv, 'tv-morwen-turns');
+  await shot(dm, 'dm-morwen-turns');
+  ok('Maren talks her round from Sam\'s phone (a natural 20, the third success): Morwen turns and fights beside the heroes, the TV shows "Morwen turns!", and no phone offers the talk any more');
+  await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });
   await dm.click('#encEnd'); await dm.click('#encEnd');
   await dm.waitForFunction(() => !document.querySelector('ol.enc'));
 
