@@ -174,14 +174,14 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
       <div class="roller">
         <div class="dz" role="group" aria-label="Die">${[4, 6, 8, 10, 12, 20].map(d => `<button data-d="${d}" aria-pressed="${d === 20}">d${d}</button>`).join('')}</div>
         <div class="row rollfor"><label for="rollFor">Roll for</label><select id="rollFor"><option value="">Anything (type a bonus)</option></select></div>
-        <div class="row"><label for="mod">Bonus</label><input id="mod" type="number" inputmode="numeric" value="3" min="-5" max="15">${dm ? '<label class="secretbox"><input type="checkbox" id="secret"> Secret roll (only you see it)</label>' : ''}</div>
+        <div class="row"><label for="mod">Bonus</label><div class="step"><button type="button" data-step="-1" aria-label="Bonus down 1">−</button><input id="mod" type="number" value="0" min="-5" max="15"><button type="button" data-step="1" aria-label="Bonus up 1">+</button></div>${dm ? '<label class="secretbox"><input type="checkbox" id="secret"> Secret roll (only you see it)</label>' : ''}</div>
         <div class="row"><div class="md" role="group" aria-label="Roll mode">
           <button data-m="n" aria-pressed="true">Normal</button><button data-m="a" aria-pressed="false">Advantage</button><button data-m="d" aria-pressed="false">Disadvantage</button>
         </div></div>
         <button class="go">Roll</button>
       </div>
       <div class="res" aria-live="polite">
-        <div><div class="big">13</div><div class="how">d20 rolled 10, plus 3</div><div class="flair"></div></div>
+        <div><div class="big">13</div><div class="how">d20 rolled 13</div><div class="flair"></div></div>
         <div class="ladder"></div>
       </div>
     </div>
@@ -363,6 +363,9 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
   ladder(13);
   $$('.dz button', root).forEach(b => b.addEventListener('click', () => { die = +b.dataset.d!; $$('.dz button', root).forEach(x => x.setAttribute('aria-pressed', String(x === b))); }));
   $$('.md button', root).forEach(b => b.addEventListener('click', () => { mode = b.dataset.m as Mode; $$('.md button', root).forEach(x => x.setAttribute('aria-pressed', String(x === b))); }));
+  // The iPhone number keypad (inputmode=numeric) has no minus key: the box opens the keyboard that has one, and −/+ sit beside it.
+  const modIn = $<HTMLInputElement>('#mod', root);
+  $$('.step button', root).forEach(b => b.addEventListener('click', () => { modIn.value = String(Math.max(-5, Math.min(15, (parseInt(modIn.value, 10) || 0) + +b.dataset.step!))); }));
   const sel = $<HTMLSelectElement>('#rollFor', root);
   const mySheet = () => {
     const m = myMember();
@@ -380,7 +383,7 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
     const opt = sel.selectedOptions[0];
     reqId = undefined;
     label = sel.value ? opt.textContent!.replace(/ \([+-]\d+\)$/, '') : '';
-    if (sel.value) { ($('#mod', root) as HTMLInputElement).value = opt.dataset.mod!; die = 20; $$('.dz button', root).forEach(x => x.setAttribute('aria-pressed', String(x.dataset.d === '20'))); }
+    if (sel.value) { modIn.value = opt.dataset.mod!; die = 20; $$('.dz button', root).forEach(x => x.setAttribute('aria-pressed', String(x.dataset.d === '20'))); }
   });
   const showRoll = (r: DiceResult, d: number, lbl: string) => {
     const big = $('.big', root);
@@ -391,7 +394,7 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
     if (!state) { localRolls.unshift({ id: String(Date.now()), who: 'You', hero: '', label: lbl, how: r.how, total: r.total, die: d, flair: r.flair, at: Date.now() }); localRolls.length = Math.min(localRolls.length, 12); drawRolls(); }
   };
   const doRoll = () => {
-    let m = parseInt(($('#mod', root) as HTMLInputElement).value, 10); if (isNaN(m)) m = 0;
+    let m = parseInt(modIn.value, 10); if (isNaN(m)) m = 0;
     const r = rollDice(die, mode, m);
     showRoll(r, die, label);
     o.onRoll(r, label, reqId);
