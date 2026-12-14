@@ -20,6 +20,8 @@ import a_face_snik_portrait from './art/face.snik.portrait.webp?no-inline';
 import a_face_tamsin_avatar from './art/face.tamsin.avatar.webp?no-inline';
 import a_face_tamsin_portrait from './art/face.tamsin.portrait.webp?no-inline';
 import a_handout_diary from './art/handout.diary.webp?no-inline';
+import a_item_badge from './art/item.badge.webp?no-inline';
+import a_item_drawing from './art/item.drawing.webp?no-inline';
 import a_item_hymn from './art/item.hymn.webp?no-inline';
 import a_item_potion from './art/item.potion.webp?no-inline';
 import a_item_shard from './art/item.shard.webp?no-inline';
@@ -49,6 +51,8 @@ export const revealArt: ArtSet = {
   "face.tamsin.avatar": { src: a_face_tamsin_avatar, ...{"w": 256, "h": 256, "alt": "Widow Tamsin wears a silver bun and a plum shawl and smiles warmly.", "vis": "on-reveal", "z": 0} },
   "face.tamsin.portrait": { src: a_face_tamsin_portrait, ...{"w": 1200, "h": 900, "alt": "Widow Tamsin smiles in a plum shawl at her festival stall, her silver hair tied in a bun.", "vis": "on-reveal", "z": 0} },
   "handout.diary": { src: a_handout_diary, ...{"w": 1600, "h": 1000, "alt": "A raven feather and a pressed leaf border a blank parchment diary page.", "vis": "on-reveal", "z": 0, "textBox": {"x": 15, "y": 14, "w": 70, "h": 72}} },
+  "item.badge": { src: a_item_badge, ...{"w": 1024, "h": 1024, "alt": "A small worn brass badge stamped with a lantern.", "vis": "on-reveal", "z": 0} },
+  "item.drawing": { src: a_item_drawing, ...{"w": 1024, "h": 1024, "alt": "A child's crayon drawing of a girl and an old man beside a glowing lantern.", "vis": "on-reveal", "z": 0} },
   "item.hymn": { src: a_item_hymn, ...{"w": 1024, "h": 1024, "alt": "A rolled cream parchment sheet is tied with gold ribbon.", "vis": "on-reveal", "z": 0} },
   "item.potion": { src: a_item_potion, ...{"w": 1024, "h": 1024, "alt": "A round glass bottle holds glowing red healing potion beneath a cork stopper tied with twine.", "vis": "on-reveal", "z": 0} },
   "item.shard": { src: a_item_shard, ...{"w": 1024, "h": 1024, "alt": "A faceted shard of lantern glass shines yellow and amber.", "vis": "on-reveal", "z": 10} },
