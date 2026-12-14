@@ -18,7 +18,7 @@ import { LANTERN } from './book';
 import { wakeLock } from '../lib/wake';
 import { helpButton, firstVisit } from '../components/tour';
 import { TV as TOUR, VERSION } from './tours';
-import { sceneHtml, decorateSceneIn, applyArtVars, facePortrait, faceAvatar, itemPicture, handoutPage, towerInner, setTowerOpen, heroBadge, heroToken, heroPortrait, img, warmArt, warmRevealed } from '../components/art';
+import { sceneHtml, decorateSceneIn, applyArtVars, facePortrait, faceAvatar, itemPicture, handoutPage, towerInner, setTowerOpen, floorsList, towerOpen, heroBadge, heroToken, heroPortrait, img, warmArt, warmRevealed } from '../components/art';
 import { tvSound } from './tvsound';
 import '../styles/tv.css';
 
@@ -167,7 +167,7 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
       if (it) return `<div class="scroll spotscroll">${s.shown.art['item.' + it.id] ? `<div class="scrollpic">${itemPicture(c, s.shown.art, it.id)}</div>` : ''}<h3>${esc(it.name)}</h3><blockquote>${it.text}</blockquote>${it.note ? `<p class="k">${esc(it.note)}</p>` : ''}</div>`;
     }
     if (sp.kind === 'handout') { const h = s.shown.handouts.find(x => x?.id === sp.id); if (h) return handoutPage(s.shown.art, h, 'spotpage') ?? `<div class="scroll spotscroll"><h3>${esc(h.name)}</h3><blockquote>${h.text}</blockquote></div>`; }
-    if (sp.kind === 'tower') return `<div class="spotcard tower"><div class="tw">${towerInner(c, s.shown.art, !!s.shown.floors)}</div>${s.shown.floors ? `<ol class="floors">${s.shown.floors.map(f => `<li><b>${f.n}</b><div>${esc(f.t)}<span>${esc(f.d)}</span></div></li>`).join('')}</ol>` : ''}</div>`;
+    if (sp.kind === 'tower') return `<div class="spotcard tower"><div class="tw">${towerInner(c, s.shown.art, towerOpen(s.shown))}</div>${s.shown.floors ? floorsList(s.shown) : ''}</div>`;
     return '';
   };
 
@@ -237,6 +237,7 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
     if (lj.dataset.room !== s.room) { lj.dataset.room = s.room; $('.qr', lj).innerHTML = qrSvg(joinUrl(s.room, 'join', s.campaign)); $('b', lj).textContent = fmtCode(s.room); }
 
     map.setAct(s.act);
+    map.reveal(s.shown);
     const A = c.acts[s.act];
     if (A) $('.tvact h2', root).textContent = A.n;
     // A new act gets a title card for a few seconds
@@ -255,7 +256,7 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
     if (bd) sp.style.setProperty('--bd', `url("${bd.src}")`); else sp.style.removeProperty('--bd');
     if (html && html !== lastSpot) {
       sp.innerHTML = html; lastSpot = html;
-      setTowerOpen(sp, !!s.shown.floors);
+      setTowerOpen(sp, towerOpen(s.shown));
     }
     drawKnown(s);
     // read-aloud: its own band under the scene

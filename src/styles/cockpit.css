@@ -367,3 +367,25 @@ body.cockpit{overflow:hidden}
 .ckguide details.appn .box.app{border:0;background:transparent;padding:0;margin:0}
 .ckguide details.appn .box.app+.box.app{margin-top:8px}
 .ckguide details.appn .box.app::before{content:none}
+
+/* ---- what players can see: one switch per thing, its state in words, and a way back to the act ---- */
+.ck .revgs{display:grid;gap:4px 16px}
+@media(min-width:900px){.ck .revgs{grid-template-columns:repeat(auto-fit,minmax(320px,1fr));align-items:start}}
+.ck .revg h4{margin:12px 0 6px}
+.ck .revtower{margin-bottom:6px}
+.ck .revl{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.ck .revr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"sw reset" "st st";gap:0 8px;align-items:center;padding:4px 6px 6px;border:1px solid var(--line);border-radius:10px;background:#0f211b}
+.ck .revr.mine{border-color:#8a7a3a;border-style:dashed}
+.ck .revsw{grid-area:sw;display:flex;align-items:center;gap:10px;min-height:44px;padding:0 8px;border:0;border-radius:8px;background:none;color:var(--ink);font:700 15px "Alegreya Sans",sans-serif;text-align:left}
+.ck .revsw:hover span{text-decoration:underline}
+.ck .revsw i{flex:none;width:34px;height:20px;border-radius:10px;background:#33443d;border:1px solid #5d6e66;position:relative}
+.ck .revsw i::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#b3c2ba;transition:left .15s}
+.ck .revsw[aria-pressed=true] i{background:#4d6b2c;border-color:#7fa04a}
+.ck .revsw[aria-pressed=true] i::after{left:16px;background:#e8f5d0}
+.ck .revst{grid-area:st;padding:0 8px;font-size:14px;color:var(--dim)}
+.ck .revst b{color:var(--ink);font-weight:700}
+.ck .revr.on .revst b{color:#a9cf5e}
+.ck .revreset{grid-area:reset;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#13261f;color:var(--ink);font:700 14px "Alegreya Sans",sans-serif}
+.ck .revreset:hover{border-color:var(--gold)}
+@media(prefers-reduced-motion:reduce){.ck .revsw i::after{transition:none}}
+.ck .revst small{font-size:inherit}

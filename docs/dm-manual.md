@@ -48,8 +48,9 @@ From the top, each part showing only when there is something to show:
 - **Show on the TV:**
   - **Spotlight:** show a face, an item, a handout (like a found letter or diary) or the tower on the TV. Tap **The map** to go back. The TV then lists everything the party has seen beside the map, with the last thing you showed at the top.
   - **Read-aloud text:** type your own, or use **Show on TV** on any read-aloud in the guide.
-  - **What players can see:** faces, items and handouts unlock with the act. Tap one to reveal it early or hide it again.
   - **Sound on the TV** and **Back to the lobby** (see [On the TV](user-manual.md#on-the-tv)).
+- **What players can see:** a switch for each face, item and handout, each floor of the tower and each place name on the map. Each one shows on the phones and the TV from its act: the tower's floors and the tower on the map from Act II, the place names as the party reaches them. Tap a switch to show or hide that one thing now. Under each switch it says, in words, whether players see it and whether that is the act's doing or yours; **Act default** gives a switch you set back to the act. **Show every floor**, **Hide every floor** and **Every floor back to the act** set the whole tower at once. **Everything back to the act** (tap it twice) clears every switch you set.
+  - While only some floors are shown, players see those floors and *Not discovered yet* for the rest, and the drawing of the tower stays in the mist until every floor is shown.
 - **Dice that settle themselves:** the switch for applying hits, saves and healing automatically (see [Checking each one yourself](#checking-each-one-yourself-dm)).
 - **Ending:** choose the ending that matches what happened. It appears on every screen, and a card in Live has **Hide the ending** and **Make a keepsake**, a picture of it to share (players get the same button on their ending card). The same card collects each hero's **last moment** as the players write them on their phones, and says whose is still to come.
 - **Quick dice** (roll anything, like `2d6+2`; tick *Secret* to keep it to yourself) and your **Notes**.

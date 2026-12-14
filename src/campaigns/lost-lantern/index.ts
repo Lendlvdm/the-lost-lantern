@@ -1,12 +1,14 @@
 /**
  * The Lost Lantern: a one-shot for 3 to 5 new heroes at level 3, about 2 hours.
  * This module is in every player's and TV's download, so it holds only what everyone may see from the start.
- * What the DM reveals as the story goes (faces, the tower's floors, items, handouts, endings) is in
+ * What the DM reveals as the story goes (faces, the tower's floors, the map's place names and its tower, items,
+ * handouts, endings) is in
  * ./dm-content.ts, and DM spoilers are in ./dm.ts: only the DM's screen and the solo handbook load those.
  */
 import { sceneSvg, mapSvg, towerSvg, shardSvg } from './art';
 import type { ArtAsset, Campaign } from '../types';
 import { art } from './art-pack';
+import { placedImage } from '../../components/map';
 
 const ACTS = [
   null,
@@ -15,14 +17,6 @@ const ACTS = [
   { n: 'Act III: The crooked tower', short: 'Act III', p: .93, d: 'Past the black pools of the Hollow Fen, a stone tower leans into the fog. One window at the top glows gold.' },
   { n: 'Act IV: The top of the tower', short: 'Act IV', p: 1, d: 'The Hearthlantern is here, its flame no bigger than a candle. And someone is waiting beside it.' },
   { n: 'Dawn', short: 'Dawn', p: 1, d: 'The mist pulls back from the forest. Whatever happened in the tower, the story of this night will be told in Thornwick for years.' }
-];
-
-const LABELS = [
-  { t: 'Thornwick', x: 50, y: 94, a: 1 },
-  { t: 'The Mistwood', x: 25, y: 52, a: 2 },
-  { t: 'Silver-eyes hollow', x: 70, y: 45, a: 2 },
-  { t: 'The Hollow Fen', x: 28, y: 12, a: 3 },
-  { t: 'The crooked tower', x: 61, y: 9, a: 3 }
 ];
 
 /* ---------- art, generated exactly as the artifact does (same seeds, same shapes) ---------- */
@@ -66,16 +60,10 @@ const ROAD = part(/<path id="road"[^>]*\/>\s*<path id="trail"[^>]*\/>/);
 const TOKEN = part(/<g id="tok">[\s\S]*?<\/g>/);
 const COMPASS = part(/<g transform="translate\(905 615\)"[\s\S]*?<\/g>/);
 const NORTH = (y: number) => `<text x="905" y="${y}" text-anchor="middle" fill="#ffc94a" font-family="IM Fell English, serif" font-size="24">N</text>`;
-const mapArt = ['map.base', 'map.fog.forest', 'map.fog.fen', 'map.fog.veil', 'map.town', 'map.tower'].every(s => art[s]);
+const mapArt = ['map.base', 'map.fog.forest', 'map.fog.fen', 'map.fog.veil', 'map.town'].every(s => art[s]);
 
 function artMapSvg() {
   const A = art as Record<string, ArtAsset>;
-  const placed = (slot: string, extra = '') => {
-    const a = A[slot]; const an = a.anchor!;
-    const w = an.w, h = w * a.h / a.w;
-    const x = an.origin === 'top-left' ? an.x : an.x - w / 2, y = an.origin === 'bottom-center' ? an.y - h : an.origin === 'center' ? an.y - h / 2 : an.y;
-    return `<image ${extra || `href="${a.src}"`} x="${x}" y="${y}" width="${w}" height="${h}"/>`;
-  };
   // Each fog is drawn a little oversized so its slow drift never shows an edge. data-c is the act that clears it.
   const fog = (slot: string, clears: number) => {
     const a = A[slot]; const an = a.anim as { durationMs?: number; distance?: number; direction?: string } | undefined;
@@ -87,8 +75,8 @@ function artMapSvg() {
   return `<svg viewBox="0 0 1000 700" aria-label="Map from Thornwick through the Mistwood to the Hollow Fen">
     <image href="${A['map.base'].src}" width="1000" height="700" preserveAspectRatio="none"/>
     <circle class="townGlow" cx="500" cy="615" r="90" fill="url(#glowM)" opacity=".25"/>
-    ${placed('map.town')}
-    ${placed('map.tower', `data-href="${A['map.tower'].src}" data-at="3"`)}
+    ${placedImage(A['map.town'])}
+    <g class="maptower"></g>${'' /* the tower comes with the reveal (Shown.art), not with the map: see mountMap */}
     ${ROAD}
     ${fog('map.fog.forest', 2)}${fog('map.fog.fen', 3)}${fog('map.fog.veil', 5)}
     <circle id="tokGlow" r="46" fill="url(#glowM)"/>
@@ -105,7 +93,6 @@ export const lostLantern: Campaign = {
   blurb: 'A one-shot for 3 to 5 new heroes at level 3. About 2 hours.',
   players: '3 to 5', length: 'About 2 hours', level: 3,
   acts: ACTS as Campaign['acts'],
-  labels: LABELS,
   sceneSvg, towerSvg, shardSvg,
   mapSvg: mapArt ? artMapSvg() : mapSvg,
   decorateScene,

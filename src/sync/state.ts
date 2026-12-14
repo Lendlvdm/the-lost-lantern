@@ -20,7 +20,7 @@ export interface Member {
 export interface Award { name: string; gold?: number }
 export interface Prize extends Award { id: string; from: string }
 import { attackDef } from '../world/attacks';
-import type { ArtSet, Ending, Face, Floor, Handout, Item, Secrets } from '../campaigns/types';
+import type { ArtSet, Ending, Face, Floor, Handout, Item, MapLabel, Secrets } from '../campaigns/types';
 
 export interface Roll {
   id: string; who: string; hero: string; label: string; how: string; total: number;
@@ -172,16 +172,22 @@ export interface GameState {
 }
 
 /**
- * What the DM has revealed, with its text: the only way faces, floors, items, handouts and endings reach a phone or
- * the TV. Lists keep the campaign's order, with null for each thing not revealed yet (the screens show "Not
- * discovered yet" there); `floors` is null while the tower is hidden.
+ * What the DM has revealed, with its text: the only way faces, floors, map labels, items, handouts and endings reach
+ * a phone or the TV. Lists keep the campaign's order, with null for each thing not revealed yet (the screens show
+ * "Not discovered yet" there). `floors` holds only the floors revealed, and is null while none is (the tower is
+ * hidden): phones and TVs on an older app read it that way.
  */
 export interface Shown {
   faces: (Face | null)[]; items: (Item | null)[]; handouts: (Handout | null)[]; floors: Floor[] | null; ending: Ending | null;
+  /** Some of the tower's floors are still hidden (how many isn't said). Missing from a DM on an older app. */
+  moreFloors?: boolean;
+  /** The map's place names that are revealed, and nothing about the others. Missing from a DM on an older app. */
+  labels?: ShownLabel[];
   /** The pictures of what is revealed, by slot (face.pip.portrait, tower.cutaway…): nothing else's. */
   art: ArtSet;
 }
-export const NOTHING_SHOWN: Shown = { faces: [], items: [], handouts: [], floors: null, ending: null, art: {} };
+export type ShownLabel = Omit<MapLabel, 'a'>;
+export const NOTHING_SHOWN: Shown = { faces: [], items: [], handouts: [], floors: null, moreFloors: false, labels: [], ending: null, art: {} };
 
 /** What players and the TV receive: no reveal switches (only what they reveal, in `shown`), no monster HP, no hidden monsters, no secret rolls, no hidden DCs. */
 export interface PublicCombatant { id: string; name: string; kind: Combatant['kind']; init: number; status: string; ref?: string; hp?: number; max?: number; art?: string }
@@ -218,7 +224,8 @@ export type Intent =
 
 export type DmAction =
   | { t: 'act'; act: number }
-  | { t: 'reveal'; key: string; on: boolean | null }
+  /** Show or hide one thing, or several at once (the whole tower, everything back to the act); null: back to the act's default. */
+  | { t: 'reveal'; key: string | string[]; on: boolean | null }
   | { t: 'narrate'; title: string; text: string }
   | { t: 'narrate-clear' }
   | { t: 'spotlight'; s: Spotlight | null }
@@ -597,7 +604,7 @@ function applyDmInner(s: GameState, a: DmAction, now = Date.now()): GameState {
     }
     case 'reveal': {
       const reveals = { ...s.reveals };
-      if (a.on === null) delete reveals[a.key]; else reveals[a.key] = a.on;
+      for (const k of ([] as unknown[]).concat(a.key)) if (typeof k === 'string') { if (a.on === null) delete reveals[k]; else reveals[k] = !!a.on; }
       return bump({ ...s, reveals });
     }
     case 'narrate': return bump({ ...s, narration: { id: newId(), title: s40(a.title, 80), text: String(a.text).slice(0, 2000), at: now } });
@@ -794,6 +801,21 @@ export function healthWord(hp: number, max: number) {
 type RevealState = Pick<GameState, 'act' | 'reveals'>;
 /** Whether `key` is showing: the DM's switch if they have touched it, otherwise the act's default. */
 export const isRevealed = (sec: Secrets, s: RevealState, key: string) => s.reveals[key] ?? sec.defaultReveal(key, s.act);
+/** Every switch the DM can flip, by key: the faces, items, handouts, each floor of the tower and each place on the map. */
+export const revealKeys = (sec: Secrets) => ({
+  faces: sec.faces.map(f => 'face:' + f.id), items: sec.items.map(i => 'item:' + i.id), handouts: sec.handouts.map(h => 'handout:' + h.id),
+  floors: sec.floors.map(f => 'floor:' + f.n), labels: sec.labels.map(l => 'label:' + l.id)
+});
+/**
+ * Games saved before each floor had its own switch kept one for the whole tower ("tower"). Its value becomes the
+ * switch of each floor the DM hadn't set, and the old key goes, so there is one switch per floor and no other.
+ */
+export function migrateReveals(sec: Secrets, s: GameState): DmAction[] {
+  const old = s.reveals.tower;
+  if (typeof old !== 'boolean') return [];
+  const unset = revealKeys(sec).floors.filter(k => !(k in s.reveals));
+  return [...(unset.length ? [{ t: 'reveal', key: unset, on: old } as DmAction] : []), { t: 'reveal', key: 'tower', on: null }];
+}
 
 /** The revealed content for a game, built on the DM's device (or by the solo handbook from its own act). */
 export function shownFor(sec: Secrets, s: RevealState & { ending?: string | null }): Shown {
@@ -802,12 +824,18 @@ export function shownFor(sec: Secrets, s: RevealState & { ending?: string | null
   /** Its pictures go too: the slot `base` and anything under it (face.pip → face.pip.portrait, face.pip.avatar). */
   const take = (base: string) => { for (const k of Object.keys(A)) if (k === base || k.startsWith(base + '.')) art[k] = A[k]; return true; };
   const ending = s.ending ? sec.endings.find(e => e.id === s.ending) ?? null : null;
+  const fl = sec.floors.filter(f => on('floor:' + f.n));
+  if (fl.length && fl.length === sec.floors.length) take('tower');
   const sh: Shown = {
     // The vector face only travels when there is no painted one to show instead.
     faces: sec.faces.map(f => on('face:' + f.id) && take('face.' + f.id) ? (A[`face.${f.id}.portrait`] && A[`face.${f.id}.avatar`] ? (({ svg: _, ...rest }) => rest)(f) : f) : null),
     items: sec.items.map(i => on('item:' + i.id) && take('item.' + i.id) ? i : null),
     handouts: sec.handouts.map(h => on('handout:' + h.id) && take('handout.' + h.id) ? h : null),
-    floors: on('tower') && take('tower') ? sec.floors : null,
+    // A floor travels once it is revealed. The tower on the map comes with the first; the cut-away picture shows
+    // every floor, so it waits for the last.
+    floors: fl.length && take('map.tower') ? fl : null,
+    moreFloors: fl.length > 0 && fl.length < sec.floors.length,
+    labels: sec.labels.filter(l => on('label:' + l.id)).map(({ a: _, ...l }) => l),
     ending: ending && take('ending.' + ending.id) ? ending : null,
     art
   };

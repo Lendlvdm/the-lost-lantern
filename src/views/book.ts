@@ -10,7 +10,7 @@ import { store } from '../lib/store';
 import { rollDice, parseDice, type DiceResult, type Mode } from '../lib/dice';
 import { mountMap, type MapView } from '../components/map';
 import { mountHandbook, getSheet, rollOptions, setSheetPicture, type Handbook } from '../components/handbook';
-import { sceneHtml, decorateSceneIn, facePortrait, itemPicture, handoutPage, towerInner, setTowerOpen, undiscovered, warmRevealed, heroBadge, heroPortrait, heroToken, applyArtVars, img } from '../components/art';
+import { sceneHtml, decorateSceneIn, facePortrait, itemPicture, handoutPage, towerInner, setTowerOpen, floorsList, towerOpen, undiscovered, warmRevealed, heroBadge, heroPortrait, heroToken, applyArtVars, img } from '../components/art';
 
 export type BookRole = 'dm' | 'player' | 'solo';
 export interface BookOpts {
@@ -349,11 +349,13 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
     const sh = shown();
     warmRevealed(sh.art);                                               // kept for offline play as each thing is found
     draw($('.faces', root), sh.faces.map(f => f ? `<article class="face" data-face="${esc(f.id)}">${facePortrait(sh.art, f)}<div><h3>${esc(f.name)}</h3><p>${esc(f.text)}</p></div></article>` : undiscovered('face')).join(''));
-    // The tower: hidden, it is the placeholder alone (no drawing, no floors); revealed, the mist lifts off it.
-    const fl = sh.floors, tb = $('.tbody', root);
+    // The tower: hidden, it is the placeholder alone (no drawing, no floors); revealed floor by floor, the mist
+    // lifts off the drawing once every floor is.
+    const fl = sh.floors, tb = $('.tbody', root), open = towerOpen(sh);
     $('#towerSec .lede', root).hidden = !fl;
-    const floors = fl ? `<div class="towergrid"><div class="tw">${towerInner(c, sh.art, false)}</div><div><ol class="floors">${fl.map(f => `<li><b>${f.n}</b><div>${esc(f.t)}<span>${esc(f.d)}</span></div></li>`).join('')}</ol></div></div>` : undiscovered('tower');
-    if (draw(tb, floors) && fl) requestAnimationFrame(() => setTowerOpen(tb, true));
+    const floors = fl ? `<div class="towergrid"><div class="tw">${towerInner(c, sh.art, false)}</div><div>${floorsList(sh)}</div></div>` : undiscovered('tower');
+    if (draw(tb, floors) && open) requestAnimationFrame(() => setTowerOpen(tb, true));
+    map.reveal(sh);
     draw($('.handouts', root), sh.handouts.map(h => !h ? undiscovered('handout') : handoutPage(sh.art, h, 'handout') ?? `<div class="scroll handout"><h3>${esc(h.name)}</h3><blockquote>${h.text}</blockquote></div>`).join(''));
     drawGear(sh);
   };

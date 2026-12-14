@@ -9,6 +9,7 @@
  */
 import type { ArtAsset, ArtSet, Campaign, Face } from '../campaigns/types';
 import { esc } from '../lib/dom';
+import type { Shown } from '../sync/state';
 
 type Img = { a: ArtAsset; cls?: string; alt?: string; lazy?: boolean; defer?: boolean; attrs?: string };
 
@@ -113,6 +114,17 @@ export function towerInner(c: Campaign, art: ArtSet, open: boolean) {
   const glow = art['tower.glow'], fog = art['tower.fog'];
   return `<div class="towerart">${img({ a: cut, cls: 'cut', defer: !open })}${glow ? img({ a: glow, cls: 'glow', alt: '', defer: !open }) : ''}${fog ? img({ a: fog, cls: 'towerfog', alt: '' }) : '<div class="towerfog plain"></div>'}</div>`;
 }
+
+/**
+ * The tower's floors that are revealed, top first. While some are still hidden, one "Not discovered yet" row stands
+ * for them all (it doesn't say how many), and the drawing stays in the mist: it shows every floor.
+ */
+export function floorsList(sh: Pick<Shown, 'floors' | 'moreFloors'>) {
+  const more = sh.moreFloors ? `<li class="hid"><b aria-hidden="true">?</b><div>Not discovered yet</div></li>` : '';
+  return `<ol class="floors">${more}${(sh.floors || []).map(f => `<li><b>${esc(f.n)}</b><div>${esc(f.t)}<span>${esc(f.d)}</span></div></li>`).join('')}</ol>`;
+}
+/** The whole tower is revealed: its drawing comes out of the mist. */
+export const towerOpen = (sh: Pick<Shown, 'floors' | 'moreFloors'>) => !!sh.floors && !sh.moreFloors;
 
 /** Show or hide the tower's fog, whichever art is in use. */
 export function setTowerOpen(root: ParentNode, open: boolean) {

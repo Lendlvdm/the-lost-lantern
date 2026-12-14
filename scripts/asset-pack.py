@@ -141,10 +141,10 @@ def unpack(src: Path, into: Path) -> Path:
 
 def slug_ts(slot): return re.sub(r'[^a-zA-Z0-9]', '_', slot)
 
-# Pictures of things the DM reveals (faces, items, handouts, endings, the tower). Their slot names, file names and
+# Pictures of things the DM reveals (faces, items, handouts, endings, the tower and the tower on the map). Their slot names, file names and
 # alt text name them, so they stay out of art-pack.ts (in every phone's download): art-pack-reveal.ts is imported only
 # by dm-content.ts, and the DM's device sends each picture with the thing it belongs to once that is revealed.
-REVEALED = ('face.', 'item.', 'handout.', 'ending.', 'tower.')
+REVEALED = ('face.', 'item.', 'handout.', 'ending.', 'tower.', 'map.tower')
 # Silhouettes of faces not met yet: no longer shown (#9), so not built into the app. packs.json keeps them.
 UNUSED = re.compile(r'^face\.[^.]+\.silhouette$')
 

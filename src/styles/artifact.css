@@ -330,3 +330,5 @@ html{scroll-padding-top:68px}
 .sb p{margin:0 0 6px}
 .sb hr{border:0;border-top:1px solid #b9a77a;margin:8px 0}
 @media(max-width:820px){.cols{grid-template-columns:minmax(0,1fr)}}
+.floors li.hid{border-style:dashed;background:none;color:var(--dim);font-style:italic}
+.floors li.hid b{color:var(--dim)}
