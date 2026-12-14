@@ -134,7 +134,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     <button type="button" data-m="invite">Invite players and the TV</button>
     <button type="button" data-m="install" hidden>Add to Home Screen</button>
     <a href="#/solo/${esc(c.id)}" target="_blank" rel="noopener">Player handbook</a>
-    <a href="#/help" target="_blank" rel="noopener">User manual</a>
+    <a href="#/help/dm" target="_blank" rel="noopener">DM manual</a>
     <button type="button" data-m="tour">Show me around</button>
     <button type="button" data-m="keys">Keyboard shortcuts</button>
     <a href="#/" data-m="leave">Leave the table</a>

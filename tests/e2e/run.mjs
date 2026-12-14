@@ -1160,6 +1160,26 @@ try {
   if (!/Your table is waiting/.test(wd) || !wd.includes(code.slice(0, 3)) || !/2 heroes/.test(wd)) throw new Error('start screen for a returning DM: ' + wd);
   await dmHome.close();
   ok('the start screen says "Welcome back, Sam: continue as Maren Holt", and offers the DM their table');
+  // The manuals: ? Help on a phone opens the one with no spoilers; only the DM screen links to the DM's part, which is
+  // its own chunk under assets/dm-* (the files the service worker keeps off phones).
+  if (await sam.getAttribute('#helpmenu a', 'href') !== '#/help' || await dm.getAttribute('#ckMenu a[href^="#/help"]', 'href') !== '#/help/dm') throw new Error('? Help should open #/help, and the DM screen #/help/dm');
+  const samHelp = await sam.context().newPage(), helpJs = [];
+  samHelp.on('request', r => { if (/\/assets\/.*\.js$/.test(r.url())) helpJs.push(r.url().split('/').pop()); });
+  await samHelp.goto(base + '#/help');
+  await samHelp.waitForSelector('.mbody h2');
+  const helpText = await samHelp.textContent('.manual');
+  if (!/Playing \(players\)/.test(helpText) || /Whisper|radiant|Hymn|Morwen|diary|Cinder|surrender|\bPip\b/i.test(helpText) || await samHelp.$('a[href*="help/dm"]') || helpJs.some(f => f.startsWith('dm'))) throw new Error('the players\' manual should hold no spoilers and load nothing of the DM\'s: ' + helpJs.join(' '));
+  await samHelp.close();
+  const dmHelp = await dm.context().newPage(), dmHelpJs = [];
+  dmHelp.on('request', r => { if (/\/assets\/.*\.js$/.test(r.url())) dmHelpJs.push(r.url().split('/').pop()); });
+  await dmHelp.goto(base + '#/help/dm');
+  await dmHelp.waitForSelector('#the-last-fight-dm');
+  if (!/Pale Whisper/.test(await dmHelp.textContent('.mbody')) || !(await dmHelp.$('#playing-players')) || !dmHelpJs.some(f => /^dm-manual-/.test(f))) throw new Error('the DM manual should hold the DM\'s part and then everyone\'s, from a dm-manual chunk: ' + dmHelpJs.join(' '));
+  // A link written for GitHub (user-manual.md#on-the-tv) lands on the same page here.
+  await dmHelp.click('.mbody a[href="#on-the-tv"] >> nth=0');
+  await dmHelp.waitForFunction(() => Math.abs(document.getElementById('on-the-tv').getBoundingClientRect().top) < 40);
+  await dmHelp.close();
+  ok('? Help shows players the manual with no spoilers; the DM screen opens the DM manual, its own dm- chunk');
   // The DM reloads: game state survives, players reconnect
   await dm.reload();
   await dm.waitForFunction(() => document.querySelectorAll('.tparty .pm').length === 2, null, { timeout: 20000 });

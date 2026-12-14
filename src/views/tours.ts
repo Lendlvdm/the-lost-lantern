@@ -16,7 +16,7 @@ export const HOME: Step[] = [
 export const DM: Step[] = [
   { title: 'You\'re the Dungeon Master', text: 'This screen is the table. It keeps the game and sends the story to the TV and the players\' phones, so keep it open while you play.' },
   { el: '#cSetup, .ckbar .room', title: 'Get the table ready', text: 'This list ticks itself off as the TV connects, players join and heroes are chosen. Then tap Begin. Players and the TV join with your room code or the QR codes.', since: 5 },
-  { el: '.ckbar .btns', title: 'Search, Undo and the rest', text: 'Work down the guide: its buttons ask for rolls and start fights, and everything that happens shows beside it under Live. Search does anything by name: "pip" shows Pip, "wolves" starts the fight. Undo puts back a mis-tap. The three dots have the player handbook, the user manual and this tour.' }
+  { el: '.ckbar .btns', title: 'Search, Undo and the rest', text: 'Work down the guide: its buttons ask for rolls and start fights, and everything that happens shows beside it under Live. Search does anything by name: "pip" shows Pip, "wolves" starts the fight. Undo puts back a mis-tap. The three dots have the player handbook, the DM manual and this tour.' }
 ];
 
 export const PLAYER: Step[] = [
