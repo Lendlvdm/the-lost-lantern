@@ -118,9 +118,8 @@ describe('art packs', () => {
     const A = lostLantern.art, R = secrets.revealArt;
     for (const s of ['scene.sky', 'scene.village', 'map.base', 'map.fog.forest', 'map.fog.fen', 'map.fog.veil', 'map.town', 'paper.parchment'])
       expect(A[s], s).toBeTruthy();
-    for (const s of ['map.tower', 'tower.cutaway', 'item.shard', 'handout.diary', 'ending.helped', 'ending.fought', 'ending.fell']) expect(R[s], s).toBeTruthy();
-    // Tamsin and Hobb are new (#17): they have vector faces only until an art pack paints them (docs/asset-pack/handoff-17.md).
-    for (const f of secrets.faces.filter(f => !['tamsin', 'hobb'].includes(f.id))) for (const k of ['portrait', 'avatar']) expect(R[`face.${f.id}.${k}`], `${f.id} ${k}`).toBeTruthy();
+    for (const s of ['map.tower', 'tower.cutaway', 'item.shard', 'item.potion', 'handout.diary', 'ending.helped', 'ending.fought', 'ending.fell']) expect(R[s], s).toBeTruthy();
+    for (const f of secrets.faces) for (const k of ['portrait', 'avatar']) expect(R[`face.${f.id}.${k}`], `${f.id} ${k}`).toBeTruthy();
     for (const id of ['tamsin', 'hobb']) expect(secrets.faces.find(f => f.id === id)!.svg, id).toMatch(/^<svg/);
     for (const h of lostLantern.heroes) {
       const slug = h.toLowerCase().replace(/[^a-z0-9]+/g, '-');
@@ -159,9 +158,22 @@ describe('the DM guide run sheet', () => {
   const REBALANCED: [string, string][] = [
     ['2 successes before 2 failures', '3 successes before 3 failures']      // the talk with Morwen (DM-4.2, DM-4.3)
   ];
-  // What came after the artifact on purpose: potions, Tamsin's stall and a night at Hobb's inn (#17, from PR #35).
-  const ADDED_STEPS = ['Before the game: healing potions', 'Shopping at Tamsin\'s stall 5', 'A night at the Fen-Edge Kitchen 8'];
+  // What came after the artifact on purpose (#16 and #17, from PR #35): potions, Tamsin's stall, a night at Hobb's inn,
+  // talking Morwen round mid-fight, and Adam's new read-alouds, rolls and notes, and rolls whose outcome the rebalance
+  // spelt out further. Each is checked to be there; everything else must match the artifact.
+  const ADDED_STEPS = ['Before the game: healing potions', 'Shopping at Tamsin\'s stall', 'A night at the Fen-Edge Kitchen', 'Talk her round mid-fight'];
   const added = (t: string) => ['The Fen-Edge Kitchen', 'Tamsin\'s stall', 'Running late at the stall?', 'Running late at the inn?'].some(x => t.startsWith(x));
+  const ADDED_READ = ['The Hearthlantern'];
+  const ADDED_ROLLS = ['Pie-eating contest', 'Old Bram\'s riddle', 'Wake Old Bram', 'Scare them with the Ember Shard', 'Cross the causeway in a hurry', 'Notice the armour is alive', 'Spot the rusty joints', 'Talk her round mid-fight (only if talking failed)'];
+  const RESPELT: Record<string, string> = {
+    'Sneak past the wolves | Dexterity (Stealth), everyone | 12 | If half or more succeed, the whole party slips by. Pip\'s warning gives advantage.':
+      'Sneak past the wolves | Dexterity (Stealth), everyone | 12 | If half or more succeed, the whole party slips by. Pip\'s warning gives advantage. If they fail, the wolves attack but the heroes act first.',
+    'Distract the wolves | Wisdom (Animal Handling) | 13 | Throw food and the pack runs off to fight over it':
+      'Distract the wolves | Wisdom (Animal Handling) | 13 | Throw food and the pack runs off to fight over it. On a failure only half the pack leaves; fight the rest.',
+    'Rewards: 25 gold pieces each from the village, and a tiny Ember Shard keepsake that glows like a candle.':
+      'Rewards: 25 gold pieces each from the village, and a tiny Ember Shard keepsake that glows like a candle. Anyone who lost their festival game in Act I gets the prize now. The hero who sang the Hymn eats free at the Crooked Kettle for life.'
+  };
+  const ADDED_NOTES = ['After the game: ask everyone three quick questions. What was your favourite moment? Was there a part that dragged? Do you want to play again?'];
   const guide = REBALANCED.reduce((g, [was, now]) => g.split(was).join(now), ref.slice(ref.indexOf('class="secret"'), ref.indexOf('Show dawn on the map')));   // just the DM guide
   const plain = (h: string) => h.replace(/<[^>]+>/g, '').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
   const all = <T,>(re: RegExp, f: (m: RegExpMatchArray) => T) => [...guide.matchAll(re)].map(f);
@@ -171,14 +183,14 @@ describe('the DM guide run sheet', () => {
   const FIGHT_READS = ['If talking works', 'If talking fails', 'The Whisper unravels'];
   const FIGHT_STEPS: Record<string, string[]> = {
     'If they fail': ['If they fail, pick by the clock'],
-    'Fight the Pale Whisper 20': ['Fight the Pale Whisper 40'],
     'Safety net': ['The Whisper unravels', 'Friends to the rescue', 'Too hard or too easy?']
   };
 
   it('keeps every read-aloud word for word, each with a title', () => {
     const original = all(/<blockquote class="ra">([\s\S]*?)<\/blockquote>/g, m => plain(m[1]));
     const ours = steps.flatMap(s => s.read || []);
-    expect(ours.filter(r => !added(r.title) && !FIGHT_READS.includes(r.title)).map(r => r.text).sort()).toEqual(original.sort());
+    expect(ours.filter(r => !added(r.title) && !ADDED_READ.includes(r.title) && !FIGHT_READS.includes(r.title)).map(r => r.text).sort()).toEqual(original.sort());
+    expect(ours.filter(r => ADDED_READ.includes(r.title)).map(r => r.title)).toEqual(ADDED_READ);
     expect(ours.filter(r => FIGHT_READS.includes(r.title)).map(r => r.title)).toEqual(FIGHT_READS);
     for (const r of ours) expect(r.title.length, r.text.slice(0, 30)).toBeGreaterThan(3);
     expect(new Set(ours.map(r => r.title)).size).toBe(ours.length);                      // titles are unique
@@ -186,30 +198,46 @@ describe('the DM guide run sheet', () => {
   it('names each read-aloud in its step, so the steps point at the right text', () => {
     for (const s of steps) for (const r of s.read || []) expect(s.text, `${s.title} → ${r.title}`).toContain(`<i>${r.title}</i>`);
   });
-  it('keeps every step, in order, with its time', () => {
-    const original = all(/<li>(?:<span class="tm">(\d+) min\.<\/span> )?<b>([^<]+?)[.:]<\/b>/g, m => `${m[2]}${m[1] ? ' ' + m[1] : ''}`).flatMap(t => FIGHT_STEPS[t] ?? [t]);
-    const ours = dm.acts.slice(0, 4).flatMap(a => a.steps.map(s => `${s.title}${s.min ? ' ' + s.min : ''}`));
+  it('keeps every step, in order', () => {
+    // The rebalance retimed the steps (the running order below), so only their names and order come from the artifact.
+    const original = all(/<li>(?:<span class="tm">(\d+) min\.<\/span> )?<b>([^<]+?)[.:]<\/b>/g, m => m[2]).flatMap(t => FIGHT_STEPS[t] ?? [t]);
+    const ours = dm.acts.slice(0, 4).flatMap(a => a.steps.map(s => s.title));
     expect(ours.filter(x => !ADDED_STEPS.includes(x))).toEqual(original);
     expect(ours.filter(x => ADDED_STEPS.includes(x))).toEqual(ADDED_STEPS);
   });
+  it('runs for about 3 hours, with the running order at the top of the guide', () => {
+    expect(dm.acts.map(a => a.minutes)).toEqual([40, 40, 25, 55, 5]);
+    const hm = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+    expect(dm.clock.map(c => hm(c.by))).toEqual(['0:15', '0:55', '1:35', '2:00', '2:55', '3:00']);
+    // Each part's "be done by" is the one before plus its length, and the acts' lengths are the guide's
+    dm.clock.forEach((c, i) => expect(c.by, c.part).toBe((i ? dm.clock[i - 1].by : 0) + c.min));
+    for (const a of dm.acts) expect(dm.clock.find(c => c.part === a.tab || (a.act === 5 && c.part === 'Ending'))!.min, a.tab).toBe(a.minutes);
+    expect(dm.secretHtml).toContain('about 3 hours, for 5 or 6 players');
+    expect(dm.secretHtml).toContain('Running behind?');
+    expect(lostLantern.blurb).toContain('5 or 6 new heroes');
+    expect(secrets.endings.find(e => e.id === 'fell')!.text).toContain('Pip licking their faces');
+    expect(lostLantern.rewards).toContain('gets the prize now');
+    expect(lostLantern.rewards).not.toMatch(/hymn/i);                              // what the Hymn is for stays the DM's to say
+  });
   it('keeps every roll-table row, every note and every act goal', () => {
     const rows = all(/<tr><td>([^<]+)<\/td><td>([^<]+)<\/td><td class="n">([^<]+)<\/td><td>([^<]+)<\/td><\/tr>/g, m => [m[1], m[2], m[3], m[4]].map(plain).join(' | '));
-    // The fight rules: Wave of Forgetting does 3d6 and Disadvantage (#15), and a hero can talk Morwen round mid-fight (#21)
-    const wave = 'Wave of Forgetting | Wisdom saving throw | 13 | 2d8 psychic, half on a success';
-    expect(rows).toContain(wave);
-    const fightRows = rows.filter(r => r !== wave).concat(
-      'Wave of Forgetting | Wisdom saving throw | 13 | Fail: 3d6 psychic, and that hero has disadvantage on their next attack roll before the end of their next turn. Success: half damage only.',
-      'Talk her round mid-fight (only if talking failed) | Persuasion or Insight, takes an action | 13 | One success: she stops fighting and helps the heroes');
-    expect(steps.flatMap(s => (s.rolls || []).map(r => [r.moment, r.roll, r.dc, r.what].join(' | '))).sort()).toEqual(fightRows.sort());
+    const ourRows = steps.flatMap(s => (s.rolls || []).map(r => [r.moment, r.roll, r.dc, r.what].join(' | ')));
+    for (const k of Object.keys(RESPELT).filter(k => !k.startsWith('Rewards'))) expect(rows, k).toContain(k);
+    // The fight rules: Wave of Forgetting does 3d6 and Disadvantage (#15)
+    const FIGHT_ROWS: Record<string, string> = { 'Wave of Forgetting | Wisdom saving throw | 13 | 2d8 psychic, half on a success':
+      'Wave of Forgetting | Wisdom saving throw | 13 | Fail: 3d6 psychic, and that hero has disadvantage on their next attack roll before the end of their next turn. Success: half damage only.' };
+    for (const k of Object.keys(FIGHT_ROWS)) expect(rows, k).toContain(k);
+    expect(ourRows.filter(r => !ADDED_ROLLS.includes(r.split(' | ')[0])).sort()).toEqual(rows.map(r => RESPELT[r] ?? FIGHT_ROWS[r] ?? r).sort());
+    expect(ourRows.map(r => r.split(' | ')[0]).filter(m => ADDED_ROLLS.includes(m)).sort()).toEqual(ADDED_ROLLS.slice().sort());
     const boxes = all(/<div class="box(?: warn)?">([\s\S]*?)<\/div>/g, m => plain(m[1]));
     // The rebalance (review.md A-6, issue #15) changed these on purpose: the artifact's note, and what replaces it.
     const rebalanced: Record<string, string> = {
       'Monsters: one goblin per player, minus one. Goblins are scared, not evil. They beg for mercy once half are down.':
-        'Monsters: 4 goblins. Goblins are scared, not evil. They beg for mercy once 2 are down, or after 3 rounds.',
+        'Monsters: two waves for 6 players. First 4 goblins; then, at the start of round 2, 4 more and Chief Grizzlenose, their boss (21 hit points, AC 17: two scimitar swings a turn, and he shoves a nearby goblin into the way of an attack). The second wave starts hidden on the map: shift-click them and tap Reveal them to the table. One fewer goblin in each wave for each player under 6. Goblins are scared, not evil. They beg for mercy when Grizzlenose drops, 5 are down, or after 3 rounds.',
       'Monsters: one wolf per player, minus one (minimum 2). Wolves have Pack Tactics: advantage on attacks when another wolf is next to the target. Explain this when it first happens.':
-        'Monsters: 3 wolves for 5 players, 4 for 6 (one fewer for each player under 5, minimum 2), and a pack leader with 16 hit points. When the leader drops, or half the pack is down, the rest run. Wolves have Pack Tactics: advantage on attacks when another wolf is next to the target. Explain this when it first happens.',
+        'Monsters: 3 wolves for 5 players, 4 for 6 (one fewer for each player under 5, minimum 2), and Old Silvereye, a dire wolf (AC 14, 37 hit points, bite +5 for 2d6+3, DC 13 Strength save or knocked prone). Don\'t send him at the weakest hero in round 1. The pack flees when he drops or half the wolves are down. Wolves have Pack Tactics: advantage on attacks when another wolf is next to the target. Explain this when it first happens.',
       'Monsters: one animated armour (AC 18, so remind spellcasters that saving-throw spells ignore armour). Skip it if the party climbs.':
-        'Monsters: one animated armour (AC 18, so remind spellcasters that saving-throw spells ignore armour). Once the party spots its rusty joints its AC is 15: tap Rusty joints spotted under the fight. Skip it if the party climbs.',
+        'Monsters: one animated armour and two flying swords, Morwen\'s old fencing blades from the wall (AC 17, 17 hit points, longsword +3 for 1d8+1). The armour has AC 18, so remind spellcasters that saving-throw spells ignore armour). Once the party spots its rusty joints its AC is 15: tap Rusty joints spotted under the fight. Skip it if the party climbs.',
       // The fight rules (#21): the Whisper's fight is one of three now, with wolves only beside an allied Morwen or when it tears free
       'Monsters: the Pale Whisper, plus one wolf per two players (minimum 1). Morwen (cult fanatic) only if the talk fails.':
         'Monsters: the Pale Whisper (100 hit points for 6 players, 85 for 5). If Morwen was talked round: plus 2 wolves. If the talk failed: plus Morwen (hostile card) and no wolves (quick), or 2 wolves when it tears free (full).'
@@ -217,7 +245,7 @@ describe('the DM guide run sheet', () => {
     // …and Act IV gets a "Running late?" shortcut like every other act
     const late = 'Running late? Drop the wolves, and have Morwen (or the flame) prompt the Hymn in round 1. Never cut the talk with Morwen or the Hymn.';
     for (const k of Object.keys(rebalanced)) expect(boxes, k).toContain(k);
-    expect(steps.flatMap(s => (s.notes || []).map(n => plain(n.html))).filter(t => !added(t)).sort()).toEqual([...boxes.map(b => rebalanced[b] ?? b), late].sort());
+    expect(steps.flatMap(s => (s.notes || []).map(n => plain(n.html))).filter(t => !added(t)).sort()).toEqual([...boxes.map(b => rebalanced[b] ?? RESPELT[b] ?? b), ...ADDED_NOTES, late].sort());
     for (const a of dm.acts.slice(0, 4)) expect(a.steps.some(st => (st.notes || []).some(n => n.warn && /Running late\?/.test(n.html))), a.tab).toBe(true);
     const goals = all(/<p class="goal">([\s\S]*?)<\/p>/g, m => plain(m[1]));
     // Act II now ends with a night at the inn (#17).
@@ -239,7 +267,13 @@ describe('the DM guide run sheet', () => {
     // 3 before 3: the last line answers the count that settles the talk; the ones before it, the counts on the way.
     expect(dm.talk.need).toBe(3);
     expect(dm.talk.success).toHaveLength(2);
-    expect(dm.talk.failure).toHaveLength(2);
+    expect(dm.talk.failure).toHaveLength(3);
+    // "Bram said that?" answers Bram's message only, so it isn't one of the lines said in order (see talk.test.ts)
+    expect(dm.talk.giftLines).toEqual({ bram: 'Bram said that? He… he kept my place?' });
+    expect(dm.gifts.map(g => g.id)).toEqual(expect.arrayContaining(Object.keys(dm.talk.giftLines)));
+    // Talked round mid-fight: the monster it names is in both fights that start when the talk fails (Quick and Full)
+    expect(dm.monsters[dm.talk.round.monster]).toBeTruthy();
+    for (const name of ['The Pale Whisper (Morwen fought, quick)', 'Morwen fights (full)']) expect(dm.encounters.find(e => e.name === name)!.make(5).map(m => m.key)).toContain(dm.talk.round.monster);
     expect(dm.monsters.whisper.taunts!.length).toBeGreaterThanOrEqual(5);
     expect(dm.monsters.whisper.react).toMatchObject({ flag: 'hymn', dropResist: true });
     expect(dm.rolls.find(r => r.label === 'Sing the Hymn')!.flag).toBe('hymn');
@@ -250,11 +284,11 @@ describe('the DM guide run sheet', () => {
     // A step that lets every player choose points at rolls that exist; the rolls one hero makes are marked so
     for (const a of dm.acts) for (const st of a.steps) for (const name of st.pick?.asks || []) expect(dm.rolls.some(r => r.act === a.act && r.label === name), name).toBe(true);
     const festival = dm.acts[0].steps.find(st => st.pick)!;
-    expect(festival.pick!.asks).toHaveLength(3);
+    expect(festival.pick!.asks).toHaveLength(5);
     // Each festival game has a prize to win, and only the crowd's coins are worth gold
     const games = festival.pick!.asks.map(n => dm.rolls.find(r => r.label === n)!);
-    expect(games.map(r => r.award?.name)).toEqual(['A silver arrow pin', 'A free meal at the inn', 'A few coins from the crowd']);
-    expect(games.map(r => r.award?.gold || 0)).toEqual([0, 0, 3]);
+    expect(games.map(r => r.award?.name)).toEqual(['A silver arrow pin', 'A free meal at the inn', 'A whole pie', 'Bram\'s story of the lantern', 'A few coins from the crowd']);
+    expect(games.map(r => r.award?.gold || 0)).toEqual([0, 0, 0, 0, 3]);
     expect(dm.rolls.filter(r => r.one).map(r => r.label)).toEqual(expect.arrayContaining(['Archery game', 'Distract the wolves', 'Win over Cinder', 'Sing the Hymn']));
     expect(dm.rolls.filter(r => r.group || r.tally).every(r => !r.one)).toBe(true);
     // Everyone the party meets has something to say, and what they earn on the way points at something real
@@ -262,7 +296,11 @@ describe('the DM guide run sheet', () => {
     expect(speakers.sort()).toEqual(['Cinder', 'Hobb Reedly', 'Old Bram', 'Pip', 'Snik', 'Widow Tamsin']);
     const bonds = dm.acts.flatMap(a => a.steps.flatMap(s => (s.actions || []).flatMap(x => x.do === 'bond' ? [x.id] : [])));
     for (const b of dm.boons) { expect(bonds, b.id).toContain(b.bond); expect(dm.encounters.some(e => e.name === b.fight), b.fight).toBe(true); }
-    for (const g of dm.gifts) if (g.needs?.startsWith('bond:')) expect(bonds).toContain(g.needs.slice(5)); else if (g.needs) expect(secrets.handouts.some(h => 'handout:' + h.id === g.needs), g.needs).toBe(true);
+    const found = [...secrets.handouts.map(h => 'handout:' + h.id), ...secrets.items.map(i => 'item:' + i.id)];
+    for (const g of [...dm.gifts, ...dm.edges]) if (g.needs?.startsWith('bond:')) expect(bonds).toContain(g.needs.slice(5)); else if (g.needs) expect(found, g.needs).toContain(g.needs);
+    // …and each thing found is shown from a step, so the DM can give it to the table
+    const shown = dm.acts.flatMap(a => a.steps.flatMap(s => (s.actions || []).flatMap(x => x.do === 'item' || x.do === 'handout' ? [`${x.do}:${x.id}`] : [])));
+    for (const g of [...dm.gifts, ...dm.edges]) if (g.needs && !g.needs.startsWith('bond:')) expect(shown, g.needs).toContain(g.needs);
   });
   it('points every button at something real', () => {
     for (const a of dm.acts) for (const s of a.steps) {
@@ -273,7 +311,7 @@ describe('the DM guide run sheet', () => {
         if (x.do === 'fight') expect(dm.encounters.some(e => e.name === x.name), x.name).toBe(true);
         if (x.do === 'shop') expect(dm.shops.some(e => e.id === x.id), x.id).toBe(true);
       }
-      for (const r of s.rolls || []) if (r.ask) expect(dm.rolls.some(p => p.act === a.act && p.label === r.ask), r.ask).toBe(true);
+      for (const r of s.rolls || []) if (r.ask) { const p = dm.rolls.find(p => p.act === a.act && p.label === r.ask); expect(p, r.ask).toBeTruthy(); expect(String(p!.dc), r.ask).toBe(r.dc); }
     }
   });
 });

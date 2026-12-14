@@ -115,6 +115,25 @@ describe('a player moving their own hero: a request the DM\'s device checks', ()
     expect(applyDm(s, { t: 'bmove', id: 'nobody', x: 1, y: 1 })).toBe(s);
     expect(applyDm(s, { t: 'bmove', id: 'h-a', x: 1, y: 1 })).toBe(s);       // a hero's token is the member's
   });
+
+  it('shows a visible monster\'s conditions as a badge, beside its health word and never its hit points (#45)', () => {
+    let s = applyDm(table(), { t: 'enc-cond', id: 'w1', cond: 'Prone, Frightened' });
+    s = applyDm(applyDm(s, { t: 'enc-cond', id: 'w2', cond: 'Prone' }), { t: 'enc-hp', id: 'w1', delta: -3 });
+    expect(applyDm(s, { t: 'enc-cond', id: 'h-a', cond: 'Prone' })).toBe(s);   // a hero's are on their sheet
+    const pub = publicView(applyDm(s, { t: 'enc-hide', id: 'w2', hidden: true }));
+    const w1 = tokensOf(pub).find(k => k.id === 'w1');
+    expect(w1).toMatchObject({ cond: 'Prone+', status: 'Hurt' });
+    expect(tokensOf(pub).map(k => k.id)).not.toContain('w2');                  // hidden: no token, no conditions
+    expect(pub.encounter.list.map(c => c.id)).not.toContain('w2');
+    expect(pub.encounter.list.find(c => c.id === 'w1')).not.toHaveProperty('hp');
+    expect(JSON.stringify(pub)).not.toMatch(/"hp":8|"max":11/);
+    // In the fog (w1 stands in column 12, row 3) the token isn't drawn, conditions or not.
+    const fogged = publicView(applyDm(s, { t: 'bfog', scene: 'clearing', c: packFog('0'.repeat(84) + '1') }));
+    expect(tokensOf(fogged).map(k => k.id)).toEqual(['a', 'b', 'w2']);
+    expect(tokensOf(fogged).find(k => k.id === 'w2')!.cond).toBe('Prone');
+    // Cleared, the badge goes.
+    expect(tokensOf(publicView(applyDm(s, { t: 'enc-cond', id: 'w1', cond: '' }))).find(k => k.id === 'w1')!.cond).toBe('');
+  });
 });
 
 describe('templates from a phone', () => {
@@ -125,7 +144,7 @@ describe('templates from a phone', () => {
     const t = s.battle.tpl[0];
     expect(t).toMatchObject({ by: 'a', label: 'Maren Holt: Burning Hands', incl: ['w1'], excl: ['b'] });
     expect(t).not.toHaveProperty('on');                                       // it can't follow a hidden wolf
-    s = applyIntent(s, 'a', { t: 'tpl', tpl: { shape: 'sphere', size: 10, x: 0, y: 0, angle: 0, label: 'Ember Shard light', on: 'a' } });
+    s = applyIntent(s, 'a', { t: 'tpl', tpl: { shape: 'sphere', size: 10, x: 0, y: 0, angle: 0, label: 'Shard light', on: 'a' } });
     expect(s.battle.tpl).toHaveLength(1);
     expect(s.battle.tpl[0]).toMatchObject({ on: 'a', shape: 'sphere' });
     expect(applyIntent(s, 'a', { t: 'tpl', tpl: { shape: 'blob' as never, size: 15, x: 0, y: 0, angle: 0, label: '' } }).battle.tpl).toHaveLength(0);
@@ -152,8 +171,8 @@ describe('the template list', () => {
     expect(heroTemplates('Maren Holt').map(t => t.name)).not.toContain('Breath Weapon');
   });
   it('gives the Shard\'s light only once the party has the Shard', () => {
-    expect(heroTemplates('Maren Holt', () => false).map(t => t.name)).not.toContain('Ember Shard light');
-    expect(heroTemplates('Maren Holt', id => id === 'shard').map(t => t.name)).toContain('Ember Shard light');
+    expect(heroTemplates('Maren Holt', () => false).map(t => t.name)).not.toContain('Shard light');
+    expect(heroTemplates('Maren Holt', id => id === 'shard').map(t => t.name)).toContain('Shard light');
   });
   it('keeps the monsters\' areas off the public list', () => {
     expect(dmTemplates.map(t => t.name)).toEqual(['Wave of Forgetting', 'Reach ring']);

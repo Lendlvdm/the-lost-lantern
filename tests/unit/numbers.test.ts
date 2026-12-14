@@ -8,7 +8,7 @@ import { hpFor } from '../../src/campaigns/scale';
 
 // The rebalanced numbers (review.md A-6, issue #15): what the fights add, and what each monster brings.
 const preset = (name: string) => encounters.find(e => e.name === name)!;
-const sized = (name: string, n: number) => Object.fromEntries(preset(name).make(n).map(m => [m.key, m.count]));
+const sized = (name: string, n: number) => preset(name).make(n).reduce<Record<string, number>>((o, m) => ({ ...o, [m.key]: (o[m.key] || 0) + m.count }), {});
 
 describe('the rebalanced numbers', () => {
   it('is for 5 or 6 heroes, about 3 hours, and its acts run 40, 40, 25 and 55 minutes, then 5 for the ending', () => {
@@ -19,23 +19,23 @@ describe('the rebalanced numbers', () => {
     expect(acts.reduce((t, a) => t + a.minutes, 0)).toBe(165);
   });
 
-  it('sizes the fights for 5 and 6 heroes: always 4 goblins; 3 or 4 wolves and their pack leader', () => {
-    expect(sized('Goblins in the square', 5)).toEqual({ goblin: 4 });
-    expect(sized('Goblins in the square', 6)).toEqual({ goblin: 4 });
+  it('sizes the fights for 5 and 6 heroes: 8 goblins (6 for 5) and Chief Grizzlenose; 3 or 4 wolves and Old Silvereye', () => {
+    expect(sized('Goblins in the square', 5)).toEqual({ goblin: 6, boss: 1 });
+    expect(sized('Goblins in the square', 6)).toEqual({ goblin: 8, boss: 1 });
     expect(sized('The silver-eyed wolves', 5)).toEqual({ wolf: 3, leader: 1 });
     expect(sized('The silver-eyed wolves', 6)).toEqual({ wolf: 4, leader: 1 });
     // A smaller table, which the app still allows, meets one wolf fewer a hero, never under 2; a bigger one no more than 4
     expect([1, 2, 3, 4, 7].map(n => sized('The silver-eyed wolves', n).wolf)).toEqual([2, 2, 2, 2, 4]);
-    expect(sized('Goblins in the square', 3)).toEqual({ goblin: 4 });
+    expect(sized('Goblins in the square', 3)).toEqual({ goblin: 3, boss: 1 });
   });
 
-  it('gives the pack a leader: a bigger wolf with 16 hit points that acts with the pack and uses its pictures', () => {
+  it('gives the pack a leader: Old Silvereye, a dire wolf with 37 hit points that acts with the pack and uses its pictures', () => {
     const l = monsters.leader;
-    expect(l).toMatchObject({ name: 'Pack leader', hp: 16, ac: monsters.wolf.ac, looks: 'wolf' });
+    expect(l).toMatchObject({ name: 'Old Silvereye', hp: 37, ac: 14, looks: 'wolf' });
     expect(l.attacks!.map(a => a.name)).toEqual(['Bite']);
-    expect(l.block).toMatch(/<b>Hit Points<\/b> 16/);
-    expect(l.block).toMatch(/Armour Class<\/b> 13/);
-    expect(hpFor(l, 5)).toBe(16);
+    expect(l.block).toMatch(/<b>Hit Points<\/b> 37/);
+    expect(l.block).toMatch(/Armour Class<\/b> 14/);
+    expect(hpFor(l, 5)).toBe(37);
   });
 
   it('makes the Whisper 85 hit points for 5 heroes and 100 for 6, 15 fewer a hero below 5, with Cold Touch at 1d8+3', () => {
@@ -59,7 +59,7 @@ describe('the rebalanced numbers', () => {
   });
 
   it('gives the goblins a round limit: they surrender after 3 rounds even with none of them down', () => {
-    expect(preset('Goblins in the square').surrender).toMatchObject({ at: 0.5, rounds: 3 });
+    expect(preset('Goblins in the square').surrender).toMatchObject({ at: 0.55, rounds: 3 });
     const gob = (id: string): Combatant => ({ id, name: 'Goblin ' + id, kind: 'monster', init: 9, hp: 7, max: 7, ac: 15 });
     let s: GameState = applyIntent(freshState('x', 'R'), 'p1', { t: 'claim', hero: 'Maren Holt', cls: 'Fighter', hp: 28, max: 28, temp: 0, ac: 18, cond: '', pp: 11 }, 0);
     s = applyDm(s, { t: 'enc-add', name: 'Goblins in the square', giveUp: preset('Goblins in the square').surrender, list: [...['g1', 'g2', 'g3', 'g4'].map(gob), { id: 'h-p1', name: 'Maren Holt', kind: 'hero', init: 20, hp: 28, max: 28, ac: 18, ref: 'p1' }] });
@@ -78,10 +78,10 @@ describe('the rebalanced numbers', () => {
     const back = undoDm(r.state, r.undo!);
     expect(back.encounter).toMatchObject({ on: true, round: 4 });
     expect(surrender(applyDm(back, { t: 'enc-next', dir: 1 })).undo).toBeNull();
-    // Two down still ends it sooner, in round 1
+    // Three of four down still ends it sooner, in round 1
     let early = applyDm(applyDm(s, { t: 'enc-end' }), { t: 'enc-add', name: 'Goblins in the square', giveUp: preset('Goblins in the square').surrender, list: ['a', 'b', 'c', 'd'].map(gob) });
     early = applyDm(early, { t: 'enc-start' });
-    early = applyDm(applyDm(early, { t: 'enc-hp', id: 'a', hp: 0 }), { t: 'enc-hp', id: 'b', hp: 0 });
+    early = applyDm(applyDm(applyDm(early, { t: 'enc-hp', id: 'a', hp: 0 }), { t: 'enc-hp', id: 'b', hp: 0 }), { t: 'enc-hp', id: 'c', hp: 0 });
     expect(surrender(early).state.yielded).toBeTruthy();
   });
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { freshState, applyIntent, applyDm, applyDmUndoable, canUndo, undoDm, publicView, restore, shownFor, drinkCheck, intentUndo, kitOf, type GameState, type Intent } from '../../src/sync/state';
+import { freshState, applyIntent, applyDm, applyDmUndoable, canUndo, undoDm, publicView, restore, shownFor, drinkCheck, intentUndo, kitOf, outcome, type GameState, type Intent } from '../../src/sync/state';
 import { pay, coinsText, coins } from '../../src/lib/coins';
 import { secrets } from '../../src/campaigns/lost-lantern/dm-content';
 import { shops } from '../../src/campaigns/lost-lantern/dm-shop';
@@ -43,6 +43,15 @@ describe('potions of healing', () => {
     expect(applyIntent(s, 'a', drink('a', 0)).members.a.hp).toBe(5);
     expect(applyIntent(s, 'a', drink('a', NaN)).members.a.hp).toBe(5);
     expect(applyIntent(hurt(table(), 'a', 26), 'a', drink('a', 10)).members.a.hp).toBe(28);   // not past full
+  });
+
+  it('near full, says what was rolled and what actually came back (#46)', () => {
+    const s0 = hurt(table(), 'a', 19), s1 = applyIntent(s0, 'a', drink('a', 10));
+    expect(s1.members.a.hp).toBe(28);
+    expect(s1.rolls[0]).toMatchObject({ kind: 'heal', total: 10, dealt: 9 });
+    expect(outcome(s1.rolls[0])).toBe('Maren Holt heals 9 (rolled 10)');
+    expect(intentUndo(s0, s1, drink('a', 10))!.label).toBe('Maren Holt drank a potion: rolled 10, healed 9');
+    expect(undoDm(s1, intentUndo(s0, s1, drink('a', 10))!).members.a.hp).toBe(19);
   });
 
   it('can be poured into a friend at 0 hit points, but not into one who is standing', () => {
@@ -100,7 +109,7 @@ describe('potions of healing', () => {
     const s0 = fight(hurt(table(), 'a', 10));
     const s1 = applyIntent(s0, 'a', drink('a', 8));
     const u = intentUndo(s0, s1, drink('a', 8))!;
-    expect(u.label).toBe('Maren Holt drank a potion: +8 hit points');
+    expect(u.label).toBe('Maren Holt drank a potion: rolled 8, healed 8');
     expect(canUndo(s1, u)).toBe(true);
     const back = undoDm(s1, u);
     expect(back.members.a.hp).toBe(10);
@@ -109,7 +118,7 @@ describe('potions of healing', () => {
     expect(back.encounter.spent?.actions ?? 0).toBe(0);
     // Poured into a friend, the words say so; a refused drink has nothing to undo.
     const d = hurt(table(), 'b', 0);
-    expect(intentUndo(d, applyIntent(d, 'a', drink('b', 4)), drink('b', 4))!.label).toBe('Maren Holt poured a potion into Moss: +4 hit points');
+    expect(intentUndo(d, applyIntent(d, 'a', drink('b', 4)), drink('b', 4))!.label).toBe('Maren Holt poured a potion into Moss: rolled 4, healed 4');
     expect(intentUndo(table(), table(), drink('a'))).toBeNull();
   });
 });
@@ -219,6 +228,6 @@ describe('older saves and the public view', () => {
     for (const word of ['Hobb', 'Fen-Edge', 'festival purse', 'Bram\'s message']) expect(pub, word).not.toContain(word);
     for (const id of ['stall', 'message']) expect(pub).not.toContain(secrets.items.find(i => i.id === id)!.name);
     const shown = view(applyDm(applyDm(s, { t: 'reveal', key: 'item:stall', on: true }), { t: 'reveal', key: 'item:message', on: true }));
-    expect(shown.shown.items.map(i => i?.id ?? null)).toEqual([null, null, 'potion', 'message', 'stall']);
+    expect(shown.shown.items.map(i => i?.id ?? null)).toEqual([null, null, 'potion', 'message', 'stall', null, null]);
   });
 });

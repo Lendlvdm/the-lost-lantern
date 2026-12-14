@@ -18,7 +18,7 @@ export const TEMPLATES: TplDef[] = [
   { name: 'Sleep', shape: 'sphere', size: 20 },
   { name: 'Breath Weapon', shape: 'cone', size: 15 },
   { name: 'Fey Presence', shape: 'cube', size: 10 },
-  { name: 'Ember Shard light', shape: 'sphere', size: 10, on: true, item: 'shard' }
+  { name: 'Shard light', shape: 'sphere', size: 10, on: true, item: 'shard' }
 ];
 /** Shapes with a size typed in, for anything not on the list. */
 export const GENERIC: TplDef[] = [

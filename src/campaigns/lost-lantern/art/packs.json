@@ -227,6 +227,34 @@
   "frame": null,
   "sha256": "4aa00aed9fef42e0532d5b8b41ff026b25f11e8417d4945ef993baf6382599e6"
  },
+ "face.hobb.avatar": {
+  "path": "face.hobb.avatar.webp",
+  "pack": "lost-lantern-assets-7@1.0.0",
+  "w": 256,
+  "h": 256,
+  "alt": "Brown-haired Hobb Reedly frowns beneath heavy brows with a cream apron visible at his collar.",
+  "vis": "on-reveal",
+  "z": 0,
+  "anchor": null,
+  "anim": null,
+  "textBox": null,
+  "frame": null,
+  "sha256": "06cf0b2bc17c347bc347e5a245c92f54058280e026684eb439863f8b7de16300"
+ },
+ "face.hobb.portrait": {
+  "path": "face.hobb.portrait.webp",
+  "pack": "lost-lantern-assets-7@1.0.0",
+  "w": 1200,
+  "h": 900,
+  "alt": "Hobb Reedly frowns in a stained cream apron as he holds a ladle in his marshside kitchen.",
+  "vis": "on-reveal",
+  "z": 0,
+  "anchor": null,
+  "anim": null,
+  "textBox": null,
+  "frame": null,
+  "sha256": "8a7d2eac3b0b4678d02c2639d43d8d3e231eb55313d64f6e36dafe12e2a8555b"
+ },
  "face.morwen.avatar": {
   "path": "face.morwen.avatar.webp",
   "pack": "lost-lantern-assets-1@1.0.0",
@@ -352,6 +380,34 @@
   "textBox": null,
   "frame": null,
   "sha256": "1480f90cdb253dea84e3b78785e1fcbb87565b0674c39de70afa9b638e69084b"
+ },
+ "face.tamsin.avatar": {
+  "path": "face.tamsin.avatar.webp",
+  "pack": "lost-lantern-assets-7@1.0.0",
+  "w": 256,
+  "h": 256,
+  "alt": "Widow Tamsin wears a silver bun and a plum shawl and smiles warmly.",
+  "vis": "on-reveal",
+  "z": 0,
+  "anchor": null,
+  "anim": null,
+  "textBox": null,
+  "frame": null,
+  "sha256": "a52fe862c7f91edb5f2ffaa6405a270fc47af85142cf2c4ae583d8af1481bd41"
+ },
+ "face.tamsin.portrait": {
+  "path": "face.tamsin.portrait.webp",
+  "pack": "lost-lantern-assets-7@1.0.0",
+  "w": 1200,
+  "h": 900,
+  "alt": "Widow Tamsin smiles in a plum shawl at her festival stall, her silver hair tied in a bun.",
+  "vis": "on-reveal",
+  "z": 0,
+  "anchor": null,
+  "anim": null,
+  "textBox": null,
+  "frame": null,
+  "sha256": "ad2a78fbf34c5f34dd1c0f966e45ee544182cfa94bb95285a609751bf9e8194f"
  },
  "handout.diary": {
   "path": "handout.diary.webp",
@@ -722,6 +778,20 @@
   "frame": null,
   "sha256": "d8848d8456efe45e21965f1e6f39058542808c0890e19cae1030eeba0d405207"
  },
+ "item.potion": {
+  "path": "item.potion.webp",
+  "pack": "lost-lantern-assets-7@1.0.0",
+  "w": 1024,
+  "h": 1024,
+  "alt": "A round glass bottle holds glowing red healing potion beneath a cork stopper tied with twine.",
+  "vis": "on-reveal",
+  "z": 0,
+  "anchor": null,
+  "anim": null,
+  "textBox": null,
+  "frame": null,
+  "sha256": "3f394f7b07975078047dc5bc84f1bce5398412495dfaadac6de98b864280be26"
+ },
  "item.shard": {
   "path": "item.shard.webp",
   "pack": "lost-lantern-assets-1@1.0.0",
@@ -973,6 +1043,34 @@
   "textBox": null,
   "frame": null,
   "sha256": "2e5fe6b90ffdf68cafae2e2cea862d69781662a81a4f49f5a96a8df48996a80c"
+ },
+ "monster.leader.portrait": {
+  "path": "dm/dm.monster.leader.portrait.webp",
+  "pack": "lost-lantern-assets-6@1.0.0",
+  "w": 1600,
+  "h": 900,
+  "alt": "The grey pack leader stands at the edge of the Ember Shard's light with silver-eyed wolves in the fog behind it.",
+  "vis": "dm",
+  "z": 0,
+  "anchor": null,
+  "anim": null,
+  "textBox": null,
+  "frame": null,
+  "sha256": "485d6025cdad1a4e26cad10d6dd6f11c3d21e261b9b8bdb8400576e1611bde84"
+ },
+ "monster.leader.token": {
+  "path": "dm/dm.monster.leader.token.webp",
+  "pack": "lost-lantern-assets-6@1.0.0",
+  "w": 256,
+  "h": 256,
+  "alt": "The old grey pack leader has a torn ear, a scar across its muzzle and silver-white eyes.",
+  "vis": "dm",
+  "z": 0,
+  "anchor": null,
+  "anim": null,
+  "textBox": null,
+  "frame": null,
+  "sha256": "09e9232880867826dd03f6221aceed1df5d75778cfc96ca09f7b591e48f0583d"
  },
  "monster.morwen.portrait": {
   "path": "dm/dm.monster.morwen.portrait.webp",

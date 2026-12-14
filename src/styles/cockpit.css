@@ -274,6 +274,10 @@ body.cockpit{overflow:hidden}
 .hpad .pmore{display:grid;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
 .hpad .pmore button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font:700 15px "Alegreya Sans",sans-serif;cursor:pointer}
 .hpad .pmore .danger{border-color:#5a2f1a;color:var(--ember)}
+.hpad .pcond{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center}
+.hpad .pcond label{grid-column:1/-1;font-size:14px;color:var(--mist)}
+.hpad .pcond input{min-height:44px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font:15px "Alegreya Sans",sans-serif;padding:0 10px}
+.hpad .pcond button{padding:0 16px}
 
 @media(min-width:1000px){
   .ck[data-side=live] #ckLive,.ck[data-side=tools] #ckTools{display:block!important}
@@ -340,6 +344,8 @@ body.cockpit{overflow:hidden}
 .ck .gifts button[data-giftall]{border-color:var(--gold);color:var(--gold)}
 .ck .gifts button.lack{border-style:dashed;border-color:var(--line);background:transparent;color:var(--dim);font-weight:400}
 .ck .gifts button.used,.ck .boons button.used{border-color:var(--line);background:transparent;color:var(--dim)}
+.ck .gifts .edge{flex-basis:100%;padding:6px 0;color:#cfe8a0;font:400 14px "Alegreya Sans",sans-serif}
+.ck .gifts .edge::before{content:"\2605  ";color:var(--gold)}
 .ck .boons .lack{flex-basis:100%;margin:0;font-size:13px}
 .ck .lasts{margin:8px 0}
 .ck .lasts .k2{display:block;font:700 12px "Alegreya Sans",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--gold)}

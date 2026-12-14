@@ -115,7 +115,19 @@ describe('Morwen (#20, #21)', () => {
     expect(monsters.morwenFoe).toMatchObject({ hp: 22, ac: 12, react: { flag: 'turn', becomes: 'morwen' } });
     expect(monsters.morwenFoe.block).toMatch(/She never dies/);
     expect(monsters.morwen).toMatchObject({ hp: 33, ac: 13, mercy: { name: 'Lantern\'s Mercy', dice: '2d8+2', range: 30 }, blow: { label: 'Morwen takes a blow' } });
-    expect(rolls.find(r => r.label === 'Talk her round mid-fight')).toMatchObject({ flag: 'turn', dc: 13, one: true });
+    // The DM's roll counts on the talk, like the phones' Talk her round (#49): at 3 successes she turns
+    expect(rolls.find(r => r.label === 'Talk her round mid-fight')).toMatchObject({ tally: true, dc: 13 });
+  });
+  it('turned by the talk (a phone, a gift or the DM\'s +), she gets the ally\'s block, hit points and AC all the same', () => {
+    const talk = { label: 'Talk her round', key: 'best:Persuasion,Insight', dc: 13 };
+    let s = applyDm(table(), { t: 'chal', on: true, s: 0, f: 3, need: 3 });              // the talk failed
+    s = applyDm(applyDm(s, { t: 'enc-add', list: [mon('pw', 'whisper'), { ...mon('mf', 'morwenFoe'), talk }] }), { t: 'enc-start' });
+    s = applyDm(s, { t: 'enc-hp', id: 'mf', hp: 18 });                                   // 4 taken
+    s = applyDm(s, { t: 'chal', s: 3 });
+    expect(get(s, 'mf')).toMatchObject({ kind: 'ally', ref: 'mon:morwen', hp: 29, max: 33, ac: 13 });
+    expect(get(s, 'mf').talk).toBeUndefined();
+    expect(monsters.morwen).toMatchObject({ mercy: { range: 30 }, blow: {} });              // her row's Mercy and Blow come from mon:morwen
+    expect(s.beat).toMatchObject({ title: 'Morwen turns!' });
   });
   it('talked round mid-fight, she takes the ally\'s 33 HP and AC 13, less what she has taken, and every screen is told', () => {
     let s = applyDm(whisperFight(), { t: 'enc-hp', id: 'mf', hp: 12 });            // 10 taken

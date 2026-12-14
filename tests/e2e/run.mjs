@@ -33,10 +33,11 @@ const browser = await chromium.launch({ args: ['--disable-features=WebRtcHideLoc
 const errors = [];
 // DM-only art (assets/dm.*) requested by each device, to prove players and the TV never get it early.
 const dmArt = {};
+const hobbArt = new Set();
 let step = 0;
 const ok = (msg) => console.log(`  ✓ ${++step}. ${msg}`);
 // Words and picture names that must not reach a phone or the TV before the DM reveals them (matched in lower case).
-const SECRET = ['morwen', 'two places at supper', 'glows behind the door', 'bram watches the forest', 'face.cinder', 'face.pip', 'handout.diary', 'ending.helped', 'hobb reedly', 'fen-edge kitchen', 'door\'s still open', 'hero\'s discount'];
+const SECRET = ['morwen', 'two places at supper', 'glows behind the door', 'bram watches the forest', 'face.cinder', 'face.pip', 'face.hobb', 'handout.diary', 'ending.helped', 'hobb reedly', 'fen-edge kitchen', 'door\'s still open', 'hero\'s discount', 'pip, the talking fox', 'pip the fox', 'ember shard', 'me and bram', 'polished thin'];
 // waitForFunction doesn't wait for an async check (it takes the promise itself as a yes), so poll an evaluate instead.
 const until = async (p, fn, arg, timeout = 30000) => { const t0 = Date.now(); while (!(await p.evaluate(fn, arg))) { if (Date.now() - t0 > timeout) throw new Error('timed out waiting for ' + String(fn).slice(0, 120)); await new Promise(r => setTimeout(r, 250)); } };
 async function device(name, viewport, { tours = false } = {}) {
@@ -49,6 +50,7 @@ async function device(name, viewport, { tours = false } = {}) {
   page.on('pageerror', e => errors.push(`[${name}] ${e.message}`));
   await ctx.addInitScript(() => addEventListener('securitypolicyviolation', e => console.error(`CSP blocked ${e.violatedDirective}: ${e.blockedURI || 'inline'} (${e.sourceFile || ''}:${e.lineNumber || ''})`)));
   page.on('request', r => { if (/\/assets\/dm\./.test(r.url())) (dmArt[name] = dmArt[name] || []).push(r.url().split('/').pop()); });
+  page.on('request', r => { if (/\/assets\/face\.hobb\./.test(r.url())) hobbArt.add(name); });
   page.on('console', m => { if (m.type() === 'error' && !/favicon|ERR_|peerjs|WebSocket|Failed to load resource/i.test(m.text())) errors.push(`[${name}] ${m.text()}`); });
   return page;
 }
@@ -200,7 +202,7 @@ try {
   if (await knownOnTv() !== 'People you\'ve met / Old Bram / Snik / Widow Tamsin' || !(await dm.isChecked('#showKnown'))) throw new Error('at Act I the TV should list Old Bram, Snik and Widow Tamsin, with the DM\'s switch on: ' + await knownOnTv());
   ok('the TV lists the people the party has met at Act I (Old Bram, Snik and Widow Tamsin) beside the map, and the DM\'s Show known characters switch starts on');
 
-  // ---- "Each player picks a game": one button puts the festival's three games on every phone, and each player
+  // ---- "Each player picks a game": one button puts the festival's five games on every phone, and each player
   // chooses their own. Sam arm-wrestles (20 + 5 against 14) and wins a free meal; Alex charms the crowd (a 20) and wins
   // a few coins, which are 3 gold on Moss's own sheet. Prizes are theirs to keep.
   // What people say and what the app does are folded on the steps the DM isn't running, and open on the one they are
@@ -210,16 +212,16 @@ try {
   await dm.click('#p1 [data-pick]');
   const fold1 = await folded();
   if (fold1.now !== '1.3' || !fold1.games || fold1.snik) throw new Error('the step being run should open its extras: ' + JSON.stringify(fold1));
-  for (const p of [sam, alex]) await p.waitForFunction(() => document.querySelectorAll('.preq:not([hidden]) .popts [data-opt]').length === 3);
+  for (const p of [sam, alex]) await p.waitForFunction(() => document.querySelectorAll('.preq:not([hidden]) .popts [data-opt]').length === 5);
   const games = await sam.$$eval('.preq .popts [data-opt]', l => l.map(b => b.textContent));
-  if (!/Archery game/.test(games[0]) || !/Arm-wrestling.*Athletics.*\+ 5/.test(games[1]) || !/Win a free meal at the inn/.test(games[1]) || !/Charm the crowd/.test(games[2]) || /\d+ or more/.test(games.join())) throw new Error('each game should show this hero\'s bonus and its prize, and keep its DC to the DM: ' + games.join(' | '));
+  if (!/Archery game/.test(games[0]) || !/Arm-wrestling.*Athletics.*\+ 5/.test(games[1]) || !/Win a free meal at the inn/.test(games[1]) || !/Pie-eating contest/.test(games[2]) || !/Old Bram's riddle/.test(games[3]) || !/Charm the crowd/.test(games[4]) || /\d+ or more/.test(games.join())) throw new Error('each game should show this hero\'s bonus and its prize, and keep its DC to the DM: ' + games.join(' | '));
   await force(sam, 19); await sam.locator('.preq [data-opt]', { hasText: 'Arm-wrestling' }).click(); await force(sam, null);
   await sam.waitForFunction(() => { const c = document.querySelector('.pres:not([hidden])'); return c && c.classList.contains('ok') && /Arm-wrestling/.test(c.textContent) && /You win a free meal at the inn\. It's under Story, What you carry/.test(c.querySelector('.win')?.textContent || ''); });
   await dm.waitForFunction(() => /Asking: Festival games/.test(document.querySelector('#reqNow')?.textContent || '') && /Maren Holt\s*Arm-wrestling/.test(document.querySelector('#reqNow li.ok')?.textContent || '') && document.querySelectorAll('#reqNow li.wait').length === 1);
   await force(alex, 19); await alex.locator('.preq [data-opt]', { hasText: 'Charm the crowd' }).click(); await force(alex, null);
   await dm.waitForFunction(() => /Result: Festival games/.test(document.querySelector('#reqNow')?.textContent || '') && /Everyone wins: Maren Holt \(Arm-wrestling\), Moss \(Charm the crowd\)/.test(document.querySelector('#reqNow .verdict')?.textContent || ''));
   if (!/Everyone wins/.test(await dm.textContent('#p1 [data-rres-pick]:not([hidden])')) || await sam.locator('.preq:not([hidden])').count()) throw new Error('the result should show under the button that asked, and the phones\' cards should close');
-  ok('"each player picks a game": one button puts all three on every phone with that hero\'s bonus and the prize; Sam arm-wrestles, Alex charms the crowd, and the DM reads who played what and who won');
+  ok('"each player picks a game": one button puts all five on every phone with that hero\'s bonus and the prize; Sam arm-wrestles, Alex charms the crowd, and the DM reads who played what and who won');
   // The prizes are real. The winners are named on the TV; Sam's free meal is under What you carry on Sam's phone only;
   // Alex's coins are 3 gold on Moss's own sheet; the DM sees who won what.
   await tv.waitForFunction(() => { const m = document.querySelector('.tvmoment.pass:not([hidden])'); return m && /The winners!/.test(m.textContent) && /Maren Holt: a free meal at the inn/.test(m.textContent) && /Moss: a few coins from the crowd/.test(m.textContent); }, null, { timeout: 8000 });
@@ -284,13 +286,17 @@ try {
   await rowHp('Maren Holt', '19');
   await until(sam, () => /Out of a fight you can drink one at any time/.test(document.querySelector('#mePot .potwhy')?.textContent || '') && !document.querySelector('#mePot [data-drink=""]').disabled);
   await sam.click('#mePot [data-drink=""]');
-  await until(dm, () => /Maren Holt drank a potion: \+\d+ hit points/.test(document.querySelector('.cktoast .msg')?.textContent || ''));
-  const potHeal = +(await dm.textContent('.cktoast .msg')).match(/\+(\d+)/)[1];
-  if (potHeal < 4 || potHeal > 10) throw new Error('a potion heals 2d4 + 2: ' + potHeal);
+  await until(dm, () => /Maren Holt drank a potion: rolled \d+, healed \d+/.test(document.querySelector('.cktoast .msg')?.textContent || ''));
+  const [, potRoll, potHeal] = (await dm.textContent('.cktoast .msg')).match(/rolled (\d+), healed (\d+)/).map(Number);
+  if (potRoll < 4 || potRoll > 10) throw new Error('a potion heals 2d4 + 2: ' + potRoll);
+  // Maren's maximum is 28, so a roll of 10 brings back 9 (#46).
+  if (potHeal !== Math.min(potRoll, 28 - 19)) throw new Error(`a potion rolled ${potRoll} on 19/28 should heal ${Math.min(potRoll, 9)}, not ${potHeal}`);
   await rowHp('Maren Holt', String(19 + potHeal));
   await potSays(sam, '1 potion of healing', '10 gp');
   await sam.locator('#mePot').scrollIntoViewIfNeeded();
+  await sam.waitForFunction(() => document.querySelector('#mePot img[src*="/assets/item.potion-"]')?.naturalWidth > 0);
   await shot(sam, 'player-potions');
+  ok('the potion picture loads on the phone’s Me tab in Act I');
   await dm.click('.cktoast .tundo');
   await rowHp('Maren Holt', '19');
   await potSays(sam, '2 potions of healing', '10 gp');
@@ -298,7 +304,7 @@ try {
   await pad(marenPm(), 9, 'heal');
   await rowHp('Maren Holt', '28');
   await sam.evaluate(() => scrollTo(0, 0));
-  ok(`a potion drunk on a phone: Sam taps Drink and Maren heals ${potHeal} (2d4 + 2) at once, her count drops to 1, and the DM's Undo gives back the hit points and the potion`);
+  ok(`a potion drunk on a phone: Sam taps Drink and Maren heals ${potHeal} (rolled ${potRoll} on 2d4 + 2, up to her maximum) at once, her count drops to 1, and the DM's Undo gives back the hit points and the potion`);
 
   // Act I on a phone: each face, item and handout not revealed yet, and the tower, is one "Not discovered yet" block
   // with no name or picture, and their words aren't in anything the phone has downloaded.
@@ -313,7 +319,7 @@ try {
   }));
   if (act1.faces.join() !== 'bram,snik,tamsin,? Not discovered yet 0,? Not discovered yet 0,? Not discovered yet 0,? Not discovered yet 0' || /Pip|Hobb|Cinder|Morwen|not met/.test(act1.faceText)) throw new Error('hidden faces should each be a bare "Not discovered yet": ' + act1.faces.join(' | '));
   if (act1.tower[0] !== 1 || act1.tower[1] !== 0 || /Act III|floor|front door/i.test(act1.tower[2])) throw new Error('the hidden tower should be the placeholder alone, with no floors or hint: ' + act1.tower.join(' | '));
-  if (act1.things.join() !== '4,1') throw new Error('the four items (the potion is known from the start) and the diary should be placeholders at Act I: ' + act1.things);
+  if (act1.things.join() !== '6,1') throw new Error('the six items (the potion is known from the start) and the diary should be placeholders at Act I: ' + act1.things);
   if (/morwen|silhouette|two places at supper|face\.(pip|cinder)|handout\.|ending\./i.test(act1.page)) throw new Error('the phone\'s page should hold nothing the DM hasn\'t revealed');
   const leaks = await sam.evaluate(async secret => {
     const js = [...new Set(performance.getEntriesByType('resource').map(e => e.name).filter(u => /\.js(\?|$)/.test(u)))];
@@ -322,11 +328,13 @@ try {
     return { n: js.length, hits };
   }, SECRET);
   if (leaks.n < 3 || leaks.hits.length) throw new Error(`the phone's code should hold no unrevealed text (${leaks.n} scripts): ${leaks.hits.join(', ')}`);
+  if (['Sam', 'Alex', 'tv'].some(name => hobbArt.has(name)) || /face\.hobb\./i.test(act1.page)) throw new Error(`Hobb's pictures reached a player or the TV in Act I: ${[...hobbArt].join(', ')}`);
   await sam.click('#pt-me');
-  ok(`Act I on a phone: the four faces not met yet, the tower, four items (Bram's message and Tamsin's price list among them) and the diary are each "Not discovered yet", with no name, picture or hint, and none of their words are in the ${leaks.n} scripts the phone loaded`);
+  ok(`Act I on a phone: the four faces not met yet, the tower, six items (Bram's message, Tamsin's price list, the child's drawing and the apprentice badge among them) and the diary are each "Not discovered yet", with no name, picture or hint, and none of their words are in the ${leaks.n} scripts the phone loaded. Neither phone nor the TV fetches Hobb's pictures`);
   // …nor in anything the app downloads to keep for offline play (the service worker's precache list), apart from
   // DM-only chunks (dm-*), which phones skip. The players' manual (help-*) is in that list and is checked too.
   const precached = [...readFileSync(new URL('../../dist/sw.js', import.meta.url), 'utf8').matchAll(/url:"([^"]+)"/g)].map(m => m[1]);
+  if (precached.some(u => /face\.hobb\./.test(u))) throw new Error('Hobb’s pictures are in the up-front download');
   const offline = precached.filter(u => /\.(js|css|html|svg|json|webmanifest)$/.test(u) && !/^dm-/.test(u.split('/').pop()));
   const kept = offline.flatMap(u => { const t = readFileSync(new URL('../../dist/' + u, import.meta.url), 'utf8').toLowerCase(); return SECRET.filter(m => t.includes(m)).map(m => `${u}: ${m}`); });
   if (offline.length < 10 || kept.length) throw new Error(`the offline download should hold no unrevealed text (${offline.length} files): ${kept.join(', ')}`);
@@ -348,6 +356,7 @@ try {
   if (!(await sam.locator('.ssub [data-sub="faces"].new').count()) || !(await sam.locator('.ssub [data-sub="tower"].new').count()) || (await sam.textContent('#pt-story .badge')) !== '3') throw new Error('Faces and the tower should still be marked new until they are opened');
   await sam.click('.ssub [data-sub="faces"]');
   await sam.waitForSelector('.face[data-face="pip"]');
+  await sam.waitForFunction(() => document.querySelector('.face[data-face="hobb"] img[src*="/assets/face.hobb.portrait-"]')?.naturalWidth > 0);
   if (await sam.locator('.faces .undiscovered').count() !== 2) throw new Error('Cinder and Morwen should still be "Not discovered yet"');
   await sam.click('.ssub [data-sub="tower"]');
   await sam.waitForFunction(() => document.querySelectorAll('#towerSec .floors li').length === 4 && !document.querySelector('#towerSec .undiscovered') && document.querySelector('#towerSec .towerart.open, #towerSec .tw svg'));
@@ -359,6 +368,7 @@ try {
   const met2 = await knownOnTv();
   if (met2 !== 'People you\'ve met / Old Bram / Snik / Widow Tamsin / Pip / Hobb Reedly') throw new Error('at Act II the TV should list only Old Bram, Snik, Widow Tamsin, Pip and Hobb Reedly: ' + met2);
   await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });   // after the act's title card
+  await tv.waitForFunction(() => ['tamsin', 'hobb'].every(id => document.querySelector(`.tvknown .av img[src*="/assets/face.${id}.avatar-"]`)?.naturalWidth > 0));
   await shot(tv, 'tv-known');
   await dm.click('#showKnown');
   await until(tv, () => document.querySelector('.tvknown').hidden);
@@ -586,11 +596,11 @@ try {
   if (kSam.dmCode || kTv.dmCode || !kDm.dmCode) throw new Error('only the DM\'s device should keep the DM\'s code: ' + JSON.stringify({ kSam, kTv, kDm }));
   ok('painted art loads everywhere; no DM-only art or DM code on phones or the TV; the up-front download has no pictures in it, and each device keeps its own');
 
-  // Fight: one tap on the step adds the wolves (sized for 2 players: the least there are, 2, and their pack leader) and
+  // Fight: one tap on the step adds the wolves (sized for 2 players: the least there are, 2, and their leader, Old Silvereye) and
   // the heroes, opens the Fight view and the stat block, and asks for initiative. It starts by itself once both phones have rolled.
   await dm.click('#p2 [data-setup]');
   await dm.waitForFunction(() => document.querySelectorAll('ol.enc li.k-monster').length === 3 && document.querySelectorAll('ol.enc li.k-hero').length === 2 && /Asking: Initiative/.test(document.querySelector('.tvnow')?.textContent || ''));
-  if (!(await dm.locator('#cFight').isVisible()) || !(await dm.locator('#encBlocks details[open][data-k="wolf"] .sb').isVisible()) || !/Hit Points<\/b> 16/.test(await dm.innerHTML('#encBlocks details[open][data-k="leader"] .sb'))) throw new Error('the Fight view should open with the wolf\'s and the pack leader\'s stat blocks showing');
+  if (!(await dm.locator('#cFight').isVisible()) || !(await dm.locator('#encBlocks details[open][data-k="wolf"] .sb').isVisible()) || !/Hit Points<\/b> 37/.test(await dm.innerHTML('#encBlocks details[open][data-k="leader"] .sb'))) throw new Error('the Fight view should open with the wolf\'s and the pack leader\'s stat blocks showing');
   if (!/Waiting for initiative from/.test(await dm.textContent('#encWait')) || await tv.locator('.tvenc li').count()) throw new Error('the fight should wait for initiative before it starts');
   for (const p of [sam, alex]) { await p.waitForFunction(() => /Initiative/.test(document.querySelector('.preq:not([hidden])')?.textContent || '')); await p.click('.preq [data-roll]'); }
   await dm.waitForSelector('ol.enc li.now');
@@ -603,15 +613,25 @@ try {
   const tvEnc = await tv.textContent('.tvenc');
   if (/\b11\b\/11/.test(tvEnc)) throw new Error('monster HP leaked to TV');
   const wolves = await dm.$$eval('ol.enc li.k-monster .nn', l => l.map(n => n.textContent).join(', '));
-  if (wolves !== 'Wolf 1, Wolf 2, Pack leader') throw new Error('expected 2 wolves and their leader for 2 players, got ' + wolves);
-  if (!/^16\/16$/.test((await fightRow('Pack leader').locator('.hp').textContent()).trim())) throw new Error('the pack leader should have 16 hit points');
+  if (wolves !== 'Wolf 1, Wolf 2, Old Silvereye') throw new Error('expected 2 wolves and their leader for 2 players, got ' + wolves);
+  if (!/^37\/37$/.test((await fightRow('Old Silvereye').locator('.hp').textContent()).trim())) throw new Error('Old Silvereye should have 37 hit points');
   if (await dm.$$eval('ol.enc li.k-monster input[data-init]', l => new Set(l.map(i => i.value)).size) !== 1) throw new Error('the pack leader should act with its pack');
-  ok('Start the fight on a step sets up 2 wolves and their pack leader (16 hit points, acting with the pack) for 2 players, and the heroes, and begins once both phones roll initiative; no monster HP on the TV');
-  await tv.waitForFunction(() => [...document.querySelectorAll('.tvenc img.ftok')].some(i => /dm\.monster\.wolf\.token/.test(i.src) && i.naturalWidth > 0));
-  // The TV follows the turn, so it may show a wolf's picture as well as its token, but nothing else of the DM's art.
-  if ((dmArt.tv || []).some(f => !/wolf\.(token|portrait)/.test(f))) throw new Error('the TV fetched other DM art: ' + dmArt.tv);
-  if ([...(dmArt.Sam || []), ...(dmArt.Alex || [])].some(f => !/wolf\.token/.test(f))) throw new Error('a phone fetched other DM art: ' + JSON.stringify(dmArt));
-  ok('the TV shows the wolves\' token (and picture, on their turn) once they are in the fight, and nothing else of the DM\'s art');
+  const leaderToken = fightRow('Old Silvereye').locator('img[src*="/assets/dm.monster.leader.token-"]');
+  await leaderToken.evaluate(img => img.decode());
+  await shot(dm, 'dm-wolves');
+  ok('Start the fight on a step sets up 2 wolves and their leader, Old Silvereye (37 hit points, acting with the pack), for 2 players, and the heroes, and begins once both phones roll initiative; no monster HP on the TV');
+  await Promise.all([[tv, '.tvenc'], [sam, '.pfight'], [alex, '.pfight']].map(([page, selector]) =>
+    page.waitForFunction(selector => {
+      const images = [...document.querySelectorAll(`${selector}:not([hidden]) li.k-monster img.ftok`)];
+      const hasToken = (name, key) => images.some(i => i.closest('li').querySelector('span')?.textContent.trim() === name
+        && i.src.includes(`/assets/dm.monster.${key}.token-`) && i.naturalWidth > 0);
+      return hasToken('Wolf 1', 'wolf') && hasToken('Old Silvereye', 'leader');
+    }, selector)
+  ));
+  // The TV can show the pack's portraits as well as its tokens. Phones get the tokens alone.
+  if ((dmArt.tv || []).some(f => !/^dm\.monster\.(wolf|leader)\.(token|portrait)-/.test(f))) throw new Error('the TV fetched other DM art: ' + dmArt.tv);
+  if ([...(dmArt.Sam || []), ...(dmArt.Alex || [])].some(f => !/^dm\.monster\.(wolf|leader)\.token-/.test(f))) throw new Error('a phone fetched other DM art: ' + JSON.stringify(dmArt));
+  ok('the TV and both phones show distinct wolf and pack leader tokens, with only the TV allowed to fetch their portraits');
 
   // Phones show the turn order, with health words for monsters and no monster numbers
   await sam.waitForSelector('.pfight:not([hidden]) li.now');
@@ -659,6 +679,11 @@ try {
   const tokAt = (p, sel) => p.evaluate(sel => { const m = /translate\(([-\d.]+) ([-\d.]+)\)/.exec(document.querySelector(sel)?.getAttribute('transform') || ''); return m && { x: +m[1], y: +m[2] }; }, sel);
   const fetchedMap = p => p.evaluate(() => performance.getEntriesByType('resource').some(e => /\/assets\/battle\./.test(e.name)));
   if (await fetchedMap(sam) || await fetchedMap(tv)) throw new Error('a phone or the TV fetched a battle map\'s picture before the DM showed it');
+  // Wolf 2 is knocked prone: the DM types it on the number pad, and the table sees it as a badge on its token (#45).
+  await fightRow('Wolf 2').locator('[data-pad]').click();
+  await dm.fill('.hpad #hpadCond', 'Prone');
+  await dm.click('.hpad [data-go="cond"]');
+  await dm.waitForSelector('.hpad', { state: 'hidden' });
   await dm.click('.ckbattle');
   await dm.waitForSelector('.bmdlg[open] .bmsvg .btok');
   if (await dm.$eval('.bmdlg .bmscene', s => s.value) !== 'clearing' || await dm.locator('.bmdlg .btok').count() !== 5) throw new Error('the fight should have put the map on the clearing with 5 tokens');
@@ -666,7 +691,9 @@ try {
   await tv.waitForFunction(() => { const b = document.querySelector('.tvbattle:not([hidden])'); return b && /\/assets\/battle\.clearing-/.test(b.querySelector('.bmscn image')?.getAttribute('href') || '') && b.querySelectorAll('.btok').length === 5 && document.querySelector('.tvmapwrap').hidden; });
   await sam.click('[data-ptab="me"]'); await alex.click('[data-ptab="me"]');
   await sam.waitForSelector('#meBattle:not([hidden]) .btok.mine');
-  ok('the DM shows the battle map: the TV swaps its map for the clearing with every token, and each phone gets a Battle map card');
+  const wolfBadge = p => p.evaluate(sel => { const g = [...document.querySelectorAll(sel)].find(g => g.querySelector('title')?.textContent.startsWith('Wolf 2')); return `${g?.querySelector('title').textContent}|${g?.querySelector('.cnd')?.textContent}`; }, p === tv ? '.tvbattle .btok' : '#meBattle .btok');
+  for (const p of [tv, sam]) { const w = await wolfBadge(p); if (w !== 'Wolf 2 · Unhurt · Prone|Prone') throw new Error('Wolf 2\'s token should show its health word and a Prone badge, and no numbers: ' + w); }
+  ok('the DM shows the battle map: the TV swaps its map for the clearing with every token, and each phone gets a Battle map card; Wolf 2, knocked prone on the DM\'s number pad, wears a Prone badge by its health word on the TV and the phones');
   // The DM hides a wolf: it goes from the TV and the phones, and stays (faded) on the DM's map
   const wolfId = await dm.$eval('.bmdlg .btok.monster', g => g.dataset.id);
   await dm.click(`.bmdlg .btok[data-id="${wolfId}"]`);
@@ -843,11 +870,20 @@ try {
   for (const p of [sam, alex]) { await p.waitForFunction(() => /Convince Morwen/.test(document.querySelector('.preq:not([hidden])')?.textContent || '')); await force(p, 19); await p.click('.preq [data-roll]'); await force(p, null); }
   await dm.waitForFunction(() => document.querySelectorAll('#cChal:not([hidden]) .marks i.ok.on').length === 2 && document.querySelectorAll('#cChal .marks i.ok').length === 3 && /3 successes before 3 failures/.test(document.querySelector('#cChal .hint')?.textContent || ''));
   if (!/Counted on the talk: 2 for, 0 against \(first to 3\)/.test(await dm.textContent('#reqNow .verdict')) || /Asking/.test(await dm.textContent('.tvnow'))) throw new Error('two successes should not settle the talk, and the request should close once everyone has rolled: ' + await dm.textContent('#reqNow'));
+  // Bram's message only counts once the DM has shown it to the party: until then its button is greyed out.
+  if (!(await dm.locator('#cChal [data-gift="bram"]').isDisabled()) || !/never shown/.test(await dm.textContent('#cChal .gifts'))) throw new Error('Bram\'s message should not count before the DM shows it: ' + await dm.textContent('#cChal .gifts'));
+  // The DM shows it with its switch under What players can see (giving it from the guide would also put it on the TV
+  // in place of the read-aloud).
+  await view('tools');
+  await dm.click('[data-rev="item:message"]');
+  await view('live');
+  await sam.waitForFunction(() => /Bram's message/.test(document.body.textContent || ''));
+  await dm.waitForFunction(() => !document.querySelector('#cChal [data-gift="bram"]').disabled);
   await dm.click('#cChal [data-gift="bram"]');
   await dm.waitForFunction(() => document.querySelectorAll('#cChal:not([hidden]) .marks i.ok.on').length === 3 && /Morwen is convinced\./.test(document.querySelector('#cChal')?.textContent || ''));
   if (!/The talk is won/.test(await dm.textContent('#reqNow .verdict'))) throw new Error('the talk should be settled: ' + await dm.textContent('#reqNow'));
   await tv.waitForFunction(() => document.querySelectorAll('.tvchal:not([hidden]) .marks i.ok.on').length === 3 && document.querySelectorAll('.tvchal .marks i.ok').length === 3);
-  ok('the talk with Morwen tallies itself from the players\' rolls, 3 before 3: two successes are not enough, Bram\'s message is the third, she is convinced, and the TV shows the marks');
+  ok('the talk with Morwen tallies itself from the players\' rolls, 3 before 3: two successes are not enough, Bram\'s message only counts once the DM has shown it and is then the third, she is convinced, and the TV shows the marks');
   // She answers back. The DM's own read-aloud is still on the TV, so her line waits in the talk's card for one tap.
   const line = dm.locator('#cChal .says:not(.aside)');
   if (!/Morwen Vell says/.test(await line.textContent()) || !/NO MORE/.test(await line.textContent()) || await dm.locator('#cChal .says.aside').count()) throw new Error('the talk\'s card should carry what Morwen says to the success that settles it: ' + await dm.textContent('#cChal'));
@@ -1178,11 +1214,16 @@ try {
   await heroesInFight(2);
   await tess.context().close();
 
-  // The DM puts the wolf's portrait on the TV; only the TV fetches it
-  await dm.click('#encShow [data-monshow="wolf"]');
-  await tv.waitForFunction(() => { const i = document.querySelector('.tvspot:not([hidden]) .spotcard.monster img'); return !!i && /dm\.monster\.wolf\.portrait/.test(i.src) && i.naturalWidth > 0; });
+  // The DM puts each wolf's portrait on the TV.
+  for (const key of ['wolf', 'leader']) {
+    await dm.click(`#encShow [data-monshow="${key}"]`);
+    await tv.waitForFunction(key => {
+      const i = document.querySelector('.tvspot:not([hidden]) .spotcard.monster img');
+      return i?.src.includes(`/assets/dm.monster.${key}.portrait-`) && i.naturalWidth > 0;
+    }, key);
+  }
   if ([...(dmArt.Sam || []), ...(dmArt.Alex || [])].some(f => /portrait/.test(f))) throw new Error('a phone fetched a monster portrait');
-  ok('"Show on TV" puts the wolf\'s portrait on the TV, and only there');
+  ok('"Show on TV" puts the wolf and pack leader portraits on the TV, and only there');
   await shot(tv, 'tv-monster');
   await dm.click('#encShow [data-spotoff]');
   await tv.waitForFunction(() => getComputedStyle(document.querySelector('.tvspot')).display === 'none');
@@ -1246,7 +1287,8 @@ try {
 
   // ---- The fight is won: the DM is told, ends it in one tap, and its step ticks itself off ----
   await view('live');
-  for (const [name, hp] of [['Pack leader', 16], ['Wolf 4', 11], ['Lurker', 9]]) await pad(fightRow(name), hp, 'dmg');
+  // The Lurker and Wolf 4 first: once Old Silvereye drops, any wolf still standing flees, so he goes last and the fight is won.
+  for (const [name, hp] of [['Lurker', 9], ['Wolf 4', 11], ['Old Silvereye', 37]]) await pad(fightRow(name), hp, 'dmg');
   await dm.waitForSelector('#encWon:not([hidden])');
   if (!/Every monster is down/.test(await dm.textContent('#encWait')) || await dm.locator('#encEnd').isVisible()) throw new Error('with every monster down the DM should be offered one button to end the fight');
   await dm.click('#encWon');
@@ -1255,8 +1297,9 @@ try {
   if (!(await dm.$$eval('.stepc.done', l => l.map(x => x.dataset.step))).includes('2.3')) throw new Error('ending the wolves\' fight should tick its step');
   ok('when every monster is down the DM gets "The fight is won: end it"; one tap ends it, the party list comes back, the wolves\' step ticks itself off and the TV cheers');
 
-  // ---- Monsters that give up: when 2 goblins are down the rest surrender, and the fight ends by itself ----
-  // A third player joins; there are 4 goblins whatever the size of the table. Two fall; the other two give up.
+  // ---- Monsters that give up: when Chief Grizzlenose drops the rest surrender, and the fight ends by itself ----
+  // A third player joins. For 3 players there are 2 goblins, and a second wave the DM reveals: 1 more and their chief
+  // (#48). They give up once 3 of the 4 are down, or as soon as the chief drops.
   const jo2 = await join('Jo', 'Seraphine Vale');
   await dm.waitForFunction(() => document.querySelectorAll('.tparty .pm').length === 3);
   await dm.keyboard.press('/');
@@ -1266,24 +1309,27 @@ try {
   await dm.keyboard.press('Enter');
   for (const p of [sam, alex, jo2]) { await p.waitForFunction(() => /Initiative/.test(document.querySelector('.preq:not([hidden])')?.textContent || '')); await p.click('.preq [data-roll]'); }
   await dm.waitForFunction(() => !!document.querySelector('ol.enc li.now') && document.querySelectorAll('ol.enc li.k-monster').length === 4);
-  if (!/They give up once 2 are down \(0 so far\), or when round 3 is over/.test(await dm.textContent('.encyield'))) throw new Error('the DM should be told when these monsters give up: ' + await dm.textContent('#encList'));
+  if (!/They give up once 3 are down \(0 so far\), or when round 3 is over/.test(await dm.textContent('.encyield'))) throw new Error('the DM should be told when these monsters give up: ' + await dm.textContent('#encList'));
   await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });
+  // The second wave waits off the table until the DM reveals it
+  const gobTv = await tv.textContent('.tvenc');
+  if (!/Goblin 1/.test(gobTv) || /Grizzlenose|Goblin 3/.test(gobTv)) throw new Error('the TV should show only the first wave of goblins: ' + gobTv);
   await pad(fightRow('Goblin 1'), 7, 'dmg');
-  if (!/They give up once 2 are down \(1 so far\)/.test(await dm.textContent('.encyield'))) throw new Error('one goblin down should not end the fight: ' + await dm.textContent('#encList'));
-  await pad(fightRow('Goblin 2'), 7, 'dmg');
+  if (!/They give up once 3 are down \(1 so far\)/.test(await dm.textContent('.encyield'))) throw new Error('one goblin down should not end the fight: ' + await dm.textContent('#encList'));
+  await pad(fightRow('Chief Grizzlenose'), 21, 'dmg');
   await dm.waitForFunction(() => !document.querySelector('ol.enc') && document.querySelector('#cFight').classList.contains('idle'));
   await tv.waitForFunction(() => { const m = document.querySelector('.tvmoment.pass:not([hidden])'); return m && /The goblins surrender!/.test(m.textContent) && /beg for mercy/.test(m.textContent); });
   if (await tv.locator('.tvenc').isVisible()) throw new Error('the turn order should leave the TV when the fight ends');
   await sam.waitForFunction(() => !document.querySelector('.pfight:not([hidden])') && /The goblins surrender!/.test(document.querySelector('.pres:not([hidden]) .rv')?.textContent || ''), null, { timeout: 8000 });
   if (!/The goblins surrender! The fight is over/.test(await dm.textContent('.cktoast .msg')) || !(await dm.locator('.cktoast .tundo').isVisible())) throw new Error('the DM should be told, with an Undo: ' + await dm.textContent('.cktoast'));
   if (!(await dm.$$eval('.stepc.done', l => l.map(x => x.dataset.step))).includes('1.5')) throw new Error('the goblins\' step should tick itself when they surrender');
-  ok('when 2 of the 4 goblins are down the rest surrender: the fight ends by itself, the TV and the phones say "The goblins surrender!", and the goblins\' step ticks itself off');
+  ok('the goblins\' second wave and their chief start off the table; when Chief Grizzlenose drops the rest surrender: the fight ends by itself, the TV and the phones say "The goblins surrender!", and the goblins\' step ticks itself off');
   // The DM would rather they fought on: Undo brings the fight back, and this time it runs to the last goblin
   await dm.click('.cktoast .tundo');
   await dm.waitForFunction(() => document.querySelectorAll('ol.enc li.k-monster:not(.out)').length === 2 && !!document.querySelector('ol.enc li.now') && !document.querySelector('.encyield'));
   await sam.waitForSelector('.pfight:not([hidden])');
+  await pad(fightRow('Goblin 2'), 7, 'dmg');
   await pad(fightRow('Goblin 3'), 7, 'dmg');
-  await pad(fightRow('Goblin 4'), 7, 'dmg');
   await dm.waitForSelector('#encWon:not([hidden])');
   await dm.click('#encWon');
   await dm.waitForFunction(() => !document.querySelector('ol.enc'));
@@ -1311,7 +1357,7 @@ try {
   await rollInit();
   await dm.waitForSelector('ol.enc li.now');
   // The party spots the rusty joints: one switch drops the armour's AC from 18 to 15 on the DM's screen only; it flips back
-  const armourAc = () => dm.textContent('ol.enc li.k-monster .nm small').then(t => (t.match(/AC (\d+)/) || [])[1]);
+  const armourAc = () => fightRow('Animated armour').locator('.nm small').textContent().then(t => (t.match(/AC (\d+)/) || [])[1]);
   const joints = dm.locator('#encList [data-flaw]');
   if (await armourAc() !== '18' || await joints.getAttribute('aria-pressed') !== 'false' || !/Rusty joints spotted/.test(await joints.textContent())) throw new Error('the armour should start at AC 18 with the switch off');
   // What the TV and Sam's phone show for the armour: its name, initiative and a health word, never its AC
@@ -1322,46 +1368,69 @@ try {
   };
   const seen = await tableRows();
   await joints.click();
-  await dm.waitForFunction(() => /AC 15/.test(document.querySelector('ol.enc li.k-monster .nm small')?.textContent || '') && document.querySelector('#encList [data-flaw]')?.getAttribute('aria-pressed') === 'true');
+  await dm.waitForFunction(() => /AC 15/.test([...document.querySelectorAll('ol.enc li.k-monster')].find(li => /Animated armour/.test(li.textContent))?.querySelector('.nm small')?.textContent || '') && document.querySelector('#encList [data-flaw]')?.getAttribute('aria-pressed') === 'true');
   if (!/Armour Class is now 15/.test(await dm.textContent('.cktoast .msg'))) throw new Error('the switch should be undoable from the reminder: ' + await dm.textContent('.cktoast'));
   await tv.waitForTimeout(500);
   const seenAfter = await tableRows();
   if (seenAfter.join() !== seen.join() || seen.some(r => /\bAC\b|Armour Class/.test(r))) throw new Error('a monster\'s AC should never reach the table: ' + JSON.stringify([seen, seenAfter]));
   await dm.locator('#encList [data-flaw]').click();
-  await dm.waitForFunction(() => /AC 18/.test(document.querySelector('ol.enc li.k-monster .nm small')?.textContent || '') && document.querySelector('#encList [data-flaw]')?.getAttribute('aria-pressed') === 'false');
+  await dm.waitForFunction(() => /AC 18/.test([...document.querySelectorAll('ol.enc li.k-monster')].find(li => /Animated armour/.test(li.textContent))?.querySelector('.nm small')?.textContent || '') && document.querySelector('#encList [data-flaw]')?.getAttribute('aria-pressed') === 'false');
   ok('"Rusty joints spotted" drops the armour from AC 18 to 15 on the DM\'s screen, with an Undo, and back again; the TV and the phones never see the number');
-  await pad(fightRow('Animated armour'), 33, 'dmg');
+  // The door has two flying swords too (#48): all three must fall for the fight to be won.
+  for (const [name, hp] of [['Animated armour', 33], ['Flying sword 1', 17], ['Flying sword 2', 17]]) await pad(fightRow(name), hp, 'dmg');
   await dm.waitForSelector('#encWon:not([hidden])');
   await dm.click('#p3 .nextact [data-tab]');
   await dm.waitForFunction(() => document.querySelector('.mini-acts [aria-pressed=true]')?.dataset.a === '4' && !document.querySelector('ol.enc'));
   const fightBtns = await dm.$$eval('#p4 [data-setup]', l => l.map(b => b.textContent));
   if (fightBtns.join('|') !== 'Start the fight: The Pale Whisper (Morwen helped)|Start the fight: The Pale Whisper (Morwen fought, quick)|Start the fight: Morwen fights (full)|Start the fight: The Whisper tears free (full)') throw new Error('each fight\'s button should speak for its own fight: ' + fightBtns.join('|'));
   await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });
-  // In Act IV the talk fails, the DM picks the Full fight from the talk's card, Morwen fights and falls, and again nobody
-  // ends her fight. (The tally is reset first: she was talked round earlier in this run. Reset frees Bram's message,
+  // In Act IV the talk is not won before the fight: the DM starts the Full fight (Morwen first), the phones try to talk
+  // her round mid-fight, she falls, and again nobody ends her fight. Then the talk fails, and its card offers a Quick or
+  // a Full fight. (The tally is reset first: she was talked round earlier in this run. Reset frees Bram's message,
   // counted then, to be counted again.) The Whisper's button still starts the Whisper's fight.
   await dm.click('#chReset');
-  // What the party earned on the way is in the talk's card: Bram's message always; the diary and Cinder only if they got them
+  // What the party earned on the way is in the talk's card: Bram's message (shown earlier); the diary and Cinder only if they got them
   const gifts = await dm.$$eval('#cChal .gifts button', l => l.map(b => `${b.disabled ? 'x' : 'o'} ${b.textContent}`));
   if (!/^o \+ They give Bram's message/.test(gifts[0]) || !/^x They never found her diary/.test(gifts[1]) || !/^x Cinder was never won over/.test(gifts[2])) throw new Error('the talk should show what was earned and what was missed: ' + gifts.join(' | '));
   await dm.click('#cChal [data-gift="bram"]');
   await dm.waitForFunction(() => document.querySelectorAll('#cChal .marks i.ok.on').length === 1 && document.querySelector('#cChal [data-gift="bram"]').disabled && /✓/.test(document.querySelector('#cChal [data-gift="bram"]').textContent));
-  await tv.waitForFunction(() => /Morwen Vell/.test(document.querySelector('.tvnar:not([hidden]) .k')?.textContent || '') && /came all this way to talk/.test(document.querySelector('.tvnar')?.textContent || ''));
-  ok('the talk shows what the party earned on the way: Bram\'s message counts as a success in one tap and Morwen answers it on the TV; the diary they never found and the raven they never won over are shown as missed');
-  // Three failures settle it: the talk's card offers a Quick fight (Morwen and the Whisper together) or a Full one (Morwen first)
-  if (await dm.locator('#cChal [data-fightq]').count()) throw new Error('the Quick or Full choice should wait for the talk to fail');
-  for (let k = 0; k < 3; k++) { await dm.click('#chF'); await dm.waitForFunction(n => document.querySelectorAll('#cChal .marks i.no.on').length === n, k + 1); }
-  await dm.waitForFunction(() => /The talk failed/.test(document.querySelector('#cChal .hint')?.textContent || '') && document.querySelectorAll('#cChal [data-fightq]').length === 2);
-  const choice = await dm.$$eval('#cChal [data-fightq]', l => l.map(b => b.textContent));
-  if (!/^Quick: one fight/.test(choice[0]) || !/^Full: two fights/.test(choice[1]) || !/never dies/.test(await dm.textContent('#cChal .hint'))) throw new Error('the failed talk should offer Quick and Full fights: ' + choice.join(' | '));
-  await dm.locator('#cChal [data-fightq]', { hasText: 'Full' }).click();
-  ok('the talk fails: its card says Morwen never dies and offers "Quick: one fight" or "Full: two fights"; Full starts with Morwen on her own');
+  await tv.waitForFunction(() => /Morwen Vell/.test(document.querySelector('.tvnar:not([hidden]) .k')?.textContent || '') && /Bram said that\? He… he kept my place\?/.test(document.querySelector('.tvnar')?.textContent || ''));
+  ok('the talk shows what the party earned on the way: Bram\'s message counts as a success in one tap and Morwen answers it on the TV ("Bram said that?"); the diary they never found and the raven they never won over are shown as missed');
+  await dm.locator('#p4 [data-setup]', { hasText: 'Morwen fights (full)' }).click();
   await rollInit();
   await dm.waitForSelector('ol.enc li.now');
   if (!(await dm.locator('ol.enc li.k-monster', { hasText: 'Morwen Vell' }).count()) || /Pale Whisper/.test(await dm.textContent('ol.enc'))) throw new Error('with the talk not won, the Full fight should be Morwen alone, against the heroes');
+  // Mid-fight the phones talk her round, on the same tally. On Maren's turn Sam's phone offers "Talk her round" as her
+  // action (no DC shown). Dice fixed: a natural 1 is a failure on the tally and uses her one try this turn.
+  const talkMarks = () => dm.evaluate(() => [...document.querySelectorAll('#cChal .marks i.on')].map(i => i.classList.contains('ok') ? 's' : 'f').join(''));
+  await toTurn('Maren Holt');
+  await sam.waitForSelector('.pfight.mine [data-atalk]');
+  const offer = await sam.textContent('.pfight.mine .talk');
+  if (!/Talk her round/.test(offer) || !/Morwen Vell/.test(offer) || /\bDC\b|13/.test(offer)) throw new Error('Sam\'s phone should offer to talk Morwen round, with no DC: ' + offer);
+  await force(sam, 0); await sam.click('.pfight.mine [data-atalk]'); await force(sam, null);
+  await dm.waitForFunction(() => document.querySelectorAll('#cChal .marks i.no.on').length === 1);
+  await sam.waitForSelector('.pfight.mine [data-atalk]', { state: 'detached' });
+  if (await talkMarks() !== 'sf') throw new Error('the failed talk should count against, beside Bram\'s message: ' + await talkMarks());
+  ok('mid-fight, on Maren\'s turn Sam\'s phone offers "Talk her round" as her action with no DC; a natural 1 counts as a failure on the talk\'s tally and her one try this turn is gone');
+  // Moss's natural 20 is a success: 2 for, 1 against. Two successes don't turn her, so she fights on and falls.
+  await toTurn('Moss');
+  await alex.waitForSelector('.pfight.mine [data-atalk]');
+  await force(alex, 19); await alex.click('.pfight.mine [data-atalk]'); await force(alex, null);
+  await dm.waitForFunction(() => document.querySelectorAll('#cChal .marks i.ok.on').length === 2);
+  if (await talkMarks() !== 'ssf' || !(await dm.locator('ol.enc li.k-monster', { hasText: 'Morwen Vell' }).count())) throw new Error('Moss\'s success should count, and two should not turn her: ' + await talkMarks());
+  ok('on Moss\'s turn Alex\'s phone talks to her too: a natural 20 is a success on the same tally (2 for, 1 against), and two successes are not enough to turn her');
   await pad(fightRow('Morwen Vell'), 33, 'dmg');
   await dm.waitForSelector('#encWon:not([hidden])');
-  const whisperBtn = dm.locator('#p4 .stepc[data-step="4.4"] [data-setup]');
+  await sam.waitForFunction(() => !document.querySelector('[data-atalk]'));
+  // The talk fails: its card offers a Quick fight (Morwen and the Whisper together) or a Full one (Morwen first)
+  if (await dm.locator('#cChal [data-fightq]').count()) throw new Error('the Quick or Full choice should wait for the talk to fail');
+  await dm.click('#chF'); await dm.waitForFunction(() => document.querySelectorAll('#cChal .marks i.no.on').length === 2);
+  await dm.click('#chF'); await dm.waitForFunction(() => document.querySelectorAll('#cChal .marks i.no.on').length === 3);
+  await dm.waitForFunction(() => /The talk failed/.test(document.querySelector('#cChal .hint')?.textContent || '') && document.querySelectorAll('#cChal [data-fightq]').length === 2);
+  const choice = await dm.$$eval('#cChal [data-fightq]', l => l.map(b => b.textContent));
+  if (!/^Quick: one fight/.test(choice[0]) || !/^Full: two fights/.test(choice[1]) || !/never dies/.test(await dm.textContent('#cChal .hint'))) throw new Error('the failed talk should offer Quick and Full fights: ' + choice.join(' | '));
+  ok('the talk fails: its card says Morwen never dies and offers "Quick: one fight" or "Full: two fights"');
+  const whisperBtn = dm.locator('#p4 .stepc[data-step="4.5"] [data-setup]');
   if ((await whisperBtn.textContent()) !== 'Start the fight: The Whisper tears free (full)') throw new Error('a finished fight should not take over the Whisper\'s button: ' + await whisperBtn.textContent());
   await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });
   await whisperBtn.click();
@@ -1445,6 +1514,27 @@ try {
   await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });
   await shot(tv, 'tv-whisper');
   await shot(dm, 'dm-whisper');
+  await dm.click('#encEnd'); await dm.click('#encEnd');
+  await dm.waitForFunction(() => !document.querySelector('ol.enc'));
+
+  // Morwen's fight again, with the talk where it was (2 for, and 3 against since it failed): one more success from a phone turns her. Dice fixed:
+  // Maren's natural 20 is the third success, and she fights beside the heroes from then on.
+  await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });
+  await dm.click('#t4'); await dm.click('#p4 [data-tick="4.3"]');          // her step is done: open it again
+  await dm.locator('#p4 [data-setup]', { hasText: 'Morwen fights (full)' }).click();
+  await rollInit();
+  await dm.waitForSelector('ol.enc li.now');
+  if (!(await dm.locator('ol.enc li.k-monster', { hasText: 'Morwen Vell' }).count()) || await talkMarks() !== 'ssfff') throw new Error('Morwen should fight again with the talk where it was: ' + await talkMarks());
+  await toTurn('Maren Holt');
+  await sam.waitForSelector('.pfight.mine [data-atalk]');
+  await force(sam, 19); await sam.click('.pfight.mine [data-atalk]'); await force(sam, null);
+  await dm.waitForFunction(() => document.querySelectorAll('#cChal .marks i.ok.on').length === 3 && /Morwen Vell/.test(document.querySelector('ol.enc li.k-ally')?.textContent || '') && !document.querySelector('ol.enc li.k-monster'));
+  await tv.waitForFunction(() => /Morwen turns!/.test(document.querySelector('.tvmoment.pass:not([hidden])')?.textContent || ''));
+  await sam.waitForFunction(() => !document.querySelector('[data-atalk]'));
+  await shot(tv, 'tv-morwen-turns');
+  await shot(dm, 'dm-morwen-turns');
+  ok('Maren talks her round from Sam\'s phone (a natural 20, the third success): Morwen turns and fights beside the heroes, the TV shows "Morwen turns!", and no phone offers the talk any more');
+  await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });
   await dm.click('#encEnd'); await dm.click('#encEnd');
   await dm.waitForFunction(() => !document.querySelector('ol.enc'));
 
