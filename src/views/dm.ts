@@ -592,8 +592,8 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
 
   /* ---------------- quick dice ---------------- */
   $('#qGo', con).addEventListener('click', () => {
-    const r = rollExpr(($('#qExpr', con) as HTMLInputElement).value);
-    if (!r) { $('#qOut', con).textContent = 'Try something like 2d6+2 or d20.'; return; }
+    const r = rollExpr(($('#qExpr', con) as HTMLInputElement).value, 'n', 40);
+    if (!r) { $('#qOut', con).textContent = 'Try something like 2d6+2 or d20: up to 40 dice, d2 to d100, a bonus up to 99.'; return; }
     const secret = ($('#qSecret', con) as HTMLInputElement).checked;
     $('#qOut', con).textContent = `${r.total} (${r.how})`;
     host.dm({ t: 'dm-roll', roll: { who: dmName, hero: 'DM', label: ($('#qExpr', con) as HTMLInputElement).value, how: r.how, total: r.total, die: r.die, flair: '', secret } });

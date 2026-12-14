@@ -132,10 +132,17 @@ try {
   if (!/Sam/.test(await alex.textContent('.ht[data-hero="Maren Holt"].taken'))) throw new Error('Maren\'s tile should say Sam has her');
   await alex.click('.ht[data-hero="Maren Holt"]');
   if (!(await alex.isDisabled('.herodlg .claim'))) throw new Error('Maren should be locked for Alex');
+  // Hero cards: spellcasters also show their spell save DC, worked out from the sheet; a fighter has none
+  const stats = () => alex.$$eval('.herodlg[open] .stats > div', l => ({ text: l.map(d => d.textContent).join(' / '), oneRow: new Set(l.map(d => Math.round(d.getBoundingClientRect().top))).size === 1 }));
+  const marenStats = await stats();
   await alex.keyboard.press('Escape');
+  await alex.click('.ht[data-hero="Moss"]');
+  const mossStats = await stats();
+  await alex.keyboard.press('Escape');
+  if (marenStats.text !== '18Armour / 28Hit points / +5To hit' || mossStats.text !== '15Armour / 24Hit points / +5To hit / 13Spell DC' || !mossStats.oneRow) throw new Error('hero card stats: ' + JSON.stringify({ marenStats, mossStats }));
   await alex.click('.pickback');
   await alex.waitForSelector('#playMe .mehp');
-  ok('a claimed hero is locked for other players');
+  ok('a claimed hero is locked for other players, and hero cards show a spell DC for spellcasters only (Moss 13, Maren none), all four stats on one row');
 
   // TV joins
   const tv = await device('tv', { width: 1600, height: 900 });
@@ -298,6 +305,26 @@ try {
   const normalH = await sam.evaluate(() => { scrollTo(0, 0); return Math.round(document.querySelector('.mehpv b').getBoundingClientRect().height); });
   if (big.zoom !== '1.3' || big.wide > 0 || !big.tabs || big.h <= normalH) throw new Error('text size Larger: ' + JSON.stringify({ big, normalH }));
   ok('the text-size setting makes everything 30% larger on a phone with nothing wider than the screen and the tabs still in place');
+
+  // The Book tab's roller: the bonus starts at 0, and typed dice like 2d6+3 roll every die and go to the table
+  await sam.click('[data-ptab="book"]');
+  await sam.locator('#expr').scrollIntoViewIfNeeded();
+  if ((await sam.inputValue('#mod')) !== '0') throw new Error('the Book-tab bonus should start at 0');
+  await sam.click('.step [data-step="-1"]');
+  if ((await sam.inputValue('#mod')) !== '-1' || (await sam.textContent('.step .sronly')) !== 'Bonus −1') throw new Error('the − button should take the bonus below 0 and say so to a screen reader');
+  await sam.fill('#expr', 'two d six');
+  await sam.click('#dice .go');
+  if ((await sam.getAttribute('#expr', 'aria-invalid')) !== 'true' || !/2d6\+3/.test(await sam.textContent('#exprHint'))) throw new Error('nonsense dice should be refused with an example');
+  await sam.fill('#expr', '2d6+3');
+  await sam.click('#dice [data-m="a"]');                                                      // advantage is for one d20 only
+  await force(sam, 2); await sam.press('#expr', 'Enter'); await force(sam, null);          // every d6 shows 3
+  if ((await sam.textContent('#dice .big')) !== '9' || (await sam.textContent('#dice .how')) !== '2d6 rolled 3 + 3, plus 3') throw new Error('typed roll on the phone: ' + await sam.textContent('#dice .res'));
+  if ((await sam.getAttribute('#dice [data-m="n"]', 'aria-pressed')) !== 'true' || !/single d20/.test(await sam.textContent('#exprHint'))) throw new Error('advantage on 2d6 should fall back to a normal roll and say why');
+  await dm.waitForFunction(() => [...document.querySelectorAll('#cRolls .rolls li')].some(li => /Maren Holt/.test(li.textContent) && /2d6 rolled 3 \+ 3, plus 3/.test(li.textContent) && li.querySelector('.rt')?.textContent === '9'));
+  await sam.click('.step [data-step="1"]');
+  if ((await sam.inputValue('#expr')) !== '' || (await sam.inputValue('#mod')) !== '0') throw new Error('touching the bonus should go back to the die buttons');
+  await sam.click('[data-ptab="me"]');
+  ok('the Book-tab roller starts its bonus at 0 with −/+ beside it, refuses nonsense, and a typed 2d6+3 (with Advantage set back to Normal, it needs a single d20) rolls 3 + 3 + 3 = 9 on the phone and in the DM\'s roll list');
 
   // Roll request: the DM asks from the step in the guide; players roll from the card with their sheet bonus.
   // Sneaking past the wolves is a group check: Sam rolls 20 + 2, Alex 1 + 1, so one of two pass, which is half.

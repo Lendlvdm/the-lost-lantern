@@ -2,12 +2,12 @@
  * The handbook page from the artifact: left menu, story scene, the table, heroes, class handbook,
  * map, gear, faces, tower and dice. Players and the DM both use it; the DM adds a console and the guide.
  */
-import { HEROES, IC, classOf, heroByName } from '../world/rules.js';
+import { HEROES, IC, classOf, heroByName, spellDc } from '../world/rules.js';
 import type { Campaign } from '../campaigns/types';
 import { outcome, type Member, type PublicState, type Roll } from '../sync/state';
 import { $, $$, esc, num, armed, editing } from '../lib/dom';
 import { store } from '../lib/store';
-import { rollDice, type DiceResult, type Mode } from '../lib/dice';
+import { rollDice, parseDice, type DiceResult, type Mode } from '../lib/dice';
 import { mountMap, type MapView } from '../components/map';
 import { mountHandbook, getSheet, rollOptions, setSheetPicture, type Handbook } from '../components/handbook';
 import { sceneHtml, decorateSceneIn, faceFigure, itemPicture, handoutPage, towerInner, setTowerOpen, hydrate, heroBadge, heroPortrait, heroToken, applyArtVars, img } from '../components/art';
@@ -173,15 +173,16 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
     <div class="dice">
       <div class="roller">
         <div class="dz" role="group" aria-label="Die">${[4, 6, 8, 10, 12, 20].map(d => `<button data-d="${d}" aria-pressed="${d === 20}">d${d}</button>`).join('')}</div>
+        <div class="row typed"><label for="expr">Or type dice</label><input id="expr" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="2d6+3" aria-describedby="exprHint"><p class="hint" id="exprHint" aria-live="polite"></p></div>
         <div class="row rollfor"><label for="rollFor">Roll for</label><select id="rollFor"><option value="">Anything (type a bonus)</option></select></div>
-        <div class="row"><label for="mod">Bonus</label><input id="mod" type="number" inputmode="numeric" value="3" min="-5" max="15">${dm ? '<label class="secretbox"><input type="checkbox" id="secret"> Secret roll (only you see it)</label>' : ''}</div>
+        <div class="row"><label for="mod">Bonus</label><div class="step"><button type="button" data-step="-1" aria-label="Bonus down 1">−</button><input id="mod" type="number" value="0" min="-5" max="15"><button type="button" data-step="1" aria-label="Bonus up 1">+</button><span class="sronly" aria-live="polite"></span></div>${dm ? '<label class="secretbox"><input type="checkbox" id="secret"> Secret roll (only you see it)</label>' : ''}</div>
         <div class="row"><div class="md" role="group" aria-label="Roll mode">
           <button data-m="n" aria-pressed="true">Normal</button><button data-m="a" aria-pressed="false">Advantage</button><button data-m="d" aria-pressed="false">Disadvantage</button>
         </div></div>
         <button class="go">Roll</button>
       </div>
       <div class="res" aria-live="polite">
-        <div><div class="big">13</div><div class="how">d20 rolled 10, plus 3</div><div class="flair"></div></div>
+        <div><div class="big">13</div><div class="how">d20 rolled 13</div><div class="flair"></div></div>
         <div class="ladder"></div>
       </div>
     </div>
@@ -232,12 +233,12 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
     return { taken: true, dis: true, label: 'Played by ' + (m.name || 'another player') };
   };
   const cardHtml = (h: any) => {
-    const ci = claimInfo(h.n), t = ci.taken;
+    const ci = claimInfo(h.n), t = ci.taken, dc = spellDc(h);
     return `<article class="hc${t ? ' taken' : ''}" style="--c:${h.col}">
         ${heroPortrait(c, h.n) ? img({ a: heroPortrait(c, h.n)!, cls: 'hcp', lazy: !o.play }) : ''}<div class="top"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[h.i]}</svg><div><h3>${esc(h.n)}</h3><div class="cls">${esc(h.c)}</div></div></div>
         <div class="body">
           <div><span class="pill">${h.d}</span><span style="font-size:15px">${esc(h.role)}</span></div>
-          <div class="stats"><div><b>${h.ac}</b>Armour</div><div><b>${h.hp}</b>Hit points</div><div><b>${h.atk}</b>To hit</div></div>
+          <div class="stats${dc ? ' s4' : ''}"><div><b>${h.ac}</b>Armour</div><div><b>${h.hp}</b>Hit points</div><div><b>${h.atk}</b>To hit</div>${dc ? `<div><b>${dc}</b>Spell DC</div>` : ''}</div>
           <ul>${h.m.map((x: string) => `<li>${esc(x)}</li>`).join('')}</ul>
           <p class="hook">${esc(h.h)}</p>
           <button class="claim" data-n="${esc(h.n)}" aria-pressed="${t}"${ci.dis ? ' disabled' : ''}>${esc(o.play && !t ? 'Play this hero' : ci.label)}</button>
@@ -359,10 +360,32 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
   /* ---- dice ---- */
   let die = 20, mode: Mode = 'n', reqId: string | undefined, label = '';
   const DCS: [string, number][] = [['Easy', 10], ['Medium', 13], ['Hard', 15]];
-  const ladder = (total: number) => { $('.ladder', root).innerHTML = die === 20 ? DCS.map(([n, v]) => `<div class="${total >= v ? 'hit' : ''}"><b>${v}</b>${n}${total >= v ? ' ✓' : ''}</div>`).join('') : ''; };
+  // How hard was that? Only for a single d20; anything else clears it.
+  const ladder = (total: number | null) => { $('.ladder', root).innerHTML = total == null ? '' : DCS.map(([n, v]) => `<div class="${total >= v ? 'hit' : ''}"><b>${v}</b>${n}${total >= v ? ' ✓' : ''}</div>`).join(''); };
   ladder(13);
-  $$('.dz button', root).forEach(b => b.addEventListener('click', () => { die = +b.dataset.d!; $$('.dz button', root).forEach(x => x.setAttribute('aria-pressed', String(x === b))); }));
-  $$('.md button', root).forEach(b => b.addEventListener('click', () => { mode = b.dataset.m as Mode; $$('.md button', root).forEach(x => x.setAttribute('aria-pressed', String(x === b))); }));
+  const pressDie = () => $$('.dz button', root).forEach(x => x.setAttribute('aria-pressed', String(!expr.value.trim() && +x.dataset.d! === die)));
+  // Typed dice ("2d6+3") replace the die buttons and the Bonus box; touching either goes back to them.
+  const expr = $<HTMLInputElement>('#expr', root), ehint = $('#exprHint', root);
+  const EHINT = 'Like 2d6+3, d8-1 or 3d6. Put the bonus in what you type: the Bonus box is not added.';
+  // The hint is a live region: only touch it when it changes, or a screen reader repeats it on every key.
+  const say = (t: string, bad = false) => { if (ehint.textContent !== t) ehint.textContent = t; ehint.classList.toggle('bad', bad); };
+  const exprOk = () => { expr.removeAttribute('aria-invalid'); say(EHINT); };
+  const untype = () => { if (expr.value) { expr.value = ''; exprOk(); pressDie(); } };
+  exprOk();
+  expr.addEventListener('input', () => { exprOk(); pressDie(); if (sel.value) { sel.value = ''; label = ''; } });
+  expr.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); doRoll(); } });
+  $$('.dz button', root).forEach(b => b.addEventListener('click', () => { die = +b.dataset.d!; expr.value = ''; exprOk(); pressDie(); }));
+  const setMode = (m: Mode) => { mode = m; $$('.md button', root).forEach(x => x.setAttribute('aria-pressed', String(x.dataset.m === m))); };
+  $$('.md button', root).forEach(b => b.addEventListener('click', () => setMode(b.dataset.m as Mode)));
+  // The iPhone number keypad (inputmode=numeric) has no minus key: the box opens the keyboard that has one, and −/+ sit beside it.
+  const modIn = $<HTMLInputElement>('#mod', root);
+  modIn.addEventListener('input', untype);
+  // The new bonus is read out after a -/+ tap (the button's own name doesn't change), and only then.
+  const modSay = $('.step .sronly', root);
+  $$('.step button', root).forEach(b => b.addEventListener('click', () => {
+    untype(); const v = Math.max(-5, Math.min(15, (parseInt(modIn.value, 10) || 0) + +b.dataset.step!));
+    modIn.value = String(v); modSay.textContent = `Bonus ${v >= 0 ? '+' : '−'}${Math.abs(v)}`;
+  }));
   const sel = $<HTMLSelectElement>('#rollFor', root);
   const mySheet = () => {
     const m = myMember();
@@ -378,22 +401,31 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
   };
   sel.addEventListener('change', () => {
     const opt = sel.selectedOptions[0];
-    reqId = undefined;
+    reqId = undefined; untype();
     label = sel.value ? opt.textContent!.replace(/ \([+-]\d+\)$/, '') : '';
-    if (sel.value) { ($('#mod', root) as HTMLInputElement).value = opt.dataset.mod!; die = 20; $$('.dz button', root).forEach(x => x.setAttribute('aria-pressed', String(x.dataset.d === '20'))); }
+    if (sel.value) { modIn.value = opt.dataset.mod!; die = 20; pressDie(); }
   });
   const showRoll = (r: DiceResult, d: number, lbl: string) => {
     const big = $('.big', root);
     big.textContent = String(r.total); big.classList.remove('pop'); void big.offsetWidth; big.classList.add('pop');
     $('.how', root).textContent = (lbl ? lbl + ': ' : '') + r.how;
     $('.flair', root).textContent = r.flair;
-    if (d === 20) ladder(r.total);
+    ladder(d === 20 ? r.total : null);
     if (!state) { localRolls.unshift({ id: String(Date.now()), who: 'You', hero: '', label: lbl, how: r.how, total: r.total, die: d, flair: r.flair, at: Date.now() }); localRolls.length = Math.min(localRolls.length, 12); drawRolls(); }
   };
   const doRoll = () => {
-    let m = parseInt(($('#mod', root) as HTMLInputElement).value, 10); if (isNaN(m)) m = 0;
-    const r = rollDice(die, mode, m);
-    showRoll(r, die, label);
+    let r: DiceResult;
+    if (expr.value.trim()) {
+      const p = parseDice(expr.value);
+      if (!p) { expr.setAttribute('aria-invalid', 'true'); say('Dice look like 2d6+3, d8-1 or 3d6: up to 10 dice, d2 to d100, then any bonus.', true); expr.focus(); return; }
+      // Advantage and Disadvantage are for one d20: anything else rolls normally, and the buttons say so.
+      if (mode !== 'n' && !(p.n === 1 && p.die === 20)) { setMode('n'); say('Advantage and Disadvantage only work on a single d20, so this was a normal roll.'); }
+      r = rollDice(p.die, mode, p.mod, p.n);                 // several dice come back as die 0: never a natural 20
+    } else {
+      let m = parseInt(modIn.value, 10); if (isNaN(m)) m = 0;
+      r = rollDice(die, mode, m);
+    }
+    showRoll(r, r.die, label);
     o.onRoll(r, label, reqId);
     reqId = undefined;
   };
