@@ -42,9 +42,37 @@ export function peerOptions(): PeerOptions {
   return opts;
 }
 
+/**
+ * PeerJS's JSON channel refuses a message of 16300 bytes or more (an error that closes the link), and the game's
+ * state late in an adventure can pass that. A bigger message goes in parts the other end puts back together. Each
+ * part carries 5000 characters, at most 3 bytes each once encoded. An older app ignores parts it doesn't know.
+ */
+const BIG = 16000, PART = 5000;
+export function toParts(m: unknown, id: string): unknown[] {
+  const text = JSON.stringify(m);
+  if (new TextEncoder().encode(text).byteLength < BIG) return [m];
+  const n = Math.ceil(text.length / PART);
+  return Array.from({ length: n }, (_, i) => ({ t: '~part', id, i, n, d: text.slice(i * PART, (i + 1) * PART) }));
+}
+/** Collects parts; returns the whole message once the last one is in (or the message itself if it isn't a part). */
+export function partJoiner() {
+  let id = '', got: string[] = [];
+  return (d: any): { msg: unknown } | null => {
+    if (!d || d.t !== '~part') return { msg: d };
+    if (typeof d.d !== 'string' || !(d.n > 0 && d.n <= 400) || !(d.i >= 0 && d.i < d.n)) return null;
+    if (d.id !== id) { id = d.id; got = new Array(d.n); }
+    got[d.i] = d.d;
+    for (let i = 0; i < d.n; i++) if (got[i] === undefined) return null;
+    id = '';
+    try { return { msg: JSON.parse(got.join('')) }; } catch { return null; }
+  };
+}
+
 const wrapPeer = (c: DataConnection): Link => {
-  const l: Link = { id: c.peer, send: m => { if (c.open) c.send(m); }, close: () => c.close(), onMessage: () => {}, onClose: () => {} };
-  c.on('data', d => l.onMessage(d));
+  let seq = 0;
+  const join = partJoiner();
+  const l: Link = { id: c.peer, send: m => { if (c.open) for (const p of toParts(m, `${Date.now().toString(36)}.${seq++}`)) c.send(p); }, close: () => c.close(), onMessage: () => {}, onClose: () => {} };
+  c.on('data', d => { const r = join(d); if (r) l.onMessage(r.msg); });
   c.on('close', () => l.onClose());
   c.on('error', () => l.onClose());
   return l;
