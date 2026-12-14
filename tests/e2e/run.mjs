@@ -6,7 +6,7 @@ import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
+const { chromium, devices } = require('playwright');
 
 const PORT = 4173, PEER = 9000;
 const SHOTS = fileURLToPath(new URL('./shots/', import.meta.url));
@@ -39,8 +39,8 @@ const ok = (msg) => console.log(`  ✓ ${++step}. ${msg}`);
 const SECRET = ['morwen', 'two places at supper', 'glows behind the door', 'bram watches the forest', 'face.cinder', 'face.pip', 'handout.diary', 'ending.helped', 'hobb reedly', 'fen-edge kitchen', 'door\'s still open', 'hero\'s discount'];
 // waitForFunction doesn't wait for an async check (it takes the promise itself as a yes), so poll an evaluate instead.
 const until = async (p, fn, arg, timeout = 30000) => { const t0 = Date.now(); while (!(await p.evaluate(fn, arg))) { if (Date.now() - t0 > timeout) throw new Error('timed out waiting for ' + String(fn).slice(0, 120)); await new Promise(r => setTimeout(r, 250)); } };
-async function device(name, viewport, { tours = false } = {}) {
-  const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1 });
+async function device(name, viewport, { tours = false, ...contextOptions } = {}) {
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, ...contextOptions });
   // The first-visit tours are modal; mark them seen unless this device is testing them.
   if (!tours) await ctx.addInitScript(() => { for (const t of ['home', 'dm', 'player', 'solo', 'tv']) localStorage.setItem('ll:tour:' + t, '99'); });
   // Phones buzz on your turn and when the DM asks for a roll: record it (headless browsers have no motor).
@@ -53,6 +53,91 @@ async function device(name, viewport, { tours = false } = {}) {
   return page;
 }
 const shot = (p, n) => p.screenshot({ path: SHOTS + n + '.png' });
+
+async function screenshotSizes() {
+  const folder = join(SHOTS, 'sizes');
+  mkdirSync(folder, { recursive: true });
+  const failures = [];
+  for (const profile of [devices['iPhone 13'], devices['iPad Mini'], { viewport: { width: 1366, height: 768 } }]) {
+    const { viewport, defaultBrowserType: _browser, ...emulation } = profile;
+    const { width } = viewport;
+    const pages = [];
+    const screen = async role => {
+      const p = await device(`${role}-${width}`, viewport, emulation);
+      pages.push(p);
+      return p;
+    };
+    const capture = async (p, name) => {
+      const label = `${name}-${width}`;
+      await p.evaluate(() => document.fonts.ready.then(() => undefined));
+      await p.screenshot({ path: join(folder, `${label}.png`), animations: 'disabled' });
+      const layout = await p.evaluate(() => ({ width: innerWidth, content: document.documentElement.scrollWidth }));
+      if (layout.width !== width || layout.content > layout.width) failures.push(`${label}: ${layout.content}px content at ${layout.width}px viewport`);
+      if (!(await p.evaluate(() => typeof axe !== 'undefined'))) await p.evaluate(AXE);
+      const violations = await p.evaluate(async () => (await axe.run(document, {
+        runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] },
+      })).violations.filter(v => v.impact === 'serious' || v.impact === 'critical')
+        .flatMap(v => v.nodes.map(n => `${v.id}: ${n.target.join(' ')}`)));
+      failures.push(...violations.map(v => `${label}: ${v}`));
+    };
+
+    try {
+      const dm = await screen('dm');
+      await dm.goto(`${base}#/dm/lost-lantern`);
+      await dm.waitForSelector('.dmbar .dotl.on');
+      const code = (await dm.textContent('.dmbar .code')).replace('-', '');
+      await capture(dm, 'dm-guide');
+
+      const player = await screen('phone');
+      await player.goto(`${base}#/join/${code}/lost-lantern`);
+      await player.fill('input[name=name]', 'Sam');
+      await player.click('button.pri');
+      await player.waitForFunction(() => /Connected/.test(document.querySelector('.tStatus')?.textContent || ''));
+      await player.click('.ht[data-hero="Maren Holt"]');
+      await player.click('.herodlg .claim');
+      await player.waitForSelector('#playMe .mehp');
+      await capture(player, 'phone-me');
+      await player.click('#pt-book');
+      await capture(player, 'phone-book');
+      await player.click('#pt-story');
+      await capture(player, 'phone-story');
+      await player.click('#pt-me');
+
+      const tv = await screen('tv');
+      await tv.goto(`${base}#/tv/${code}/lost-lantern`);
+      await tv.waitForSelector('.tv[data-mode="lobby"] .seat:not(.empty)');
+      await capture(tv, 'tv-lobby');
+      await dm.click('.ckbegin');
+      await tv.waitForSelector('.tv[data-mode="stage"] .tvmapwrap:not([hidden])');
+      await capture(tv, 'tv-map');
+
+      await dm.click('#ckt-tools');
+      await dm.waitForSelector('#ckTools');
+      await capture(dm, 'dm-tools');
+      if (await dm.locator('#ckt-guide').isVisible()) await dm.click('#ckt-guide');
+      if (await dm.locator('.actsel').isVisible()) await dm.selectOption('.actsel', '2');
+      else await dm.click('.mini-acts [data-a="2"]');
+      await dm.click('#p2 [data-setup]');
+      await player.waitForFunction(() => /Initiative/.test(document.querySelector('.preq:not([hidden])')?.textContent || ''));
+      await player.click('.preq [data-roll]');
+      await dm.waitForSelector('ol.enc li.now');
+      for (let i = 0; i < 5 && await dm.locator('ol.enc li.now.k-hero').count() === 0; i++) await dm.click('#encNext');
+      await player.waitForSelector('.pfight.mine');
+      if (!(await player.locator('.patk').isVisible())) await player.click('.pfight [data-atkt]');
+      await capture(player, 'phone-turn');
+      await capture(dm, 'dm-live');
+
+      await dm.click('.ckbattle');
+      await dm.check('.bmdlg .bmshow');
+      await tv.waitForSelector('.tvbattle:not([hidden]) .btok');
+      await tv.waitForSelector('.tvmoment', { state: 'hidden' });
+      await capture(tv, 'tv-battle-map');
+    } finally {
+      await Promise.all(pages.map(p => p.context().close()));
+    }
+  }
+  if (failures.length) throw new Error(`Screenshot checks failed:\n${failures.join('\n')}`);
+}
 
 try {
   // DM opens the table
@@ -1583,13 +1668,21 @@ try {
   if (await dm.$('.home h1') || !(await dm.$$('.stepc')).length) throw new Error('the DM\'s screen should open offline: ' + (await dm.textContent('#app')).slice(0, 200));
   await dm.context().setOffline(false); await sam.context().setOffline(false); await peek.close();
   ok('offline, the DM\'s screen still opens with its guide on the DM\'s device, and not on a player\'s');
-  if (errors.length) { console.log('\nPage errors:\n' + errors.join('\n')); process.exitCode = 1; }
-  else console.log(`\nAll ${step} checks passed. Screenshots in tests/e2e/shots/`);
 } catch (e) {
   console.error('\nFAILED at step', step + 1, ':', e.message);
-  if (errors.length) console.log('Page errors:\n' + errors.join('\n'));
+  process.exitCode = 1;
+}
+
+// Capture the separate tables even if an earlier play-through check failed.
+try {
+  await screenshotSizes();
+  ok('30 screenshots at 390, 768 and 1366 px with no sideways scrolling or serious accessibility violations');
+} catch (e) {
+  console.error('\nFAILED in the responsive screenshot check:', e.message);
   process.exitCode = 1;
 } finally {
   await browser.close();
   cleanup();
 }
+if (errors.length) { console.log('\nPage errors:\n' + errors.join('\n')); process.exitCode = 1; }
+if (!process.exitCode) console.log(`\nAll ${step} checks passed. Screenshots in tests/e2e/shots/`);
