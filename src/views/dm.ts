@@ -9,7 +9,8 @@ import { SKILLS, ABN, heroByName } from '../world/rules.js';
 import type { Campaign, DmCampaign, DmGuide } from '../campaigns/types';
 import { hpFor } from '../campaigns/scale';
 import { Host } from '../sync/host';
-import { newId, healthWord, spentNow, publicView, battleView, foesLeft, giveUpCount, outcome, isRevealed, shownFor, earnedGifts, talkCounted, talkSettled, revealKeys, migrateReveals, type Combatant, type GameState, type Member, type RollRequest } from '../sync/state';
+import { talkLine } from './talk-lines';
+import { newId, healthWord, spentNow, publicView, battleView, foesLeft, giveUpCount, outcome, isRevealed, shownFor, earnedGifts, talkCounted, talkSettled, talkOpen, revealKeys, migrateReveals, type Combatant, type GameState, type Member, type RollRequest } from '../sync/state';
 import { $, $$, esc, num, armed, editing } from '../lib/dom';
 import { fmtCode, store } from '../lib/store';
 import { qrSvg, joinUrl } from '../lib/qr';
@@ -350,7 +351,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
   /** Open the talk afresh, named and with its tally from the guide. */
   const openTalk = () => host.dm({ t: 'talk', ...talk, ...(talkNeed ? { need: talkNeed } : {}) });
   /** Ask the table for one of the guide's rolls. Once the talk is settled, nobody rolls for it. */
-  const askPreset = (k: number, to: 'all' | string[] = 'all') => { const r = g.rolls[k]; if (r?.tally && talkSettled(S.challenge)) { showToast('The talk is settled: nobody needs to roll for it. Reset it in Live to run it again.', false); return; } if (r) host.dm({ t: 'request', label: r.label, key: r.key, dc: r.dc, showDC: false, to, tally: r.tally, group: r.group && to === 'all', flag: r.flag, bond: r.bond, award: r.award }); };
+  const askPreset = (k: number, to: 'all' | string[] = 'all') => { const r = g.rolls[k]; if (r?.tally && !talkOpen(S)) { showToast('The talk is settled: nobody needs to roll for it. Reset it in Live to run it again.', false); return; } if (r) host.dm({ t: 'request', label: r.label, key: r.key, dc: r.dc, showDC: false, to, tally: r.tally, group: r.group && to === 'all', flag: r.flag, bond: r.bond, award: r.award }); };
   /** A step that lets every player choose: all its rolls go to every phone, and each player picks one to make. */
   const askPick = (stepId: string) => {
     const [act, n] = stepId.split('.').map(Number), st = g.acts.find(a => a.act === act)?.steps[n - 1], p = st?.pick; if (!st || !p) return;
@@ -551,6 +552,8 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
 
   /** A monster's six saving-throw bonuses, from its ability scores. */
   const savesOf = (key: string) => g.monsters[key]?.ab?.map(a => Math.floor((a - 10) / 2));
+  /** The one who can be talked round mid-fight (Morwen): the phones offer it on each hero's turn while she is hostile. */
+  const talkRoundFor = (key: string) => { const r = g.talk?.round; return r && r.monster === key ? { talk: { label: r.label, key: r.key, dc: r.dc, ...(r.beat ? { beat: r.beat } : {}) } } : {}; };
   /** Put a preset's monsters into the fight. `named`: this is the fight (its name and picture go with it). */
   function addPreset(i: number, named = false) {
     const p = g.encounters[i]; const n = playersN();
@@ -562,7 +565,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
       const roll = () => 1 + Math.floor(Math.random() * 20) + m.init;
       const mods = Object.fromEntries([...(m.immune || []).map(t => [t, 0]), ...(m.resist || []).map(t => [t, 0.5]), ...(m.weak || []).map(t => [t, 2])]);
       const rech = Object.fromEntries((m.attacks || []).filter(a => a.recharge).map(a => [a.name, a.recharge!]));
-      const base = { hp, max: hp, ac: m.ac, ref: 'mon:' + key, art: tokenOf(key), sv: savesOf(key), ...(Object.keys(mods).length ? { mods } : {}), ...(m.react ? { react: m.react } : {}), ...(Object.keys(rech).length ? { rech } : {}) };
+      const base = { hp, max: hp, ac: m.ac, ref: 'mon:' + key, art: tokenOf(key), sv: savesOf(key), ...(Object.keys(mods).length ? { mods } : {}), ...(m.react ? { react: m.react } : {}), ...(Object.keys(rech).length ? { rech } : {}), ...talkRoundFor(key) };
       // Don't reuse a name that's already in the fight ("Wolf 1" from earlier): number on from there.
       const taken = (name: string) => S.encounter.list.some(x => x.name === name) || list.some(x => x.name === name);
       const nameFor = (k: number) => { if (count === 1 && !taken(m.name)) return m.name; let q = k + 1; while (taken(`${m.name} ${q}`)) q++; return `${m.name} ${q}`; };
@@ -688,8 +691,8 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
   /* ---------------- challenge ---------------- */
   $('#chOn', con).addEventListener('click', () => { if (!S.challenge.on && !talkCounted(S.challenge)) openTalk(); else host.dm({ t: 'chal', on: !S.challenge.on, ...talk }); });
   // Once it is settled either way, neither side can be added to (Undo and Reset still can).
-  $('#chS', con).addEventListener('click', () => { if (!talkSettled(S.challenge)) host.dm({ t: 'chal', on: true, s: S.challenge.s + 1, ...talk }); });
-  $('#chF', con).addEventListener('click', () => { if (!talkSettled(S.challenge)) host.dm({ t: 'chal', on: true, f: S.challenge.f + 1, ...talk }); });
+  $('#chS', con).addEventListener('click', () => { if (talkOpen(S)) host.dm({ t: 'chal', on: true, s: S.challenge.s + 1, ...talk }); });
+  $('#chF', con).addEventListener('click', () => { if (talkOpen(S)) host.dm({ t: 'chal', on: true, f: S.challenge.f + 1, ...talk }); });
   $('#chReset', con).addEventListener('click', () => host.dm({ t: 'chal', s: 0, f: 0 }));
   $('#cChal', con).addEventListener('click', e => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('[data-say]'); if (b && g.talk) sayButton(b, b.dataset.say === 'aside' ? g.talk.aside?.who || '' : g.talk.who);
@@ -841,15 +844,17 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     const ch = S.challenge;
     $('#cChal', con).hidden = !(ch.on || (S.act === 4 && !S.ending));
     $('#chOn', con).textContent = ch.on ? 'Hide from the TV' : 'Show on the TV';
-    const tk = g.talk, tried = ch.s + ch.f, settled = talkSettled(ch);
+    const tk = g.talk, tried = ch.s + ch.f, settled = !talkOpen(S), midFight = talkSettled(ch) && !settled;
     ($('#chS', con) as HTMLButtonElement).disabled = ($('#chF', con) as HTMLButtonElement).disabled = settled;
     const talkSays = (tk && talkNow ? saysHtml(`${tk.who} says`, talkNow, 'main') : '') + (tk?.aside && !settled ? saysHtml(`${tk.aside.who} whispers`, tk.aside.lines[tried % tk.aside.lines.length], 'aside', 'aside') : '');
     const got = earnedGifts(c, S, g.gifts || []), usedAll = !!g.gifts?.length && g.gifts.every(x => (S.used || []).includes('gift:' + x.id));
     const noRoll = usedAll && ch.s >= ch.need && !ch.f;              // won on what they earned alone: nobody rolled
     // Everything earned: one tap wins the talk with nobody rolling (the DM's call, so it can still be played out).
-    const winAll = !settled && allEarned().length ? `<button type="button" data-giftall class="pri">All three earned: Morwen is convinced</button>` : '';
+    const winAll = !settled && !midFight && allEarned().length ? `<button type="button" data-giftall class="pri">All three earned: Morwen is convinced</button>` : '';
+    // Found on the way and worth Advantage on one attempt (her apprentice badge): a reminder, once they have it.
+    const edges = (g.edges || []).filter(x => isRevealed(c, S, x.needs)).map(x => `<span class="edge">${esc(x.label)}</span>`).join('');
     const earned = (g.gifts || []).map(x => { const used = (S.used || []).includes('gift:' + x.id), ok = got.includes(x.id); return `<button type="button" data-gift="${esc(x.id)}" class="${used ? 'used' : ok ? '' : 'lack'}"${used || !ok || settled ? ' disabled' : ''}>${used ? '✓ ' : ok ? '+ ' : ''}${esc(ok ? x.label : x.lacking || x.label)}</button>`; }).join('');
-    $('.chal', con).innerHTML = `${talkSays}${earned ? `<div class="gifts"><span class="k2">${noRoll ? 'Earned on the way: all three, so nobody had to roll' : 'Earned on the way: each is a success, once'}</span>${earned}${winAll}</div>` : ''}<div class="marks"><span>Successes</span>${Array.from({ length: ch.need }, (_, i) => `<i class="ok${i < ch.s ? ' on' : ''}"></i>`).join('')}<span>Failures</span>${Array.from({ length: ch.need }, (_, i) => `<i class="no${i < ch.f ? ' on' : ''}"></i>`).join('')}</div><p class="hint">${ch.s >= ch.need ? `<b>Morwen is convinced${noRoll ? ' without a roll' : ''}.</b> ${noRoll ? 'They earned all three: Bram\'s message, her diary and Cinder. ' : ''}She shouts "No more!" and fights with the heroes.` : ch.f >= ch.need ? '<b>The talk failed.</b> Morwen attacks (cult fanatic). At 0 hit points she falls unconscious.' : `${ch.need} successes before ${ch.need} failures. Each player gets one attempt, DC 13: <b>Ask for it</b> on the step counts the answers here. Bram\'s message, quoting her diary or Cinder on her shoulder are automatic successes. All three together win it without a roll.`}</p>`;
+    $('.chal', con).innerHTML = `${talkSays}${earned ? `<div class="gifts"><span class="k2">${noRoll ? 'Earned on the way: all three, so nobody had to roll' : 'Earned on the way: each is a success, once'}</span>${earned}${winAll}${edges}</div>` : ''}<div class="marks"><span>Successes</span>${Array.from({ length: ch.need }, (_, i) => `<i class="ok${i < ch.s ? ' on' : ''}"></i>`).join('')}<span>Failures</span>${Array.from({ length: ch.need }, (_, i) => `<i class="no${i < ch.f ? ' on' : ''}"></i>`).join('')}</div><p class="hint">${ch.s >= ch.need ? `<b>Morwen is convinced${noRoll ? ' without a roll' : ''}.</b> ${noRoll ? 'They earned all three: Bram\'s message, her diary and Cinder. ' : ''}She shouts "No more!" and fights with the heroes.` : midFight ? `<b>The talk failed, but she can still be talked round.</b> On their turn any hero can use their action for <b>${esc(tk?.round?.label || 'Talk her round')}</b> on their phone (DC ${tk?.round?.dc ?? 13}). Each success counts here, and so does anything earned and not yet used: at ${ch.need} successes she turns and fights beside the heroes.` : ch.f >= ch.need ? '<b>The talk failed.</b> Morwen attacks (cult fanatic). At 0 hit points she falls unconscious.' : `${ch.need} successes before ${ch.need} failures. Each player gets one attempt, DC 13: <b>Ask for it</b> on the step counts the answers here. Bram\'s message, quoting her diary or Cinder on her shoulder are automatic successes. All three together win it without a roll.`}</p>`;
     // the ending that is showing
     const end = S.ending ? c.endings.find(x => x.id === S.ending) : null;
     $('#cEndNow', con).hidden = !end;
@@ -892,18 +897,17 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     });
   };
   /** The talk: when a success or a failure is counted, what Morwen says to it. */
-  let talkWas = { s: S.challenge.s, f: S.challenge.f }, talkNow = '';
+  let talkWas = { s: S.challenge.s, f: S.challenge.f, used: S.used || [] }, talkNow = '';
   const followTalk = () => {
-    const ch = S.challenge, tk = g.talk;
-    if (ch.s === talkWas.s && ch.f === talkWas.f) return;
-    // Her last line for each side is kept for the count that settles the talk; the ones before go in order, and a count
-    // past them says nothing new.
-    const line = (ls: string[] | undefined, n: number) => !ls?.length ? '' : n >= ch.need ? ls[ls.length - 1] : n < ls.length ? ls[n - 1] : '';
-    const up = ch.s > talkWas.s ? line(tk?.success, ch.s) : ch.f > talkWas.f ? line(tk?.failure, ch.f) : '';
+    const ch = S.challenge, tk = g.talk, used = S.used || [], was = talkWas;
+    talkWas = { s: ch.s, f: ch.f, used };
+    if (ch.s === was.s && ch.f === was.f) return;
+    // Which earned success was counted just now, if it has a line of its own (Bram's message).
+    const gave = (id: string) => used.includes('gift:' + id), justGave = Object.keys(tk?.giftLines || {}).find(id => gave(id) && !was.used.includes('gift:' + id));
+    const up = talkLine(ch, ch.s > was.s ? 's' : ch.f > was.f ? 'f' : null, tk, gave, justGave);
     // A count taken back (Undo, Reset) takes her answer to it off the TV.
-    if (ch.s < talkWas.s || ch.f < talkWas.f) queueMicrotask(() => { if (tk && S.narration?.title === tk.who) hush(); });
-    talkWas = { s: ch.s, f: ch.f };
-    talkNow = up || '';
+    if (ch.s < was.s || ch.f < was.f) queueMicrotask(() => { if (tk && S.narration?.title === tk.who) hush(); });
+    talkNow = up;
     if (up && tk && voicesOn()) queueMicrotask(() => { if (quiet()) speak(tk.who, up); });
   };
 

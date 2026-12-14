@@ -164,6 +164,11 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null, 
     Number(spd) > 0 ? `Move up to ${Number(spd)} ft, before or after your action.` : '',
     potionsLeft() ? 'Drinking a potion takes your action.' : ''
   ].filter(Boolean).join(' ');
+  /** A hostile you can talk round instead of attacking (Morwen): it takes your action, one try a turn. */
+  const talkRow = (list: Fighter[], sp: Parameters<typeof canUse>[0]) => {
+    const ts = list.filter(x => x.talk && x.status !== 'Down');
+    return ts.length && !sp.talked && sp.actions < 1 + sp.extra ? `<div class="row tg talk"><span>Or use your action:</span>${ts.map(t => `<button class="go" data-atalk="${t.id}">${esc(t.talk!.label)} <small>${esc(t.name)}</small></button>`).join('')}</div>` : '';
+  };
   /** Your attacks and healing, worked out from your sheet, with this turn's used-up actions greyed out. */
   const attackPanel = (hero: string, list: Fighter[], myTurn: boolean) => {
     const atks = myAttacks(hero);
@@ -201,6 +206,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null, 
       ${usable && a.extras?.length ? `<div class="row">${a.extras.map(x => `<button data-aext="${esc(x.name)}" aria-pressed="${atkExtras.has(x.name)}">+ ${esc(x.name)} ${x.dice ? esc(x.dice) : '+' + x.plus}</button>`).join('')}</div>` : ''}
       ${usable && a.save ? `<p class="hint">The target makes a DC ${a.dc} ${ABILITY[a.save.ab]} save${a.save.half ? ' (half damage if it saves)' : ''}. The DM rolls it.</p>` : ''}
       ${aim}
+      ${talkRow(list, sp)}
       ${potionRow()}
       <div class="row endrow"><button data-aend class="${acted ? 'go' : ''}">${spent ? 'Done: end my turn' : acted ? 'End my turn' : 'Skip my turn'}</button><span>${spent ? 'You have used your action and bonus action.' : `Moving${Number(sheetOf(hero)?.s.spd) > 0 ? ` (up to ${Number(sheetOf(hero)!.s.spd)} ft)` : ''} and talking are free: say them out loud.`}</span></div>
     </div>`;
@@ -216,6 +222,13 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null, 
     if (b.dataset.aext) { const n = b.dataset.aext; atkExtras.has(n) ? atkExtras.delete(n) : atkExtras.add(n); drawFight(); return; }
     if (b.dataset.amode) { atkMode = atkMode === b.dataset.amode ? 'n' : b.dataset.amode as Mode; drawFight(); return; }   // tap again for a plain roll
     if (b.dataset.aarea) { const id = b.dataset.aarea; areaPick.has(id) ? areaPick.delete(id) : areaPick.add(id); drawFight(); return; }
+    if (b.dataset.atalk) {
+      const t = state?.encounter.list.find(x => x.id === b.dataset.atalk); if (!t?.talk) return;
+      const bo = bonusFor(sheetOf(hero)?.s ?? null, t.talk.key), r = rollDice(20, 'n', bo.mod), rid = 't' + Date.now().toString(36);
+      client.send({ t: 'talk-round', rid, target: t.id, total: r.total, how: r.how });
+      play?.rolled({ rid, big: String(r.total), label: `${t.talk.label} (${bo.label})`, how: r.how });
+      hintDone('turn'); drawFight(); return;
+    }
     if (b.dataset.drink !== undefined) { drink(b.dataset.drink || me); return; }
     const a = myAttacks(hero)[atkSel]; if (!a) return;
     const rid = 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);

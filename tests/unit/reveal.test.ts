@@ -20,7 +20,7 @@ describe('what the DM has revealed, in the public state', () => {
     // …but it does say how many things are still to find, in order, with nothing about them.
     const sh = view(freshState('lost-lantern', 'ROOM')).shown;
     expect(sh.faces.map(f => f?.name ?? null)).toEqual(['Old Bram', 'Snik', 'Widow Tamsin', null, null, null, null]);
-    expect(sh.items.map(i => i?.id ?? null)).toEqual([null, null, 'potion', null, null]);
+    expect(sh.items.map(i => i?.id ?? null)).toEqual([null, null, 'potion', null, null, null, null]);
     expect(sh.handouts).toEqual([null]);
     expect(sh.floors).toBeNull();
     expect(sh.ending).toBeNull();
@@ -28,6 +28,23 @@ describe('what the DM has revealed, in the public state', () => {
       'face.bram.avatar', 'face.bram.portrait', 'face.snik.avatar', 'face.snik.portrait',
       'face.tamsin.avatar', 'face.tamsin.portrait', 'item.potion',
     ]);
+  });
+  it('keeps Bram\'s message, the child\'s drawing and the apprentice badge hidden in every act until the DM shows them', () => {
+    const fresh = ['message', 'drawing', 'badge'].map(id => secrets.items.find(i => i.id === id)!);
+    expect(fresh).toHaveLength(3);
+    for (let act = 1; act <= 5; act++) {
+      const s = applyDm(freshState('lost-lantern', 'ROOM'), { t: 'act', act }), pub = JSON.stringify(view(s));
+      for (const i of fresh) { expect(pub, `${i.id} at ${act}`).not.toContain(i.name); expect(pub, `${i.id} at ${act}`).not.toContain(JSON.stringify(i.text).slice(1, -1)); }
+      expect(Object.keys(view(s).shown.art).filter(k => /^item\.(message|drawing|badge)/.test(k)), `art at ${act}`).toEqual([]);
+    }
+    // Shown one at a time, each arrives with its own text and nothing of the others
+    let s = applyDm(freshState('lost-lantern', 'ROOM'), { t: 'act', act: 3 });
+    s = applyDm(s, { t: 'reveal', key: 'item:drawing', on: true });
+    const pub = JSON.stringify(view(s));
+    expect(view(s).shown.items.map(i => i?.id ?? null)).toEqual(['shard', 'hymn', 'potion', null, null, 'drawing', null]);
+    expect(pub).toContain('Me and Bram');
+    expect(pub).not.toContain('apprentice badge');
+    expect(view(applyDm(s, { t: 'reveal', key: 'item:drawing', on: false })).shown.items[5]).toBeNull();
   });
   it('without the DM\'s content (a bare public view), nothing at all is revealed', () => {
     expect(publicView(applyDm(freshState('lost-lantern', 'ROOM'), { t: 'act', act: 5 })).shown).toEqual({ faces: [], items: [], handouts: [], floors: null, someFloors: null, moreFloors: false, hiddenAt: [], labels: [], ending: null, art: {} });
@@ -50,8 +67,8 @@ describe('what the DM has revealed, in the public state', () => {
     // The tower opens by itself at Act II, and the DM can close it again
     s = applyDm(s, { t: 'act', act: 2 });
     expect(view(s).shown.floors!.map(f => f.d)).toEqual(secrets.floors.map(f => f.d));
-    // Bram's gifts arrive at Act II too; his message and Tamsin's price list wait for the DM's button.
-    expect(view(s).shown.items.map(i => i?.id ?? null)).toEqual(['shard', 'hymn', 'potion', null, null]);
+    // Bram's gifts arrive at Act II too; his message, Tamsin's price list, the drawing and the badge wait for the DM's button.
+    expect(view(s).shown.items.map(i => i?.id ?? null)).toEqual(['shard', 'hymn', 'potion', null, null, null, null]);
     expect(view(applyDm(s, { t: 'reveal', key: revealKeys(secrets).floors, on: false })).shown.floors).toBeNull();
   });
   it('sends the chosen ending\'s text, and only that one', () => {

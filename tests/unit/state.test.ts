@@ -141,10 +141,12 @@ describe('game state', () => {
   });
 
   describe('the talk with Morwen', () => {
-    // The party at the talk: who is there, what they found and who they won over.
-    const party = (diary: boolean, cinder: boolean) => {
+    // The party at the talk: who is there, what they found and who they won over. Bram's message counts only once the
+    // DM has shown it (#16): these parties were given it, unless `message` is false.
+    const party = (diary: boolean, cinder: boolean, message = true) => {
       let s = ['a', 'b'].reduce((x, id, i) => claim(x, id, ['Maren Holt', 'Moss'][i]), freshState('lost-lantern', 'R'));
       s = applyDm(s, { t: 'act', act: 4 });
+      if (message) s = applyDm(s, { t: 'reveal', key: 'item:message', on: true });
       if (diary) s = applyDm(s, { t: 'reveal', key: 'handout:diary', on: true });
       if (cinder) s = applyDm(s, { t: 'bond', id: 'cinder', on: true });
       return s;

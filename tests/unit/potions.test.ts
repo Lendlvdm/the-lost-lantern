@@ -228,6 +228,6 @@ describe('older saves and the public view', () => {
     for (const word of ['Hobb', 'Fen-Edge', 'festival purse', 'Bram\'s message']) expect(pub, word).not.toContain(word);
     for (const id of ['stall', 'message']) expect(pub).not.toContain(secrets.items.find(i => i.id === id)!.name);
     const shown = view(applyDm(applyDm(s, { t: 'reveal', key: 'item:stall', on: true }), { t: 'reveal', key: 'item:message', on: true }));
-    expect(shown.shown.items.map(i => i?.id ?? null)).toEqual([null, null, 'potion', 'message', 'stall']);
+    expect(shown.shown.items.map(i => i?.id ?? null)).toEqual([null, null, 'potion', 'message', 'stall', null, null]);
   });
 });

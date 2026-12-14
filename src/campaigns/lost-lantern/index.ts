@@ -99,7 +99,8 @@ export const lostLantern: Campaign = {
   decorateMap: mapArt ? () => {} : decorateMap,
   art,
   heroes: ['Maren Holt', 'Grug Ashfoot', 'Tess Quickfingers', 'Faelin Ashwood', 'Brother Odo', 'Seraphine Vale', 'Pemberton Fizzlewick', 'Ember', 'Wren Blackthorn', 'Lark Merriweather', 'Moss', 'Sister Juniper'],
-  rewards: '25 gold pieces each from the village, and a tiny keepsake of lantern glass that glows like a candle.',
+  // The Hymn's reward (a free supper at the Crooked Kettle) is the DM's to say: it would tell phones what the Hymn is for.
+  rewards: '25 gold pieces each from the village, and a tiny keepsake of lantern glass that glows like a candle. Anyone who lost their festival game in Act I gets the prize now.',
   dmGuide: () => import('./dm'),
   secrets: () => import('./dm-content').then(m => m.secrets)
 };

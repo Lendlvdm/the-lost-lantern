@@ -32,6 +32,9 @@ const floors: Floor[] = [{"n": 4, "t": "The top room", "d": "A golden light glow
 // Tamsin's price list, as the players read it: the prices are the ones the DM sells at (dm-shop.ts).
 const stall = shops.find(x => x.id === 'stall')!;
 
+/** Items that wait for the DM's button whatever the act: Bram's message (it counts in the talk only once shown), Tamsin's price list, and the drawing and badge in Morwen's rooms. */
+const SHOWN_BY_DM = ['message', 'stall', 'drawing', 'badge'];
+
 export const secrets: Secrets = {
   faces, floors, labels, revealArt,
   items: [
@@ -39,7 +42,10 @@ export const secrets: Secrets = {
     { id: 'hymn', kind: 'Song', name: 'The Keeper\'s Hymn', text: 'Little flame, remember the hands that tended you.<br>Burn, and we will keep you.<br>Burn, and you will keep us.', note: 'Bram says: "Sing it beside the lantern if ever its flame grows weak."' },
     { id: 'potion', kind: 'Potion, one each to start', name: 'Potion of healing', text: 'A small red bottle. Drink it to heal 2d4 + 2 hit points. Drinking it, or pouring it into a fallen friend, takes your action.' },
     { id: 'message', kind: 'Message', name: 'Bram\'s message', text: '"If she\'ll listen, tell her the door\'s still open."' },
-    { id: 'stall', kind: 'Price list', name: 'Widow Tamsin\'s stall', text: `"Hero's discount on everything." You each have ${coinsText(stall.purse!.coins, true)} to spend before you leave Thornwick.<table class="prices"><tbody>${stall.items.map(i => `<tr><td>${i.name}</td><td>${coinsText(i.price)}</td><td>${i.text}</td></tr>`).join('')}</tbody></table>` }
+    { id: 'stall', kind: 'Price list', name: 'Widow Tamsin\'s stall', text: `"Hero's discount on everything." You each have ${coinsText(stall.purse!.coins, true)} to spend before you leave Thornwick.<table class="prices"><tbody>${stall.items.map(i => `<tr><td>${i.name}</td><td>${coinsText(i.price)}</td><td>${i.text}</td></tr>`).join('')}</tbody></table>` },
+    // Found in Morwen's rooms (DM-3.2): the DM shows them when the heroes pick them up.
+    { id: 'drawing', kind: 'Drawing', name: 'A child\'s drawing', text: 'Crayon on old paper, pinned above the table: a girl and an old man beside a great golden lantern, both smiling. In the corner, in careful letters: <i>Me and Bram</i>.' },
+    { id: 'badge', kind: 'Keepsake', name: 'An apprentice badge', text: 'A small brass badge on a nail, polished thin: a lantern, and the words <i>Keeper\'s apprentice</i>. Someone has kept it bright for twenty years.', note: 'Holding it out to Morwen might mean something to her.' }
   ],
   handouts: [
     { id: 'diary', name: 'Morwen\'s diary', act: 3, text: '"I set two places at supper again. Silly."<br>…<br>"The Whisper says if I take the lantern, they\'ll finally need me."<br>…<br>"The Whisper wants the flame to die completely. But Bram tended it for forty years. I\'m not sure anymore."' }
@@ -47,14 +53,15 @@ export const secrets: Secrets = {
   endings: [
     { id: 'helped', name: 'Morwen helped', text: 'The Whisper falls, the lantern blazes, and the Mist rolls back across the whole forest. Morwen carries the lantern home herself. Bram waits at the village edge, and the festival starts again in the heroes\' honour.' },
     { id: 'fought', name: 'Morwen fought them', text: 'The Whisper is destroyed and the lantern returned. Morwen wakes ashamed and slips into the fen before anyone can stop her. The village celebrates, but Bram watches the forest for a long time.' },
-    { id: 'fell', name: 'The heroes fell', text: 'The Whisper is freed and the Mist swallows Thornwick. The villagers flee south. A sad ending, and a great start for a sequel.' }
+    { id: 'fell', name: 'The heroes fell', text: 'Don\'t kill them: the Mist takes them instead. They wake at the edge of the Mistwood with Pip licking their faces. The villagers got out, south, with the goblins, but the light has gone out. "So," says Pip. "What do we do now?" A sad ending, and a great start for a sequel.' }
   ],
   /** Default visibility before the DM overrides anything: the artifact's rules, with the tower at Act II (B-12). */
   defaultReveal(key: string, act: number) {
     const [kind, id] = key.split(':');
     if (kind === 'face') return act >= (faces.find(f => f.id === id)?.at ?? 9);
-    // A potion each from the start; Bram's gifts at the end of Act I; the DM shows his message and Tamsin's price list.
-    if (kind === 'item') return id === 'potion' || (act >= 2 && id !== 'message' && id !== 'stall');
+    // A potion each from the start; Bram's gifts at the end of Act I; the DM shows his message, Tamsin's price list,
+    // and what is found in Morwen's rooms.
+    if (kind === 'item') return id === 'potion' || (act >= 2 && !SHOWN_BY_DM.includes(id));
     if (kind === 'handout') return false;            // the DM shows these when the heroes find them
     if (kind === 'floor') return act >= 2;           // the brief (B-12): the tower from Act II, every floor at once
     if (kind === 'label') return act >= (labels.find(l => l.id === id)?.a ?? 9);
