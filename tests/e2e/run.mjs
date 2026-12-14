@@ -2,7 +2,7 @@
 // talking over WebRTC through a local PeerJS broker. Run: npm run build && npm run test:e2e
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
-import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
@@ -1742,10 +1742,37 @@ try {
   await sam.waitForFunction(() => /Change it/.test(document.querySelector('.pnar .lastf .go')?.textContent || ''));
   await tvAudit('the ending with a last moment');
   ok('one last moment: Sam writes what Maren does as the story ends, and it appears on the TV\'s ending and on the DM\'s screen, which says whose is still to come');
+  // ---- The MVP vote: each player votes on their phone for anyone but their own hero; the count shows, never who for whom ----
+  const tvMvp = () => tv.evaluate(() => document.querySelector('.spotcard.ending .mvp')?.textContent || '');
+  await tv.waitForFunction(() => /0 of 2 have voted/.test(document.querySelector('.spotcard.ending .mvp.open')?.textContent || ''));
+  const samChoices = await sam.$$eval('.pnar [data-mvp]', b => b.map(x => x.dataset.mvp));
+  if (samChoices.join() !== 'Moss') throw new Error('Sam should be offered every hero but Maren: ' + samChoices);
+  await sam.click('.pnar [data-mvp="Moss"]');
+  await tv.waitForFunction(() => /1 of 2 have voted/.test(document.querySelector('.spotcard.ending .mvp')?.textContent || ''));
+  await sam.waitForFunction(() => document.querySelector('.pnar [data-mvp="Moss"]')?.getAttribute('aria-pressed') === 'true' && /Your vote is in/.test(document.querySelector('.pnar .mvpv')?.textContent || ''));
+  if (/Moss/.test(await tvMvp())) throw new Error('the TV should not say who anyone voted for: ' + await tvMvp());
+  // The DM shows it early, then opens it again for Alex
+  await dm.click('#cEndNow [data-mvpshow="1"]');
+  await tv.waitForFunction(() => /MVPMoss, with 1 vote$/.test(document.querySelector('.spotcard.ending .mvp')?.textContent || ''));
+  await dm.waitForFunction(() => document.querySelector('.ckundo')?.title === 'Undo: Showed the MVP (Z)');
+  await dm.click('#cEndNow [data-mvpshow="0"]');
+  await tv.waitForFunction(() => /1 of 2 have voted/.test(document.querySelector('.spotcard.ending .mvp.open')?.textContent || ''));
+  await alex.click('#pt-me');
+  await alex.waitForSelector('.pnar [data-mvp="Maren Holt"]');
+  await alex.click('.pnar [data-mvp="Maren Holt"]');
+  // The last vote in shows it by itself: one each, so joint MVPs, on the TV, both phones and the DM's screen
+  const both = 'Maren Holt and Moss, with 1 vote each';
+  await tv.waitForFunction(t => document.querySelector('.spotcard.ending .mvp:not(.open)')?.textContent === 'MVP' + t, both);
+  for (const p of [sam, alex]) await p.waitForFunction(t => document.querySelector('.pnar .mvpwin')?.textContent === t, both);
+  await dm.waitForFunction(t => document.querySelector('#cEndNow .mvpd b')?.textContent === t, both);
+  await shot(tv, 'tv-ending-mvp');
+  ok('the MVP vote: each phone offers every hero but the player\'s own, the TV counts votes without naming any, the DM can show it early and open it again, and the last vote in shows joint MVPs everywhere');
   await sam.click('.pnar [data-keep]');
   await sam.waitForSelector('.keeppic');
+  // The picture itself, saved full size to look at
+  writeFileSync(SHOTS + 'keepsake.png', Buffer.from((await sam.evaluate(async () => { const i = document.querySelector('.keeppic'); await i.decode(); const cv = document.createElement('canvas'); cv.width = i.naturalWidth; cv.height = i.naturalHeight; cv.getContext('2d').drawImage(i, 0, 0); return cv.toDataURL('image/png'); })).split(',')[1], 'base64'));
   const keep = await sam.evaluate(async () => { const i = document.querySelector('.keeppic'); await i.decode(); return { w: i.naturalWidth, h: i.naturalHeight, alt: i.alt, save: document.querySelector('.keepdlg a[download]')?.getAttribute('download') }; });
-  if (keep.w !== 1080 || keep.h !== 1350 || !/Morwen helped/.test(keep.alt) || !/Maren Holt \(Sam\)/.test(keep.alt) || !/natural 20/.test(keep.alt) || !/Maren Holt: She lets the miller's lad win/.test(keep.alt) || !/Maren Holt won a free meal at the inn/.test(keep.alt) || !keep.alt.includes('The heroes sang the Keeper\'s Hymn together') || keep.save !== 'lost-lantern-keepsake.png') throw new Error('keepsake: ' + JSON.stringify(keep));
+  if (keep.w !== 1080 || keep.h !== 1350 || !/Morwen helped/.test(keep.alt) || !/Maren Holt \(Sam\)/.test(keep.alt) || !/natural 20/.test(keep.alt) || !/Maren Holt: She lets the miller's lad win/.test(keep.alt) || !/Maren Holt won a free meal at the inn/.test(keep.alt) || !keep.alt.includes('The heroes sang the Keeper\'s Hymn together') || !keep.alt.includes('MVP: Maren Holt and Moss, with 1 vote each') || keep.save !== 'lost-lantern-keepsake.png') throw new Error('keepsake: ' + JSON.stringify(keep));
   await sam.keyboard.press('Escape');
   if (!(await dm.locator('#endChips [data-keep]').count())) throw new Error('the DM should be offered the keepsake too');
   ok(`the keepsake is a 1080×1350 picture of the ending, the heroes and their players, and the table's tally ("${keep.alt.split('. ').slice(2, 3)}")`);

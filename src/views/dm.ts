@@ -10,7 +10,7 @@ import type { Campaign, DmCampaign, DmGuide } from '../campaigns/types';
 import { hpFor } from '../campaigns/scale';
 import { Host } from '../sync/host';
 import { talkLine } from './talk-lines';
-import { reach, newId, healthWord, spentNow, publicView, battleView, foesLeft, giveUpCount, outcome, isRevealed, shownFor, earnedGifts, talkCounted, talkSettled, talkOpen, revealKeys, migrateReveals, type Combatant, type GameState, type Member, type RollRequest } from '../sync/state';
+import { reach, newId, mvpView, mvpWords, healthWord, spentNow, publicView, battleView, foesLeft, giveUpCount, outcome, isRevealed, shownFor, earnedGifts, talkCounted, talkSettled, talkOpen, revealKeys, migrateReveals, type Combatant, type GameState, type Member, type RollRequest } from '../sync/state';
 import { $, $$, esc, num, armed, editing } from '../lib/dom';
 import { fmtCode, store } from '../lib/store';
 import { qrSvg, joinUrl } from '../lib/qr';
@@ -916,12 +916,17 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     const end = S.ending ? c.endings.find(x => x.id === S.ending) : null;
     $('#cEndNow', con).hidden = !end;
     const lasts = Object.values(S.members).filter(m => m.last), waiting = Object.values(S.members).filter(m => !m.last && m.online);
-    $('#cEndNow', con).innerHTML = end ? `<h3>The ending is on the TV</h3><p><b>${esc(end.name)}.</b> ${esc(end.text)}</p>
+    const v = mvpView(S);
+    const mvp = !v ? '' : v.result
+      ? `<div class="mvpd"><span class="k2">MVP</span><p><b>${esc(mvpWords(v.result))}</b></p><button type="button" class="ghost" data-mvpshow="0">Open the vote again</button></div>`
+      : `<div class="mvpd"><span class="k2">MVP vote</span><p class="hint">Each player votes on their phone, for anyone but their own hero. ${v.voted.length} of ${v.voters} ${v.voters === 1 ? 'has' : 'have'} voted. The MVP is shown when everyone has${v.voted.length ? ', or now' : ''}.</p>${v.voted.length ? '<button type="button" data-mvpshow="1">Show the MVP now</button>' : ''}</div>`;
+    $('#cEndNow', con).innerHTML = end ? `<h3>The ending is on the TV</h3><p><b>${esc(end.name)}.</b> ${esc(end.text)}</p>${mvp}
       <div class="lasts"><span class="k2">One last moment</span>${lasts.map(m => `<p><b>${esc(m.hero)}</b> ${esc(m.last)}</p>`).join('')}<p class="hint">${waiting.length ? `Each player can write their hero's last moment on their phone. Still to come: ${waiting.map(m => esc(m.hero)).join(', ')}.` : lasts.length ? 'Everyone has had their say. They are on the TV and in the keepsake.' : 'Each player can write their hero\'s last moment on their phone.'}</p></div><div class="crow wrapr"><button data-keep class="keep pri">Make a keepsake</button><button data-end="">Hide the ending</button></div>` : '';
     // endings
     $('#endChips', con).innerHTML = c.endings.map(x => `<button data-end="${x.id}" class="${S.ending === x.id ? 'on' : ''}">${esc(x.name)}</button>`).join('') + (S.ending ? '<button data-end="" class="ghost">Hide the ending</button><button data-keep class="keep">Make a keepsake</button>' : '');
   };
   con.addEventListener('click', e => { const t = (e.target as HTMLElement).closest<HTMLElement>('[data-end=""]'); if (t) host.dm({ t: 'ending', id: null }); });
+  con.addEventListener('click', e => { const t = (e.target as HTMLElement).closest<HTMLElement>('[data-mvpshow]'); if (t) host.dm({ t: 'mvp-show', on: t.dataset.mvpshow === '1' }); });
   const keepsake = async () => { const { openKeepsake } = await import('../components/keepsake'); void openKeepsake(root, c, host.view); };
   con.addEventListener('click', e => { if ((e.target as HTMLElement).closest('[data-keep]')) void keepsake(); });
 

@@ -188,6 +188,9 @@ body.tvmode{overflow:hidden}
 .spotcard.ending{display:block;text-align:center;max-width:1100px}
 .spotcard.ending p{font:italic clamp(24px,2.3vw,40px)/1.45 "IM Fell English",serif}
 .hcamp .dedic{margin:.2em 0 .8em;font:italic 1em "IM Fell English",serif;color:var(--gold)}
+.spotcard.ending .mvp{color:var(--gold)}
+.spotcard.ending .mvp .k{display:block;font:700 .55em "Alegreya Sans",sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.spotcard.ending .mvp.open{font:normal clamp(18px,1.4vw,24px) "Alegreya Sans",sans-serif;color:var(--dim)}
 .spotcard.ending .deed{font-size:clamp(20px,1.7vw,30px);color:var(--gold)}
 .spotcard.ending .dedic{margin-top:1.2em;font:italic clamp(18px,1.4vw,26px) "IM Fell English",serif;color:var(--gold)}
 .spotcard.ending .rw{font:normal clamp(18px,1.4vw,24px) "Alegreya Sans",sans-serif;color:var(--dim)}

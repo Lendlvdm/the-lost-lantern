@@ -8,7 +8,7 @@
  */
 import { heroByName, IC } from '../world/rules.js';
 import type { Campaign } from '../campaigns/types';
-import { outcome, CHEERS, deedLines, floorsOf, type PublicState, type Roll } from '../sync/state';
+import { outcome, CHEERS, deedLines, floorsOf, mvpWords, type PublicState, type Roll } from '../sync/state';
 import { Client, outdatedNotice, type ClientStatus } from '../sync/client';
 import { $, esc, reduceMotion } from '../lib/dom';
 import { fmtCode } from '../lib/store';
@@ -160,11 +160,16 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
     }
   };
 
+  /** The MVP vote on the ending: how many have voted (never for whom), then the result. */
+  const mvpTv = (s: PublicState) => {
+    const v = s.mvp; if (!v) return '';
+    return v.result ? `<p class="mvp"><span class="k">MVP</span>${esc(mvpWords(v.result))}</p>` : `<p class="mvp open">Vote for the MVP on your phone · ${v.voted.length} of ${v.voters} ${v.voters === 1 ? 'has' : 'have'} voted</p>`;
+  };
   const spotHtml = (s: PublicState) => {
     const sp = s.spotlight;
     if (s.ending) {
       const e = s.shown.ending;
-      if (e) return `<div class="spotcard ending"><div class="k">The end</div><h2>${esc(e.name)}</h2><p>${esc(e.text)}</p>${deedLines(s).map(t => `<p class="deed">${esc(t)}</p>`).join('')}<p class="rw"><b>Rewards:</b> ${esc(c.rewards)}</p><p class="rw tally">${s.recap.rolls} rolls · ${s.recap.nat20} natural ${s.recap.nat20 === 1 ? '20' : '20s'} · ${s.recap.nat1} natural ${s.recap.nat1 === 1 ? '1' : '1s'} · ${s.recap.fights} ${s.recap.fights === 1 ? 'fight' : 'fights'}</p>${(() => { const ls = Object.values(s.members).filter(m => m.last).sort((a, b) => a.hero.localeCompare(b.hero)); return ls.length ? `<ul class="lasts">${ls.map(m => `<li><b>${esc(m.hero)}</b><span>${esc(m.last)}</span></li>`).join('')}</ul>` : ''; })()}${c.dedication ? `<p class="dedic">${esc(c.dedication)}</p>` : ''}</div>`;
+      if (e) return `<div class="spotcard ending"><div class="k">The end</div><h2>${esc(e.name)}</h2><p>${esc(e.text)}</p>${deedLines(s).map(t => `<p class="deed">${esc(t)}</p>`).join('')}<p class="rw"><b>Rewards:</b> ${esc(c.rewards)}</p><p class="rw tally">${s.recap.rolls} rolls · ${s.recap.nat20} natural ${s.recap.nat20 === 1 ? '20' : '20s'} · ${s.recap.nat1} natural ${s.recap.nat1 === 1 ? '1' : '1s'} · ${s.recap.fights} ${s.recap.fights === 1 ? 'fight' : 'fights'}</p>${(() => { const ls = Object.values(s.members).filter(m => m.last).sort((a, b) => a.hero.localeCompare(b.hero)); return ls.length ? `<ul class="lasts">${ls.map(m => `<li><b>${esc(m.hero)}</b><span>${esc(m.last)}</span></li>`).join('')}</ul>` : ''; })()}${mvpTv(s)}${c.dedication ? `<p class="dedic">${esc(c.dedication)}</p>` : ''}</div>`;
     }
     if (!sp || sp.kind === 'map') return '';
     if (sp.kind === 'hero') {

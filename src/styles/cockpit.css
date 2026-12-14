@@ -347,7 +347,9 @@ body.cockpit{overflow:hidden}
 .ck .gifts .edge{flex-basis:100%;padding:6px 0;color:#cfe8a0;font:400 14px "Alegreya Sans",sans-serif}
 .ck .gifts .edge::before{content:"\2605  ";color:var(--gold)}
 .ck .boons .lack{flex-basis:100%;margin:0;font-size:13px}
-.ck .lasts{margin:8px 0}
+.ck .lasts,.ck .mvpd{margin:8px 0}
+.ck .mvpd .k2{display:block;font:700 12px "Alegreya Sans",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--gold)}
+.ck .mvpd p{margin:4px 0}
 .ck .lasts .k2{display:block;font:700 12px "Alegreya Sans",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--gold)}
 .ck .lasts p{margin:4px 0 0}
 .ck .lasts p b{color:var(--gold);margin-right:6px}

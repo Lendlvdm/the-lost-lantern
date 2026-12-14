@@ -68,6 +68,8 @@
 .tv .spotcard.ending .rw{font-size:1em}
 .tv .spotcard.ending .dedic{font-size:1em}
 .tv .spotcard.ending .deed{font-size:1.2em}
+.tv .spotcard.ending .mvp{font-size:1.4em;margin-top:.5em}
+.tv .spotcard.ending .mvp.open{font-size:1em}
 .tv .spotscroll{max-width:calc(var(--u)*52);padding:3cqh 3cqw;max-height:94cqh;overflow:hidden}
 .tv .spotscroll h3{font-size:calc(var(--u)*3)}
 .tv .spotscroll blockquote{font-size:1.9em}

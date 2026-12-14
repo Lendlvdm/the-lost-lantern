@@ -153,6 +153,30 @@ export interface Moment { hero: string; who: string; label: string; total: numbe
 export interface Deed { flag: string; by: string; text?: string }
 /** The ending's lines for the deeds done (who sang the Hymn), once their words have come with the moment. */
 export const deedLines = (s: { deeds?: Deed[] }) => (s.deeds || []).flatMap(d => d.text ? [d.text] : []);
+/** Each player's vote (member id → the hero they chose), and whether the result is showing. */
+export interface Mvp { votes: Record<string, string>; shown?: boolean }
+/** What the table sees of the vote: how many have voted (and which members, so a phone knows its vote is in), never for whom, and the result once it is shown. */
+export interface PublicMvp { voted: string[]; voters: number; result?: { heroes: string[]; votes: number } }
+/**
+ * The vote as the table sees it. Every seated hero's player has one vote, for anyone but their own hero; with fewer than
+ * two heroes there is nobody to choose between, so no vote. The most votes wins; a tie gives joint MVPs.
+ */
+export function mvpView(s: Pick<GameState, 'members' | 'mvp' | 'ending'>): PublicMvp | undefined {
+  const seated = Object.values(s.members).filter(m => m.hero), heroes = new Set(seated.map(m => m.hero));
+  if (!s.ending || heroes.size < 2) return undefined;
+  const votes = Object.entries(s.mvp?.votes || {}).filter(([id, h]) => s.members[id]?.hero && heroes.has(h) && s.members[id].hero !== h);
+  const view: PublicMvp = { voted: votes.map(([id]) => id), voters: seated.length };
+  if (!s.mvp?.shown || !votes.length) return view;
+  const n = new Map<string, number>();
+  for (const [, h] of votes) n.set(h, (n.get(h) || 0) + 1);
+  const top = Math.max(...n.values());
+  return { ...view, result: { heroes: [...n].filter(([, v]) => v === top).map(([h]) => h).sort(), votes: top } };
+}
+/** "Maren Holt, with 2 votes" or "Maren Holt and Moss, with 1 vote each". */
+export function mvpWords(r: NonNullable<PublicMvp['result']>) {
+  const names = r.heroes.length > 1 ? `${r.heroes.slice(0, -1).join(', ')} and ${r.heroes[r.heroes.length - 1]}` : r.heroes[0];
+  return `${names}, with ${r.votes} ${r.votes === 1 ? 'vote' : 'votes'}${r.heroes.length > 1 ? ' each' : ''}`;
+}
 export interface Recap { rolls: number; nat20: number; nat1: number; fights: number; moments: Moment[]; top: { hero: string; label: string; total: number } | null }
 const freshRecap = (): Recap => ({ rolls: 0, nat20: 0, nat1: 0, fights: 0, moments: [], top: null });
 export interface Narration { id: string; title: string; text: string; at: number }
@@ -242,6 +266,8 @@ export interface GameState {
   /** What the ending names (who sang the Hymn): each story moment the first time it happens, and the hero who made it
    * happen ('' when the DM marked it with no one in particular). It lasts to the end; Undo of the DM's tap takes it back. */
   deeds?: Deed[];
+  /** The vote for the evening's MVP, once the ending is on the table. Who voted for whom stays on the DM's device. */
+  mvp?: Mvp;
   encounter: Encounter;
   challenge: { on: boolean; s: number; f: number; label: string; need: number };
   ending: string | null;
@@ -303,7 +329,9 @@ export const fromOlderDm = (s: { shown?: Partial<Shown>; battle?: unknown }) => 
 
 /** What players and the TV receive: no reveal switches (only what they reveal, in `shown`), no monster HP, no hidden monsters, no secret rolls, no hidden DCs. */
 export interface PublicCombatant { id: string; name: string; kind: Combatant['kind']; init: number; status: string; ref?: string; hp?: number; max?: number; art?: string; /** A monster's or ally's conditions (#45). */ cond?: string; /** A hostile who can be talked round: the action on the phones, and the roll it takes. */ talk?: { label: string; key: string }; /** Only on the DM's own battle map: a monster the table can't see. */ hidden?: boolean }
-export type PublicState = Omit<GameState, 'encounter' | 'rolls' | 'request' | 'pending' | 'reveals' | 'battle' | 'happened'> & {
+export type PublicState = Omit<GameState, 'encounter' | 'rolls' | 'request' | 'pending' | 'reveals' | 'battle' | 'happened' | 'mvp'> & {
+  /** The MVP vote: who has voted, never for whom, and the result once it is shown. */
+  mvp?: PublicMvp;
   /** Always empty: kept only so phones and TVs on an older app don't crash. */
   reveals: Record<string, never>;
   shown: Shown;
@@ -337,6 +365,8 @@ export type Intent =
   | { t: 'drink'; rid: string; target: string; amount: number; how: string }
   /** A hero's last moment, written by their player once the ending is on the table. */
   | { t: 'epilogue'; text: string }
+  /** A vote for the evening's MVP: another seated hero, while the vote is open. */
+  | { t: 'mvp'; hero: string }
   /** "I'm done": a hero ends their own turn, so the DM doesn't have to. */
   | { t: 'end-turn' }
   /** A hero uses their action to talk a hostile round mid-fight (Morwen). The phone rolls; the DM's device checks it and counts it on the talk. */
@@ -397,6 +427,8 @@ export type DmAction =
   | { t: 'enc-cond'; id: string; cond: string }
   | { t: 'chal'; on?: boolean; s?: number; f?: number; label?: string; need?: number }
   | { t: 'ending'; id: string | null }
+  /** Show the MVP vote's result now (`on`), or take it off so the table can vote on. */
+  | { t: 'mvp-show'; on: boolean }
   | { t: 'show-join'; on: boolean }
   /** Show or hide the TV's "People you've met" panel. */
   | { t: 'show-known'; on: boolean }
@@ -708,6 +740,16 @@ function applyIntentInner(s: GameState, from: string, i: Intent, now = Date.now(
       if (!m || !s.ending) return s;                                    // only once the ending is on the table
       const last = String(i.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 140);
       return last === (m.last || '') ? s : bump({ ...s, members: { ...s.members, [from]: { ...m, last } } });
+    }
+    case 'mvp': {
+      // Once the ending is on the table, until the result is shown; never for their own hero.
+      const hero = s40(i.hero, 60);
+      if (!m?.hero || !s.ending || s.mvp?.shown || hero === m.hero || !Object.values(s.members).some(x => x.hero === hero)) return s;
+      if (s.mvp?.votes[from] === hero) return s;
+      const votes = { ...(s.mvp?.votes || {}), [from]: hero };
+      // The last vote in shows the result by itself; the DM can show it sooner.
+      const all = Object.values(s.members).filter(x => x.hero).every(x => votes[x.id] && votes[x.id] !== x.hero);
+      return bump({ ...s, mvp: { votes, ...(all ? { shown: true } : {}) } });
     }
     case 'bye':
       return m ? bump({ ...s, members: { ...s.members, [from]: { ...m, online: false } } }) : s;
@@ -1104,6 +1146,7 @@ function applyDmInner(s: GameState, a: DmAction, now = Date.now()): GameState {
       return bump(talkAsked({ ...s, challenge, ...(free ? { used: s.used.filter(k => !k.startsWith('gift:')) } : {}) }));
     }
     case 'ending': return bump({ ...s, ending: a.id, act: a.id ? 5 : s.act, narration: a.id ? null : s.narration, spotlight: a.id ? null : s.spotlight });
+    case 'mvp-show': return !!s.mvp?.shown === a.on ? s : bump({ ...s, mvp: { votes: s.mvp?.votes || {}, ...(a.on ? { shown: true } : {}) } });
     case 'show-join': return bump({ ...s, showJoin: a.on });
     case 'show-known': return !!a.on === s.showKnown ? s : bump({ ...s, showKnown: !!a.on });
     case 'begin': return a.on === s.begun ? s : bump({ ...s, begun: a.on });
@@ -1405,7 +1448,7 @@ export function publicView(s: GameState, show: (s: GameState) => Shown = () => N
   // at the first fighter instead made the order look as if it had started again, and offered that hero their turn.
   const turn = cur?.hidden ? -1 : Math.max(0, visible.findIndex(c => c.id === cur?.id));
   // The DM's damage queue and reveal switches never leave the DM's device ("face:morwen": false would name her).
-  const { pending: _dmOnly, reveals: _switches, happened: _happened, ...shared } = s;
+  const { pending: _dmOnly, reveals: _switches, happened: _happened, mvp: _votes, ...shared } = s;
   // Whether the battle map's scene is hidden stays here: it shapes `battle`, and the table needn't know it.
   const { hideScene, ...sh } = show(s), canTalk = talkOpen(s);
   // A face, item, handout, ending or the tower stays named in the spotlight, or as a friend, only while it is revealed.
@@ -1416,6 +1459,7 @@ export function publicView(s: GameState, show: (s: GameState) => Shown = () => N
     // Phones and TVs still running an older app read `reveals`, and crash without it; empty, it names nothing.
     reveals: {},
     shown: sh,
+    mvp: mvpView(s),
     spotlight: s.spotlight && !seen(s.spotlight.kind, s.spotlight.id) ? null : s.spotlight,
     bonds: (s.bonds || []).filter(id => seen('face', id)),
     // What was counted in the talk would name what the party earned (the diary, the raven) before it is revealed, and
@@ -1446,7 +1490,7 @@ export function publicView(s: GameState, show: (s: GameState) => Shown = () => N
 /** The parts of the game an action changes. Undo puts back only these, so nothing a player did since is lost. */
 export type UndoKey = 'reveals' | 'act' | 'narration' | 'spotlight' | 'ending' | 'encounter' | 'pending' | 'challenge' | 'hp' | 'yielded' | 'used' | 'beat' | 'bonds' | 'kit' | 'coins'
   /** The battle map's scene and what a scene change wipes (the tokens' places, templates, rulers); the fog. */
-  | 'scene' | 'fog' | 'happened' | 'deeds';
+  | 'scene' | 'fog' | 'happened' | 'deeds' | 'mvp';
 /** `quiet`: a frequent, small change (a turn, a few hit points): Undo is offered without a reminder popping up. */
 export interface Undo { label: string; keys: UndoKey[]; quiet?: boolean; before: GameState; after: GameState; /** Applied by itself (see settle): undoing it hands the damage back to the DM to change or skip. */ auto?: boolean }
 
@@ -1468,6 +1512,7 @@ export function applyDmUndoable(s: GameState, a: DmAction): { state: GameState; 
   switch (a.t) {
     case 'act': u = { label: `Moved the party to ${ACTS[state.act] || 'a new act'}`, keys: ['act', 'narration', 'spotlight', 'encounter', 'pending', 'happened'] }; break;
     case 'ending': if (a.id) u = { label: 'Showed the ending', keys: ['ending', 'act', 'narration', 'spotlight'] }; break;
+    case 'mvp-show': u = { label: a.on ? 'Showed the MVP' : 'Opened the MVP vote again', keys: ['mvp'] }; break;
     case 'enc-start': u = { label: 'Started the fight', keys: ['encounter'], quiet: true }; break;
     case 'enc-next': u = { label: a.dir === -1 ? 'Went back a turn' : `Next turn: ${state.encounter.list[state.encounter.turn]?.name || ''}`, keys: ['encounter'], quiet: true }; break;
     case 'enc-end': u = { label: 'Ended the fight', keys: ['encounter', 'pending'] }; break;
