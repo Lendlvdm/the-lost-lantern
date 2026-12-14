@@ -15,11 +15,12 @@ import { fmtCode } from '../lib/store';
 import { qrSvg, joinUrl } from '../lib/qr';
 import { mountMap } from '../components/map';
 import { mountBattle } from '../components/battle';
+import { knownHtml } from '../components/known';
 import { LANTERN } from './book';
 import { wakeLock } from '../lib/wake';
 import { helpButton, firstVisit } from '../components/tour';
 import { TV as TOUR, VERSION } from './tours';
-import { sceneHtml, decorateSceneIn, applyArtVars, facePortrait, faceAvatar, itemPicture, handoutPage, towerInner, setTowerOpen, floorsList, towerOpen, heroBadge, heroToken, heroPortrait, img, warmArt, warmRevealed } from '../components/art';
+import { sceneHtml, decorateSceneIn, applyArtVars, facePortrait, itemPicture, handoutPage, towerInner, setTowerOpen, floorsList, towerOpen, heroBadge, heroToken, heroPortrait, img, warmArt, warmRevealed } from '../components/art';
 import { tvSound } from './tvsound';
 import '../styles/tv.css';
 
@@ -41,7 +42,7 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
   </div>
   <div class="tvstage">
     <div class="tvmain">
-      <div class="tvknown" hidden aria-label="What the party has seen"></div>
+      <div class="tvknown" hidden aria-label="People you've met"></div>
       <div class="tvmapwrap"><div class="tvmapbox"></div></div>
       <div class="tvbattle" hidden></div>
       <div class="tvspot" hidden></div>
@@ -174,32 +175,16 @@ export function tvView(root: HTMLElement, c: Campaign, room: string) {
     return '';
   };
 
-  /* What the party has seen: avatars beside the map once the TV is back on the map. */
-  const ICON = (d: string) => `<span class="av ic"><svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg></span>`;
-  const SCROLL = '<path d="M6 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V6"/><path d="M6 4a2 2 0 0 0-2 2v2h2M10 9h6M10 13h6M10 17h3"/>';
-  const NOTE = '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>';
-  const TOWER = '<path d="M7 21l1-14h8l1 14z"/><path d="M6 7l6-5 6 5"/><path d="M11 21v-4h2v4M11 11h2"/>';
+  /* The people the party has met: avatars beside the map once the TV is back on the map, unless the DM hides them. */
   const spotKey = (sp: PublicState['spotlight']) => !sp || sp.kind === 'map' ? '' : sp.kind === 'tower' ? 'tower' : `${sp.kind}:${sp.id}`;
   let lastSeen = '';
-  const known = (s: PublicState) => {
-    const list: { key: string; name: string; av: string }[] = [];
-    s.shown.faces.forEach(f => f && list.push({ key: 'face:' + f.id, name: f.name, av: `<span class="av">${faceAvatar(s.shown.art, f)}</span>` }));
-    s.shown.items.forEach(it => it && list.push({ key: 'item:' + it.id, name: it.name, av: s.shown.art['item.' + it.id] ? `<span class="av pic">${img({ a: s.shown.art['item.' + it.id]!, alt: '' })}</span>` : it.id === 'shard' ? `<span class="av">${c.shardSvg}</span>` : ICON(/song/i.test(it.kind) ? NOTE : SCROLL) }));
-    s.shown.handouts.forEach(h => h && list.push({ key: 'handout:' + h.id, name: h.name, av: ICON(SCROLL) }));
-    if (floorsOf(s.shown)) list.push({ key: 'tower', name: 'The crooked tower', av: ICON(TOWER) });
-    const seen = list;
-    const i = seen.findIndex(x => x.key === lastSeen);
-    if (i > 0) seen.unshift(...seen.splice(i, 1));
-    return seen;
-  };
   const drawKnown = (s: PublicState) => {
     const el = $('.tvknown', root);
     const now = spotKey(s.spotlight);
     if (now) lastSeen = now;
-    const items = known(s).slice(0, 6);                                   // one row above the map
-    el.hidden = !!now || !!s.ending || !items.length;
+    const html = s.showKnown === false || now || s.ending ? '' : knownHtml(s.shown, lastSeen);   // a DM on an older app sends no switch: on
+    el.hidden = !html;
     if (el.hidden) return;
-    const html = `<div class="k">The party has seen</div>` + items.map(x => `<div class="kn${x.key === lastSeen ? ' new' : ''}">${x.av}<span>${esc(x.name)}${x.key === lastSeen ? '<small>Just now</small>' : ''}</span></div>`).join('');
     if (el.dataset.k !== html) { el.innerHTML = html; el.dataset.k = html; }
   };
 

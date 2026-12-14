@@ -126,6 +126,11 @@ try {
   ok('two players joined and each picked a hero in three taps (Join, the hero, Play this hero) with no scrolling');
   await dm.waitForFunction(() => document.querySelectorAll('.tparty .pm').length === 2);
   ok('DM sees both heroes in the party');
+  // Each hero's row names their Passive Perception in full, for "do they notice?" without asking
+  const pps = await dm.$$eval('.tparty .pm .pn span', l => l.map(x => x.textContent));
+  if (pps.length !== 2 || !pps.every(t => /· Passive Perception \d+/.test(t)) || pps.some(t => /sees \d/.test(t))) throw new Error('party rows should say Passive Perception: ' + pps.join(' / '));
+  await dm.locator('#cParty').screenshot({ path: SHOTS + 'dm-party.png' });
+  ok('the DM\'s party rows show each hero\'s Passive Perception');
   // The guide carries moments for the heroes at this table, and only for them
   const hooks1 = await dm.$$eval('#p1 .hook:not([hidden]) b', l => l.map(b => b.textContent));
   const hooksAll = await dm.$$eval('.ckguide .hook:not([hidden])', l => [...new Set(l.map(d => d.dataset.hook))].sort());
@@ -189,6 +194,11 @@ try {
   ok('the TV starts as a lobby (large QR code, room code, Maren and Moss seated, three free seats); the DM\'s checklist ticks itself off, and Begin takes the TV to the map');
   if (await tv.evaluate(() => getComputedStyle(document.querySelector('.tvspot')).display !== 'none')) throw new Error('the spotlight layer covers the TV map');
   ok('the TV map is not covered when nothing is in the spotlight');
+  // People you've met: the faces met so far sit beside the map on the TV, and nothing else
+  const knownOnTv = () => tv.evaluate(() => { const el = document.querySelector('.tvknown'); return el.hidden ? null : [el.querySelector('.k')?.textContent, ...[...el.querySelectorAll('.kn > span:last-child')].map(x => x.firstChild.textContent)].join(' / '); });
+  await until(tv, () => !document.querySelector('.tvknown').hidden);
+  if (await knownOnTv() !== 'People you\'ve met / Old Bram / Snik' || !(await dm.isChecked('#showKnown'))) throw new Error('at Act I the TV should list Old Bram and Snik, with the DM\'s switch on: ' + await knownOnTv());
+  ok('the TV lists the people the party has met at Act I (Old Bram and Snik) beside the map, and the DM\'s Show known characters switch starts on');
 
   // ---- "Each player picks a game": one button puts the festival's three games on every phone, and each player
   // chooses their own. Sam arm-wrestles (20 + 5 against 14) and wins a free meal; Alex charms the crowd (a 20) and wins
@@ -282,6 +292,20 @@ try {
   if (await sam.locator('#pt-story .badge').isVisible()) throw new Error('nothing should be marked new once it has been looked at');
   await sam.click('#pt-me');
   ok('Act II unlocks the Ember Shard, Pip and the tower with its four floors: the phone says "New", See them opens What you carry, and Faces and the tower stay marked until they are opened');
+  // On the TV, Pip joins the people the party has met; the Ember Shard, the Hymn and the tower don't, nor anyone not met yet.
+  await until(tv, () => /Pip/.test(document.querySelector('.tvknown:not([hidden])')?.textContent || ''));
+  const met2 = await knownOnTv();
+  if (met2 !== 'People you\'ve met / Old Bram / Snik / Pip') throw new Error('at Act II the TV should list only Old Bram, Snik and Pip: ' + met2);
+  await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });   // after the act's title card
+  await shot(tv, 'tv-known');
+  await dm.click('#showKnown');
+  await until(tv, () => document.querySelector('.tvknown').hidden);
+  if (await dm.isChecked('#showKnown')) throw new Error('the switch should be off once tapped');
+  await dm.click('#showKnown');
+  await until(tv, () => !document.querySelector('.tvknown').hidden);
+  await dm.locator('#cTv').screenshot({ path: SHOTS + 'dm-tv-switches.png' });
+  await view('live');
+  ok('Act II: the TV\'s People you\'ve met adds Pip and nothing else (no Ember Shard, Hymn or tower, nobody not met yet), and the DM\'s Show known characters switch hides it and brings it back');
   // What players can see: the DM shows a place on the map early and hides a floor of the tower, and Act default puts
   // both back. Each switch says in words what it is doing; the phone and the TV follow, and get nothing else.
   const place = p => p.evaluate(() => [...document.querySelectorAll('.lbl:not(.off)')].map(l => l.dataset.l).join());
@@ -366,6 +390,11 @@ try {
   const meStats = await sam.evaluate(() => { const el = document.querySelector('#playMe .mestats'), r = el.getBoundingClientRect(), hp = document.querySelector('.mehprow').getBoundingClientRect(); return { boxes: [...el.children].map(d => d.textContent), below: r.top >= hp.bottom - 1 && r.top - hp.bottom < 20, inView: r.bottom <= innerHeight - 58 }; });
   if (meStats.boxes.join(' / ') !== '18Armour / 30 ftSpeed / +2Initiative' || !meStats.below || !meStats.inView) throw new Error('Me tab stats: ' + JSON.stringify(meStats));
   ok('the Me tab shows Maren\'s Armour 18, Speed 30 ft and Initiative +2 together, just under her hit points');
+  // How to play: what a turn is, open on Me until the hero's first fight
+  const how = await sam.evaluate(() => { const d = document.querySelector('#playMe details.mehow'); return d && { open: d.open, text: d.textContent.replace(/\s+/g, ' ').trim(), after: !!(document.querySelector('#meAtk').compareDocumentPosition(d) & Node.DOCUMENT_POSITION_FOLLOWING) }; });
+  if (!how || !how.open || !how.after || !/^How to play On your turn: move up to your speed .* one action: attack, cast a spell, Help a friend, Dash or Dodge .* bonus action only if your sheet has one\.$/.test(how.text)) throw new Error('How to play on Me: ' + JSON.stringify(how));
+  await sam.locator('#playMe details.mehow').screenshot({ path: SHOTS + 'player-howto.png' });
+  ok('the Me tab has How to play under the attacks, open before the first fight: move, one action, a bonus action if the sheet has one');
 
   // Text size: Larger scales the whole screen without anything falling off it
   await sam.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
@@ -381,7 +410,7 @@ try {
   await sam.locator('#expr').scrollIntoViewIfNeeded();
   if ((await sam.inputValue('#mod')) !== '0') throw new Error('the Book-tab bonus should start at 0');
   await sam.click('.step [data-step="-1"]');
-  if ((await sam.inputValue('#mod')) !== '-1' || (await sam.textContent('.step .sronly')) !== 'Bonus −1') throw new Error('the − button should take the bonus below 0 and say so to a screen reader');
+  if ((await sam.inputValue('#mod')) !== '-1' || (await sam.textContent('#modSay')) !== 'Bonus −1') throw new Error('the − button should take the bonus below 0 and say so to a screen reader');
   await sam.fill('#expr', 'two d six');
   await sam.click('#dice .go');
   if ((await sam.getAttribute('#expr', 'aria-invalid')) !== 'true' || !/2d6\+3/.test(await sam.textContent('#exprHint'))) throw new Error('nonsense dice should be refused with an example');
@@ -393,8 +422,26 @@ try {
   await dm.waitForFunction(() => [...document.querySelectorAll('#cRolls .rolls li')].some(li => /Maren Holt/.test(li.textContent) && /2d6 rolled 3 \+ 3, plus 3/.test(li.textContent) && li.querySelector('.rt')?.textContent === '9'));
   await sam.click('.step [data-step="1"]');
   if ((await sam.inputValue('#expr')) !== '' || (await sam.inputValue('#mod')) !== '0') throw new Error('touching the bonus should go back to the die buttons');
-  await sam.click('[data-ptab="me"]');
   ok('the Book-tab roller starts its bonus at 0 with −/+ beside it, refuses nonsense, and a typed 2d6+3 (with Advantage set back to Normal, it needs a single d20) rolls 3 + 3 + 3 = 9 on the phone and in the DM\'s roll list');
+  // How many: −/+ beside it roll several of the chosen die without typing them (a d20 with Advantage stays one die)
+  if ((await sam.inputValue('#cnt')) !== '1') throw new Error('How many should start at 1');
+  await sam.click('#dice [data-d="6"]');
+  await sam.click('[data-cnt="-1"]');
+  if ((await sam.inputValue('#cnt')) !== '1') throw new Error('How many should not go below 1');
+  await sam.click('[data-cnt="1"]'); await sam.click('[data-cnt="1"]');
+  if ((await sam.inputValue('#cnt')) !== '3' || (await sam.textContent('#cntSay')) !== '3 dice') throw new Error('+ should add a die and say so to a screen reader');
+  await sam.click('#dice [data-m="a"]');
+  await force(sam, 2); await sam.click('#dice .go'); await force(sam, null);               // every d6 shows 3
+  if ((await sam.textContent('#dice .big')) !== '9' || (await sam.textContent('#dice .how')) !== '3d6 rolled 3 + 3 + 3') throw new Error('3d6 from How many: ' + await sam.textContent('#dice .res'));
+  if ((await sam.getAttribute('#dice [data-m="n"]', 'aria-pressed')) !== 'true' || !/single d20/.test(await sam.textContent('#exprHint'))) throw new Error('advantage on 3d6 should fall back to a normal roll and say why');
+  await dm.waitForFunction(() => [...document.querySelectorAll('#cRolls .rolls li')].some(li => /Maren Holt/.test(li.textContent) && /3d6 rolled 3 \+ 3 \+ 3/.test(li.textContent) && li.querySelector('.rt')?.textContent === '9'));
+  await sam.fill('#expr', 'd8');
+  await sam.click('[data-cnt="-1"]'); await sam.click('[data-cnt="-1"]');
+  if ((await sam.inputValue('#expr')) !== '' || (await sam.inputValue('#cnt')) !== '1') throw new Error('touching How many should go back to the die buttons');
+  await sam.locator('#dice .roller').screenshot({ path: SHOTS + 'player-roller.png' });
+  await sam.click('#dice [data-d="20"]');
+  await sam.click('[data-ptab="me"]');
+  ok('the Book-tab roller\'s How many has −/+ too: 3 of a d6 roll 3 + 3 + 3 = 9 (Advantage set back to Normal) on the phone and in the DM\'s roll list, and touching it goes back from typed dice');
 
   // Roll request: the DM asks from the step in the guide; players roll from the card with their sheet bonus.
   // Sneaking past the wolves is a group check: Sam rolls 20 + 2, Alex 1 + 1, so one of two pass, which is half.
@@ -1324,8 +1371,10 @@ try {
   ok('a new act gets a title card on the TV; Morwen\'s diary is shown on the TV and unlocked on phones');
   await shot(tv, 'tv-handout');
   await dm.click('#spotChips [data-spotoff]');
-  await tv.waitForFunction(() => getComputedStyle(document.querySelector('.tvspot')).display === 'none' && /Morwen's diary\s*Just now/.test(document.querySelector('.tvknown:not([hidden])')?.textContent || ''));
-  ok('"The map" takes the TV back to the map, with the diary first in "The party has seen"');
+  await tv.waitForFunction(() => getComputedStyle(document.querySelector('.tvspot')).display === 'none' && !!document.querySelector('.tvknown:not([hidden])'));
+  const met4 = await knownOnTv();
+  if (met4 !== 'People you\'ve met / Old Bram / Snik / Pip / Cinder / Morwen Vell') throw new Error('back on the map the TV should list the people met, and not the diary: ' + met4);
+  ok('"The map" takes the TV back to the map, with People you\'ve met beside it: only people, so not the diary');
   await shot(tv, 'tv-seen');
   // With everything earned on the way the talk can be won with no roll. The diary is found now; once Cinder is won over
   // too, the talk (started afresh) opens as usual and offers one tap to settle it: no phone is asked to roll, the TV
@@ -1407,7 +1456,8 @@ try {
   // A player reloads: same hero, same sheet
   await sam.reload();
   await sam.waitForSelector('.you:not([hidden]) .youc', { timeout: 25000 });
-  ok('a player who reloads gets their hero back');
+  if (await sam.evaluate(() => document.querySelector('#playMe details.mehow').open)) throw new Error('How to play should be folded away once the hero has been in a fight');
+  ok('a player who reloads gets their hero back, with How to play folded away now they have fought');
   // Coming back through the start screen: the table is one tap away
   const samHome = await sam.context().newPage();
   await samHome.goto(base + '#/');

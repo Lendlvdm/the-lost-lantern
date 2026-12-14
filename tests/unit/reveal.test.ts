@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { freshState, applyDm, applyIntent, applyDmUndoable, battleView, packFog, undoDm, canUndo, publicView, restore, shownFor, isRevealed, revealKeys, migrateReveals, fromOlderDm, NOTHING_SHOWN, type DmAction, type GameState, type Undo } from '../../src/sync/state';
 import { secrets } from '../../src/campaigns/lost-lantern/dm-content';
+import { knownHtml, metFaces } from '../../src/components/known';
 
 // What the DM's device sends to phones and the TV (see Host): the public state plus what has been revealed.
 const view = (s: GameState) => publicView(s, x => shownFor(secrets, x));
@@ -278,7 +279,7 @@ describe('Undo for what players can see', () => {
 describe('the battle map, in the public state', () => {
   const claim = (s: GameState, id: string, hero: string) =>
     applyIntent(s, id, { t: 'claim', hero, name: 'P', cls: 'x', hp: 20, max: 20, temp: 0, ac: 14, cond: '', pp: 12 });
-  /** Act V: the Whisper waits hidden at the far end, a wolf in the fog, of the room while the party comes up the stairs. */
+  /** Act V: the Whisper waits hidden at the far end of the room, and a wolf in the fog, as the party comes up the stairs. */
   function room(): GameState {
     let s = claim(freshState('lost-lantern', 'ROOM'), 'a', 'Maren Holt');
     s = applyDm(s, { t: 'battle', scene: 'lantern', art: '/assets/battle.lantern-x.webp', w: 24, h: 24, show: true });
@@ -326,5 +327,42 @@ describe('the battle map, in the public state', () => {
     expect(on.fog).toBe(packFog('1'.repeat(72)));
     // The scene key goes out, but none of the DM's scene names or spots do.
     expect(JSON.stringify(on)).not.toMatch(/Lantern room|Whisper|foe|hero"/);
+  });
+});
+
+describe('the TV\'s "People you\'ve met" panel', () => {
+  // Every name and picture the panel could show, for the faces revealed in `s` and the ones that aren't.
+  const check = (s: GameState, first = '') => {
+    const sh = view(s).shown, html = knownHtml(sh, first, 99);
+    const met = secrets.faces.filter(f => isRevealed(secrets, s, 'face:' + f.id));
+    expect(metFaces(sh).map(f => f.id)).toEqual(met.map(f => f.id));
+    for (const f of secrets.faces) {
+      if (met.includes(f)) expect(html, f.id).toContain(f.name);
+      else for (const x of [f.name, `face.${f.id}.`, f.text]) expect(html, `${f.id}: ${x}`).not.toContain(x);
+    }
+    // Only people: never an item, a handout or the tower, even once they are revealed.
+    for (const x of [...secrets.items.map(i => i.name), ...secrets.handouts.map(h => h.name), 'tower']) expect(html.toLowerCase(), x).not.toContain(x.toLowerCase());
+    return html;
+  };
+  it('lists only the faces the party has met, at every act and whatever the DM has switched', () => {
+    let s = freshState('lost-lantern', 'ROOM');
+    expect(check(s)).toContain('People you\'ve met');
+    for (const act of [2, 3, 4, 5]) check(s = applyDm(s, { t: 'act', act }));
+    // The DM shows one early, and hides one the act would show
+    s = applyDm(freshState('lost-lantern', 'ROOM'), { t: 'reveal', key: 'face:morwen', on: true });
+    s = applyDm(s, { t: 'reveal', key: 'face:snik', on: false });
+    expect(check(s, 'face:morwen')).toMatch(/^<div class="k">People you've met<\/div><div class="kn new">.*Morwen Vell<small>Just now<\/small>/);
+    s = applyDm(applyDm(s, { t: 'act', act: 4 }), { t: 'reveal', key: 'face:morwen', on: false });
+    check(s, 'face:morwen');                                                  // just shown, then hidden again: gone
+    // Everything else revealed, the panel still holds only people
+    const K = revealKeys(secrets);
+    for (const key of [K.items, K.handouts, K.floors, K.labels]) s = applyDm(s, { t: 'reveal', key, on: true });
+    check(s);
+  });
+  it('is empty when nobody has been met', () => {
+    expect(knownHtml(NOTHING_SHOWN)).toBe('');
+    let s = freshState('lost-lantern', 'ROOM');
+    for (const f of secrets.faces) s = applyDm(s, { t: 'reveal', key: 'face:' + f.id, on: false });
+    expect(knownHtml(view(s).shown)).toBe('');
   });
 });

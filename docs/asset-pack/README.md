@@ -43,7 +43,7 @@ Once a pack is ingested, delete its zip from `incoming/`: everything the app nee
 | --- | --- | --- |
 | `scene.*` | Header of the handbook pages, TV waiting screen | Always. The mist drifts, the glow flickers, layers move with scroll (parallax). |
 | `map.*` | The map on every screen and the TV | Base, town and fog always. Each fog fades at its act. The tower picture only loads from Act III. |
-| `face.*` | Faces in the mist, TV spotlight, TV "The party has seen" | Only once revealed: until then the card says *Not discovered yet* over the shared mist. Cinder blinks. The silhouettes aren't used. |
+| `face.*` | Faces in the mist, TV spotlight, TV "People you've met" | Only once revealed: until then the card says *Not discovered yet* over the shared mist. Cinder blinks. The silhouettes aren't used. |
 | `item.*`, `paper.*`, `handout.*` | What you carry, handouts, TV spotlight | Once revealed. |
 | `tower.*` | The crooked tower section, TV spotlight | Fog shows until revealed; the cut-away loads then. |
 | `hero.*` | Hero cards, party lists, the "You are" banner, class sheet header, TV party and rolls, fight lists | Always. |
