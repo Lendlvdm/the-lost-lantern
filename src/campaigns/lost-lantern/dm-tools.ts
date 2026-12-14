@@ -53,6 +53,7 @@ export const monsters: Record<string, MonsterDef> = {
     resist: ['*'], immune: ['poison'],
     react: { flag: 'hymn', label: 'The Hymn is sung', done: 'Lit by the Hymn: it takes full damage now, and the light burns it for 2d10 radiant at the start of each of its turns. Its Wave of Forgetting is ready again, and it turns on the singer.', dropResist: true,
       burn: { dice: '2d10', type: 'radiant', name: 'The lantern\'s light' },
+      deed: { by: '{hero} sang the Keeper\'s Hymn and relit the lantern.', all: 'The heroes sang the Keeper\'s Hymn together and relit the lantern.' },
       read: { title: 'The lantern blazes', text: 'The flame leaps up, bright as noon. Gold light floods the room and pours out of every window. The Mist screams.' },
       says: 'No. Not that song. NOT THAT SONG.',
       beat: { title: 'The Whisper unravels', text: 'The light hits the shadow and it tears at the seams, howling in a voice that sounds almost like Morwen\'s.' },

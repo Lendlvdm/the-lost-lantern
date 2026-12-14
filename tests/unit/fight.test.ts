@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { freshState, applyIntent, applyDm, applyDmUndoable, undoDm, publicView, surrender, reach, outcome, type GameState, type Combatant } from '../../src/sync/state';
+import { freshState, applyIntent, applyDm, applyDmUndoable, undoDm, publicView, deedLines, surrender, reach, outcome, type GameState, type Combatant } from '../../src/sync/state';
 import { monsters, encounters, rolls } from '../../src/campaigns/lost-lantern/dm-tools';
 import { acts, boons } from '../../src/campaigns/lost-lantern/guide';
 import { hpFor } from '../../src/campaigns/scale';
@@ -58,6 +58,9 @@ describe('the Pale Whisper (#18, #15)', () => {
     expect(s.beat).toMatchObject({ title: 'The Whisper unravels' });
     expect(publicView(s).beat).toMatchObject({ title: 'The Whisper unravels' });
     expect(JSON.stringify(publicView(s).encounter)).not.toMatch(/Goes for/);             // who it goes for is the DM's
+    // The ending will name the singer; the words travel only now, never with the fight before it happens
+    expect(deedLines(publicView(s))).toEqual(['Lark Merriweather sang the Keeper\'s Hymn and relit the lantern.']);
+    expect(JSON.stringify(publicView(whisperFight()))).not.toMatch(/relit the lantern|Keeper/);
     // Full damage now: 9 is 9
     const hit = applyDm(s, { t: 'attack', attacker: 'h-p1', target: 'pw', name: 'Rapier', total: 20, nat: 15, how: '', dmg: 9, crit: 18, type: 'piercing' });
     expect(hit.pending[0].amount).toBe(9);
@@ -79,6 +82,8 @@ describe('the Pale Whisper (#18, #15)', () => {
     const back = undoDm(r.state, r.undo!);
     expect(back.beat).toBeNull();
     expect(back.happened).toBeUndefined();
+    expect(r.state.deeds).toEqual([{ flag: 'hymn', by: '', text: 'The heroes sang the Keeper\'s Hymn together and relit the lantern.' }]);
+    expect(back.deeds).toBeUndefined();
     expect(get(back, 'pw').lit).toBeUndefined();
     expect(back.encounter.clock!.lit).toBeUndefined();
   });
@@ -93,6 +98,16 @@ describe('the Pale Whisper (#18, #15)', () => {
     expect(get(s, 'pw')).toMatchObject({ lit: true, mods: { poison: 0 } });
     expect(s.encounter.clock).toMatchObject({ lit: true });
     expect(s.beat).toMatchObject({ title: 'The Whisper unravels' });
+  });
+  it('a singer before the Whisper joins is the one the ending names once it does', () => {
+    let s = applyDm(applyDm(table(), { t: 'enc-add', name: 'Morwen fights (full)', list: [mon('mf', 'morwenFoe')] }), { t: 'enc-start' });
+    s = applyDm(s, { t: 'enc-lit', flag: 'hymn', by: 'Maren Holt' });
+    expect(deedLines(s)).toEqual([]);                                                    // no words yet: nothing has said what it is
+    const full = preset('The Whisper tears free (full)');
+    s = applyDm(s, { t: 'enc-add', name: full.name, clock: full.clock, list: [mon('pw', 'whisper'), mon('w1', 'wolf'), mon('w2', 'wolf')] });
+    expect(deedLines(publicView(s))).toEqual(['Maren Holt sang the Keeper\'s Hymn and relit the lantern.']);
+    // …and it lasts to the end, past the next act
+    expect(deedLines(applyDm(s, { t: 'act', act: 5 }))).toEqual(['Maren Holt sang the Keeper\'s Hymn and relit the lantern.']);
   });
 });
 

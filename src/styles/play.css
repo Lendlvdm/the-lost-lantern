@@ -234,3 +234,4 @@ body.playmode .pfight{max-height:calc(100dvh / var(--tz,1) - var(--barh,52px) - 
 #mePot .potfr:empty{display:none}
 #mePot .potpurse{margin:6px 0 0;font-size:14px}
 #mePot .potpurse:empty{display:none}
+.pnar .deed{color:var(--gold)}

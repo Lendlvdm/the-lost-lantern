@@ -59,6 +59,8 @@ export interface React {
   burn?: { dice: string; type: string; name: string };
   /** Read-aloud text that goes on the TV when it happens. */
   read?: { title: string; text: string };
+  /** What the ending says about it: `by` with {hero} for whoever made it happen, `all` when nobody in particular did. */
+  deed?: { by: string; all: string };
   /** What it says on its next turn. */
   says?: string;
   /** A card for every screen when it happens ("The Whisper unravels"). */
@@ -146,6 +148,11 @@ export interface Pending {
 export interface Spent { key: string; actions: number; actionName: string; actionRolls: number; bonus: number; extra: number; /** They have tried to talk a hostile round this turn (one try a turn). */ talked?: boolean }
 /** A roll worth remembering: a hero's natural 20 or natural 1. */
 export interface Moment { hero: string; who: string; label: string; total: number; nat: 20 | 1 }
+/** A story moment the ending names: who made it happen, and its line once the monster that answers to it has said
+ * what it is (React.deed), so the words reach the table only when it happens. */
+export interface Deed { flag: string; by: string; text?: string }
+/** The ending's lines for the deeds done (who sang the Hymn), once their words have come with the moment. */
+export const deedLines = (s: { deeds?: Deed[] }) => (s.deeds || []).flatMap(d => d.text ? [d.text] : []);
 export interface Recap { rolls: number; nat20: number; nat1: number; fights: number; moments: Moment[]; top: { hero: string; label: string; total: number } | null }
 const freshRecap = (): Recap => ({ rolls: 0, nat20: 0, nat1: 0, fights: 0, moments: [], top: null });
 export interface Narration { id: string; title: string; text: string; at: number }
@@ -232,6 +239,9 @@ export interface GameState {
   beat: Beat | null;
   /** DM-only: the story moments that have happened (the Hymn), so a monster that joins later still answers to them. */
   happened?: string[];
+  /** What the ending names (who sang the Hymn): each story moment the first time it happens, and the hero who made it
+   * happen ('' when the DM marked it with no one in particular). It lasts to the end; Undo of the DM's tap takes it back. */
+  deeds?: Deed[];
   encounter: Encounter;
   challenge: { on: boolean; s: number; f: number; label: string; need: number };
   ending: string | null;
@@ -775,10 +785,15 @@ function light(s: GameState, flag: string, now: number, by = ''): GameState {
   const e = s.encounter, hit = e.list.filter(c => answers(c, flag));
   const clock = e.clock && e.clock.flag === flag && !e.clock.lit ? { ...e.clock, lit: true, v: e.clock.max } : e.clock;
   const happened = (s.happened || []).includes(flag) ? s.happened : [...(s.happened || []), flag].slice(-10);
-  if (!hit.length && clock === e.clock && happened === s.happened) return s;
+  // Who did it, for the ending: the first to make it happen. Its words come from the monster that answers to it, so a
+  // Hymn sung before the Whisper tore free gets them when it joins, still naming that singer.
+  const w = hit.find(c => c.react?.deed)?.react?.deed, old = (s.deeds || []).find(d => d.flag === flag), who = old ? old.by : s40(by);
+  const text = w ? s40(who ? w.by.replace('{hero}', who) : w.all, 200) : old?.text;
+  const deeds = old && old.text === text ? s.deeds : [...(s.deeds || []).filter(d => d.flag !== flag), { flag, by: who, ...(text ? { text } : {}) }].slice(-10);
+  if (!hit.length && clock === e.clock && happened === s.happened && deeds === s.deeds) return s;
   const list = e.list.map(c => answers(c, flag) ? lit(c, by) : c);
   const read = hit.find(c => c.react?.read)?.react?.read, beat = hit.find(c => c.react?.beat)?.react?.beat;
-  return { ...s, happened, encounter: { ...e, list, clock }, narration: read ? { id: newId(), title: s40(read.title, 80), text: String(read.text).slice(0, 2000), at: now } : s.narration,
+  return { ...s, happened, deeds, encounter: { ...e, list, clock }, narration: read ? { id: newId(), title: s40(read.title, 80), text: String(read.text).slice(0, 2000), at: now } : s.narration,
     beat: beat ? { id: newId(), title: s40(beat.title, 60), text: s40(beat.text, 200) } : s.beat };
 }
 /** Has it fallen? Monsters and allies at 0 hit points are out of the fight; a hero at 0 still takes their turn. */
@@ -1431,7 +1446,7 @@ export function publicView(s: GameState, show: (s: GameState) => Shown = () => N
 /** The parts of the game an action changes. Undo puts back only these, so nothing a player did since is lost. */
 export type UndoKey = 'reveals' | 'act' | 'narration' | 'spotlight' | 'ending' | 'encounter' | 'pending' | 'challenge' | 'hp' | 'yielded' | 'used' | 'beat' | 'bonds' | 'kit' | 'coins'
   /** The battle map's scene and what a scene change wipes (the tokens' places, templates, rulers); the fog. */
-  | 'scene' | 'fog' | 'happened';
+  | 'scene' | 'fog' | 'happened' | 'deeds';
 /** `quiet`: a frequent, small change (a turn, a few hit points): Undo is offered without a reminder popping up. */
 export interface Undo { label: string; keys: UndoKey[]; quiet?: boolean; before: GameState; after: GameState; /** Applied by itself (see settle): undoing it hands the damage back to the DM to change or skip. */ auto?: boolean }
 
@@ -1460,7 +1475,7 @@ export function applyDmUndoable(s: GameState, a: DmAction): { state: GameState; 
     case 'enc-hp': case 'member-hp': u = { label: hpWords(a.id), keys: ['encounter', 'hp'], quiet: true }; break;
     case 'pending-apply': { const p = s.pending.find(x => x.id === a.id); u = { label: p ? `${p.heal ? 'Healed' : 'Applied damage to'} ${p.targetName}` : 'Applied', keys: ['pending', 'encounter', 'hp'], quiet: true }; break; }
     case 'pending-skip': u = { label: 'Skipped it', keys: ['pending'], quiet: true }; break;
-    case 'enc-lit': u = { label: 'The moment happened', keys: ['encounter', 'narration', 'beat', 'happened'] }; break;
+    case 'enc-lit': u = { label: 'The moment happened', keys: ['encounter', 'narration', 'beat', 'happened', 'deeds'] }; break;
     case 'gift': u = { label: 'Counted it as a success in the talk', keys: ['challenge', 'used'], quiet: true }; break;
     case 'boon': u = { label: state.beat?.title || 'A friend helped', keys: ['used', 'beat', 'hp', 'encounter'] }; break;
     case 'mercy': u = { label: state.beat?.title || 'Healed them', keys: ['used', 'beat', 'hp', 'encounter'] }; break;
