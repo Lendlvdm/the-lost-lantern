@@ -715,7 +715,10 @@ function applyDmInner(s: GameState, a: DmAction, now = Date.now()): GameState {
       // A clock comes with the fight that brings it (the Whisper's), even when that fight joins one already running.
       const k = a.clock, clock = k && k.max > 0 && !s.encounter.clock?.lit
         ? { name: s40(k.name, 40), v: int(k.max, 5, 1, 12), max: int(k.max, 5, 1, 12), low: int(k.low, 2, 0, 12), flag: k.flag ? s40(k.flag, 20) : undefined, lowText: s40(k.lowText, 120), outText: s40(k.outText, 120) } : s.encounter.clock;
-      return bump({ ...s, encounter: { ...s.encounter, list, turn, name, art, giveUp, ...(clock ? { clock } : {}), ...(also ? { also } : {}) } });
+      // Fighters added to an empty list are a new fight: its rounds count from 1 (a surrender "after 3 rounds" must not
+      // read the round a fight emptied by hand had reached).
+      const anew = !s.encounter.list.length ? { on: false, round: 1, turn: 0, spent: undefined } : { turn };
+      return bump({ ...s, encounter: { ...s.encounter, ...anew, list, name, art, giveUp, ...(clock ? { clock } : {}), ...(also ? { also } : {}) } });
     }
     case 'enc-start': return s.encounter.list.length ? bump(startFight(s)) : s;
     case 'enc-end': return bump({ ...s, encounter: { on: false, round: 1, turn: 0, list: [] } });
@@ -985,7 +988,8 @@ export function giveUpCount(e: Encounter): { need: number; down: number } | null
  */
 export function surrender(s: GameState): { state: GameState; undo: Undo | null } {
   const e = s.encounter, g = e.on ? e.giveUp : undefined, n = g ? giveUpCount(e) : null;
-  const late = !!g?.rounds && e.round > g.rounds;
+  // The round limit, like the share, needs a group: a lone monster left standing has nobody to give up with.
+  const late = !!g?.rounds && e.round > g.rounds && e.list.filter(c => c.kind === 'monster' && c.hp > 0).length >= 2;
   if (!g || !foesLeft(e) || (!late && (!n || n.down < n.need))) return { state: s, undo: null };
   const before: GameState = { ...s, encounter: { ...e, giveUp: undefined } };
   const after = bump({

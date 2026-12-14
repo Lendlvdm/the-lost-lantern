@@ -48,12 +48,14 @@ describe('the rebalanced numbers', () => {
     // The stat blocks say the same, in the fight and in the guide
     const guideBlock = acts[3].steps.find(s => s.details)!.details!.html;
     for (const b of [w.block, guideBlock]) {
-      expect(b).toMatch(/85 for 5 players, 100 for 6/);
+      expect(b).toMatch(/85 for 5 players, 100 for 6 \(15 fewer for each hero under 5, down to 55\)/);
       expect(b).toMatch(/Hit: 7 \(1d8\+3\) cold/);
       expect(b).not.toMatch(/1d8\+2|\b35\b|\b65\b/);
     }
-    // A monster without a scale keeps its own hit points
+    // A monster without a scale keeps its own hit points; a scale with a gap gives the nearest size's (the smaller on a tie)
     expect(hpFor(monsters.goblin, 6)).toBe(7);
+    const gappy = { hp: 50, scale: { 3: 30, 5: 60, 8: 90 } };
+    expect([1, 3, 4, 5, 6, 7, 9].map(n => hpFor(gappy, n))).toEqual([30, 30, 30, 60, 60, 90, 90]);
   });
 
   it('gives the goblins a round limit: they surrender after 3 rounds even with none of them down', () => {
@@ -81,6 +83,34 @@ describe('the rebalanced numbers', () => {
     early = applyDm(early, { t: 'enc-start' });
     early = applyDm(applyDm(early, { t: 'enc-hp', id: 'a', hp: 0 }), { t: 'enc-hp', id: 'b', hp: 0 });
     expect(surrender(early).state.yielded).toBeTruthy();
+  });
+
+  it('counts the goblins\' rounds from their own fight, even if an emptied fight had reached round 5', () => {
+    const rule = preset('Goblins in the square').surrender;
+    const gob = (id: string): Combatant => ({ id, name: 'Goblin ' + id, kind: 'monster', init: 9, hp: 7, max: 7, ac: 15 });
+    let s = applyDm(freshState('x', 'R'), { t: 'enc-add', name: 'The silver-eyed wolves', list: [{ id: 'w', name: 'Wolf', kind: 'monster', init: 3, hp: 11, max: 11, ac: 13 }] });
+    s = applyDm(s, { t: 'enc-start' });
+    for (let k = 0; k < 4; k++) s = applyDm(s, { t: 'enc-next', dir: 1 });
+    expect(s.encounter).toMatchObject({ on: true, round: 5 });
+    s = applyDm(s, { t: 'enc-remove', id: 'w' });                         // emptied by hand, never ended
+    s = applyDm(s, { t: 'enc-add', name: 'Goblins in the square', giveUp: rule, list: ['a', 'b', 'c', 'd'].map(gob) });
+    expect(s.encounter).toMatchObject({ on: false, round: 1, turn: 0, giveUp: { rounds: 3 } });
+    expect(surrender(s).undo).toBeNull();                                // not before anyone has rolled initiative
+    s = applyDm(s, { t: 'enc-start' });
+    expect(s.encounter.round).toBe(1);
+    expect(surrender(s).undo).toBeNull();
+  });
+
+  it('needs two goblins standing for the round limit: a lone one fights on, as it does under the share rule', () => {
+    const gob = (id: string, hp = 7): Combatant => ({ id, name: 'Goblin ' + id, kind: 'monster', init: 9, hp, max: 7, ac: 15 });
+    // Past round 3 with one goblin standing (a rule that only gives up once all are down, so the share never fires)
+    let s = applyDm(freshState('x', 'R'), { t: 'enc-add', name: 'Goblins in the square', giveUp: { at: 1, rounds: 3, title: 'T', text: 'X' }, list: [gob('a'), gob('b', 0)] });
+    s = applyDm(s, { t: 'enc-start' });
+    for (let k = 0; k < 3; k++) s = applyDm(s, { t: 'enc-next', dir: 1 });
+    expect(s.encounter.round).toBe(4);
+    expect(surrender(s).undo).toBeNull();                                // one left standing: nobody to give up with
+    s = applyDm(s, { t: 'enc-hp', id: 'b', hp: 7 });                     // a second one back on its feet
+    expect(surrender(s).state.yielded).toMatchObject({ title: 'T' });
   });
 
   it('lets the DM drop the armour to AC 15 once the rusty joints are spotted, put it back, or undo it; players never see it', () => {

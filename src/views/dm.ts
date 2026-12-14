@@ -175,17 +175,19 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     tab = t; if (t !== 'guide') side = t;
     paintTabs();
     if (again) toStep();
-    if (t === 'live') showTurn();
   };
   /**
    * Keep whose turn it is in view: a big fight (6 heroes, 4 wolves and their leader) is taller than a phone. Done when
-   * Live opens and when the DM moves the turn, not when a player does, so it never pulls the page from under the DM.
+   * the DM opens Live or moves the turn, never when a player's roll or damage opens Live, so it never pulls the page
+   * from under the DM. The redraw is synchronous: `bringTurn` is used up by it, or dropped if the turn didn't move.
    */
   let bringTurn = false;
   const showTurn = () => { const li = con.querySelector<HTMLElement>('ol.enc li.now'); if (li?.offsetParent) li.scrollIntoView({ block: 'nearest' }); };
-  const moveTurn = (dir: 1 | -1) => { bringTurn = true; host.dm({ t: 'enc-next', dir }); };
+  const moveTurn = (dir: 1 | -1) => { bringTurn = true; host.dm({ t: 'enc-next', dir }); bringTurn = false; };
+  /** The DM picks a tab themselves (not `needLive`): Live comes up at whose turn it is. */
+  const pickTab = (t: Tab) => { showTab(t); if (t === 'live') showTurn(); };
   tabBtns.forEach((b, i) => {
-    b.addEventListener('click', () => showTab(b.dataset.tab as Tab));
+    b.addEventListener('click', () => pickTab(b.dataset.tab as Tab));
     b.addEventListener('keydown', e => {
       if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
       const vis = tabBtns.filter(x => x.offsetParent), k = (vis.indexOf(b) + (e.key === 'ArrowRight' ? 1 : vis.length - 1)) % vis.length;
@@ -209,7 +211,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
   $('.tvclear', ck).addEventListener('click', clearTv);
   $('.ckbegin', ck).addEventListener('click', () => { host.dm({ t: 'begin', on: true }); if (!wide.matches) showTab('guide'); });
   $('#askMore', ck).addEventListener('click', () => { showTab('tools'); $('#cReq', ck).scrollIntoView({ block: 'start' }); $<HTMLInputElement>('#reqLabel', ck).focus({ preventScroll: true }); });
-  $('.tvnow', ck).addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-goto]'); if (b) showTab(b.dataset.goto as Tab); });
+  $('.tvnow', ck).addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-goto]'); if (b) pickTab(b.dataset.goto as Tab); });
   const menu = $('#ckMenu', ck);
   if (!('popover' in HTMLElement.prototype)) { menu.hidden = true; $('.ckmore', bar).addEventListener('click', () => { menu.hidden = !menu.hidden; }); }
   menu.addEventListener('click', e => {
@@ -751,7 +753,8 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     ($('#encAuto', con) as HTMLInputElement).checked = S.auto;
     if (hadFight !== !!e.list.length) { hadFight = !!e.list.length; $<HTMLDetailsElement>('.encadd', con).open = false; }
     $('.encadd summary', con).textContent = e.list.length ? 'Add to the fight' : 'Build a fight by hand';
-    const keys = [...new Set(e.list.map(x => x.ref).filter(r => r?.startsWith('mon:')).map(r => r!.slice(4)))];
+    // Only monsters this build knows: a game saved by a newer one may hold a monster it doesn't (it then has no block).
+    const keys = [...new Set(e.list.map(x => x.ref).filter(r => r?.startsWith('mon:')).map(r => r!.slice(4)))].filter(k => g.monsters[k]);
     const showable = keys.filter(k => portraitOf(k));
     $('#encShow', con).innerHTML = showable.length ? `<span class="hint">Show on the TV:</span>` + showable.map(k => `<button data-monshow="${k}" class="${S.spotlight?.kind === 'monster' && S.spotlight.id === k ? 'on' : ''}">${esc(g.monsters[k].name)}</button>`).join('') + (S.spotlight?.kind === 'monster' ? '<button data-spotoff class="ghost">Back to the map</button>' : '') : '';
     const open = new Set([...$$<HTMLDetailsElement>('#encBlocks details', con).filter(d => d.open).map(d => d.dataset.k), ...wantOpen]);
@@ -1016,7 +1019,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     KEYS.filter(([k]) => k !== 'none').forEach(([k, l]) => add(`Ask everyone: ${l}`, () => host.dm({ t: 'request', label: l, key: k, dc: 0, showDC: false, to: 'all' }), 'No DC', '', 2));
     c.endings.forEach(x => add(`Show the ending: ${x.name}`, () => host.dm({ t: 'ending', id: x.id }), 'On the TV'));
     if (S.ending) add('Make a keepsake', () => void keepsake(), 'A picture of how it ended', '', 0);
-    TABS.forEach(([t, l], i) => add(`Go to ${l}`, () => showTab(t), '', String(i + 1), 3));
+    TABS.forEach(([t, l], i) => add(`Go to ${l}`, () => pickTab(t), '', String(i + 1), 3));
     add('Invite players and the TV', () => $<HTMLButtonElement>('.invite', bar).click(), 'QR codes', '', 3);
     return L;
   };
@@ -1068,7 +1071,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     else if (k === 'z') doUndo();
     else if (k === 'e' && S.encounter.on && !foesLeft(S.encounter)) endFight();
     else if (k === ' ' && !t.closest('button, a, summary, [role=tab]')) tickStep();
-    else if (/^[1-3]$/.test(k)) showTab(TABS[+k - 1][0]);
+    else if (/^[1-3]$/.test(k)) pickTab(TABS[+k - 1][0]);
     else return;
     e.preventDefault();
   };
