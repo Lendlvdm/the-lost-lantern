@@ -220,3 +220,16 @@ body.playmode .pfight{max-height:calc(100dvh / var(--tz,1) - var(--barh,52px) - 
 .gear .item.prize{border-color:var(--gold);background:#231d0c}
 .gear .item.prize .k{color:var(--gold)}
 .gear .item.prize{grid-template-columns:minmax(0,1fr)}
+
+/* ---- potions and money on Me (counted on the DM's device) ---- */
+#mePot .potrow{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#mePot .potn{margin:0;flex:1;min-width:0;display:flex;align-items:center;gap:10px;line-height:1.2}
+#mePot .potn span{display:grid}
+#mePot .potn b{font:34px/1 "IM Fell English",serif;color:var(--gold)}
+#mePot .potn small{font-size:13px;color:var(--dim)}
+#mePot button{width:auto;flex:none;min-height:48px;min-width:44px;padding:0 18px;border-radius:10px;border:1px solid #3f5a2a;background:#1a2d14;color:#cfe8a0;font:700 16px "Alegreya Sans",sans-serif;cursor:pointer}
+#mePot button:disabled{opacity:.5;cursor:default}
+#mePot .potfr{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#mePot .potfr:empty{display:none}
+#mePot .potpurse{margin:6px 0 0;font-size:14px}
+#mePot .potpurse:empty{display:none}

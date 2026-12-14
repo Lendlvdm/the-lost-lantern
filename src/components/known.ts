@@ -16,9 +16,12 @@ export function metFaces(sh: Shown, first = '') {
   return list;
 }
 
-/** The panel's HTML (at most `max` faces), or '' when nobody has been met. `first` is marked "Just now". */
+/**
+ * The panel's HTML (at most `max` faces), or '' when nobody has been met. `first` is marked "Just now".
+ * With more met than fit, the front one (just shown, or the first met) stays with the latest: the ones in between go.
+ */
 export function knownHtml(sh: Shown, first = '', max = 6) {
-  const faces = metFaces(sh, first).slice(0, max);
+  const all = metFaces(sh, first), faces = all.length > max ? [all[0], ...all.slice(1 - max)] : all;
   if (!faces.length) return '';
   return `<div class="k">People you've met</div>` + faces.map(f => {
     const now = 'face:' + f.id === first;
