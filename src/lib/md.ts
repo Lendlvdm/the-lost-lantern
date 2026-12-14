@@ -21,7 +21,7 @@ export function markdown(src: string): { html: string; toc: { id: string; text: 
     if (para.length) { out.push(`<p>${inline(para.join(' '))}</p>`); para = []; }
     if (list) { out.push(`</${list}>`); list = null; }
   };
-  for (const line of src.split('\n')) {
+  for (const line of src.replace(/\r\n?/g, '\n').split('\n')) {
     const h = line.match(/^(#{1,4})\s+(.*)$/), li = line.match(/^\s*(?:([-*])|\d+\.)\s+(.*)$/);
     if (h) {
       flush();
