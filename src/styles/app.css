@@ -90,7 +90,7 @@ ol.enc li{display:grid;grid-template-columns:64px minmax(0,1fr) 80px auto;gap:10
 ol.enc li.now{border-color:var(--gold);box-shadow:0 0 0 2px rgba(255,201,74,.25)}
 ol.enc li.k-monster .nm{color:#ffb38a}
 ol.enc li.k-ally .nm{color:#a9cf5e}
-ol.enc li.out{opacity:.5}
+ol.enc li.out{opacity:.5}ol.enc li.out img{filter:grayscale(1)}
 ol.enc li.hid{border-style:dashed}
 ol.enc input{width:100%;text-align:center;padding:4px}
 .nm small{display:block;font-size:13px;color:var(--dim)}
@@ -367,7 +367,7 @@ img.tok{display:block;border-radius:50%;object-fit:cover;flex:none}
 
 /* TV: the d20 behind a d20 roll, and backdrops behind spotlights */
 .tvroll .d20{position:relative;width:clamp(150px,14vw,250px);margin:4px auto}
-.tvroll .d20 img{display:block;width:100%;height:auto}
+.tvroll .d20 svg{display:block;width:100%;height:auto}
 .tvroll .d20 .big{position:absolute;left:0;right:0;top:56%;transform:translateY(-50%);font-size:clamp(54px,5.6vw,104px);line-height:1;color:#fff8e6;text-shadow:0 2px 12px rgba(0,0,0,.6)}
 .tvspot.hasbd{background:linear-gradient(rgba(8,19,15,.66),rgba(8,19,15,.84)),var(--bd) center/cover}
 .tvspot.endbd{background:linear-gradient(rgba(8,19,15,.25),rgba(8,19,15,.6)),var(--bd) center/cover}
@@ -533,3 +533,11 @@ a:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:3px solid
 /* A phone or TV whose DM is running an older version of the app (it doesn't send what it reveals) */
 .dmold{position:fixed;left:50%;top:max(12px,env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:90;margin:0;max-width:min(560px,calc(100vw - 24px));padding:10px 16px;border:1px solid var(--ember);border-radius:12px;background:#3a1d12;color:var(--ink);font-weight:700;text-align:center}
 .dmold[hidden]{display:none}
+/* Real dice: what was rolled at the table, typed in (the phone shows its number pad). */
+.realdlg{max-width:min(420px,92vw);background:#0f1d18;color:var(--ink);border:2px solid var(--gold);border-radius:16px;padding:18px}
+.realdlg::backdrop{background:rgba(0,0,0,.6)}
+.realdlg .rq{margin:0 0 10px;font-size:18px}
+.realdlg .rn{width:100%;font:700 40px "Alegreya Sans",sans-serif;text-align:center;padding:8px;min-height:64px}
+.realdlg .rerr{color:var(--ember);min-height:1.2em;margin:6px 0}
+.realdlg .crow{display:flex;flex-wrap:wrap;gap:8px}
+.realdlg .crow button{flex:1 1 auto;min-height:48px}

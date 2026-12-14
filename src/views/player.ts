@@ -12,7 +12,7 @@ import { helpButton, firstVisit } from '../components/tour';
 import { PLAYER, SOLO, VERSION } from './tours';
 import { img, heroToken, warmArt } from '../components/art';
 import { heroAttacks, POTION, ABN as ABILITY } from '../world/attacks';
-import { rollDice, rollDamage, type Mode } from '../lib/dice';
+import { askDice, askDamage, type Mode } from '../lib/dice';
 import { canUse, CHEERS, drinkCheck, kitOf, type DrinkNo } from '../sync/state';
 import { coinsText } from '../lib/coins';
 import { mountPlay, type Play } from './play';
@@ -119,9 +119,10 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null, 
   /** Friends at 0 hit points a potion can be poured into now. */
   const fallenFriends = () => state ? Object.values(state.members).filter(x => x.id !== me && x.hero && x.hp <= 0 && drinkable(x.id).ok) : [];
   const potionsLeft = () => { const m = mine(); return m && state?.kit ? kitOf(state, m.hero).potions : 0; };
-  function drink(target: string) {
+  async function drink(target: string) {
     const t = state?.members[target], ck = drinkable(target); if (!client || !t || !ck.ok) return;
-    const d = rollDamage([POTION.dice], POTION.plus || 0), rid = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const d = await askDamage([POTION.dice], POTION.plus || 0, 'Potion of healing'); if (!d) return;
+    const rid = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     client.send({ t: 'drink', rid, target, amount: d.normal, how: d.how });
     play?.rolled({ rid, big: `+${d.normal}`, label: `Potion of healing → ${t.hero}`, how: d.how });
     if (ck.fight) hintDone('turn');                                     // the turn tip is about fights: one drunk outside doesn't count
@@ -212,7 +213,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null, 
     </div>`;
   };
   fightEl.addEventListener('input', ev => { const i = ev.target as HTMLInputElement; if (i.dataset.layamt !== undefined) layAmount = Math.max(1, num(i.value, 1)); });
-  fightEl.addEventListener('click', ev => {
+  fightEl.addEventListener('click', async ev => {
     const b = (ev.target as HTMLElement).closest<HTMLButtonElement>('button'); if (!b || b.disabled || !client) return;
     const hero = mine()?.hero || ''; if (!hero) return;
     if (b.dataset.atkt !== undefined) { atkOpen = !atkOpen; drawFight(); return; }
@@ -223,11 +224,16 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null, 
     if (b.dataset.amode) { atkMode = atkMode === b.dataset.amode ? 'n' : b.dataset.amode as Mode; drawFight(); return; }   // tap again for a plain roll
     if (b.dataset.aarea) { const id = b.dataset.aarea; areaPick.has(id) ? areaPick.delete(id) : areaPick.add(id); drawFight(); return; }
     if (b.dataset.atalk) {
-      const t = state?.encounter.list.find(x => x.id === b.dataset.atalk); if (!t?.talk) return;
-      const bo = bonusFor(sheetOf(hero)?.s ?? null, t.talk.key), r = rollDice(20, 'n', bo.mod), rid = 't' + Date.now().toString(36);
-      client.send({ t: 'talk-round', rid, target: t.id, total: r.total, how: r.how });
-      play?.rolled({ rid, big: String(r.total), label: `${t.talk.label} (${bo.label})`, how: r.how });
-      hintDone('turn'); drawFight(); return;
+      const t = state?.encounter.list.find(x => x.id === b.dataset.atalk), talk = t?.talk; if (!t || !talk) return;
+      const bo = bonusFor(sheetOf(hero)?.s ?? null, talk.key), rid = 't' + Date.now().toString(36);
+      // Real dice ask what was rolled at the table, like every other roll (#48); Cancel sends nothing.
+      void askDice(20, 'n', bo.mod, 1, talk.label).then(r => {
+        if (!r) return;
+        client.send({ t: 'talk-round', rid, target: t.id, total: r.total, how: r.how });
+        play?.rolled({ rid, big: String(r.total), label: `${talk.label} (${bo.label})`, how: r.how });
+        hintDone('turn'); drawFight();
+      });
+      return;
     }
     if (b.dataset.drink !== undefined) { drink(b.dataset.drink || me); return; }
     const a = myAttacks(hero)[atkSel]; if (!a) return;
@@ -236,8 +242,13 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null, 
     // An extra of another kind of damage (a Divine Smite's radiant on a longsword) is rolled apart, so a monster that
     // resists one and is weak to the other takes the right amount of each.
     const other = ex.filter(x => x.type && x.type !== a.type), same = ex.filter(x => !other.includes(x));
-    const d = rollDamage([a.dice, ...same.filter(x => x.dice).map(x => x.dice!)].filter(Boolean), a.dmgPlus + same.reduce((t, x) => t + (x.plus || 0), 0));
-    const more = other.map(x => { const r = rollDamage(x.dice ? [x.dice] : [], x.plus || 0); return { type: x.type!, dmg: r.normal, crit: r.crit }; });
+    // An attack roll comes first, so someone rolling real dice rolls to hit, then damage.
+    const hitRoll = b.dataset.atgt && !a.save && !a.heal ? await askDice(20, atkMode, a.hit, 1, `${a.name} to hit`) : null;
+    if (b.dataset.atgt && !a.save && !a.heal && !hitRoll) return;
+    const dmgWhat = `${a.name}${a.heal ? '' : ' damage'}${hitRoll ? (hitRoll.kept === 20 ? ' (a natural 20: the app doubles the dice)' : ' (counts if it hits)') : ''}`;
+    const d = await askDamage([a.dice, ...same.filter(x => x.dice).map(x => x.dice!)].filter(Boolean), a.dmgPlus + same.reduce((t, x) => t + (x.plus || 0), 0), dmgWhat); if (!d) return;
+    const more: { type: string; dmg: number; crit: number }[] = [];
+    for (const x of other) { const r = await askDamage(x.dice ? [x.dice] : [], x.plus || 0, `${x.name} (${x.type})`); if (!r) return; more.push({ type: x.type!, dmg: r.normal, crit: r.crit }); }
     const all = { normal: d.normal + more.reduce((t, p) => t + p.dmg, 0), crit: d.crit + more.reduce((t, p) => t + p.crit, 0) };
     if (b.dataset.ahealt && a.heal) {
       const target = state?.encounter.list.find(x => x.id === b.dataset.ahealt); if (!target) return;
@@ -255,7 +266,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null, 
         client.send({ t: 'attack', rid, name: a.name, target: target.id, total: 0, nat: 0, how: '', dmg: d.normal, crit: d.normal, type: a.type, save: { ab: a.save.ab, dc: a.dc, half: a.save.half } });
         play?.rolled({ rid, big: String(d.normal), label: `${a.name} → ${target.name}`, how: `${d.normal} ${a.type} damage · it makes a DC ${a.dc} ${ABILITY[a.save.ab]} save${a.save.half ? ' for half' : ''}`, note: 'Rolling its save…' });
       } else {
-        const r = rollDice(20, atkMode, a.hit);
+        const r = hitRoll!;
         client.send({ t: 'attack', rid, name: a.name, target: target.id, total: r.total, nat: r.kept, how: r.how, dmg: d.normal, crit: d.crit, type: a.type, ...(more.length ? { more } : {}) });
         play?.rolled({ rid, big: String(r.total), label: `${a.name} → ${target.name}`, how: r.how, note: r.kept === 20 ? `A natural 20: ${all.crit} damage if it lands.` : `If it hits: ${all.normal} damage.` });
         atkMode = 'n';

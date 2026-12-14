@@ -221,11 +221,11 @@ describe('the DM guide run sheet', () => {
     // The rebalance (review.md A-6, issue #15) changed these on purpose: the artifact's note, and what replaces it.
     const rebalanced: Record<string, string> = {
       'Monsters: one goblin per player, minus one. Goblins are scared, not evil. They beg for mercy once half are down.':
-        'Monsters: 4 goblins. Goblins are scared, not evil. They beg for mercy once 2 are down, or after 3 rounds.',
+        'Monsters: two waves for 6 players. First 4 goblins; then, at the start of round 2, 4 more and Chief Grizzlenose, their boss (21 hit points, AC 17: two scimitar swings a turn, and he shoves a nearby goblin into the way of an attack). The second wave starts hidden on the map: shift-click them and tap Reveal them to the table. One fewer goblin in each wave for each player under 6. Goblins are scared, not evil. They beg for mercy when Grizzlenose drops, 5 are down, or after 3 rounds.',
       'Monsters: one wolf per player, minus one (minimum 2). Wolves have Pack Tactics: advantage on attacks when another wolf is next to the target. Explain this when it first happens.':
-        'Monsters: 3 wolves for 5 players, 4 for 6 (one fewer for each player under 5, minimum 2), and a pack leader with 16 hit points. Wolves have Pack Tactics: advantage on attacks when another wolf is next to the target. Explain this when it first happens.',
+        'Monsters: 3 wolves for 5 players, 4 for 6 (one fewer for each player under 5, minimum 2), and Old Silvereye, a dire wolf (AC 14, 37 hit points, bite +5 for 2d6+3, DC 13 Strength save or knocked prone). Don\'t send him at the weakest hero in round 1. The pack flees when he drops or half the wolves are down. Wolves have Pack Tactics: advantage on attacks when another wolf is next to the target. Explain this when it first happens.',
       'Monsters: one animated armour (AC 18, so remind spellcasters that saving-throw spells ignore armour). Skip it if the party climbs.':
-        'Monsters: one animated armour (AC 18, so remind spellcasters that saving-throw spells ignore armour). Once the party spots its rusty joints its AC is 15: tap Rusty joints spotted under the fight. Skip it if the party climbs.'
+        'Monsters: one animated armour and two flying swords, Morwen\'s old fencing blades from the wall (AC 17, 17 hit points, longsword +3 for 1d8+1). The armour has AC 18, so remind spellcasters that saving-throw spells ignore armour). Once the party spots its rusty joints its AC is 15: tap Rusty joints spotted under the fight. Skip it if the party climbs.'
     };
     for (const k of Object.keys(rebalanced)) expect(boxes, k).toContain(k);
     expect(steps.flatMap(s => (s.notes || []).map(n => plain(n.html))).filter(t => !added(t)).sort()).toEqual([...boxes.map(b => rebalanced[b] ?? RESPELT[b] ?? b), ...ADDED_NOTES].sort());

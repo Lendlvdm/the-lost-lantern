@@ -58,3 +58,12 @@
 /* On the TV the battle map takes the story map's place. */
 .tvbattle{grid-row:2;min-height:0;min-width:0}
 .tvbattle[hidden],.tvmapwrap[hidden]{display:none}
+/* Under the map, its room kept while empty, so picking a token never shifts the page. */
+.bmsel{min-height:44px}
+.bmsel[hidden]{display:flex;visibility:hidden}
+/* A monster at 0 HP: grey all over, its red ring too, with a cross. */
+.btok.down{filter:grayscale(1);opacity:.8}
+.btok.down .body,.btok.down .rim{stroke:#8a8a8a}
+.btok .dead{stroke:#f4ead2;stroke-width:.7;stroke-linecap:round;pointer-events:none}
+.bmfight>summary{cursor:pointer;font-weight:700;padding:4px 0}
+.bmfight #cFight{margin:4px 0 0;padding:10px}

@@ -67,3 +67,14 @@ describe('typed dice', () => {
     expect(s.recap).toMatchObject({ rolls: 3, nat20: 1, top: { hero: 'Maren Holt', label: '', total: 22 } });
   });
 });
+
+describe('real dice', () => {
+  it('uses the number rolled at the table and adds the bonus; with real dice off, the app rolls', async () => {
+    const { rollDice, rollDamage, askDice } = await import('../../src/lib/dice');
+    const r = rollDice(20, 'a', 4, 1, 20);
+    expect([r.kept, r.total, r.flair !== '', /rolled 20 at the table, with Advantage, plus 4/.test(r.how)]).toEqual([20, 24, true, true]);
+    expect(rollDamage(['1d6'], 2, 5)).toMatchObject({ normal: 7, crit: 12 });   // a crit counts the dice twice
+    const app = await askDice(20, 'n', 0);                                       // no page here, so real dice are off
+    expect(app!.kept).toBeGreaterThanOrEqual(1);
+  });
+});

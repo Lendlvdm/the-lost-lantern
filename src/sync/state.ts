@@ -70,6 +70,8 @@ export const CHEERS: [string, string][] = [['huzzah', 'Huzzah!'], ['ohno', 'Oh n
 export interface Combatant {
   id: string; name: string; kind: 'hero' | 'monster' | 'ally'; init: number;
   hp: number; max: number; ac: number; ref?: string; hidden?: boolean; note?: string;
+  /** DM-only: the band's leader (Chief Grizzlenose, Old Silvereye). The rest give up once it drops. */
+  lead?: boolean;
   /** A monster's or ally's conditions, as the DM typed them (a hero's are on their sheet). The table sees them. */
   cond?: string;
   /** Picture URL for this combatant (a monster token from the DM's art), same-origin path only. */
@@ -262,6 +264,8 @@ export interface Shown {
   /** The pictures of what is revealed, by slot (face.pip.portrait, tower.cutaway…): nothing else's. */
   art: ArtSet;
 }
+/** A same-origin picture path (in dev, Vite adds ?no-inline to the DM art). */
+const ART_PATH = /^\/[\w./-]+(\?no-inline)?$/;
 export type ShownLabel = Omit<MapLabel, 'a'>;
 export const NOTHING_SHOWN: Shown = { faces: [], items: [], handouts: [], floors: null, someFloors: null, moreFloors: false, hiddenAt: [], labels: [], ending: null, art: {} };
 /** The floors revealed so far, from a DM on this app or an older one. */
@@ -858,7 +862,7 @@ function applyDmInner(s: GameState, a: DmAction, now = Date.now()): GameState {
     case 'narrate-clear': return bump({ ...s, narration: null });
     case 'spotlight': {
       const sp = a.s && a.s.kind === 'monster'
-        ? { kind: 'monster' as const, id: s40(a.s.id), name: s40(a.s.name, 60), ...(a.s.src && /^\/[\w./-]+$/.test(a.s.src) ? { src: a.s.src } : {}) }
+        ? { kind: 'monster' as const, id: s40(a.s.id), name: s40(a.s.name, 60), ...(a.s.src && ART_PATH.test(a.s.src) ? { src: a.s.src } : {}) }
         : a.s && a.s.kind === 'hero' ? { kind: 'hero' as const, id: s40(a.s.id, 40) }
         : a.s;
       // Pictures that follow the fight's turns leave the read-aloud text where it is.
@@ -966,7 +970,7 @@ function applyDmInner(s: GameState, a: DmAction, now = Date.now()): GameState {
       // A late arrival slots into the order without taking the turn from whoever has it.
       const cur = s.encounter.on ? s.encounter.list[s.encounter.turn]?.id : undefined;
       const turn = cur ? Math.max(0, list.findIndex(x => x.id === cur)) : s.encounter.turn;
-      const art = a.art && /^\/[\w./-]+$/.test(a.art) ? a.art : s.encounter.art;
+      const art = a.art && ART_PATH.test(a.art) ? a.art : s.encounter.art;
       const name = a.name ? s40(a.name, 60) : s.encounter.name, was = s.encounter.name;
       const joined = !!was && name !== was && s.encounter.list.length > 0;
       const also = joined ? [...(s.encounter.also || []), was!].slice(-6) : s.encounter.also;
@@ -1200,7 +1204,7 @@ function battleDm(s: GameState, a: Extract<DmAction, { t: 'battle' | 'bmove' | '
       const art = a.art !== undefined ? a.art : fresh ? undefined : b.art;
       const n: Battle = {
         ...(fresh ? { ...keep, pos: {}, tpl: [], rulers: [] } : b), scene,
-        ...(art && /^\/[\w./-]+$/.test(art) ? { art } : {}),
+        ...(art && ART_PATH.test(art) ? { art } : {}),
         ...(a.w !== undefined ? { w: int(a.w, 24, 4, 40) } : {}), ...(a.h !== undefined ? { h: int(a.h, 24, 4, 40) } : {}),
         ...(a.show !== undefined ? { show: !!a.show } : {}), ...(a.locked !== undefined ? { locked: !!a.locked } : {})
       };
@@ -1338,7 +1342,7 @@ export function publicView(s: GameState, show: (s: GameState) => Shown = () => N
       list: visible.map(c => ({
         id: c.id, name: c.name, kind: c.kind, init: c.init, ref: c.ref,
         status: healthWord(c.hp, c.max),
-        ...(c.art && /^\/[\w./-]+$/.test(c.art) ? { art: c.art } : {}),
+        ...(c.art && ART_PATH.test(c.art) ? { art: c.art } : {}),
         ...(c.kind === 'hero' ? { hp: c.hp, max: c.max } : c.cond ? { cond: c.cond } : {}),
         ...(c.kind === 'monster' && c.talk && c.hp > 0 && canTalk ? { talk: { label: c.talk.label, key: c.talk.key } } : {})
       }))
@@ -1517,7 +1521,8 @@ export function surrender(s: GameState): { state: GameState; undo: Undo | null }
   const e = s.encounter, g = e.on ? e.giveUp : undefined, n = g ? giveUpCount(e) : null;
   // The round limit, like the share, needs a group: a lone monster left standing has nobody to give up with.
   const late = !!g?.rounds && e.round > g.rounds && e.list.filter(c => c.kind === 'monster' && c.hp > 0).length >= 2;
-  if (!g || !foesLeft(e) || (!late && (!n || n.down < n.need))) return { state: s, undo: null };
+  const led = e.list.some(c => c.lead && c.kind === 'monster' && c.hp <= 0);
+  if (!g || !foesLeft(e) || (!late && !led && (!n || n.down < n.need))) return { state: s, undo: null };
   const before: GameState = { ...s, encounter: { ...e, giveUp: undefined } };
   const after = bump({
     ...s, encounter: { on: false, round: 1, turn: 0, list: [] }, pending: [], request: s.request?.fightInit ? null : s.request,
