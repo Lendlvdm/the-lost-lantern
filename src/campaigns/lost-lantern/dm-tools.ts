@@ -8,7 +8,7 @@ export const monsters: Record<string, MonsterDef> = {
   // The pack leader is the rebalance's (16 HP); the rest of its block is the app's own, a wolf grown bigger and to be checked.
   leader: { name: 'Pack leader', looks: 'wolf', ac: 13, hp: 16, init: 2, tip: 'The biggest of the pack, with Pack Tactics like the rest: Advantage when another wolf is next to the target.', ab: [14, 15, 12, 3, 12, 7], attacks: [{ name: 'Bite', hit: 4, dice: '2d4+2', type: 'piercing', note: 'On a hit: DC 12 Strength save or knocked prone' }], block: '<h4>Pack leader</h4><i>Medium beast, the silver-eyed pack\'s leader</i><hr><p><b>Armour Class</b> 13 · <b>Hit Points</b> 16 (3d8+3) · <b>Speed</b> 40 ft.</p><hr><p>STR 14 · DEX 15 · CON 12 · INT 3 · WIS 12 · CHA 7</p><hr><p><b>Keen Hearing and Smell.</b> Advantage on Perception checks that rely on hearing or smell.</p><p><b>Pack Tactics.</b> Advantage on attacks when another wolf is next to the target.</p><p><b>Bite.</b> +4 to hit, 7 (2d4+2) piercing. DC 12 Strength save or knocked prone.</p>' },
   armour: { name: 'Animated armour', ac: 18, hp: 33, init: 0, flaw: { label: 'Rusty joints spotted', ac: 15 }, tip: 'Two Slams a turn. Poison and psychic damage do nothing to it: the app leaves those off.', immune: ['poison', 'psychic'], ab: [14, 11, 13, 1, 3, 1], attacks: [{ name: 'Slam', hit: 4, dice: '1d6+2', type: 'bludgeoning', note: 'Two Slams a turn' }], block: '<h4>Animated armour</h4><i>Medium construct</i><hr><p><b>Armour Class</b> 18 (15 once the party spots the rusty joints) · <b>Hit Points</b> 33 · <b>Speed</b> 25 ft.</p><hr><p>STR 14 · DEX 11 · CON 13 · INT 1 · WIS 3 · CHA 1</p><hr><p><b>Immune</b> poison, psychic; blinded, charmed, deafened, frightened, paralysed, petrified, poisoned.</p><p><b>False Appearance.</b> Looks like an ordinary suit of armour while still.</p><p><b>Multiattack.</b> Two Slam attacks. <b>Slam.</b> +4 to hit, 5 (1d6+2) bludgeoning.</p><p><i>AC 18, or 15 once the rusty joints are spotted: remind spellcasters that saving-throw spells ignore armour.</i></p>' },
-  whisper: { name: 'The Pale Whisper', ac: 13, hp: 85, init: 3,
+  whisper: { name: 'The Pale Whisper', ac: 13, hp: 85, init: 3, size: 10,
     taunts: [
       'So many little lights. I will put them out, one by one.',
       'Forget your names. Forget the way home. It is so much quieter.',
@@ -33,12 +33,12 @@ export const monsters: Record<string, MonsterDef> = {
  * fewer play, so the wolves (3 for 5, 4 for 6) lose one a hero below that, down to 2.
  */
 export const encounters: EncounterPreset[] = [
-    { act: 1, name: 'Goblins in the square', make: () => [{ key: 'goblin', count: 4 }], surrender: { at: 0.5, rounds: 3, title: 'The goblins surrender!', text: 'They throw down their scimitars and beg for mercy.' } },
-    { act: 2, name: 'The silver-eyed wolves', make: n => [{ key: 'wolf', count: Math.min(4, Math.max(2, n - 2)) }, { key: 'leader', count: 1 }] },
-    { act: 3, name: 'Animated armour at the door', make: () => [{ key: 'armour', count: 1 }] },
-    { act: 4, name: 'The Pale Whisper', make: n => [{ key: 'whisper', count: 1 }, { key: 'wolf', count: Math.max(1, Math.floor(n / 2)) }],
+    { act: 1, name: 'Goblins in the square', scene: 'festival', make: () => [{ key: 'goblin', count: 4 }], surrender: { at: 0.5, rounds: 3, title: 'The goblins surrender!', text: 'They throw down their scimitars and beg for mercy.' } },
+    { act: 2, name: 'The silver-eyed wolves', scene: 'clearing', make: n => [{ key: 'wolf', count: Math.min(4, Math.max(2, n - 2)) }, { key: 'leader', count: 1 }] },
+    { act: 3, name: 'Animated armour at the door', scene: 'door', make: () => [{ key: 'armour', count: 1 }] },
+    { act: 4, name: 'The Pale Whisper', scene: 'lantern', make: n => [{ key: 'whisper', count: 1 }, { key: 'wolf', count: Math.max(1, Math.floor(n / 2)) }],
       clock: { name: 'The Hearthlantern\'s flame', max: 5, low: 3, flag: 'hymn', lowText: 'The flame gutters. The room grows colder.', outText: 'The flame is a single spark. The Whisper grows bold.' } },
-    { act: 4, name: 'Morwen (if the talk fails)', make: () => [{ key: 'morwen', count: 1 }] }
+    { act: 4, name: 'Morwen (if the talk fails)', scene: 'lantern', make: () => [{ key: 'morwen', count: 1 }] }
 ];
 /** The "Rolls in this act" tables, as one-tap roll requests. Keys tell player sheets which bonus to add. */
 export const rolls: RollPreset[] = [

@@ -16,6 +16,7 @@ import { rollDice, rollDamage, type Mode } from '../lib/dice';
 import { canUse, CHEERS, drinkCheck, kitOf, type DrinkNo } from '../sync/state';
 import { coinsText } from '../lib/coins';
 import { mountPlay, type Play } from './play';
+import { mountBattle, caughtBy } from '../components/battle';
 import { hintHtml, hintDone } from '../components/hint';
 
 const STATUS: Record<ClientStatus, string> = {
@@ -147,6 +148,12 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null, 
   /** Your attacks, worked out from your sheet, and the monsters you can see to aim them at. */
   const myAttacks = (hero: string) => heroAttacks(hero, sheetOf(hero)?.s ?? null);
   const areaPick = new Set<string>();
+  // The battle map, on the Me tab while the DM shows it: ask to move your own hero, measure, place your spell's area.
+  const bmCard = play ? Object.assign(document.createElement('div'), { className: 'mecard', id: 'meBattle', hidden: true, innerHTML: '<h3>Battle map</h3><div class="bmhost"></div>' }) : null;
+  if (bmCard) $('#meRoll', root).before(bmCard);
+  const bmap = bmCard && client ? mountBattle($('.bmhost', bmCard), { role: 'player', me, send: i => client.send(i) }) : null;
+  /** Where the template that last filled in an area spell's targets stood, so moving it fills them in again. */
+  let areaFrom = '';
   let layAmount = 5;
   type Fighter = PublicState['encounter']['list'][number];
   /** The tip on your first turn, a line at a time (so the potion and 0 hit points lines can join once decided), with your own speed from your sheet. */
@@ -182,6 +189,9 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null, 
     } else {
       const foes = list.filter(x => x.kind === 'monster' && x.status !== 'Down');
       for (const id of [...areaPick]) if (!foes.some(f => f.id === id)) areaPick.delete(id);
+      // This spell's template on the battle map fills in who is caught (still changeable by hand).
+      const tp = a.area && state?.battle.show ? state.battle.tpl.find(x => x.by === me && x.label.endsWith(a.name)) : undefined, tk = tp ? `${tp.x},${tp.y},${tp.angle}` : '';
+      if (tp && tk !== areaFrom) { areaFrom = tk; areaPick.clear(); for (const id of caughtBy(state!, tp)) if (foes.some(f => f.id === id)) areaPick.add(id); }
       aim = a.area
         ? `<div class="row tg"><span>Caught in it:</span>${foes.map(t => `<button data-aarea="${t.id}" aria-pressed="${areaPick.has(t.id)}">${esc(t.name)}</button>`).join('') || '<em>No monsters to aim at.</em>'}</div>${foes.length ? `<div class="row"><button class="go" data-acast ${areaPick.size ? '' : 'disabled'}>Cast ${esc(a.name)}${areaPick.size ? ` on ${areaPick.size}` : ''}</button></div>` : ''}`
         : `<div class="row amd"><span>${a.save ? 'Cast at' : 'Roll to hit'}:</span>${a.save ? '' : ([['a', 'Advantage'], ['d', 'Disadvantage']] as [Mode, string][]).map(([m, l]) => `<button data-amode="${m}" aria-pressed="${atkMode === m}">${l}</button>`).join('')}</div>
@@ -401,6 +411,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null, 
       if (m && m.hero !== savedHero) { savedHero = m.hero; store.set('lastJoin', { room, campaign: c.id, name, role: 'player', hero: m.hero, col: (heroByName(m.hero) as any)?.col || '' }); }
       book.update(s);
       play?.update(s);
+      if (bmCard && bmap) { bmCard.hidden = !s.battle.show; if (s.battle.show) bmap.update(s); }
       const here = Object.values(s.members).filter(x => x.online).length;
       root.querySelector('.tHere')!.textContent = `${here} ${here === 1 ? 'hero' : 'heroes'} at the table`;
       drawRequest(); drawFight(); drawNarration(); drawPotions();         // the request first: the fight panel makes room for it

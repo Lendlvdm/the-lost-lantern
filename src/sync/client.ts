@@ -1,10 +1,16 @@
 /** Runs on player phones and the TV: keeps a live link to the DM's device and reconnects on its own. */
 import { deviceId, store } from '../lib/store';
 import { connectToHost, type Link } from './transport';
-import { NOTHING_SHOWN, fromOlderDm, type Intent, type PublicState, type Role } from './state';
+import { NOTHING_SHOWN, fromOlderDm, type BattleView, type Intent, type PublicState, type Role } from './state';
 
-/** A table saved, or sent by a DM's device, from before revealed content travelled in the state. */
-const filled = (s: PublicState | null) => s && (s.shown ? (s.shown.art ? s : { ...s, shown: { ...s.shown, art: {} } }) : { ...s, shown: NOTHING_SHOWN });
+/** The battle map from a DM's device older than it: none on the table. */
+const NO_BATTLE: BattleView = { show: false, scene: '', w: 24, h: 24, pos: {}, tpl: [], rulers: [], locked: false, fog: '' };
+/** A table saved, or sent by a DM's device, from before revealed content (or the battle map) travelled in the state. */
+export const filled = (s: PublicState | null) => {
+  if (!s) return s;
+  const n = s.shown ? (s.shown.art ? s : { ...s, shown: { ...s.shown, art: {} } }) : { ...s, shown: NOTHING_SHOWN };
+  return n.battle ? n : { ...n, battle: NO_BATTLE };
+};
 
 /** A notice for when the DM's app is too old to send what it reveals (see Client.dmOutdated). Hidden to start with. */
 export function outdatedNotice(root: HTMLElement) {

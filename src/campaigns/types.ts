@@ -26,6 +26,8 @@ export interface Secrets {
 export interface MonsterAttack { name: string; hit?: number; dice: string; type: string; save?: { ab: number; dc: number; half: boolean }; note?: string; /** Healing a hero (allies only). */ heal?: boolean; /** Used once, then it comes back on this or higher on a d6 at the start of its turn (5: "recharge 5–6"). */ recharge?: number }
 export interface MonsterDef {
   name: string; ac: number; hp: number; init: number; block: string; scale?: Record<number, number>;
+  /** Its space on the battle map in feet: 10 for Large. 5 when left out. */
+  size?: number;
   /** Ability scores (STR … CHA), for its saving throws. */
   ab?: number[];
   attacks?: MonsterAttack[];
@@ -60,7 +62,15 @@ export interface EncounterPreset {
   surrender?: { at: number; rounds?: number; title: string; text: string };
   /** A count-down everyone can see, dropping one a round until the story moment `flag` happens (the lantern's flame). */
   clock?: { name: string; max: number; low: number; flag?: string; lowText: string; outText: string };
+  /** The battle map's scene for this fight (a key of DmGuide.scenes): setting the fight up puts it on the map. */
+  scene?: string;
 }
+/**
+ * A battle map scene: `w` × `h` squares of 5 ft. `img`: its painted picture; `art`: drawn SVG (in feet) for when there
+ * is none. `foe` and `hero`: where tokens start, in the order they join (feet, centres). DM-only, like everything
+ * that names a place before the party gets there: the DM's device sends the table only the picture and the grid.
+ */
+export interface BattleScene { n: string; w: number; h: number; art: string; img?: string; foe?: number[][]; hero?: number[][] }
 export interface RollPreset { act: number; label: string; key: string; dc: number; /** Each answer counts on the talk's tally (a pass for, a miss against). */ tally?: boolean; /** A group check: half or more must pass. */ group?: boolean; /** The first success makes this story moment happen. */ flag?: string; /** The first success makes this friend. */ bond?: string; /** One hero does this, not the table: Ask for it asks who. */ one?: boolean; /** What a success wins: a memento for that hero, and gold if it says so. */ award?: { name: string; gold?: number } }
 /** Something for sale. `text` is what the players read on the price list, `dm` what the DM needs to know. */
 export interface ShopItem { id: string; name: string; price: Price; text: string; dm?: string;
@@ -123,7 +133,9 @@ export interface DmGuide { secretHtml: string; /** The running order: each part'
   boons?: { id: string; bond: string; who: string; fight: string; label: string; title: string; text: string; effect: 'revive' | 'hinder'; hint: string; lacking: string }[]; /** DM-only art (monsters), by slot. */ art: ArtSet;
   /** Where the heroes can spend money, with the prices: the DM sells from these (see views/sell.ts). */
   shops?: Shop[];
-  /** Faces, floors, items, handouts and endings, with their text. */ secrets: Secrets }
+  /** Faces, floors, items, handouts and endings, with their text. */ secrets: Secrets;
+  /** The battle map's scenes, by key, and the monsters' areas (a breath, a reach) for the DM's template list. */
+  scenes?: Record<string, BattleScene>; templates?: import('../world/templates').TplDef[] }
 
 /** One painted asset from an art pack (see docs/asset-pack/). Coordinates are in the slot's frame units. */
 export interface ArtAsset {
