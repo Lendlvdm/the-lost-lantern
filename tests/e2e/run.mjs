@@ -679,6 +679,11 @@ try {
   const tokAt = (p, sel) => p.evaluate(sel => { const m = /translate\(([-\d.]+) ([-\d.]+)\)/.exec(document.querySelector(sel)?.getAttribute('transform') || ''); return m && { x: +m[1], y: +m[2] }; }, sel);
   const fetchedMap = p => p.evaluate(() => performance.getEntriesByType('resource').some(e => /\/assets\/battle\./.test(e.name)));
   if (await fetchedMap(sam) || await fetchedMap(tv)) throw new Error('a phone or the TV fetched a battle map\'s picture before the DM showed it');
+  // Wolf 2 is knocked prone: the DM types it on the number pad, and the table sees it as a badge on its token (#45).
+  await fightRow('Wolf 2').locator('[data-pad]').click();
+  await dm.fill('.hpad #hpadCond', 'Prone');
+  await dm.click('.hpad [data-go="cond"]');
+  await dm.waitForSelector('.hpad', { state: 'hidden' });
   await dm.click('.ckbattle');
   await dm.waitForSelector('.bmdlg[open] .bmsvg .btok');
   if (await dm.$eval('.bmdlg .bmscene', s => s.value) !== 'clearing' || await dm.locator('.bmdlg .btok').count() !== 5) throw new Error('the fight should have put the map on the clearing with 5 tokens');
@@ -686,7 +691,9 @@ try {
   await tv.waitForFunction(() => { const b = document.querySelector('.tvbattle:not([hidden])'); return b && /\/assets\/battle\.clearing-/.test(b.querySelector('.bmscn image')?.getAttribute('href') || '') && b.querySelectorAll('.btok').length === 5 && document.querySelector('.tvmapwrap').hidden; });
   await sam.click('[data-ptab="me"]'); await alex.click('[data-ptab="me"]');
   await sam.waitForSelector('#meBattle:not([hidden]) .btok.mine');
-  ok('the DM shows the battle map: the TV swaps its map for the clearing with every token, and each phone gets a Battle map card');
+  const wolfBadge = p => p.evaluate(sel => { const g = [...document.querySelectorAll(sel)].find(g => g.querySelector('title')?.textContent.startsWith('Wolf 2')); return `${g?.querySelector('title').textContent}|${g?.querySelector('.cnd')?.textContent}`; }, p === tv ? '.tvbattle .btok' : '#meBattle .btok');
+  for (const p of [tv, sam]) { const w = await wolfBadge(p); if (w !== 'Wolf 2 · Unhurt · Prone|Prone') throw new Error('Wolf 2\'s token should show its health word and a Prone badge, and no numbers: ' + w); }
+  ok('the DM shows the battle map: the TV swaps its map for the clearing with every token, and each phone gets a Battle map card; Wolf 2, knocked prone on the DM\'s number pad, wears a Prone badge by its health word on the TV and the phones');
   // The DM hides a wolf: it goes from the TV and the phones, and stays (faded) on the DM's map
   const wolfId = await dm.$eval('.bmdlg .btok.monster', g => g.dataset.id);
   await dm.click(`.bmdlg .btok[data-id="${wolfId}"]`);

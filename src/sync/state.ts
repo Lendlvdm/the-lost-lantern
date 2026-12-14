@@ -69,6 +69,8 @@ export const CHEERS: [string, string][] = [['huzzah', 'Huzzah!'], ['ohno', 'Oh n
 export interface Combatant {
   id: string; name: string; kind: 'hero' | 'monster' | 'ally'; init: number;
   hp: number; max: number; ac: number; ref?: string; hidden?: boolean; note?: string;
+  /** A monster's or ally's conditions, as the DM typed them (a hero's are on their sheet). The table sees them. */
+  cond?: string;
   /** Picture URL for this combatant (a monster token from the DM's art), same-origin path only. */
   art?: string;
   /** DM-only: its six saving-throw bonuses (STR … CHA), so its saves can be rolled without the DM. */
@@ -264,7 +266,7 @@ export const floorsOf = (sh: Pick<Shown, 'floors' | 'someFloors'>) => sh.someFlo
 export const fromOlderDm = (s: { shown?: Partial<Shown>; battle?: unknown }) => !s.shown || !Array.isArray(s.shown.labels) || !s.battle;
 
 /** What players and the TV receive: no reveal switches (only what they reveal, in `shown`), no monster HP, no hidden monsters, no secret rolls, no hidden DCs. */
-export interface PublicCombatant { id: string; name: string; kind: Combatant['kind']; init: number; status: string; ref?: string; hp?: number; max?: number; art?: string; /** Only on the DM's own battle map: a monster the table can't see. */ hidden?: boolean }
+export interface PublicCombatant { id: string; name: string; kind: Combatant['kind']; init: number; status: string; ref?: string; hp?: number; max?: number; art?: string; /** A monster's or ally's conditions (#45). */ cond?: string; /** Only on the DM's own battle map: a monster the table can't see. */ hidden?: boolean }
 export type PublicState = Omit<GameState, 'encounter' | 'rolls' | 'request' | 'pending' | 'reveals' | 'battle'> & {
   /** Always empty: kept only so phones and TVs on an older app don't crash. */
   reveals: Record<string, never>;
@@ -351,6 +353,8 @@ export type DmAction =
   | { t: 'enc-hide'; id: string; hidden: boolean }
   /** A monster's Armour Class changes (the party has spotted the armour's rusty joints, or the DM puts it back). */
   | { t: 'enc-ac'; id: string; ac: number }
+  /** A monster's or ally's conditions ("Prone, Frightened"); '' clears them. */
+  | { t: 'enc-cond'; id: string; cond: string }
   | { t: 'chal'; on?: boolean; s?: number; f?: number; label?: string; need?: number }
   | { t: 'ending'; id: string | null }
   | { t: 'show-join'; on: boolean }
@@ -955,6 +959,11 @@ function applyDmInner(s: GameState, a: DmAction, now = Date.now()): GameState {
       if (!c || c.kind === 'hero' || c.ac === ac) return s;                // a hero's comes from their sheet
       return bump({ ...s, encounter: { ...s.encounter, list: s.encounter.list.map(x => x.id === a.id ? { ...x, ac } : x) } });
     }
+    case 'enc-cond': {
+      const c = s.encounter.list.find(x => x.id === a.id), cond = s40(a.cond, 80);
+      if (!c || c.kind === 'hero' || (c.cond || '') === cond) return s;  // a hero's are on their sheet
+      return bump({ ...s, encounter: { ...s.encounter, list: s.encounter.list.map(x => x.id === a.id ? { ...x, cond } : x) } });
+    }
     case 'chal': {
       const challenge = { ...s.challenge, ...Object.fromEntries(Object.entries(a).filter(([k, v]) => k !== 't' && v !== undefined)) };
       // Back to nothing counted: what the party earned can be counted again.
@@ -1276,7 +1285,7 @@ export function publicView(s: GameState, show: (s: GameState) => Shown = () => N
         id: c.id, name: c.name, kind: c.kind, init: c.init, ref: c.ref,
         status: healthWord(c.hp, c.max),
         ...(c.art && /^\/[\w./-]+$/.test(c.art) ? { art: c.art } : {}),
-        ...(c.kind === 'hero' ? { hp: c.hp, max: c.max } : {})
+        ...(c.kind === 'hero' ? { hp: c.hp, max: c.max } : c.cond ? { cond: c.cond } : {})
       }))
     },
     rolls: s.rolls.filter(r => !r.secret),
@@ -1323,6 +1332,7 @@ export function applyDmUndoable(s: GameState, a: DmAction): { state: GameState; 
     case 'boon': u = { label: state.beat?.title || 'A friend helped', keys: ['used', 'beat', 'hp', 'encounter'] }; break;
     case 'bond': u = { label: a.on ? 'Made a friend' : 'Took the friendship back', keys: ['bonds'], quiet: true }; break;
     case 'clock': u = { label: 'Changed the count-down', keys: ['encounter'], quiet: true }; break;
+    case 'enc-cond': u = { label: `${nameOf(a.id)}: ${state.encounter.list.find(c => c.id === a.id)?.cond || 'no conditions'}`, keys: ['encounter'], quiet: true }; break;
     case 'enc-ac': u = { label: `${nameOf(a.id)}'s Armour Class is now ${state.encounter.list.find(c => c.id === a.id)?.ac}`, keys: ['encounter'] }; break;
     case 'chal': if (a.s !== undefined || a.f !== undefined) u = { label: 'Changed the talk\'s tally', keys: state.used !== s.used ? ['challenge', 'used'] : ['challenge'], quiet: true }; break;
     case 'talk': u = { label: 'Started the talk', keys: ['challenge', 'used'], quiet: true }; break;
