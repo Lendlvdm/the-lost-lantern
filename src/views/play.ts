@@ -4,7 +4,7 @@
  * the rolls you make most, and your attacks. The phone buzzes when it's your turn or the DM asks for a roll,
  * and says so when the party finds something new.
  */
-import { SKILLS, ABN } from '../world/rules.js';
+import { SKILLS, ABN, turnStats } from '../world/rules.js';
 import type { Campaign } from '../campaigns/types';
 import { outcome, natOf, type PublicState, type Roll } from '../sync/state';
 import type { Book } from './book';
@@ -85,6 +85,7 @@ export function mountPlay(root: HTMLElement, c: Campaign, book: Book, dock: HTML
     <div class="mehp" hidden>
       <div class="hpbar"><i></i></div>
       <div class="mehprow"><button type="button" data-hp="-5" class="dmg" aria-label="Lose 5 hit points">−5</button><button type="button" data-hp="-1" class="dmg" aria-label="Lose 1 hit point">−1</button><output class="mehpv" aria-live="polite"></output><button type="button" data-hp="1" class="heal" aria-label="Gain 1 hit point">+1</button><button type="button" data-hp="5" class="heal" aria-label="Gain 5 hit points">+5</button></div>
+      <div class="stats mestats"></div>
     </div>
     <div class="mecard" id="meRoll"><div class="mehead"><h3>Roll</h3>
       <div class="memode" role="group" aria-label="Roll two dice and keep one">${([['a', 'Advantage'], ['d', 'Disadvantage']] as [Mode, string][]).map(([m, l]) => `<button type="button" data-mm="${m}" aria-pressed="false">${l}</button>`).join('')}</div></div>
@@ -141,7 +142,7 @@ export function mountPlay(root: HTMLElement, c: Campaign, book: Book, dock: HTML
   const setPicking = (on: boolean) => { picking = on; body.classList.toggle('picking', on); };
   back.addEventListener('click', () => { setPicking(false); scrollTo(0, 0); });
 
-  /* ---- Me: hit points, quick rolls, attacks ---- */
+  /* ---- Me: hit points, armour, speed and initiative, quick rolls, attacks ---- */
   let mode: Mode = 'n';
   const mine = () => api.state()?.members[api.me];
   const setMode = (m: Mode) => { mode = m; $$('.memode button', meSec).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mm === m))); };
@@ -163,6 +164,7 @@ export function mountPlay(root: HTMLElement, c: Campaign, book: Book, dock: HTML
     $('.mehp', meSec).hidden = false;
     $<HTMLElement>('.mehp .hpbar i', meSec).style.width = Math.max(0, Math.min(100, hp / max * 100)) + '%';
     $('.mehpv', meSec).innerHTML = `<span><b>${hp}</b>/${max}</span><small>${s.temp ? `+${s.temp} temporary · ` : ''}hit points</small>`;
+    $('.mestats', meSec).innerHTML = turnStats(s).map(([l, v]) => `<div><b>${esc(v)}</b>${l}</div>`).join('');
     const e = api.state()?.encounter, atks = api.attacks(m.hero);
     const key = JSON.stringify([m.hero, s.ab, s.prof, s.sk, s.sv, s.init, !!e?.on]);
     if (key === meKey) return;                                        // nothing that changes the buttons

@@ -101,6 +101,12 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null, 
   const areaPick = new Set<string>();
   let layAmount = 5;
   type Fighter = PublicState['encounter']['list'][number];
+  /** The tip on your first turn, a line at a time (so the potion and 0 hit points lines can join once decided), with your own speed from your sheet. */
+  const turnTip = (spd?: number) => [
+    'Pick an attack, then tap who to aim at.',
+    'You get one action and one bonus action each turn.',
+    Number(spd) > 0 ? `Move up to ${Number(spd)} ft, before or after your action.` : ''
+  ].filter(Boolean).join(' ');
   /** Your attacks and healing, worked out from your sheet, with this turn's used-up actions greyed out. */
   const attackPanel = (hero: string, list: Fighter[], myTurn: boolean) => {
     const atks = myAttacks(hero);
@@ -128,14 +134,14 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null, 
            <div class="row tg">${foes.map(t => `<button class="go" data-atgt="${t.id}">${esc(t.name)}</button>`).join('') || '<em>No monsters to aim at.</em>'}</div>`;
     }
     return `<div class="patk">
-      ${hintHtml('turn', 'Pick an attack, then tap who to aim at. You get one action and one bonus action each turn.')}
+      ${hintHtml('turn', turnTip(sheetOf(hero)?.s.spd))}
       ${budget}
       <div class="row">${atks.map((x, i) => `<button data-asel="${i}" aria-pressed="${i === atkSel}" ${canUse(sp, x) ? '' : 'disabled'}>${esc(x.label)}${x.cost === 'bonus' ? ' <small>bonus</small>' : ''}</button>`).join('')}</div>
       ${a.note ? `<p class="hint">${esc(a.note)}</p>` : ''}
       ${usable && a.extras?.length ? `<div class="row">${a.extras.map(x => `<button data-aext="${esc(x.name)}" aria-pressed="${atkExtras.has(x.name)}">+ ${esc(x.name)} ${x.dice ? esc(x.dice) : '+' + x.plus}</button>`).join('')}</div>` : ''}
       ${usable && a.save ? `<p class="hint">The target makes a DC ${a.dc} ${ABILITY[a.save.ab]} save${a.save.half ? ' (half damage if it saves)' : ''}. The DM rolls it.</p>` : ''}
       ${aim}
-      <div class="row endrow"><button data-aend class="${acted ? 'go' : ''}">${spent ? 'Done: end my turn' : acted ? 'End my turn' : 'Skip my turn'}</button><span>${spent ? 'You have used your action and bonus action.' : 'Moving and talking are free: say them out loud.'}</span></div>
+      <div class="row endrow"><button data-aend class="${acted ? 'go' : ''}">${spent ? 'Done: end my turn' : acted ? 'End my turn' : 'Skip my turn'}</button><span>${spent ? 'You have used your action and bonus action.' : `Moving${Number(sheetOf(hero)?.s.spd) > 0 ? ` (up to ${Number(sheetOf(hero)!.s.spd)} ft)` : ''} and talking are free: say them out loud.`}</span></div>
     </div>`;
   };
   fightEl.addEventListener('input', ev => { const i = ev.target as HTMLInputElement; if (i.dataset.layamt !== undefined) layAmount = Math.max(1, num(i.value, 1)); });
