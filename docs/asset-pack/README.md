@@ -30,7 +30,7 @@ python3 -I scripts/asset-pack.py ingest incoming/lost-lantern-assets-4.zip
 
 - copies each file to `src/campaigns/<campaign>/art/<slot>.<ext>`. DM-only art goes to `art/dm/dm.<slot>.<ext>`;
 - records every slot in `art/packs.json` (a later pack replaces the same slot from an earlier one);
-- regenerates `art-pack.ts` (public and on-reveal art) and `art-pack-dm.ts` (DM-only art, imported only by the DM's code). `art-pack.ts` is in every phone's download, so it leaves out the alt text of faces, items, handouts, endings and the tower (it would name them); `packs.json` keeps it;
+- regenerates `art-pack.ts` (public art, in every phone's download), `art-pack-reveal.ts` (faces, items, handouts, endings and the tower, imported only by `dm-content.ts`: the DM's device sends each picture with its thing once revealed) and `art-pack-dm.ts` (DM-only art, imported only by the DM's code). Face silhouettes aren't built in any more (`packs.json` keeps them);
 - regenerates the app icons from `app.icon`.
 
 Then run `npm test`, `npm run build` and `npm run test:e2e`.

@@ -5,6 +5,7 @@
  * game state once it is revealed (see shownFor in src/sync/state.ts).
  */
 import type { Face, Floor, Secrets } from '../types';
+import { revealArt } from './art-pack-reveal';
 
 const faces: Face[] = [
   {id: "bram", at: 1, name: "Old Bram", text: "Thornwick's lantern-keeper for forty years. Gentle, slow to speak, and hiding something that makes him sad.", svg: `<svg viewBox="0 0 200 150" aria-hidden="true"><circle class="sil" cx="100" cy="80" r="40" fill="#2c4a3f"/><circle cx="100" cy="70" r="34" fill="#e2b58f"/><path d="M68 78 q32 70 64 0 q-8 18 -32 20 q-24 -2 -32 -20z" fill="#eceae2"/><circle cx="88" cy="66" r="4" fill="#2a2112"/><circle cx="112" cy="66" r="4" fill="#2a2112"/><path d="M72 48 q28 -26 56 0" fill="#b9b6ac"/><circle cx="160" cy="108" r="24" fill="url(#glowM)"/><rect x="150" y="96" width="20" height="24" rx="3" fill="#c9973a"/></svg>`},
@@ -16,7 +17,7 @@ const faces: Face[] = [
 const floors: Floor[] = [{"n": 4, "t": "The top room", "d": "A golden light glows behind the door."}, {"n": 3, "t": "The winding stairs", "d": "Something with feathers keeps watch here."}, {"n": 2, "t": "The living rooms", "d": "A kitchen, hanging herbs and books. Someone lives here alone."}, {"n": 1, "t": "The front door", "d": "Something made of metal stands guard. The old walls have good handholds, though."}];
 
 export const secrets: Secrets = {
-  faces, floors,
+  faces, floors, revealArt,
   items: [
     { id: 'shard', kind: 'Wondrous item', name: 'Ember Shard', text: 'A chip of the Hearthlantern\'s glass. It glows like a torch, and the Grey Mist can\'t hurt or confuse anyone within 10 feet of it. Don\'t drop it.' },
     { id: 'hymn', kind: 'Song', name: 'The Keeper\'s Hymn', text: 'Little flame, remember the hands that tended you.<br>Burn, and we will keep you.<br>Burn, and you will keep us.', note: 'Bram says: "Sing it beside the lantern if ever its flame grows weak."' }

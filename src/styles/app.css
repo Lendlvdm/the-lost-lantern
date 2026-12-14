@@ -530,3 +530,6 @@ a:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:3px solid
 .keeppic{display:block;width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
 .keeptxt{white-space:pre-wrap;font:16px/1.5 "Alegreya Sans",sans-serif;background:#0f211b;border-radius:10px;padding:12px}
 .keepbtn{display:block;margin-top:12px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--gold);background:var(--gold);color:#1b1607;font:700 16px "Alegreya Sans",sans-serif;cursor:pointer}
+/* A phone or TV whose DM is running an older version of the app (it doesn't send what it reveals) */
+.dmold{position:fixed;left:50%;top:max(12px,env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:90;margin:0;max-width:min(560px,calc(100vw - 24px));padding:10px 16px;border:1px solid var(--ember);border-radius:12px;background:#3a1d12;color:var(--ink);font-weight:700;text-align:center}
+.dmold[hidden]{display:none}

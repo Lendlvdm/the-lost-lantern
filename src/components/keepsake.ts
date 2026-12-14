@@ -56,7 +56,7 @@ export async function drawKeepsake(c: Campaign, s: S): Promise<Blob | null> {
   const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#15291f'); bg.addColorStop(1, '#0a1613');
   g.fillStyle = bg; g.fillRect(0, 0, W, H);
   // the ending's picture across the top, fading into the card
-  const art = e && c.art['ending.' + e.id] ? await load(c.art['ending.' + e.id]!.src) : null;
+  const pic = e && s.shown.art['ending.' + e.id], art = pic ? await load(pic.src) : null;
   let y = 90;
   if (art) {
     const h = Math.round(W * art.height / art.width), top = Math.min(h, 560);

@@ -2,7 +2,7 @@
 import { classOf, heroByName, IC } from '../world/rules.js';
 import type { Campaign, Secrets } from '../campaigns/types';
 import type { PublicState } from '../sync/state';
-import { Client, type ClientStatus } from '../sync/client';
+import { Client, outdatedNotice, type ClientStatus } from '../sync/client';
 import { $, esc, num, editing } from '../lib/dom';
 import { store, deviceId, fmtCode } from '../lib/store';
 import { buildBook } from './book';
@@ -271,7 +271,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null, 
     if (!showNar() || !id || id === closedNar) { narEl.hidden = true; return; }
     narEl.hidden = false;
     narEl.classList.toggle('mini', !end && (!reqEl.hidden || !fightEl.hidden));   // the ending is never tucked away
-    const endArt = end ? c.art['ending.' + end.id] : undefined;
+    const endArt = end ? state!.shown.art['ending.' + end.id] : undefined;
     narEl.innerHTML = `<button class="nx" aria-label="Close">&times;</button>${endArt && !narEl.classList.contains('mini') ? img({ a: endArt, cls: 'endpic' }) : ''}<div class="k">${end ? 'The end' : 'The DM reads'}</div>${end ? `<h3>${esc(end.name)}</h3>` : n!.title ? `<h3>${esc(n!.title)}</h3>` : ''}<p>${end ? esc(end.text) + `<br><br><b>Rewards:</b> ${esc(c.rewards)}` : esc(n!.text)}</p>${end && !narEl.classList.contains('mini') ? `${mine() ? `<form class="lastf"><label for="lastIn">One last moment: what does ${esc(mine()!.hero)} do as the story ends?</label><textarea id="lastIn" rows="2" maxlength="140" placeholder="A sentence is plenty.">${esc(mine()!.last || '')}</textarea><button class="go">${mine()!.last ? 'Change it' : 'Add it to the ending'}</button><span class="lasts" role="status">${mine()!.last ? 'It is on the TV, and in the keepsake.' : ''}</span></form>` : ''}<button type="button" class="keepbtn" data-keep>Make a keepsake</button>` : ''}`;
     narEl.querySelector('.lastf')?.addEventListener('submit', ev => {
       ev.preventDefault();
@@ -296,8 +296,10 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null, 
         : st === 'offline' ? `Can't find room ${code}. Check the code with the DM.` : '';
       play?.setStatus(st === 'online', st === 'offline' && !client.everOnline ? 'Looking for the DM\'s table…' : STATUS[st], why);
     });
+    const old = outdatedNotice(root);
     client.onState(s => {
       state = s;
+      old.hidden = !client.dmOutdated;
       const m = s.members[me];
       // The DM changed our HP or conditions: copy it into the sheet on this device.
       if (m && m.hpRev > seenRev) {

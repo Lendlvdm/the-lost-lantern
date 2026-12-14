@@ -1,17 +1,16 @@
 import { describe, it, expect } from 'vitest';
-import { freshState, applyDm, publicView, shownFor, type GameState } from '../../src/sync/state';
+import { freshState, applyDm, publicView, restore, shownFor, type GameState } from '../../src/sync/state';
 import { secrets } from '../../src/campaigns/lost-lantern/dm-content';
-import { lostLantern } from '../../src/campaigns/lost-lantern';
 
 // What the DM's device sends to phones and the TV (see Host): the public state plus what has been revealed.
-const view = (s: GameState) => publicView(s, x => shownFor(secrets, x, lostLantern.art));
+const view = (s: GameState) => publicView(s, x => shownFor(secrets, x));
 const face = (id: string) => secrets.faces.find(f => f.id === id)!;
 
 describe('what the DM has revealed, in the public state', () => {
   it('sends nothing the DM hasn\'t revealed for a fresh game at Act I', () => {
     const pub = JSON.stringify(view(freshState('lost-lantern', 'ROOM')));
     for (const id of ['pip', 'cinder', 'morwen']) expect(pub, id).not.toContain(face(id).text);
-    expect(pub).not.toContain('Morwen');
+    for (const name of ['morwen', 'cinder', 'diary', 'ending.', 'tower.']) expect(pub.toLowerCase(), name).not.toContain(name);
     for (const h of secrets.handouts) expect(pub).not.toContain(h.name);
     for (const e of secrets.endings) expect(pub).not.toContain(JSON.stringify(e.text).slice(1, -1));
     for (const f of secrets.floors) expect(pub).not.toContain(f.d);
@@ -23,9 +22,12 @@ describe('what the DM has revealed, in the public state', () => {
     expect(sh.handouts).toEqual([null]);
     expect(sh.floors).toBeNull();
     expect(sh.ending).toBeNull();
+    // Only the pictures of the two faces met so far come along, and no silhouettes.
+    expect(Object.keys(sh.art).every(k => /^face\.(bram|snik)\.(portrait|avatar)$/.test(k))).toBe(true);
+    expect(Object.keys(sh.art)).toHaveLength(4);
   });
   it('without the DM\'s content (a bare public view), nothing at all is revealed', () => {
-    expect(publicView(applyDm(freshState('lost-lantern', 'ROOM'), { t: 'act', act: 5 })).shown).toEqual({ faces: [], items: [], handouts: [], floors: null, ending: null });
+    expect(publicView(applyDm(freshState('lost-lantern', 'ROOM'), { t: 'act', act: 5 })).shown).toEqual({ faces: [], items: [], handouts: [], floors: null, ending: null, art: {} });
   });
   it('sends a face, a handout and the tower once revealed, and takes them back if the DM hides them again', () => {
     let s = applyDm(freshState('lost-lantern', 'ROOM'), { t: 'reveal', key: 'face:morwen', on: true });
@@ -35,9 +37,13 @@ describe('what the DM has revealed, in the public state', () => {
     expect(pub).toContain('I set two places at supper');
     expect(view(s).shown.faces[4]).toMatchObject({ id: 'morwen', name: 'Morwen Vell' });
     expect(view(s).shown.faces[4]).not.toHaveProperty('svg');                 // the painted portrait is used instead
+    // …which comes with her, and only once she is revealed
+    expect(view(s).shown.art['face.morwen.portrait']).toEqual(secrets.revealArt['face.morwen.portrait']);
+    expect(view(s).shown.art['handout.diary']!.src).toBe(secrets.revealArt['handout.diary']!.src);
     s = applyDm(s, { t: 'reveal', key: 'face:morwen', on: false });
     pub = JSON.stringify(view(s));
-    expect(pub).not.toContain('Morwen Vell');
+    for (const m of ['Morwen Vell', 'face.morwen', 'face:morwen']) expect(pub, m).not.toContain(m);   // not her, her picture or her switch
+    expect(view(s)).not.toHaveProperty('reveals');
     // The tower opens by itself at Act II, and the DM can close it again
     s = applyDm(s, { t: 'act', act: 2 });
     expect(view(s).shown.floors!.map(f => f.d)).toEqual(secrets.floors.map(f => f.d));
@@ -49,11 +55,28 @@ describe('what the DM has revealed, in the public state', () => {
     const pub = JSON.stringify(view(s));
     const [helped, fought, fell] = secrets.endings;
     expect(view(s).shown.ending).toEqual(fought);
+    expect(Object.keys(view(s).shown.art).filter(k => k.startsWith('ending.'))).toEqual(['ending.fought']);
     expect(pub).toContain(JSON.stringify(fought.text).slice(1, -1));
     expect(pub).not.toContain(JSON.stringify(helped.text).slice(1, -1));
     expect(pub).not.toContain(fell.text);
   });
-  it('starts the talk without naming anyone, so the players\' code doesn\'t either', () => {
+  it('never sends the DM\'s reveal switches', () => {
+    let s = freshState('lost-lantern', 'ROOM');
+    for (const [key, on] of [['face:morwen', true], ['face:morwen', false], ['tower', false], ['handout:diary', null]] as const) {
+      s = applyDm(s, { t: 'reveal', key, on });
+      expect(view(s)).not.toHaveProperty('reveals');
+      expect(publicView(s)).not.toHaveProperty('reveals');
+    }
+  });
+  it('names the talk to the phones only while it is on, and forgets an old saved name when it is off', () => {
     expect(freshState('lost-lantern', 'ROOM').challenge.label).toBe('The talk');
+    let s = applyDm(freshState('lost-lantern', 'ROOM'), { t: 'chal', label: 'Talk to Morwen' });
+    expect(s.challenge.label).toBe('Talk to Morwen');                      // the DM's device keeps it
+    expect(view(s).challenge.label).toBe('The talk');
+    s = applyDm(s, { t: 'chal', on: true, s: 1 });
+    expect(view(s).challenge).toMatchObject({ on: true, s: 1, label: 'Talk to Morwen' });
+    const saved = { ...freshState('lost-lantern', 'ROOM'), challenge: { on: false, s: 0, f: 0, label: 'Talk to Morwen', need: 2 } };
+    expect(restore(saved, 'lost-lantern', 'ROOM').challenge.label).toBe('The talk');
+    expect(restore({ ...saved, challenge: { ...saved.challenge, on: true } }, 'lost-lantern', 'ROOM').challenge.label).toBe('Talk to Morwen');
   });
 });

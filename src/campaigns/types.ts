@@ -12,6 +12,8 @@ export interface Ending { id: string; name: string; text: string }
  */
 export interface Secrets {
   faces: Face[]; floors: Floor[]; items: Item[]; handouts: Handout[]; endings: Ending[];
+  /** Their pictures (face.*, item.*, handout.*, ending.*, tower.*): each travels with its thing once revealed. */
+  revealArt: ArtSet;
   /** Whether `key` ("face:pip", "item:shard", "handout:diary", "tower") shows at `act` before the DM overrides it. */
   defaultReveal(key: string, act: number): boolean;
 }
@@ -121,7 +123,7 @@ export interface Campaign {
   dmGuide: () => Promise<DmGuide>;
   /** The revealable content, for the solo handbook only (it has no DM to send it). Players and the TV never load it. */
   secrets: () => Promise<Secrets>;
-  /** Painted art from art packs, by slot (public and on-reveal only). */
+  /** Painted art from art packs, by slot: public art only. Art of revealable things is in Secrets.revealArt. */
   art: ArtSet;
 }
 

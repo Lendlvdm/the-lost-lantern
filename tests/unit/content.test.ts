@@ -32,9 +32,10 @@ describe('content ported from the artifact', () => {
   });
   it('keeps everything the DM reveals out of what players and the TV load from the campaign', () => {
     // The public campaign object, its art set and drawings, and the list of campaigns: all in every phone's download.
-    const pub = JSON.stringify([{ ...lostLantern, dmGuide: null, secrets: null }, artTs, artPack, CAMPAIGNS]);
-    const text = (t: string) => JSON.stringify(t).slice(1, -1);         // as it appears inside the JSON
-    const markers = ['Morwen', 'I set two places at supper', ...secrets.endings.map(e => e.text), ...secrets.floors.map(f => f.d),
+    // Case doesn't matter: "morwen" in a picture's slot or file name gives her away as surely as "Morwen".
+    const pub = JSON.stringify([{ ...lostLantern, dmGuide: null, secrets: null }, artTs, artPack, CAMPAIGNS]).toLowerCase();
+    const text = (t: string) => JSON.stringify(t).slice(1, -1).toLowerCase();   // as it appears inside the JSON
+    const markers = ['Morwen', 'Cinder', 'diary', 'I set two places at supper', ...secrets.endings.map(e => e.text), ...secrets.floors.map(f => f.d),
       ...secrets.faces.map(f => f.text), ...secrets.items.map(i => i.text), ...secrets.handouts.map(h => h.text)];
     expect(markers.length).toBeGreaterThan(15);
     for (const m of markers) expect(pub, m).not.toContain(text(m));
@@ -72,14 +73,24 @@ describe('art packs', () => {
     // The public module only names it in a dynamic import, so it stays its own chunk (dm-content-*.js).
     expect(sources['../../src/campaigns/lost-lantern/index.ts']).not.toMatch(/from\s*['"][^'"]*dm-content/);
   });
-  it('leaves the alt text of revealable pictures out of the public art set (it would name them)', () => {
-    for (const [slot, a] of Object.entries(lostLantern.art)) if (/^(face|item|handout|ending|tower)\./.test(slot)) expect(a!.alt, slot).toBe('');
+  it('keeps the pictures of revealable things out of the public art set, and out of its code', () => {
+    const revealable = /^(face|item|handout|ending|tower)\./;
+    expect(Object.keys(lostLantern.art).filter(s => revealable.test(s))).toEqual([]);
+    expect(Object.keys(secrets.revealArt).every(s => revealable.test(s))).toBe(true);
+    for (const a of Object.values(secrets.revealArt)) expect(a!.src, a!.alt).not.toMatch(/^data:/);   // never inlined
+    // Only dm-content.ts imports them, and every import keeps the file out of the code (no base64 copy).
+    const importers = Object.entries(sources).filter(([, t]) => /(from|import\()\s*['"][^'"]*art-pack-reveal/.test(t)).map(([f]) => f.replace('../../src/', ''));
+    expect(importers).toEqual(['campaigns/lost-lantern/dm-content.ts']);
+    const reveal = sources['../../src/campaigns/lost-lantern/art-pack-reveal.ts'];
+    expect(reveal.match(/^import a_/gm)!.length).toBe(reveal.match(/\?no-inline';$/gm)!.length);
+    expect(Object.keys(secrets.revealArt).some(s => /silhouette/.test(s))).toBe(false);                 // no longer shown (#9)
   });
   it('fills every slot the screens use, so the vector fallbacks are only a fallback', () => {
-    const A = lostLantern.art;
-    for (const s of ['scene.sky', 'scene.village', 'map.base', 'map.fog.forest', 'map.fog.fen', 'map.fog.veil', 'map.town', 'map.tower', 'tower.cutaway', 'item.shard', 'paper.parchment', 'handout.diary'])
+    const A = lostLantern.art, R = secrets.revealArt;
+    for (const s of ['scene.sky', 'scene.village', 'map.base', 'map.fog.forest', 'map.fog.fen', 'map.fog.veil', 'map.town', 'map.tower', 'paper.parchment'])
       expect(A[s], s).toBeTruthy();
-    for (const f of secrets.faces) for (const k of ['portrait', 'avatar', 'silhouette']) expect(A[`face.${f.id}.${k}`], `${f.id} ${k}`).toBeTruthy();
+    for (const s of ['tower.cutaway', 'item.shard', 'handout.diary', 'ending.helped', 'ending.fought', 'ending.fell']) expect(R[s], s).toBeTruthy();
+    for (const f of secrets.faces) for (const k of ['portrait', 'avatar']) expect(R[`face.${f.id}.${k}`], `${f.id} ${k}`).toBeTruthy();
     for (const h of lostLantern.heroes) {
       const slug = h.toLowerCase().replace(/[^a-z0-9]+/g, '-');
       expect(A[`hero.${slug}.portrait`], h).toBeTruthy();

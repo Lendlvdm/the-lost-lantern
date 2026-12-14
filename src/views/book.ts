@@ -10,7 +10,7 @@ import { store } from '../lib/store';
 import { rollDice, type DiceResult, type Mode } from '../lib/dice';
 import { mountMap, type MapView } from '../components/map';
 import { mountHandbook, getSheet, rollOptions, setSheetPicture, type Handbook } from '../components/handbook';
-import { sceneHtml, decorateSceneIn, facePortrait, itemPicture, handoutPage, towerInner, setTowerOpen, undiscovered, heroBadge, heroPortrait, heroToken, applyArtVars, img } from '../components/art';
+import { sceneHtml, decorateSceneIn, facePortrait, itemPicture, handoutPage, towerInner, setTowerOpen, undiscovered, warmRevealed, heroBadge, heroPortrait, heroToken, applyArtVars, img } from '../components/art';
 
 export type BookRole = 'dm' | 'player' | 'solo';
 export interface BookOpts {
@@ -203,7 +203,7 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
   const map = mountMap($('.mapbox', root), c);
 
   /* ---- what has been revealed: it arrives with the game state (or, solo, from the handbook's own act) ---- */
-  const shown = (): Shown => state ? state.shown : o.secrets ? shownFor(o.secrets, { act, reveals: {} }, c.art) : NOTHING_SHOWN;
+  const shown = (): Shown => state ? state.shown : o.secrets ? shownFor(o.secrets, { act, reveals: {} }) : NOTHING_SHOWN;
   /** Redraw only when it changes, so pictures aren't fetched again on every update. */
   const draw = (el: HTMLElement, html: string) => { if (el.dataset.k === html) return false; el.innerHTML = html; el.dataset.k = html; return true; };
 
@@ -213,8 +213,8 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
     const mine = (state?.members[o.me]?.prizes || []).map(p => `<div class="item prize" data-prize="${esc(p.id)}"><div><div class="k">Yours · won at ${esc(p.from)}</div><h3>${esc(p.name)}</h3><p>${p.gold ? `${p.gold} gold pieces, added to the Gold on your sheet.` : 'A keepsake of the night the lantern went out. It changes no roll, but it is yours.'}</p></div></div>`).join('');
     const items = sh.items.map(it => {
       if (!it) return undiscovered('item');
-      if (it.id === 'shard') return `<div class="item">${itemPicture(c, 'shard')}<div><div class="k">${esc(it.kind)}</div><h3>${esc(it.name)}</h3><p>${esc(it.text)}</p></div></div>`;
-      return `<div class="scroll">${c.art['item.' + it.id] ? `<div class="scrollpic">${itemPicture(c, it.id)}</div>` : ''}<h3>${esc(it.name)}</h3><blockquote>${it.text}</blockquote>${it.note ? `<p class="k">${esc(it.note)}</p>` : ''}</div>`;
+      if (it.id === 'shard') return `<div class="item">${itemPicture(c, sh.art, 'shard')}<div><div class="k">${esc(it.kind)}</div><h3>${esc(it.name)}</h3><p>${esc(it.text)}</p></div></div>`;
+      return `<div class="scroll">${sh.art['item.' + it.id] ? `<div class="scrollpic">${itemPicture(c, sh.art, it.id)}</div>` : ''}<h3>${esc(it.name)}</h3><blockquote>${it.text}</blockquote>${it.note ? `<p class="k">${esc(it.note)}</p>` : ''}</div>`;
     }).join('');
     draw($('.gear', root), mine + items || '<p class="tempty">Nothing yet.</p>');
   };
@@ -346,13 +346,14 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
   /* ---- faces, tower, handouts: each thing not revealed yet is one "Not discovered yet" block ---- */
   const drawReveals = () => {
     const sh = shown();
-    draw($('.faces', root), sh.faces.map(f => f ? `<article class="face" data-face="${esc(f.id)}">${facePortrait(c, f)}<div><h3>${esc(f.name)}</h3><p>${esc(f.text)}</p></div></article>` : undiscovered('face')).join(''));
+    warmRevealed(sh.art);                                               // kept for offline play as each thing is found
+    draw($('.faces', root), sh.faces.map(f => f ? `<article class="face" data-face="${esc(f.id)}">${facePortrait(sh.art, f)}<div><h3>${esc(f.name)}</h3><p>${esc(f.text)}</p></div></article>` : undiscovered('face')).join(''));
     // The tower: hidden, it is the placeholder alone (no drawing, no floors); revealed, the mist lifts off it.
     const fl = sh.floors, tb = $('.tbody', root);
     $('#towerSec .lede', root).hidden = !fl;
-    const floors = fl ? `<div class="towergrid"><div class="tw">${towerInner(c, false)}</div><div><ol class="floors">${fl.map(f => `<li><b>${f.n}</b><div>${esc(f.t)}<span>${esc(f.d)}</span></div></li>`).join('')}</ol></div></div>` : undiscovered('tower');
+    const floors = fl ? `<div class="towergrid"><div class="tw">${towerInner(c, sh.art, false)}</div><div><ol class="floors">${fl.map(f => `<li><b>${f.n}</b><div>${esc(f.t)}<span>${esc(f.d)}</span></div></li>`).join('')}</ol></div></div>` : undiscovered('tower');
     if (draw(tb, floors) && fl) requestAnimationFrame(() => setTowerOpen(tb, true));
-    draw($('.handouts', root), sh.handouts.map(h => !h ? undiscovered('handout') : handoutPage(c, h, 'handout') ?? `<div class="scroll handout"><h3>${esc(h.name)}</h3><blockquote>${h.text}</blockquote></div>`).join(''));
+    draw($('.handouts', root), sh.handouts.map(h => !h ? undiscovered('handout') : handoutPage(sh.art, h, 'handout') ?? `<div class="scroll handout"><h3>${esc(h.name)}</h3><blockquote>${h.text}</blockquote></div>`).join(''));
     drawGear(sh);
   };
   const applyAct = (a: number) => { if (a !== act) { act = a; setActUi(a); } drawReveals(); };
