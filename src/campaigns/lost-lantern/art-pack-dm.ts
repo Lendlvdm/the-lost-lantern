@@ -5,6 +5,8 @@ import a_monster_armour_portrait from './art/dm/dm.monster.armour.portrait.webp?
 import a_monster_armour_token from './art/dm/dm.monster.armour.token.webp?no-inline';
 import a_monster_goblin_portrait from './art/dm/dm.monster.goblin.portrait.webp?no-inline';
 import a_monster_goblin_token from './art/dm/dm.monster.goblin.token.webp?no-inline';
+import a_monster_leader_portrait from './art/dm/dm.monster.leader.portrait.webp?no-inline';
+import a_monster_leader_token from './art/dm/dm.monster.leader.token.webp?no-inline';
 import a_monster_morwen_portrait from './art/dm/dm.monster.morwen.portrait.webp?no-inline';
 import a_monster_morwen_token from './art/dm/dm.monster.morwen.token.webp?no-inline';
 import a_monster_whisper_portrait from './art/dm/dm.monster.whisper.portrait.webp?no-inline';
@@ -17,6 +19,8 @@ export const dmArt: ArtSet = {
   "monster.armour.token": { src: a_monster_armour_token, ...{"w": 256, "h": 256, "alt": "A close portrait of the animated armour fills the token.", "vis": "dm", "z": 0} },
   "monster.goblin.portrait": { src: a_monster_goblin_portrait, ...{"w": 1600, "h": 900, "alt": "A ragged green goblin peers out with wide yellow eyes and chipped pointed ears.", "vis": "dm", "z": 0} },
   "monster.goblin.token": { src: a_monster_goblin_token, ...{"w": 256, "h": 256, "alt": "A close portrait of the ragged goblin fills the token.", "vis": "dm", "z": 0} },
+  "monster.leader.portrait": { src: a_monster_leader_portrait, ...{"w": 1600, "h": 900, "alt": "The grey pack leader stands at the edge of the Ember Shard's light with silver-eyed wolves in the fog behind it.", "vis": "dm", "z": 0} },
+  "monster.leader.token": { src: a_monster_leader_token, ...{"w": 256, "h": 256, "alt": "The old grey pack leader has a torn ear, a scar across its muzzle and silver-white eyes.", "vis": "dm", "z": 0} },
   "monster.morwen.portrait": { src: a_monster_morwen_portrait, ...{"w": 1600, "h": 900, "alt": "Morwen Vell watches warily above the black feathers of her cloak.", "vis": "dm", "z": 0} },
   "monster.morwen.token": { src: a_monster_morwen_token, ...{"w": 256, "h": 256, "alt": "A close portrait of Morwen Vell fills the token.", "vis": "dm", "z": 0} },
   "monster.whisper.portrait": { src: a_monster_whisper_portrait, ...{"w": 1600, "h": 900, "alt": "A smiling figure of pale fog peels away from its huge shadow on the tower wall and reaches out with long, frost-covered fingers.", "vis": "dm", "z": 0} },

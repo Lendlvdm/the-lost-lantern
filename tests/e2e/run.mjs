@@ -33,10 +33,11 @@ const browser = await chromium.launch({ args: ['--disable-features=WebRtcHideLoc
 const errors = [];
 // DM-only art (assets/dm.*) requested by each device, to prove players and the TV never get it early.
 const dmArt = {};
+const hobbArt = new Set();
 let step = 0;
 const ok = (msg) => console.log(`  ✓ ${++step}. ${msg}`);
 // Words and picture names that must not reach a phone or the TV before the DM reveals them (matched in lower case).
-const SECRET = ['morwen', 'two places at supper', 'glows behind the door', 'bram watches the forest', 'face.cinder', 'face.pip', 'handout.diary', 'ending.helped', 'hobb reedly', 'fen-edge kitchen', 'door\'s still open', 'hero\'s discount'];
+const SECRET = ['morwen', 'two places at supper', 'glows behind the door', 'bram watches the forest', 'face.cinder', 'face.pip', 'face.hobb', 'handout.diary', 'ending.helped', 'hobb reedly', 'fen-edge kitchen', 'door\'s still open', 'hero\'s discount'];
 // waitForFunction doesn't wait for an async check (it takes the promise itself as a yes), so poll an evaluate instead.
 const until = async (p, fn, arg, timeout = 30000) => { const t0 = Date.now(); while (!(await p.evaluate(fn, arg))) { if (Date.now() - t0 > timeout) throw new Error('timed out waiting for ' + String(fn).slice(0, 120)); await new Promise(r => setTimeout(r, 250)); } };
 async function device(name, viewport, { tours = false } = {}) {
@@ -49,6 +50,7 @@ async function device(name, viewport, { tours = false } = {}) {
   page.on('pageerror', e => errors.push(`[${name}] ${e.message}`));
   await ctx.addInitScript(() => addEventListener('securitypolicyviolation', e => console.error(`CSP blocked ${e.violatedDirective}: ${e.blockedURI || 'inline'} (${e.sourceFile || ''}:${e.lineNumber || ''})`)));
   page.on('request', r => { if (/\/assets\/dm\./.test(r.url())) (dmArt[name] = dmArt[name] || []).push(r.url().split('/').pop()); });
+  page.on('request', r => { if (/\/assets\/face\.hobb\./.test(r.url())) hobbArt.add(name); });
   page.on('console', m => { if (m.type() === 'error' && !/favicon|ERR_|peerjs|WebSocket|Failed to load resource/i.test(m.text())) errors.push(`[${name}] ${m.text()}`); });
   return page;
 }
@@ -290,7 +292,9 @@ try {
   await rowHp('Maren Holt', String(19 + potHeal));
   await potSays(sam, '1 potion of healing', '10 gp');
   await sam.locator('#mePot').scrollIntoViewIfNeeded();
+  await sam.waitForFunction(() => document.querySelector('#mePot img[src*="/assets/item.potion-"]')?.naturalWidth > 0);
   await shot(sam, 'player-potions');
+  ok('the potion picture loads on the phone’s Me tab in Act I');
   await dm.click('.cktoast .tundo');
   await rowHp('Maren Holt', '19');
   await potSays(sam, '2 potions of healing', '10 gp');
@@ -322,11 +326,13 @@ try {
     return { n: js.length, hits };
   }, SECRET);
   if (leaks.n < 3 || leaks.hits.length) throw new Error(`the phone's code should hold no unrevealed text (${leaks.n} scripts): ${leaks.hits.join(', ')}`);
+  if (['Sam', 'Alex', 'tv'].some(name => hobbArt.has(name)) || /face\.hobb\./i.test(act1.page)) throw new Error(`Hobb's pictures reached a player or the TV in Act I: ${[...hobbArt].join(', ')}`);
   await sam.click('#pt-me');
-  ok(`Act I on a phone: the four faces not met yet, the tower, four items (Bram's message and Tamsin's price list among them) and the diary are each "Not discovered yet", with no name, picture or hint, and none of their words are in the ${leaks.n} scripts the phone loaded`);
+  ok(`Act I on a phone: the four faces not met yet, the tower, four items (Bram's message and Tamsin's price list among them) and the diary are each "Not discovered yet", with no name, picture or hint, and none of their words are in the ${leaks.n} scripts the phone loaded. Neither phone nor the TV fetches Hobb's pictures`);
   // …nor in anything the app downloads to keep for offline play (the service worker's precache list), apart from
   // DM-only chunks (dm-*), which phones skip. The players' manual (help-*) is in that list and is checked too.
   const precached = [...readFileSync(new URL('../../dist/sw.js', import.meta.url), 'utf8').matchAll(/url:"([^"]+)"/g)].map(m => m[1]);
+  if (precached.some(u => /face\.hobb\./.test(u))) throw new Error('Hobb’s pictures are in the up-front download');
   const offline = precached.filter(u => /\.(js|css|html|svg|json|webmanifest)$/.test(u) && !/^dm-/.test(u.split('/').pop()));
   const kept = offline.flatMap(u => { const t = readFileSync(new URL('../../dist/' + u, import.meta.url), 'utf8').toLowerCase(); return SECRET.filter(m => t.includes(m)).map(m => `${u}: ${m}`); });
   if (offline.length < 10 || kept.length) throw new Error(`the offline download should hold no unrevealed text (${offline.length} files): ${kept.join(', ')}`);
@@ -348,6 +354,7 @@ try {
   if (!(await sam.locator('.ssub [data-sub="faces"].new').count()) || !(await sam.locator('.ssub [data-sub="tower"].new').count()) || (await sam.textContent('#pt-story .badge')) !== '3') throw new Error('Faces and the tower should still be marked new until they are opened');
   await sam.click('.ssub [data-sub="faces"]');
   await sam.waitForSelector('.face[data-face="pip"]');
+  await sam.waitForFunction(() => document.querySelector('.face[data-face="hobb"] img[src*="/assets/face.hobb.portrait-"]')?.naturalWidth > 0);
   if (await sam.locator('.faces .undiscovered').count() !== 2) throw new Error('Cinder and Morwen should still be "Not discovered yet"');
   await sam.click('.ssub [data-sub="tower"]');
   await sam.waitForFunction(() => document.querySelectorAll('#towerSec .floors li').length === 4 && !document.querySelector('#towerSec .undiscovered') && document.querySelector('#towerSec .towerart.open, #towerSec .tw svg'));
@@ -359,6 +366,7 @@ try {
   const met2 = await knownOnTv();
   if (met2 !== 'People you\'ve met / Old Bram / Snik / Widow Tamsin / Pip / Hobb Reedly') throw new Error('at Act II the TV should list only Old Bram, Snik, Widow Tamsin, Pip and Hobb Reedly: ' + met2);
   await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });   // after the act's title card
+  await tv.waitForFunction(() => ['tamsin', 'hobb'].every(id => document.querySelector(`.tvknown .av img[src*="/assets/face.${id}.avatar-"]`)?.naturalWidth > 0));
   await shot(tv, 'tv-known');
   await dm.click('#showKnown');
   await until(tv, () => document.querySelector('.tvknown').hidden);
@@ -606,12 +614,22 @@ try {
   if (wolves !== 'Wolf 1, Wolf 2, Pack leader') throw new Error('expected 2 wolves and their leader for 2 players, got ' + wolves);
   if (!/^16\/16$/.test((await fightRow('Pack leader').locator('.hp').textContent()).trim())) throw new Error('the pack leader should have 16 hit points');
   if (await dm.$$eval('ol.enc li.k-monster input[data-init]', l => new Set(l.map(i => i.value)).size) !== 1) throw new Error('the pack leader should act with its pack');
+  const leaderToken = fightRow('Pack leader').locator('img[src*="/assets/dm.monster.leader.token-"]');
+  await leaderToken.evaluate(img => img.decode());
+  await shot(dm, 'dm-wolves');
   ok('Start the fight on a step sets up 2 wolves and their pack leader (16 hit points, acting with the pack) for 2 players, and the heroes, and begins once both phones roll initiative; no monster HP on the TV');
-  await tv.waitForFunction(() => [...document.querySelectorAll('.tvenc img.ftok')].some(i => /dm\.monster\.wolf\.token/.test(i.src) && i.naturalWidth > 0));
-  // The TV follows the turn, so it may show a wolf's picture as well as its token, but nothing else of the DM's art.
-  if ((dmArt.tv || []).some(f => !/wolf\.(token|portrait)/.test(f))) throw new Error('the TV fetched other DM art: ' + dmArt.tv);
-  if ([...(dmArt.Sam || []), ...(dmArt.Alex || [])].some(f => !/wolf\.token/.test(f))) throw new Error('a phone fetched other DM art: ' + JSON.stringify(dmArt));
-  ok('the TV shows the wolves\' token (and picture, on their turn) once they are in the fight, and nothing else of the DM\'s art');
+  await Promise.all([[tv, '.tvenc'], [sam, '.pfight'], [alex, '.pfight']].map(([page, selector]) =>
+    page.waitForFunction(selector => {
+      const images = [...document.querySelectorAll(`${selector}:not([hidden]) li.k-monster img.ftok`)];
+      const hasToken = (name, key) => images.some(i => i.closest('li').querySelector('span')?.textContent.trim() === name
+        && i.src.includes(`/assets/dm.monster.${key}.token-`) && i.naturalWidth > 0);
+      return hasToken('Wolf 1', 'wolf') && hasToken('Pack leader', 'leader');
+    }, selector)
+  ));
+  // The TV can show the pack's portraits as well as its tokens. Phones get the tokens alone.
+  if ((dmArt.tv || []).some(f => !/^dm\.monster\.(wolf|leader)\.(token|portrait)-/.test(f))) throw new Error('the TV fetched other DM art: ' + dmArt.tv);
+  if ([...(dmArt.Sam || []), ...(dmArt.Alex || [])].some(f => !/^dm\.monster\.(wolf|leader)\.token-/.test(f))) throw new Error('a phone fetched other DM art: ' + JSON.stringify(dmArt));
+  ok('the TV and both phones show distinct wolf and pack leader tokens, with only the TV allowed to fetch their portraits');
 
   // Phones show the turn order, with health words for monsters and no monster numbers
   await sam.waitForSelector('.pfight:not([hidden]) li.now');
@@ -1162,11 +1180,16 @@ try {
   await heroesInFight(2);
   await tess.context().close();
 
-  // The DM puts the wolf's portrait on the TV; only the TV fetches it
-  await dm.click('#encShow [data-monshow="wolf"]');
-  await tv.waitForFunction(() => { const i = document.querySelector('.tvspot:not([hidden]) .spotcard.monster img'); return !!i && /dm\.monster\.wolf\.portrait/.test(i.src) && i.naturalWidth > 0; });
+  // The DM puts each wolf's portrait on the TV.
+  for (const key of ['wolf', 'leader']) {
+    await dm.click(`#encShow [data-monshow="${key}"]`);
+    await tv.waitForFunction(key => {
+      const i = document.querySelector('.tvspot:not([hidden]) .spotcard.monster img');
+      return i?.src.includes(`/assets/dm.monster.${key}.portrait-`) && i.naturalWidth > 0;
+    }, key);
+  }
   if ([...(dmArt.Sam || []), ...(dmArt.Alex || [])].some(f => /portrait/.test(f))) throw new Error('a phone fetched a monster portrait');
-  ok('"Show on TV" puts the wolf\'s portrait on the TV, and only there');
+  ok('"Show on TV" puts the wolf and pack leader portraits on the TV, and only there');
   await shot(tv, 'tv-monster');
   await dm.click('#encShow [data-spotoff]');
   await tv.waitForFunction(() => getComputedStyle(document.querySelector('.tvspot')).display === 'none');

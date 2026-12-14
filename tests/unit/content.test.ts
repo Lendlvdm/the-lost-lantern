@@ -118,9 +118,8 @@ describe('art packs', () => {
     const A = lostLantern.art, R = secrets.revealArt;
     for (const s of ['scene.sky', 'scene.village', 'map.base', 'map.fog.forest', 'map.fog.fen', 'map.fog.veil', 'map.town', 'paper.parchment'])
       expect(A[s], s).toBeTruthy();
-    for (const s of ['map.tower', 'tower.cutaway', 'item.shard', 'handout.diary', 'ending.helped', 'ending.fought', 'ending.fell']) expect(R[s], s).toBeTruthy();
-    // Tamsin and Hobb are new (#17): they have vector faces only until an art pack paints them (docs/asset-pack/handoff-17.md).
-    for (const f of secrets.faces.filter(f => !['tamsin', 'hobb'].includes(f.id))) for (const k of ['portrait', 'avatar']) expect(R[`face.${f.id}.${k}`], `${f.id} ${k}`).toBeTruthy();
+    for (const s of ['map.tower', 'tower.cutaway', 'item.shard', 'item.potion', 'handout.diary', 'ending.helped', 'ending.fought', 'ending.fell']) expect(R[s], s).toBeTruthy();
+    for (const f of secrets.faces) for (const k of ['portrait', 'avatar']) expect(R[`face.${f.id}.${k}`], `${f.id} ${k}`).toBeTruthy();
     for (const id of ['tamsin', 'hobb']) expect(secrets.faces.find(f => f.id === id)!.svg, id).toMatch(/^<svg/);
     for (const h of lostLantern.heroes) {
       const slug = h.toLowerCase().replace(/[^a-z0-9]+/g, '-');
