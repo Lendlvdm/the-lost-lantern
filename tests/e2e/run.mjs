@@ -364,11 +364,14 @@ try {
     if (bad.length) throw new Error(n + ' has broken images: ' + bad.join(', '));
   }
   if (!(await tv.$('.tvwait .sceneart, .tvmapbox image[href*="map.base"]'))) throw new Error('the TV is not using the painted art');
-  const keptBy = p => p.evaluate(async () => { const out = { pre: 0, prePics: 0, art: 0, dm: 0 }; for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) { const u = new URL(r.url).pathname; if (/precache/.test(k)) { out.pre++; if (/\.(webp|png)$/.test(u) && u.startsWith('/assets/')) out.prePics++; } else { out.art++; if (u.startsWith('/assets/dm.')) out.dm++; } } return out; });
+  const keptBy = p => p.evaluate(async () => { const out = { pre: 0, prePics: 0, art: 0, dm: 0, dmCode: 0 }; for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) { const u = new URL(r.url).pathname; if (u.startsWith('/assets/dm-')) out.dmCode++; if (/precache/.test(k)) { out.pre++; if (/\.(webp|png)$/.test(u) && u.startsWith('/assets/')) out.prePics++; } else { out.art++; if (u.startsWith('/assets/dm.')) out.dm++; } } return out; });
   await sam.waitForFunction(async () => (await caches.keys()).some(k => k === 'art'), null, { timeout: 30000 });
-  const kSam = await keptBy(sam), kDm = await keptBy(dm);
+  // The DM's own code (guide, stat blocks, secrets) is kept on the DM's device only, for offline play.
+  await dm.waitForFunction(async () => (await caches.keys()).includes('dm-code') && (await (await caches.open('dm-code')).keys()).length >= 2, null, { timeout: 30000 });
+  const kSam = await keptBy(sam), kTv = await keptBy(tv), kDm = await keptBy(dm);
   if (kSam.prePics || kDm.prePics || kSam.dm || kSam.pre < 20 || kSam.art < 5) throw new Error('what devices keep for offline: ' + JSON.stringify({ kSam, kDm }));
-  ok('painted art loads everywhere; no DM-only art on phones or the TV; the up-front download has no pictures in it, and each device keeps its own');
+  if (kSam.dmCode || kTv.dmCode || !kDm.dmCode) throw new Error('only the DM\'s device should keep the DM\'s code: ' + JSON.stringify({ kSam, kTv, kDm }));
+  ok('painted art loads everywhere; no DM-only art or DM code on phones or the TV; the up-front download has no pictures in it, and each device keeps its own');
 
   // Fight: one tap on the step adds the wolves (sized for 2 players) and the heroes, opens the Fight view and the stat
   // block, and asks for initiative. It starts by itself once both phones have rolled.
@@ -1018,7 +1021,8 @@ try {
   // The TV's cards take turns. The last initiative roll is a natural 20, which starts the fight in the same moment:
   // the dice card is shown, steps aside, and the fight's own card then has its full time. Neither is lost.
   await tv.evaluate(() => { window.__cards = []; let t0 = 0, k = ''; const el = document.querySelector('.tvmoment'), kind = () => el.className.replace('tvmoment ', ''); new MutationObserver(() => { const now = performance.now(); if (el.hidden) { if (t0) window.__cards.push([k, Math.round(now - t0)]); t0 = 0; } else if (!t0) { t0 = now; k = kind(); } else if (kind() !== k) { window.__cards.push([k, Math.round(now - t0)]); t0 = now; k = kind(); } }).observe(el, { attributes: true, childList: true }); });
-  await sam.waitForFunction(() => /Initiative/.test(document.querySelector('.preq:not([hidden])')?.textContent || '')); await sam.click('.preq [data-roll]');
+  // Sam's roll is fixed too: a natural 1 or 20 of its own would put a dice card in first.
+  await sam.waitForFunction(() => /Initiative/.test(document.querySelector('.preq:not([hidden])')?.textContent || '')); await force(sam, 9); await sam.click('.preq [data-roll]'); await force(sam, null);
   await alex.waitForFunction(() => /Initiative/.test(document.querySelector('.preq:not([hidden])')?.textContent || '')); await force(alex, 19); await alex.click('.preq [data-roll]'); await force(alex, null);
   await dm.waitForFunction(() => !!document.querySelector('ol.enc li.now') && /The Pale Whisper · round 1/.test(document.querySelector('.encname')?.textContent || ''));
   await tv.waitForFunction(() => { const m = document.querySelector('.tvmoment.fight:not([hidden])'); return m && /The Pale Whisper/.test(m.textContent) && /whisper\.portrait/.test(m.style.getPropertyValue('--bd')); });

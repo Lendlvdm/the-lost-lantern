@@ -158,9 +158,25 @@ export function warmArt(c: Campaign, role: 'player' | 'tv' | 'solo' | 'dm') {
   const urls = Object.entries(c.art).filter(([k, a]) => a && !skip.some(r => r.test(k))).map(([, a]) => a!.src).filter(u => !u.startsWith('data:'));   // tiny ones are already inside the code
   const go = () => urls.forEach(u => fetch(u, { priority: 'low' } as RequestInit).catch(() => { /* offline: next time */ }));
   const idle = () => { if ('requestIdleCallback' in window) requestIdleCallback(go, { timeout: 8000 }); else setTimeout(go, 4000); };
-  // Wait until the service worker is in charge of this page, or the pictures wouldn't be kept (on a first visit it
-  // takes a few seconds). If there is none, or it never takes over, fetch anyway: the browser's own cache still helps.
+  whenControlled(idle);
+}
+
+/**
+ * Run `fn` once the service worker is in charge of this page, or what it fetches wouldn't be kept (on a first visit
+ * that takes a few seconds). If there is none, or it never takes over, run it anyway: the browser's own cache helps.
+ */
+function whenControlled(fn: () => void) {
   const sw = navigator.serviceWorker;
-  if (!sw || sw.controller) idle();
-  else { let done = false; const once = () => { if (!done) { done = true; idle(); } }; sw.addEventListener('controllerchange', once, { once: true }); setTimeout(once, 12000); }
+  if (!sw || sw.controller) fn();
+  else { let done = false; const once = () => { if (!done) { done = true; fn(); } }; sw.addEventListener('controllerchange', once, { once: true }); setTimeout(once, 12000); }
+}
+
+/**
+ * The DM's code (assets/dm-*) isn't in the up-front download, so phones never carry the guide. The DM's device keeps
+ * its own copy for offline play by fetching what this page loaded again once the service worker can keep it.
+ */
+export function warmDmCode() {
+  whenControlled(() => performance.getEntriesByType('resource').map(e => e.name)
+    .filter(u => /^\/assets\/dm-[^/]*\.(js|css)$/.test(new URL(u).pathname))
+    .forEach(u => fetch(u, { priority: 'low' } as RequestInit).catch(() => { /* offline: next time */ })));
 }

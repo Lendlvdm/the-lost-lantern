@@ -40,13 +40,21 @@ export default defineConfig({
         // download: each device fetches the ones its own screen uses (see warmArt in components/art.ts) and the
         // service worker keeps them, so a DM's laptop doesn't carry the TV's backdrops and a phone doesn't carry
         // twelve hero portraits. DM-only art (assets/dm.*) is only ever fetched by the DM's screen.
+        // The DM's code (assets/dm-*: the guide, stat blocks and secrets) is left out of the download too, or every
+        // phone would carry the whole adventure. The DM's device keeps it as it's fetched (see warmDmCode), and
+        // scripts/check-build.mjs fails the build if DM text turns up anywhere else.
         globPatterns: ['**/*.{js,css,html,svg,woff2}', 'icons/*.png'],
-        globIgnores: ['**/assets/dm.*'],
+        globIgnores: ['**/assets/dm.*', '**/assets/dm-*'],
         clientsClaim: true,                // keep pictures from the very first visit, not only after a reload
         runtimeCaching: [{
           urlPattern: ({ url }) => url.pathname.startsWith('/assets/dm.'),
           handler: 'CacheFirst',
           options: { cacheName: 'dm-art', expiration: { maxEntries: 60 } }
+        }, {
+          // File names carry a hash, so a cached copy is never stale; old builds' copies age out.
+          urlPattern: ({ url }) => url.pathname.startsWith('/assets/dm-') && /\.(js|css)$/.test(url.pathname),
+          handler: 'CacheFirst',
+          options: { cacheName: 'dm-code', expiration: { maxEntries: 30 } }
         }, {
           urlPattern: ({ url }) => url.pathname.startsWith('/assets/') && /\.(webp|png|woff)$/.test(url.pathname),
           handler: 'CacheFirst',

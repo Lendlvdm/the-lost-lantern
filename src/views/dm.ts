@@ -15,7 +15,7 @@ import { qrSvg, joinUrl } from '../lib/qr';
 import { isRevealed, rollsHtml } from './book';
 import { wakeLock } from '../lib/wake';
 import { rollExpr, rollDice, rollDamage, type Mode } from '../lib/dice';
-import { heroToken, applyArtVars, img, warmArt } from '../components/art';
+import { heroToken, applyArtVars, img, warmArt, warmDmCode } from '../components/art';
 import { runTour, firstVisit } from '../components/tour';
 import { DM as TOUR, VERSION } from './tours';
 import { guideHtml, updateGuide, toggleStep, currentStep, markStep, markBefore, markAct, fightStep } from './guide';
@@ -1097,6 +1097,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
   // Keep the DM's own art for offline play: the service worker caches it as it's fetched.
   setTimeout(() => Object.values(g.art).forEach(a => a && !a.src.startsWith('data:') && fetch(a.src, { priority: 'low' } as RequestInit).catch(() => {})), 4000);
   warmArt(c, 'dm');
+  warmDmCode();
   firstVisit('dm', TOUR, 900, VERSION.dm);
   return () => { host.stop(); wakeLock(false); removeEventListener('keydown', onKey); removeEventListener('online', drawStatus); removeEventListener('offline', drawStatus); document.body.classList.remove('dmmode', 'cockpit'); };
 }
