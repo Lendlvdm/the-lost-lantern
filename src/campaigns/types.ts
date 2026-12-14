@@ -15,6 +15,8 @@ export interface Ending { id: string; name: string; text: string }
  */
 export interface Secrets {
   faces: Face[]; floors: Floor[]; items: Item[]; handouts: Handout[]; endings: Ending[];
+  /** Shop goods sent to the table only after a hero buys them. Services are omitted. */
+  shopItems?: Item[];
   /** The map's place names. A place the party hasn't reached can be a spoiler, so they travel like the rest. */
   labels: MapLabel[];
   /** Their pictures (face.*, item.*, handout.*, ending.*, tower.*, map.tower): each travels with its thing once revealed. */

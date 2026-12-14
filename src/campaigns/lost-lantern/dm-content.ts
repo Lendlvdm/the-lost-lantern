@@ -41,6 +41,8 @@ const SHOWN_BY_DM = ['message', 'stall', 'drawing', 'badge'];
 
 export const secrets: Secrets = {
   faces, floors, labels, scenes, revealArt,
+  // A bought potion is counted on the hero's sheet and goes when drunk, so it is not carried gear.
+  shopItems: stall.items.filter(i => !i.potion).map(i => ({ id: i.id, kind: 'Bought at Tamsin’s stall', name: i.name, text: i.text })),
   items: [
     { id: 'shard', kind: 'Wondrous item', name: 'Ember Shard', text: 'A chip of the Hearthlantern\'s glass. It glows like a torch, and the Grey Mist can\'t hurt or confuse anyone within 10 feet of it. Don\'t drop it.' },
     { id: 'hymn', kind: 'Song', name: 'The Keeper\'s Hymn', text: 'Little flame, remember the hands that tended you.<br>Burn, and we will keep you.<br>Burn, and you will keep us.', note: 'Bram says: "Sing it beside the lantern if ever its flame grows weak."' },

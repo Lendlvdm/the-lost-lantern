@@ -261,6 +261,8 @@ export interface GameState {
  */
 export interface Shown {
   faces: (Face | null)[]; items: (Item | null)[]; handouts: (Handout | null)[]; ending: Ending | null;
+  /** Goods bought by at least one hero; no shop names or pictures travel before a sale. */
+  shopItems?: Item[];
   /**
    * Every floor once all of them are revealed, otherwise null. Phones and TVs on an older app read only this, and draw
    * the whole cut-away tower as soon as it is set, so it stays null while any floor is hidden. Read it with floorsOf.
@@ -1336,12 +1338,15 @@ export function migrateReveals(sec: Secrets, s: GameState): DmAction[] {
 }
 
 /** The revealed content for a game, built on the DM's device (or by the solo handbook from its own act). */
-export function shownFor(sec: Secrets, s: RevealState & { ending?: string | null; battle?: Pick<Battle, 'scene'> }): Shown {
+export function shownFor(sec: Secrets, s: RevealState & { ending?: string | null; battle?: Pick<Battle, 'scene'>; kit?: Record<string, Kit> }): Shown {
   const on = (key: string) => isRevealed(sec, s, key);
   const A = sec.revealArt, art: ArtSet = {};
   /** Its pictures go too: the slot `base` and anything under it (face.pip → face.pip.portrait, face.pip.avatar). */
   const take = (base: string) => { for (const k of Object.keys(A)) if (k === base || k.startsWith(base + '.')) art[k] = A[k]; return true; };
   const ending = s.ending ? sec.endings.find(e => e.id === s.ending) ?? null : null;
+  const bought = new Set(Object.values(s.kit || {}).flatMap(k => k.bought));
+  const shopItems = (sec.shopItems || []).filter(i => bought.has(i.name));
+  for (const item of shopItems) take('item.' + item.id);
   // The floors revealed (top first), and where the hidden ones sit among them, without saying how many there are.
   const fl: Floor[] = [], hiddenAt: number[] = [];
   let gap = false;
@@ -1357,6 +1362,7 @@ export function shownFor(sec: Secrets, s: RevealState & { ending?: string | null
     // The vector face only travels when there is no painted one to show instead.
     faces: sec.faces.map(f => on('face:' + f.id) && take('face.' + f.id) ? (A[`face.${f.id}.portrait`] && A[`face.${f.id}.avatar`] ? (({ svg: _, ...rest }) => rest)(f) : f) : null),
     items: sec.items.map(i => on('item:' + i.id) && take('item.' + i.id) ? i : null),
+    shopItems,
     handouts: sec.handouts.map(h => on('handout:' + h.id) && take('handout.' + h.id) ? h : null),
     // A floor travels once it is revealed. The tower on the map comes with the first; the cut-away picture shows
     // every floor, so it waits for the last, and so does `floors`, which older apps draw the whole cut-away from.

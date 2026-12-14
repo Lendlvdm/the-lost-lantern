@@ -140,7 +140,7 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
 <section class="band" style="background:#12251f" id="gear">
   <div class="wrap">
     <h2>What you carry</h2>
-    <p class="lede">Old Bram gives you these before you leave Thornwick.</p>
+    <p class="lede">Gifts, finds, and the things you have bought along the way.</p>
     <div class="gear"></div>
   </div>
 </section>
@@ -214,12 +214,20 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
   const drawGear = (sh: Shown) => {
     // What this hero has won along the way: theirs alone, kept with what the party carries.
     const mine = (state?.members[o.me]?.prizes || []).map(p => `<div class="item prize" data-prize="${esc(p.id)}"><div><div class="k">Yours · won at ${esc(p.from)}</div><h3>${esc(p.name)}</h3><p>${p.gold ? `${p.gold} gold pieces, added to the Gold on your sheet.` : 'A keepsake of the night the lantern went out. It changes no roll, but it is yours.'}</p></div></div>`).join('');
+    const hero = state?.members[o.me]?.hero;
+    const counts = new Map<string, number>();
+    for (const name of hero ? state?.kit?.[hero]?.bought || [] : []) counts.set(name, (counts.get(name) || 0) + 1);
+    const bought = [...counts].map(([name, count]) => {
+      const it = sh.shopItems?.find(i => i.name === name);
+      if (!it) return '';
+      return `<div class="item bought">${itemPicture(c, sh.art, it.id)}<div><div class="k">Yours · bought${count > 1 ? ` · ${count} held` : ''}</div><h3>${esc(it.name)}</h3><p>${esc(it.text)}</p></div></div>`;
+    }).join('');
     const items = sh.items.map(it => {
       if (!it) return undiscovered('item');
       if (it.id === 'shard') return `<div class="item">${itemPicture(c, sh.art, 'shard')}<div><div class="k">${esc(it.kind)}</div><h3>${esc(it.name)}</h3><p>${esc(it.text)}</p></div></div>`;
       return `<div class="scroll">${sh.art['item.' + it.id] ? `<div class="scrollpic">${itemPicture(c, sh.art, it.id)}</div>` : ''}<h3>${esc(it.name)}</h3><blockquote>${it.text}</blockquote>${it.note ? `<p class="k">${esc(it.note)}</p>` : ''}</div>`;
     }).join('');
-    draw($('.gear', root), mine + items || '<p class="tempty">Nothing yet.</p>');
+    draw($('.gear', root), mine + bought + items || '<p class="tempty">Nothing yet.</p>');
   };
 
   /* ---- heroes ---- */

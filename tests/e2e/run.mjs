@@ -35,6 +35,7 @@ const errors = [];
 const dmArt = {};
 const hobbArt = new Set();
 const itemArt = [];
+const shopArt = [];
 let step = 0;
 const ok = (msg) => console.log(`  ✓ ${++step}. ${msg}`);
 // Words and picture names that must not reach a phone or the TV before the DM reveals them (matched in lower case).
@@ -53,6 +54,7 @@ async function device(name, viewport, { tours = false } = {}) {
   page.on('request', r => { if (/\/assets\/dm\./.test(r.url())) (dmArt[name] = dmArt[name] || []).push(r.url().split('/').pop()); });
   page.on('request', r => { if (/\/assets\/face\.hobb\./.test(r.url())) hobbArt.add(name); });
   page.on('request', r => { const m = r.url().match(/\/assets\/item\.(drawing|badge)(?=[.-])/); if (m) itemArt.push({ name, slot: m[1] }); });
+  page.on('request', r => { const m = r.url().match(/\/assets\/item\.(rope|cheese|seeds|healer|caltrops|torch|charm)(?=[.-])/); if (m) shopArt.push({ name, slot: m[1] }); });
   page.on('console', m => { if (m.type() === 'error' && !/favicon|ERR_|peerjs|WebSocket|Failed to load resource/i.test(m.text())) errors.push(`[${name}] ${m.text()}`); });
   return page;
 }
@@ -253,6 +255,8 @@ try {
   const potSays = (p, n, money) => until(p, ([n, money]) => (document.querySelector('#mePot .potn')?.textContent || '').startsWith(n) && (document.querySelector('#mePot .potpurse')?.textContent || '').includes(`Money on your sheet: ${money}.`), [n, money]);
   await rowSays('Maren Holt', '1 potion · 10 gp'); await rowSays('Moss', '1 potion · 8 gp');
   await potSays(sam, '1 potion of healing', '10 gp');
+  if (shopArt.some(x => ['Sam', 'Alex', 'tv'].includes(x.name))) throw new Error('shop item art was fetched before a purchase: ' + JSON.stringify(shopArt));
+  if (/item\.(rope|cheese|seeds|healer|caltrops|torch|charm)(?=[.-])/.test(readFileSync(new URL('../../dist/sw.js', import.meta.url), 'utf8'))) throw new Error('shop item art is in the precache');
   await dm.click('#cParty [data-shop]');
   await dm.waitForSelector('dialog.selldlg[open]');
   if (await dm.textContent('#sellT') !== 'Widow Tamsin\'s stall') throw new Error('Sell should open on Tamsin\'s stall: ' + await dm.textContent('#sellT'));
@@ -281,9 +285,26 @@ try {
   await alex.click('.youc [data-sheet]');
   await alex.waitForFunction(() => document.querySelector('.cpanel [data-f="gold"]')?.value === '22' && document.querySelector('.cpanel [data-f="sp"]')?.value === '5');
   await alex.click('#pt-me');
+  await dm.click('.selldlg [data-sshop="stall"]');
+  await dm.locator('.selldlg [data-swho]', { hasText: 'Moss' }).click();
+  await dm.locator('.selldlg [data-sbuy]', { hasText: 'Bag of seeds and dried berries' }).click();
+  await potSays(alex, '1 potion of healing', '22 gp 3 sp');
+  await alex.click('#pt-story'); await alex.click('.ssub [data-sub="things"]');
+  await alex.waitForFunction(() => [...document.querySelectorAll('.gear .item.bought img.itempic')].some(i => /item\.seeds/.test(i.src) && i.naturalWidth > 0));
+  if (!/Bag of seeds and dried berries/.test(await alex.textContent('.gear .item.bought'))) throw new Error('Moss should carry the purchased seeds');
+  if (/A room for the night/.test(await alex.textContent('.gear'))) throw new Error('a paid room is not carried gear');
+  await sam.click('#pt-story'); await sam.click('.ssub [data-sub="things"]');
+  await sam.waitForSelector('.gear .scroll');
+  if (/Bag of seeds and dried berries/.test(await sam.textContent('.gear'))) throw new Error('Maren should not carry Moss’s seeds');
+  // Her bought potion is counted on her sheet, not listed as carried gear.
+  if (await sam.locator('.gear .item.bought').count()) throw new Error('Maren\'s bought potion should not be a carried item: ' + await sam.textContent('.gear'));
+  if (!shopArt.some(x => x.name === 'Alex' && x.slot === 'seeds')) throw new Error('the seeds picture did not load on Moss’s phone');
+  await shot(alex, 'phone-shop-seeds');
+  await alex.click('#pt-me'); await sam.click('#pt-me');
   await dm.click('.selldlg .sellfoot .pri');
   await dm.waitForSelector('dialog.selldlg', { state: 'hidden' });
   ok('the DM sells from Tamsin\'s stall: the festival purse once each, a potion for Maren off the 25 gold on her sheet (one each, her phone shows 2 potions and 10 gp), Undo puts both back, and Hobb\'s 5-silver room gives Moss change in silver');
+  ok('shop art stays off phones and the precache before purchase; Moss’s bought seeds appear with a loaded picture only in his carried items, and neither the inn room nor Maren’s bought potion is listed as gear');
 
   // ---- A potion drunk on a phone (#17): Maren is hurt, Sam taps Drink, and the DM's device heals 2d4 + 2 at once,
   // takes the potion and offers Undo, which gives it back.
