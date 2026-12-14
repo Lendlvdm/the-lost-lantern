@@ -58,7 +58,7 @@ Your phone has four tabs along the bottom.
 - **Sound on my turn** adds a chime to the buzz.
 - **Text size:** three sizes, **A A A**. It makes everything on your phone larger. The DM has the same setting under **⋯**, and it's at the bottom of the start screen.
 
-**Whatever you roll shows in a card at the top of your screen,** on whichever tab you're on: the number, what it was for, and, a moment later, what came of it. Green is good news (*Success*, *Hit: 7 damage to Wolf 1*), orange is bad (*Failure*, *Miss*), gold is a critical hit. The same card tells you when something happens *to* you: *Wolf 2's Bite hits you: you take 7 damage*, or *Brother Odo's Healing Word: you heal 10 hit points*, and how a group check came out for the whole party. It stays for a few seconds; ✕ closes it. Every roll is also in *Table rolls* and on the TV.
+**Whatever you roll shows in a card at the top of your screen,** on whichever tab you're on: the number, what it was for, and, a moment later, what came of it. Green is good news (*Success*, *Hit: 7 damage to Monster 1*), orange is bad (*Failure*, *Miss*), gold is a critical hit. The same card tells you when something happens *to* you: *Monster 2's Bite hits you: you take 7 damage*, or *Brother Odo's Healing Word: you heal 10 hit points*, and how a group check came out for the whole party. It stays for a few seconds; ✕ closes it. Every roll is also in *Table rolls* and on the TV.
 
 **Table** is the party's hit points and everyone's rolls. **Story** is the map, what you carry, the faces you've met and the tower, each added as the party finds it. **Book** is your full character sheet (spell slots, conditions, rests), the class handbook and the rules.
 
@@ -109,12 +109,12 @@ Everything is worked out from your character sheet, so if you change an ability 
 1. **Pick an attack or heal.** Each one shows its numbers, for example *Longsword +5 · 1d8+3* or *Healing Word · heals 1d4+6*. Bonus-action ones are marked *bonus*.
 2. **Tick any extras** that apply this time: Rage, Sneak Attack, Hunter's Mark, Divine Smite or Hex. Their damage is added. (The app doesn't stop you using Sneak Attack twice in a turn or Divine Smite without a spell slot: that's up to you and the DM.)
 3. **Choose** *Normal*, *Advantage* or *Disadvantage*.
-4. **Tap the monster** you're aiming at. The card at the top of your screen shows your roll, then whether it hit and what it did: *Hit: 7 damage to Wolf 1*. You never see a monster's Armour Class.
+4. **Tap the monster** you're aiming at. The card at the top of your screen shows your roll, then whether it hit and what it did: *Hit: 7 damage to Monster 1*. You never see a monster's Armour Class.
 5. **Tap End my turn** when you're done. Moving and talking are free: just say them.
 
 **On your turn** the panel leaves the top of the screen free, so the card with your roll never covers it; a roll the DM asks for takes its place until you've answered. **Between your turns** the strip has four buttons: **Huzzah! · Oh no! · Ha! · Careful!** Tap one and it rises on the TV with your hero's name, for the whole table. Some fights add something of their own to the strip; the DM will tell you what it means when it matters.
 
-- **Spells a monster saves against** (Sacred Flame, Vicious Mockery, Moonbeam) show the save and DC. The monster's save is rolled for you, and your card says how it went: *Wolf 2: failed, 8 damage*.
+- **Spells a monster saves against** (Sacred Flame, Vicious Mockery, Moonbeam) show the save and DC. The monster's save is rolled for you, and your card says how it went: *Monster 2: failed, 8 damage*.
 - **Burning Hands:** tap every monster caught in the cone, then **Cast**.
 - **Healing:** tap who to heal. A downed hero can be healed. **Second Wind** only works on yourself. **Lay on Hands:** type how many hit points (up to 15) first.
 - **A save card** appears when the DM's monster uses something you save against. Tap **Roll**; your bonus is already added.
@@ -129,7 +129,7 @@ The TV is laid out like a stage, so nothing ever sits on top of anything else:
 
 In a fight, the rail shows the turn order instead of the party, with the current fighter highlighted. The scene shows whoever's turn it is: a hero's portrait and hit points, or the monster's picture. Monsters' health shows as words, never numbers.
 
-**Rolls.** A roll made just now gets a large card in the rail for a few seconds, with what came of it: *Hit: 7 damage to Wolf 1*, *Miss*, *Saved: half damage, 4*, *Moss heals 6*. Under it is **every roll, newest at the top**: ten rows show, and the list scrolls for the older ones (it has a scroll bar, for a TV with a mouse or a remote). In a long fight the turn order keeps its room and the list shows fewer rows.
+**Rolls.** A roll made just now gets a large card in the rail for a few seconds, with what came of it: *Hit: 7 damage to Monster 1*, *Miss*, *Saved: half damage, 4*, *Moss heals 6*. Under it is **every roll, newest at the top**: ten rows show, and the list scrolls for the older ones (it has a scroll bar, for a TV with a mouse or a remote). In a long fight the turn order keeps its room and the list shows fewer rows.
 
 **Moments.** Some things take the stage for a few seconds. They take turns: a card that is showing is never cut off by the next one, story cards go ahead of dice cards, and when several are waiting each keeps to a shorter turn. A natural 20 that has waited more than a few seconds is dropped as old news.
 
@@ -208,7 +208,7 @@ Everything else is explained where it happens. The first time something comes up
 - **A phone's attacks don't do anything after an update:** every device needs the new version. Tap **Update** on the message at the bottom of each screen.
 - **The app looks out of date:** when a new version is ready, a message appears at the bottom with an **Update** button.
 
-The DM manual has a few more for the DM: see [When something goes wrong (DM)](dm-manual.md#when-something-goes-wrong-dm).
+The DM manual, under **⋯** on the DM's screen, has a few more for the DM.
 
 ## Privacy
 

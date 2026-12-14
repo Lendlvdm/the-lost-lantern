@@ -4,10 +4,11 @@ import dmManual from '../../docs/dm-manual.md?raw';
 import helpSrc from '../../src/views/help.ts?raw';
 import { markdown } from '../../src/lib/md';
 import { joinLinks } from '../../src/views/dm-manual';
+import * as TOURS from '../../src/views/tours';
 
 // Players open docs/user-manual.md from ? Help, so none of the adventure's secrets may be in it. Matched anywhere,
 // any case: "Whisper" also catches "whispers", and a harmless word that trips this belongs in the DM manual anyway.
-const SPOILERS = ['Pale Whisper', 'Whisper', 'radiant', 'Hymn', 'Morwen', 'diary', 'Pip', 'Cinder', 'surrender', 'Bram', 'Snik', 'Wave of Forgetting', 'Hearthlantern\'s flame'];
+const SPOILERS = ['Pale Whisper', 'Whisper', 'radiant', 'Hymn', 'Morwen', 'diary', 'Pip', 'Cinder', 'surrender', 'Bram', 'Snik', 'wolf', 'wolves', 'Wave of Forgetting', 'Hearthlantern\'s flame'];
 
 const ids = (md: string) => [...markdown(md).html.matchAll(/ id="([^"]+)"/g)].map(m => m[1]);
 const links = (md: string) => [...md.matchAll(/\]\(([^)\s]+)\)/g)].map(m => m[1]).filter(l => !/^https?:/.test(l));
@@ -17,6 +18,11 @@ describe('the manuals', () => {
   it('keeps the adventure out of the manual players can open', () => {
     const found = SPOILERS.filter(w => manual.toLowerCase().includes(w.toLowerCase()));
     expect(found).toEqual([]);
+  });
+
+  it('keeps the adventure out of the tours, which are in the code every phone downloads (the DM\'s included)', () => {
+    const text = Object.values(TOURS).filter(Array.isArray).flat().map(s => `${s.title} ${s.text}`).join(' ').toLowerCase();
+    expect(SPOILERS.filter(w => text.includes(w.toLowerCase()))).toEqual([]);
   });
 
   it('has links that land on a heading, on GitHub (file by file)', () => {

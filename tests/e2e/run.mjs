@@ -2,7 +2,7 @@
 // talking over WebRTC through a local PeerJS broker. Run: npm run build && npm run test:e2e
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
@@ -1168,8 +1168,12 @@ try {
   await samHelp.goto(base + '#/help');
   await samHelp.waitForSelector('.mbody h2');
   const helpText = await samHelp.textContent('.manual');
-  if (!/Playing \(players\)/.test(helpText) || /Whisper|radiant|Hymn|Morwen|diary|Cinder|surrender|\bPip\b/i.test(helpText) || await samHelp.$('a[href*="help/dm"]') || helpJs.some(f => f.startsWith('dm'))) throw new Error('the players\' manual should hold no spoilers and load nothing of the DM\'s: ' + helpJs.join(' '));
+  if (!/Playing \(players\)/.test(helpText) || /Whisper|radiant|Hymn|Morwen|diary|Cinder|surrender|\bPip\b|wol(f|ves)/i.test(helpText) || await samHelp.$('a[href*="help/dm"]') || helpJs.some(f => f.startsWith('dm'))) throw new Error('the players\' manual should hold no spoilers and load nothing of the DM\'s: ' + helpJs.join(' '));
   await samHelp.close();
+  // The tours are in the code every device downloads, so the DM's tour must not name the adventure's people or fights either.
+  const shared = readdirSync(new URL('../../dist/assets/', import.meta.url)).filter(f => f.endsWith('.js') && !f.startsWith('dm'));
+  const leak = shared.filter(f => /"pip" shows Pip|"wolves" starts the fight/.test(readFileSync(new URL('../../dist/assets/' + f, import.meta.url), 'utf8')));
+  if (leak.length) throw new Error('the DM tour names the adventure in files phones download: ' + leak.join(' '));
   const dmHelp = await dm.context().newPage(), dmHelpJs = [];
   dmHelp.on('request', r => { if (/\/assets\/.*\.js$/.test(r.url())) dmHelpJs.push(r.url().split('/').pop()); });
   await dmHelp.goto(base + '#/help/dm');
