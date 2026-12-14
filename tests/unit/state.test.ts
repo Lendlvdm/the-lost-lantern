@@ -848,7 +848,7 @@ describe('the one-shot rebalance rules', () => {
     s = applyDm(s, { t: 'request', label: 'Sing the Hymn', key: 'skill:Performance', dc: 13, showDC: false, to: 'all', flag: 'hymn' });
     s = applyIntent(s, 'p2', { t: 'roll', roll: { label: 'Sing the Hymn', how: '', total: 16, die: 20, flair: '', hero: '', reqId: s.request!.id } });
     const w = s.encounter.list.find(c => c.id === 'pw')!;
-    expect(w).toMatchObject({ lit: true, hp: 100, used: [], note: 'Goes for Wren Blackthorn next' });
+    expect(w).toMatchObject({ lit: true, hp: 85, used: [], note: 'Goes for Wren Blackthorn next' });
     expect(w.mods).toEqual({ poison: 0 });
     expect(s.beat).toMatchObject({ title: 'The Whisper unravels' });
     expect(hit(s, 9).pending[0]).toMatchObject({ amount: 9 });

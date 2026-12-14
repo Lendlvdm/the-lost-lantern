@@ -40,6 +40,10 @@ export interface MonsterDef {
   mercy?: { name: string; dice: string; hint: string; says: string };
   /** Fighting beside the heroes, once: it throws itself in front of a blow meant for a hero (the DM's call). */
   blow?: { label: string; title: string; text: string; hint: string };
+  /** Another monster whose pictures it uses until it has its own (the pack leader looks like a wolf). */
+  looks?: string;
+  /** A weak spot the party can find (the armour's rusty joints): the DM flips it in the fight, and its AC drops to `ac`. */
+  flaw?: { label: string; ac: number };
 }
 /** What someone says as a talk goes for or against the heroes: line n after the nth success, or the nth failure. */
 export interface TalkVoices { who: string; success: string[]; failure: string[]; /** Another voice that cuts in between attempts. */ aside?: { who: string; lines: string[] } }

@@ -15,6 +15,10 @@ const links = (md: string) => [...md.matchAll(/\]\(([^)\s]+)\)/g)].map(m => m[1]
 const FILES: Record<string, string> = { 'user-manual.md': manual, 'dm-manual.md': dmManual };
 
 describe('the manuals', () => {
+  it('renders CRLF input the same as LF input', () => {
+    expect(markdown('# A\r\n\r\ntext\r\n')).toEqual(markdown('# A\n\ntext\n'));
+  });
+
   it('keeps the adventure out of the manual players can open', () => {
     const found = SPOILERS.filter(w => manual.toLowerCase().includes(w.toLowerCase()));
     expect(found).toEqual([]);

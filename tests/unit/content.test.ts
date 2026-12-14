@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { CL, HEROES, classOf, hpAt, defSheet, spellDc } from '../../src/world/rules.js';
+import { CL, HEROES, classOf, hpAt, defSheet, spellDc, turnStats } from '../../src/world/rules.js';
 import { lostLantern } from '../../src/campaigns/lost-lantern';
 import * as dm from '../../src/campaigns/lost-lantern/dm';
 import { secrets } from '../../src/campaigns/lost-lantern/dm-content';
@@ -25,6 +25,24 @@ describe('content ported from the artifact', () => {
       'Faelin Ashwood': 12, 'Brother Odo': 13, 'Seraphine Vale': 12, 'Pemberton Fizzlewick': 13,
       'Ember': 13, 'Wren Blackthorn': 13, 'Lark Merriweather': 13, 'Moss': 13
     });
+  });
+  it('shows each hero\'s armour, speed and initiative on the phone\'s Me tab as their sheet has them', () => {
+    const shown = Object.fromEntries(HEROES.map(h => [h.n, turnStats(defSheet(classOf(h))).map(([l, v]) => `${l} ${v}`).join(', ')]));
+    for (const h of HEROES) {
+      const c = classOf(h), dex = Math.floor((c.ab[1] - 10) / 2);
+      // The sheet's numbers: Armour as on the hero card, the class's speed, Dexterity for initiative
+      expect(shown[h.n], h.n).toBe(`Armour ${h.ac}, Speed ${c.spd} ft, Initiative ${dex < 0 ? '−' : '+'}${Math.abs(dex)}`);
+    }
+    expect(shown).toEqual({
+      'Maren Holt': 'Armour 18, Speed 30 ft, Initiative +2', 'Grug Ashfoot': 'Armour 14, Speed 30 ft, Initiative +1',
+      'Tess Quickfingers': 'Armour 14, Speed 25 ft, Initiative +3', 'Faelin Ashwood': 'Armour 15, Speed 35 ft, Initiative +3',
+      'Brother Odo': 'Armour 18, Speed 25 ft, Initiative −1', 'Seraphine Vale': 'Armour 18, Speed 30 ft, Initiative +0',
+      'Pemberton Fizzlewick': 'Armour 12, Speed 25 ft, Initiative +2', 'Ember': 'Armour 12, Speed 30 ft, Initiative −1',
+      'Wren Blackthorn': 'Armour 13, Speed 30 ft, Initiative +2', 'Lark Merriweather': 'Armour 13, Speed 30 ft, Initiative +2',
+      'Moss': 'Armour 15, Speed 30 ft, Initiative +1', 'Sister Juniper': 'Armour 15, Speed 40 ft, Initiative +3'
+    });
+    // A change made on the sheet shows on Me too
+    expect(turnStats({ ...defSheet(classOf(HEROES[0])), ac: 20 })[0]).toEqual(['Armour', '20']);
   });
   it('has the five acts, seven faces and five DM guide panels', () => {
     expect(lostLantern.acts.filter(Boolean)).toHaveLength(5);
@@ -155,9 +173,36 @@ describe('the DM guide run sheet', () => {
     expect(dm.secretHtml).toContain('about 3 hours, for 5 or 6 players');
     expect(lostLantern.blurb).toContain('5 or 6 new heroes');
   });
+  it('keeps every roll-table row, every note and every act goal', () => {
+    const rows = all(/<tr><td>([^<]+)<\/td><td>([^<]+)<\/td><td class="n">([^<]+)<\/td><td>([^<]+)<\/td><\/tr>/g, m => [m[1], m[2], m[3], m[4]].map(plain).join(' | '));
+    // The one-shot rebalance adds rolls and says more about some: every row of the artifact's is still there, with its skill and DC.
+    const ours = steps.flatMap(s => (s.rolls || []).map(r => [r.moment, r.roll, r.dc].join(' | ')));
+    for (const r of rows) expect(ours, r).toContain(r.split(' | ').slice(0, 3).join(' | '));
+    const boxes = all(/<div class="box(?: warn)?">([\s\S]*?)<\/div>/g, m => plain(m[1]));
+    // The rebalance (review.md A-6, issue #15) changed these on purpose: the artifact's note, and what replaces it.
+    const rebalanced: Record<string, string> = {
+      'Monsters: one goblin per player, minus one. Goblins are scared, not evil. They beg for mercy once half are down.':
+        'Monsters: 4 goblins. Goblins are scared, not evil. They beg for mercy once 2 are down, or after 3 rounds.',
+      'Monsters: one wolf per player, minus one (minimum 2). Wolves have Pack Tactics: advantage on attacks when another wolf is next to the target. Explain this when it first happens.':
+        'Monsters: 3 wolves for 5 players, 4 for 6 (one fewer for each player under 5, minimum 2), and a pack leader with 16 hit points. Wolves have Pack Tactics: advantage on attacks when another wolf is next to the target. Explain this when it first happens.',
+      'Monsters: one animated armour (AC 18, so remind spellcasters that saving-throw spells ignore armour). Skip it if the party climbs.':
+        'Monsters: one animated armour (AC 18, so remind spellcasters that saving-throw spells ignore armour). Once the party spots its rusty joints its AC is 15: tap Rusty joints spotted under the fight. Skip it if the party climbs.',
+      'Monsters: the Pale Whisper, plus one wolf per two players (minimum 1). Morwen (cult fanatic) only if the talk fails.':
+        'Monsters: the Pale Whisper (100 hit points for 6 players, 85 for 5). If Morwen was talked round: plus one wolf per two players. If the talk failed: plus Morwen (hostile card) and no wolves (quick), or one wolf per two players when it tears free (full).',
+      'Rewards: 25 gold pieces each from the village, and a tiny Ember Shard keepsake that glows like a candle.':
+        'Rewards: 25 gold pieces each from the village, and a tiny Ember Shard keepsake that glows like a candle. Anyone who lost their festival game in Act I gets the prize now. The hero who sang the Hymn eats free at the Crooked Kettle for life.'
+    };
+    for (const k of Object.keys(rebalanced)) expect(boxes, k).toContain(k);
+    // …and every note of the artifact's is still there (the rebalance adds its own: the stall, the running-late shortcuts)
+    const notes = steps.flatMap(s => (s.notes || []).map(n => plain(n.html)));
+    for (const b of boxes) expect(notes, b).toContain(rebalanced[b] ?? b);
+    const goals = all(/<p class="goal">([\s\S]*?)<\/p>/g, m => plain(m[1]));
+    // The rebalance adds the night at the inn to Act II's goal
+    dm.acts.forEach((a, i) => expect(goals[i]).toContain(plain(a.goal).replace('and spent the night at the Fen-Edge Kitchen at the edge', 'and reached the edge')));
+  });
   it('has every number from the rebalance check list (A-6) in the guide', () => {
     const text = plain(JSON.stringify(dm.acts));
-    for (const n of ['4 goblins', 'once 2 are down, or after 3 rounds', '3 wolves for 5 players, 4 for 6', 'pack leader with 16 hit points', 'AC 15 once someone spots the rusty joints',
+    for (const n of ['4 goblins', 'once 2 are down, or after 3 rounds', '3 wolves for 5 players, 4 for 6', 'pack leader with 16 hit points', 'its AC is 15',
       '5 silver a room', '15 gold', '3 successes before 3 failures', '100 hit points for 6 players, 85 for 5', 'half damage from everything', 'potion of healing'])
       expect(text, n).toContain(n);
     expect(dm.monsters.whisper.attacks!.map(a => a.dice)).toEqual(['1d8+3', '3d6']);
@@ -168,10 +213,11 @@ describe('the DM guide run sheet', () => {
   it('sizes every fight for 5 or 6 players', () => {
     const size = (name: string, n: number) => dm.encounters.find(e => e.name === name)!.make(n);
     expect(size('Goblins in the square', 6)).toEqual([{ key: 'goblin', count: 4 }]);
-    expect(size('The silver-eyed wolves', 5)[0]).toMatchObject({ count: 3, lead: { hp: 16 } });
-    expect(size('The silver-eyed wolves', 6)[0]).toMatchObject({ count: 4 });
-    expect(dm.monsters.whisper.scale).toEqual({ 5: 85, 6: 100 });
-    expect(size('The Pale Whisper (Morwen helped)', 6)).toEqual([{ key: 'whisper', count: 1 }, { key: 'wolf', count: 2 }, { key: 'morwen', count: 1, ally: true }]);
+    expect(size('The silver-eyed wolves', 5)).toEqual([{ key: 'wolf', count: 3 }, { key: 'leader', count: 1, lead: { name: 'Pack leader', hp: 16 } }]);
+    expect(size('The silver-eyed wolves', 6)[0]).toEqual({ key: 'wolf', count: 4 });
+    expect(dm.monsters.leader).toMatchObject({ hp: 16, looks: 'wolf' });
+    expect(dm.monsters.whisper.scale).toEqual({ 3: 55, 4: 70, 5: 85, 6: 100 });
+    expect(size('The Pale Whisper (Morwen helped)', 6)).toEqual([{ key: 'whisper', count: 1 }, { key: 'wolf', count: 3 }, { key: 'morwen', count: 1, ally: true }]);
     expect(size('The Pale Whisper (Morwen fought, quick)', 6).map(m => m.key)).toEqual(['whisper', 'morwenFoe']);
     expect(dm.encounters.some(e => /cult/i.test(e.name))).toBe(false);
   });

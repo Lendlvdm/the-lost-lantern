@@ -92,7 +92,7 @@ export const acts: ActGuide[] = [
         actions: [{ do: 'fight', name: 'Goblins in the square' }],
         rolls: [{ moment: 'Start of the fight', roll: 'Initiative (d20 + Dexterity)', dc: 'none', what: 'Highest goes first' }],
         notes: [
-          { html: '<b>Monsters:</b> 4 goblins, for 5 or 6 players. Goblins are scared, not evil. The heroes get a free first turn. Goblins never hide, they only run away. They beg for mercy once 2 are down, or after 3 rounds.' },
+          { html: '<b>Monsters:</b> 4 goblins. Goblins are scared, not evil. They beg for mercy once 2 are down, or after 3 rounds.' },
           { warn: true, html: '<b>Running late?</b> Skip the fight. Snik runs up on his own and gives the clue.' }
         ]
       },
@@ -169,7 +169,7 @@ export const acts: ActGuide[] = [
         ],
         actions: [{ do: 'fight', name: 'The silver-eyed wolves' }],
         notes: [
-          { html: '<b>Monsters:</b> 3 wolves for 5 players, 4 for 6. One is the pack leader with 16 hit points (the others have 11). When the leader drops, or half the pack is down, the rest run. Wolves have Pack Tactics: advantage on attacks when another wolf is next to the target. Explain this when it first happens. Don\'t let them all gang up on the wizard.' },
+          { html: '<b>Monsters:</b> 3 wolves for 5 players, 4 for 6 (one fewer for each player under 5, minimum 2), and a pack leader with 16 hit points. Wolves have Pack Tactics: advantage on attacks when another wolf is next to the target. Explain this when it first happens.' },
           { warn: true, html: '<b>Running late?</b> The wolves snarl at the Ember Shard and back away into the fog.' }
         ]
       },
@@ -207,10 +207,10 @@ export const acts: ActGuide[] = [
           { moment: 'Notice the armour is alive', roll: 'Intelligence (Investigation) or Wisdom (Perception)', dc: '13', what: 'Nobody touches the handle by surprise', ask: 'Notice the armour is alive' },
           { moment: 'Spot the rusty joints', roll: 'Wisdom (Perception) or Intelligence (Investigation), takes an action', dc: '12', what: 'The armour is easier to hit: its Armour Class drops from 18 to 15 for everyone', ask: 'Spot the rusty joints' }
         ],
-        app: ['A success on <b>Spot the rusty joints</b> drops its AC to 15 by itself. If they spot it without a roll, tap <b>Rusty joints spotted</b> on its row.'],
+        app: ['When they spot it (a success on <b>Spot the rusty joints</b>, or with no roll), tap <b>Rusty joints spotted</b> under the fight: its AC drops to 15. Tap it again to put it back.'],
         actions: [{ do: 'fight', name: 'Animated armour at the door' }],
         notes: [
-          { html: '<b>Monsters:</b> one animated armour (AC 18, so remind spellcasters that saving-throw spells ignore armour; AC 15 once someone spots the rusty joints). It never leaves the island, so backing off to climb is always an option. Skip it if the party climbs.' },
+          { html: '<b>Monsters:</b> one animated armour (AC 18, so remind spellcasters that saving-throw spells ignore armour). Once the party spots its rusty joints its AC is 15: tap <b>Rusty joints spotted</b> under the fight. Skip it if the party climbs.' },
           { warn: true, html: '<b>Running late?</b> The door is unlocked and the armour is just decoration. Go straight to the diary. Don\'t skip the diary.' }
         ]
       },
@@ -291,7 +291,7 @@ export const acts: ActGuide[] = [
         actions: [{ do: 'fight', name: 'The Whisper tears free (full)' }],
         rolls: [{ moment: 'Wave of Forgetting', roll: 'Wisdom saving throw', dc: '13', what: 'Fail: 3d6 psychic, and that hero has disadvantage on their next attack roll before the end of their next turn. Success: half damage only.', note: 'Use it from the Whisper\'s row in the fight: it sends the save to the heroes\' phones, and each takes the damage as they roll.' }],
         notes: [
-          { html: '<b>Monsters:</b> the Pale Whisper (100 hit points for 6 players, 85 for 5). If Morwen was talked round: plus 2 wolves. If the talk failed: plus Morwen (hostile card) and no wolves (quick), or 2 wolves when it tears free (full).' },
+          { html: '<b>Monsters:</b> the Pale Whisper (100 hit points for 6 players, 85 for 5). If Morwen was talked round: plus one wolf per two players. If the talk failed: plus Morwen (hostile card) and no wolves (quick), or one wolf per two players when it tears free (full).' },
           { warn: true, html: '<b>Running late?</b> Drop the wolves, and have Morwen (or the flame) prompt the Hymn in round 1. Never cut the talk with Morwen or the Hymn.' }
         ],
         app: ['<b>The flame.</b> The TV shows the Hearthlantern\'s flame: five lights, and one goes out each round. It is the players\' reminder that the Hymn exists. After round 2 with no Hymn, the flame box gives you the hint to voice. When the lights are out nothing worse happens: keep hinting.', '<b>Damage is weighed for you.</b> Until the Hymn every hit on the Whisper is halved (rounded down), and the rolls say it passes through cold fog. After the Hymn it takes full damage. Wave of Forgetting recharges on a 5 or 6, rolled at the start of its turn.'],

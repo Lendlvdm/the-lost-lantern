@@ -3,7 +3,7 @@
 import type { MonsterDef, EncounterPreset, RollPreset } from '../types';
 
 export const WHISPER_BLOCK = `<h4>The Pale Whisper</h4><i>Large undead, neutral evil</i><hr>
-  <p><b>Armour Class</b> 13 · <b>Hit Points</b> 100 for 6 players, 85 for 5</p>
+  <p><b>Armour Class</b> 13 · <b>Hit Points</b> 85 for 5 players, 100 for 6 (15 fewer for each hero under 5, down to 55)</p>
   <p><b>Speed</b> fly 30 ft. (hover)</p><hr>
   <p>STR 10 · DEX 16 · CON 14 · INT 14 · WIS 12 · CHA 16</p><hr>
   <p><b>Saves</b> Wis +3, Cha +5 · <b>Senses</b> darkvision 60 ft., passive Perception 11 · <b>Challenge</b> 4 (1,100 XP)</p>
@@ -35,12 +35,12 @@ export const MORWEN_ALLY_BLOCK = `<h4>Morwen Vell (ally)</h4><i>Fights on her ow
 
 /* ---------- monsters (SRD 5.1 stat blocks, plus the adventure's own Pale Whisper and Morwen) ---------- */
 export const monsters: Record<string, MonsterDef> = {
-  goblin: { name: 'Goblin', ac: 15, hp: 7, init: 2, taunts: ['Shiny! Grab the pies, grab the pies!', 'Big ones scary! Take food, run!', 'No hurt us! Only hungry!'], tip: 'Scared, not evil: they never hide, they only run. Once 2 are down, or after 3 rounds, the rest beg for mercy.', ab: [8, 14, 10, 10, 8, 8], attacks: [{ name: 'Scimitar', hit: 4, dice: '1d6+2', type: 'slashing' }, { name: 'Shortbow', hit: 4, dice: '1d6+2', type: 'piercing' }], block: '<h4>Goblin</h4><i>Small humanoid, neutral evil</i><hr><p><b>Armour Class</b> 15 · <b>Hit Points</b> 7 · <b>Speed</b> 30 ft.</p><hr><p>STR 8 · DEX 14 · CON 10 · INT 10 · WIS 8 · CHA 8</p><hr><p><b>Nimble Escape.</b> Disengage or Hide as a bonus action. (Tonight they never hide: they only run.)</p><p><b>Scimitar.</b> +4 to hit, 5 (1d6+2) slashing.</p><p><b>Shortbow.</b> +4 to hit, range 80/320 ft, 5 (1d6+2) piercing.</p><p><i>Scared, not evil. They beg for mercy once 2 are down, or after 3 rounds.</i></p>' },
-  wolf: { name: 'Wolf', ac: 13, hp: 11, init: 2, tip: 'Pack Tactics: roll with Advantage when another wolf is next to the target. They flee when the leader drops or half are down. Don\'t let them all gang up on the wizard.', ab: [12, 15, 12, 3, 12, 6], attacks: [{ name: 'Bite', hit: 4, dice: '2d4+2', type: 'piercing', note: 'On a hit: DC 11 Strength save or knocked prone' }], block: '<h4>Silver-eyed wolf</h4><i>Medium beast</i><hr><p><b>Armour Class</b> 13 · <b>Hit Points</b> 11 · <b>Speed</b> 40 ft.</p><hr><p>STR 12 · DEX 15 · CON 12 · INT 3 · WIS 12 · CHA 6</p><hr><p><b>Keen Hearing and Smell.</b> Advantage on Perception checks that rely on hearing or smell.</p><p><b>Pack Tactics.</b> Advantage on attacks when another wolf is next to the target.</p><p><b>Bite.</b> +4 to hit, 7 (2d4+2) piercing. DC 11 Strength save or knocked prone.</p><p><i>Pack leader: 16 HP.</i></p>' },
-  armour: { name: 'Animated armour', ac: 18, hp: 33, init: 0, tip: 'Two Slams a turn. Poison and psychic damage do nothing to it: the app leaves those off. It never leaves the island.', immune: ['poison', 'psychic'], ab: [14, 11, 13, 1, 3, 1],
-    react: { flag: 'rusty', label: 'Rusty joints spotted', done: 'Its rusty joints are spotted: AC 15 for everyone.', ac: 15 },
-    attacks: [{ name: 'Slam', hit: 4, dice: '1d6+2', type: 'bludgeoning', note: 'Two Slams a turn' }], block: '<h4>Animated armour</h4><i>Medium construct</i><hr><p><b>Armour Class</b> 18 · <b>Hit Points</b> 33 · <b>Speed</b> 25 ft.</p><hr><p>STR 14 · DEX 11 · CON 13 · INT 1 · WIS 3 · CHA 1</p><hr><p><b>Immune</b> poison, psychic; blinded, charmed, deafened, frightened, paralysed, petrified, poisoned.</p><p><b>False Appearance.</b> Looks like an ordinary suit of armour while still.</p><p><b>Multiattack.</b> Two Slam attacks. <b>Slam.</b> +4 to hit, 5 (1d6+2) bludgeoning.</p><p><i>AC 18: remind spellcasters that saving-throw spells ignore armour.</i></p><p><i>Rusty joints: AC 15 once spotted (DC 12).</i></p>' },
-  whisper: { name: 'The Pale Whisper', ac: 13, hp: 100, init: 3, size: 10,
+  goblin: { name: 'Goblin', ac: 15, hp: 7, init: 2, taunts: ['Shiny! Grab the pies, grab the pies!', 'Big ones scary! Take food, run!', 'No hurt us! Only hungry!'], tip: 'Scared, not evil: once 2 are down, or after 3 rounds, the rest beg for mercy.', ab: [8, 14, 10, 10, 8, 8], attacks: [{ name: 'Scimitar', hit: 4, dice: '1d6+2', type: 'slashing' }, { name: 'Shortbow', hit: 4, dice: '1d6+2', type: 'piercing' }], block: '<h4>Goblin</h4><i>Small humanoid, neutral evil</i><hr><p><b>Armour Class</b> 15 · <b>Hit Points</b> 7 · <b>Speed</b> 30 ft.</p><hr><p>STR 8 · DEX 14 · CON 10 · INT 10 · WIS 8 · CHA 8</p><hr><p><b>Nimble Escape.</b> Disengage or Hide as a bonus action.</p><p><b>Scimitar.</b> +4 to hit, 5 (1d6+2) slashing.</p><p><b>Shortbow.</b> +4 to hit, range 80/320 ft, 5 (1d6+2) piercing.</p><p><i>Scared, not evil. They beg for mercy once 2 are down, or after 3 rounds.</i></p>' },
+  wolf: { name: 'Wolf', ac: 13, hp: 11, init: 2, tip: 'Pack Tactics: roll with Advantage when another wolf is next to the target.', ab: [12, 15, 12, 3, 12, 6], attacks: [{ name: 'Bite', hit: 4, dice: '2d4+2', type: 'piercing', note: 'On a hit: DC 11 Strength save or knocked prone' }], block: '<h4>Silver-eyed wolf</h4><i>Medium beast</i><hr><p><b>Armour Class</b> 13 · <b>Hit Points</b> 11 · <b>Speed</b> 40 ft.</p><hr><p>STR 12 · DEX 15 · CON 12 · INT 3 · WIS 12 · CHA 6</p><hr><p><b>Keen Hearing and Smell.</b> Advantage on Perception checks that rely on hearing or smell.</p><p><b>Pack Tactics.</b> Advantage on attacks when another wolf is next to the target.</p><p><b>Bite.</b> +4 to hit, 7 (2d4+2) piercing. DC 11 Strength save or knocked prone.</p>' },
+  // The pack leader is the rebalance's (16 HP); the rest of its block is the app's own, a wolf grown bigger and to be checked.
+  leader: { name: 'Pack leader', looks: 'wolf', ac: 13, hp: 16, init: 2, tip: 'The biggest of the pack, with Pack Tactics like the rest: Advantage when another wolf is next to the target.', ab: [14, 15, 12, 3, 12, 7], attacks: [{ name: 'Bite', hit: 4, dice: '2d4+2', type: 'piercing', note: 'On a hit: DC 12 Strength save or knocked prone' }], block: '<h4>Pack leader</h4><i>Medium beast, the silver-eyed pack\'s leader</i><hr><p><b>Armour Class</b> 13 · <b>Hit Points</b> 16 (3d8+3) · <b>Speed</b> 40 ft.</p><hr><p>STR 14 · DEX 15 · CON 12 · INT 3 · WIS 12 · CHA 7</p><hr><p><b>Keen Hearing and Smell.</b> Advantage on Perception checks that rely on hearing or smell.</p><p><b>Pack Tactics.</b> Advantage on attacks when another wolf is next to the target.</p><p><b>Bite.</b> +4 to hit, 7 (2d4+2) piercing. DC 12 Strength save or knocked prone.</p>' },
+  armour: { name: 'Animated armour', ac: 18, hp: 33, init: 0, flaw: { label: 'Rusty joints spotted', ac: 15 }, tip: 'Two Slams a turn. Poison and psychic damage do nothing to it: the app leaves those off.', immune: ['poison', 'psychic'], ab: [14, 11, 13, 1, 3, 1], attacks: [{ name: 'Slam', hit: 4, dice: '1d6+2', type: 'bludgeoning', note: 'Two Slams a turn' }], block: '<h4>Animated armour</h4><i>Medium construct</i><hr><p><b>Armour Class</b> 18 (15 once the party spots the rusty joints) · <b>Hit Points</b> 33 · <b>Speed</b> 25 ft.</p><hr><p>STR 14 · DEX 11 · CON 13 · INT 1 · WIS 3 · CHA 1</p><hr><p><b>Immune</b> poison, psychic; blinded, charmed, deafened, frightened, paralysed, petrified, poisoned.</p><p><b>False Appearance.</b> Looks like an ordinary suit of armour while still.</p><p><b>Multiattack.</b> Two Slam attacks. <b>Slam.</b> +4 to hit, 5 (1d6+2) bludgeoning.</p><p><i>AC 18, or 15 once the rusty joints are spotted: remind spellcasters that saving-throw spells ignore armour.</i></p>' },
+  whisper: { name: 'The Pale Whisper', ac: 13, hp: 85, init: 3, size: 10,
     taunts: [
       'So many little lights. I will put them out, one by one.',
       'Forget your names. Forget the way home. It is so much quieter.',
@@ -58,7 +58,7 @@ export const monsters: Record<string, MonsterDef> = {
       recharge: ['Wave of Forgetting'], aim: true },
     ab: [10, 16, 14, 14, 12, 16],
     attacks: [{ name: 'Cold Touch', hit: 5, dice: '1d8+3', type: 'cold', note: 'Two Cold Touches a turn, reach 10 ft' }, { name: 'Wave of Forgetting', dice: '3d6', type: 'psychic', save: { ab: 4, dc: 13, half: true }, note: 'A 15-foot cone. A hero who fails has Disadvantage on their next attack roll before the end of their next turn. Once used it comes back on a 5 or 6: the app rolls at the start of its turn.', recharge: 5 }],
-    scale: { 5: 85, 6: 100 }, block: WHISPER_BLOCK },
+    scale: { 3: 55, 4: 70, 5: 85, 6: 100 }, block: WHISPER_BLOCK },
   morwen: { name: 'Morwen Vell', ac: 13, hp: 33, init: 2,
     taunts: ['I only wanted to come home!', 'Twenty years! Twenty years, and not one of you came!', 'Stop making me do this!'],
     tauntsAlly: ['Leave them alone! You lied to me!', 'Bram taught me this one. Stand up, I\'ve got you.', 'It\'s afraid of the light. The Hymn! Sing the Hymn!'], tip: 'She fights beside the heroes on her own turn. The Whisper never attacks her. At 0 hit points she falls unconscious, not dead.', ab: [11, 14, 12, 10, 13, 14],
@@ -80,21 +80,24 @@ const FLAME = { name: 'The Hearthlantern\'s flame', max: 5, low: 3, flag: 'hymn'
   hintAfter: 2, hint: { who: 'The flame, in Bram\'s voice', text: 'Little flame, remember the hands that tended you…' }, ally: { key: 'morwen', who: 'Morwen Vell', text: 'The Hymn! Bram used to sing it!' } };
 const big = (n: number) => n >= 6;
 
-/** One-tap encounters, sized for 5 or 6 players (5 or fewer use the 5-player numbers). */
+/**
+ * One-tap encounters, sized by the DM guide's rules. The adventure is written for 5 or 6 heroes; the app still lets
+ * fewer play, so the wolves (3 for 5, 4 for 6) lose one a hero below that, down to 2.
+ */
 export const encounters: EncounterPreset[] = [
     { act: 1, name: 'Goblins in the square', make: () => [{ key: 'goblin', count: 4 }], note: 'Heroes get a free first turn: the goblins are busy grabbing pies. Goblins never hide.',
       surrender: { at: 0.5, rounds: 3, title: 'The goblins surrender!', text: 'They throw down their scimitars and beg for mercy.' } },
-    { act: 2, name: 'The silver-eyed wolves', make: n => [{ key: 'wolf', count: big(n) ? 4 : 3, lead: { name: 'Pack leader', hp: 16 } }], note: 'They flee when the leader drops or half are down.',
+    { act: 2, name: 'The silver-eyed wolves', make: n => [{ key: 'wolf', count: Math.min(4, Math.max(2, n - 2)) }, { key: 'leader', count: 1, lead: { name: 'Pack leader', hp: 16 } }], note: 'They flee when the leader drops or half are down.',
       surrender: { at: 0.5, title: 'The wolves flee!', text: 'The pack breaks and melts back into the fog.' } },
     { act: 3, name: 'Animated armour at the door', make: () => [{ key: 'armour', count: 1 }], note: 'A hero who studies it (an action, DC 12) spots its rusty joints: tap Rusty joints spotted on its row and its AC drops to 15.' },
-    { act: 4, name: 'The Pale Whisper (Morwen helped)', make: () => [{ key: 'whisper', count: 1 }, { key: 'wolf', count: 2 }, { key: 'morwen', count: 1, ally: true }], clock: FLAME,
-      note: 'Morwen fights beside the heroes. Two wolves leap in through the windows. Half damage to the Whisper until the Hymn: the app halves it.' },
+    { act: 4, name: 'The Pale Whisper (Morwen helped)', make: n => [{ key: 'whisper', count: 1 }, { key: 'wolf', count: Math.max(1, Math.floor(n / 2)) }, { key: 'morwen', count: 1, ally: true }], clock: FLAME,
+      note: 'Morwen fights beside the heroes. Wolves leap in through the windows. Half damage to the Whisper until the Hymn: the app halves it.' },
     { act: 4, name: 'The Pale Whisper (Morwen fought, quick)', make: () => [{ key: 'whisper', count: 1 }, { key: 'morwenFoe', count: 1 }], clock: FLAME,
       note: 'Quick: one fight, no wolves. The Whisper can\'t move more than 15 ft from Morwen. Any hero can use their action to talk her round (DC 13).' },
     { act: 4, name: 'Morwen fights (full)', make: () => [{ key: 'morwenFoe', count: 1 }],
-      note: 'Full: Morwen first. At the end of round 2, or when she drops, the Whisper tears free with 2 wolves: tap The Whisper tears free (full). Any hero can use their action to talk her round (DC 13).' },
-    { act: 4, name: 'The Whisper tears free (full)', make: () => [{ key: 'whisper', count: 1 }, { key: 'wolf', count: 2 }], clock: FLAME,
-      note: 'The shadow tears free of the wall, with 2 wolves. Half damage to the Whisper until the Hymn: the app halves it.' }
+      note: 'Full: Morwen first. At the end of round 2, or when she drops, the Whisper tears free with its wolves: tap The Whisper tears free (full). Any hero can use their action to talk her round (DC 13).' },
+    { act: 4, name: 'The Whisper tears free (full)', make: n => [{ key: 'whisper', count: 1 }, { key: 'wolf', count: Math.max(1, Math.floor(n / 2)) }], clock: FLAME,
+      note: 'The shadow tears free of the wall, with its wolves. Half damage to the Whisper until the Hymn: the app halves it.' }
 ];
 /** The roll requests for each act. Keys tell player sheets which bonus to add ("best:" offers both skills, the higher one counts). */
 export const rolls: RollPreset[] = [

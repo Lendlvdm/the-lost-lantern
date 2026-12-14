@@ -7,6 +7,7 @@
  */
 import { SKILLS, ABN, heroByName } from '../world/rules.js';
 import type { Campaign, DmCampaign, DmGuide } from '../campaigns/types';
+import { hpFor } from '../campaigns/scale';
 import { Host } from '../sync/host';
 import { publicView, newId, healthWord, spentNow, foesLeft, giveUpCount, outcome, isRevealed, shownFor, type Combatant, type GameState, type Member, type RollRequest } from '../sync/state';
 import { $, $$, esc, num, armed, editing } from '../lib/dom';
@@ -180,8 +181,18 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     paintTabs();
     if (again) toStep();
   };
+  /**
+   * Keep whose turn it is in view: a big fight (6 heroes, 4 wolves and their leader) is taller than a phone. Done when
+   * the DM opens Live or moves the turn, never when a player's roll or damage opens Live, so it never pulls the page
+   * from under the DM. The redraw is synchronous: `bringTurn` is used up by it, or dropped if the turn didn't move.
+   */
+  let bringTurn = false;
+  const showTurn = () => { const li = con.querySelector<HTMLElement>('ol.enc li.now'); if (li?.offsetParent) li.scrollIntoView({ block: 'nearest' }); };
+  const moveTurn = (dir: 1 | -1) => { bringTurn = true; host.dm({ t: 'enc-next', dir }); bringTurn = false; };
+  /** The DM picks a tab themselves (not `needLive`): Live comes up at whose turn it is. */
+  const pickTab = (t: Tab) => { showTab(t); if (t === 'live') showTurn(); };
   tabBtns.forEach((b, i) => {
-    b.addEventListener('click', () => showTab(b.dataset.tab as Tab));
+    b.addEventListener('click', () => pickTab(b.dataset.tab as Tab));
     b.addEventListener('keydown', e => {
       if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
       const vis = tabBtns.filter(x => x.offsetParent), k = (vis.indexOf(b) + (e.key === 'ArrowRight' ? 1 : vis.length - 1)) % vis.length;
@@ -205,7 +216,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
   $('.tvclear', ck).addEventListener('click', clearTv);
   $('.ckbegin', ck).addEventListener('click', () => { host.dm({ t: 'begin', on: true }); if (!wide.matches) showTab('guide'); });
   $('#askMore', ck).addEventListener('click', () => { showTab('tools'); $('#cReq', ck).scrollIntoView({ block: 'start' }); $<HTMLInputElement>('#reqLabel', ck).focus({ preventScroll: true }); });
-  $('.tvnow', ck).addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-goto]'); if (b) showTab(b.dataset.goto as Tab); });
+  $('.tvnow', ck).addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-goto]'); if (b) pickTab(b.dataset.goto as Tab); });
   const menu = $('#ckMenu', ck);
   if (!('popover' in HTMLElement.prototype)) { menu.hidden = true; $('.ckmore', bar).addEventListener('click', () => { menu.hidden = !menu.hidden; }); }
   menu.addEventListener('click', e => {
@@ -391,9 +402,10 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
   /* ---------------- fight ---------------- */
   const playersN = () => Math.max(1, Object.keys(S.members).length);
   const lastInit = (hero: string) => S.rolls.find(r => r.hero === hero && /initiative/i.test(r.label) && Date.now() - r.at < 15 * 60000)?.total;
-  /** DM-only art: the token for a monster key, and its portrait for the stat block. */
-  const tokenOf = (key: string) => g.art[`monster.${key}.token`]?.src;
-  const portraitOf = (key: string) => g.art[`monster.${key}.portrait`];
+  /** DM-only art: the token for a monster key, and its portrait for the stat block (another monster's, if it borrows them). */
+  const looksOf = (key: string) => g.art[`monster.${key}.portrait`] || g.art[`monster.${key}.token`] ? key : g.monsters[key]?.looks || key;
+  const tokenOf = (key: string) => g.art[`monster.${looksOf(key)}.token`]?.src;
+  const portraitOf = (key: string) => g.art[`monster.${looksOf(key)}.portrait`];
   /* ---- fight dice: monster attacks, saves, and the damage queue the DM applies ---- */
   let pick: { cid: string; ai: number } | null = null, pickMode: Mode = 'n';
   const monsterOf = (x: Combatant) => x.ref?.startsWith('mon:') ? g.monsters[x.ref.slice(4)] : undefined;
@@ -428,6 +440,11 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
       + (x.rechNote ? `<p class="hint mtip rech">${esc(x.rechNote)}</p>` : '');
     return `<div class="atkrow">${btns}${pk}${more}${md.tip && !pk ? `<p class="hint mtip">${esc(md.tip)}</p>` : ''}</div>`;
   };
+  /** A switch for each weak spot the party can find (the armour's rusty joints): on, its AC drops; off, it goes back. */
+  const flawHtml = (list: Combatant[]) => list.filter(x => x.kind === 'monster' && x.hp > 0 && monsterOf(x)?.flaw).map(x => {
+    const md = monsterOf(x)!, f = md.flaw!, on = x.ac === f.ac, who = list.filter(y => y.ref === x.ref).length > 1 ? `${x.name}: ` : '';
+    return `<p class="hint encflaw" data-cid="${x.id}"><button type="button" data-flaw aria-pressed="${on}">${esc(who + f.label)}</button><span>${on ? `Its AC is ${f.ac}. Tap again to put it back to ${md.ac}.` : `Tap when the party spots them: its AC drops from ${md.ac} to ${f.ac}.`} Players never see the number.</span></p>`;
+  }).join('');
   /** Monsters whose attacks the DM has opened out of turn (a reaction, an opportunity attack). */
   const openRows = new Set<string>();
 
@@ -481,13 +498,11 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
   /** Put a preset's monsters into the fight. `named`: this is the fight (its name and picture go with it). */
   function addPreset(i: number, named = false) {
     const p = g.encounters[i]; const n = playersN();
-    const list: Combatant[] = [];
+    const list: Combatant[] = [], packs: Record<string, number> = {};
     const made = p.make(n);
     for (const { key, count, lead, ally } of made) {
       const m = g.monsters[key];
-      // Its hit points for this many players: the biggest size it lists that isn't more than the table, else the smallest.
-      const sizes = Object.keys(m.scale || {}).map(Number).sort((a, b) => a - b), size = sizes.filter(k => k <= n).pop() ?? sizes[0];
-      const hp = size !== undefined ? m.scale![size] : m.hp;
+      const hp = hpFor(m, n);
       const roll = () => 1 + Math.floor(Math.random() * 20) + m.init;
       const mods = Object.fromEntries([...(m.immune || []).map(t => [t, 0]), ...(m.resist || []).map(t => [t, 0.5]), ...(m.weak || []).map(t => [t, 2])]);
       const rech = Object.fromEntries((m.attacks || []).filter(a => a.recharge).map(a => [a.name, a.recharge!]));
@@ -495,10 +510,11 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
       // Don't reuse a name that's already in the fight ("Wolf 1" from earlier): number on from there.
       const taken = (name: string) => S.encounter.list.some(x => x.name === name) || list.some(x => x.name === name);
       const nameFor = (k: number) => { if (count === 1 && !taken(m.name)) return m.name; let q = k + 1; while (taken(`${m.name} ${q}`)) q++; return `${m.name} ${q}`; };
-      if (key === 'wolf' || key === 'goblin') {
-        const init = roll(); // a pack acts together
-        for (let k = 0; k < count; k++) list.push({ id: newId(), name: nameFor(k), kind: 'monster', init, ...base, ...(lead && k === 0 ? { name: lead.name, hp: lead.hp, max: lead.hp, lead: true } : {}) });
-      } else for (let k = 0; k < count; k++) list.push({ id: newId(), name: nameFor(k), kind: ally ? 'ally' : 'monster', init: roll(), ...base });
+      const pack = m.looks || key;
+      if (pack === 'wolf' || pack === 'goblin') {
+        const init = packs[pack] ??= roll(); // a pack acts together, its leader with it
+        for (let k = 0; k < count; k++) list.push({ id: newId(), name: nameFor(k), kind: 'monster', init, ...base, ...(lead && k === 0 ? { lead: true } : {}) });
+      } else for (let k = 0; k < count; k++) list.push({ id: newId(), name: nameFor(k), kind: ally || (key === 'morwen' && S.challenge.s >= S.challenge.need) ? 'ally' : 'monster', init: roll(), ...base });
     }
     host.dm({ t: 'enc-add', list, ...(named ? { name: p.name, art: portraitOf(made[0]?.key)?.src, giveUp: p.surrender, clock: p.clock } : {}) });
     // The battle map goes to this act's scene; its tokens take their starting places there.
@@ -516,8 +532,8 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     host.dm({ t: 'enc-add', list: [{ id: newId(), name, kind: 'monster', init, hp, max: hp, ac }] });
   });
   $('#encStart', con).addEventListener('click', startFight);
-  $('#encNext', con).addEventListener('click', () => { hintDone('fight'); host.dm({ t: 'enc-next', dir: 1 }); });
-  $('#encPrev', con).addEventListener('click', () => host.dm({ t: 'enc-next', dir: -1 }));
+  $('#encNext', con).addEventListener('click', () => { hintDone('fight'); moveTurn(1); });
+  $('#encPrev', con).addEventListener('click', () => moveTurn(-1));
   $('#encEnd', con).addEventListener('click', e => { if (armed(e.currentTarget as HTMLElement, 'End the fight', 'Tap again to end')) endFight(); });
   $('#encWon', con).addEventListener('click', () => endFight());
   /** Cinder is in a monster's eyes: its next attack is rolled with Disadvantage. */
@@ -553,6 +569,11 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
       return;
     }
     if (b.dataset.blow !== undefined && me && mdef?.blow) { host.dm({ t: 'boon', id: `blow:${id}`, title: mdef.blow.title, text: mdef.blow.text, effect: 'hinder' }); showToast(mdef.blow.hint, false); return; }
+    if (b.dataset.flaw !== undefined) {
+      const x = S.encounter.list.find(c => c.id === id), md = x && monsterOf(x);
+      if (x && md?.flaw) host.dm({ t: 'enc-ac', id, ac: x.ac === md.flaw.ac ? md.ac : md.flaw.ac });
+      return;
+    }
     if (b.dataset.atk !== undefined) {
       const j = +b.dataset.atk; pick = pick?.cid === id && pick.ai === j ? null : { cid: id, ai: j };
       drawConsole(); return;
@@ -740,7 +761,8 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
         ${can && !now ? `<button type="button" class="nm" data-open aria-expanded="${open}" title="Its attacks, out of turn">${inner}</button>` : `<span class="nm">${inner}</span>`}
         <button class="hp hpb" data-pad title="Damage, healing${mon ? ', hide' : ''} or remove" aria-label="${esc(x.name)}: ${x.hp}/${x.max} hit points. Damage, healing or remove"><b>${x.hp}</b>/${x.max}</button>
         ${open ? atkRow(x) : ''}${open && tauntFor(x) ? saysHtml('It says', tauntFor(x), 'taunt') : ''}</li>`;
-    }).join('')}</ol>${(() => { const y = giveUpCount(e); return y && y.need > y.down ? `<p class="hint encyield"><b>They give up</b> once ${y.need} ${y.need === 1 ? 'is' : 'are'} down (${y.down} so far): the fight ends by itself and the TV says so.</p>` : ''; })()}<p class="hint encsee">Players and the TV see monsters as Unhurt, Hurt, Bloodied or Down, never their numbers.</p>` : '<p class="hint">No fight on. <b>Start the fight</b> on a step in the guide sets one up in one tap.</p>';
+    }).join('')}</ol>${flawHtml(e.list)}${(() => { const y = giveUpCount(e), r = e.giveUp?.rounds; return y && y.need > y.down ? `<p class="hint encyield"><b>They give up</b> once ${y.need} ${y.need === 1 ? 'is' : 'are'} down (${y.down} so far)${r ? `, or when round ${r} is over` : ''}: the fight ends by itself and the TV says so.</p>` : ''; })()}<p class="hint encsee">Players and the TV see monsters as Unhurt, Hurt, Bloodied or Down, never their numbers.</p>` : '<p class="hint">No fight on. <b>Start the fight</b> on a step in the guide sets one up in one tap.</p>';
+    if (bringTurn) { bringTurn = false; showTurn(); }
     const ckEl = $('#encClock', con), k = e.clock;
     ckEl.hidden = !k || !e.list.length;
     if (k) ckEl.innerHTML = `<div class="clock${k.lit ? ' lit' : k.v <= 0 ? ' out' : k.v <= k.low ? ' low' : ''}"><span class="ckn">${esc(k.name)}</span><span class="pips" role="img" aria-label="${k.lit ? 'blazing' : `${k.v} of ${k.max}`}">${Array.from({ length: k.max }, (_, i) => `<i class="${i < k.v ? 'on' : ''}"></i>`).join('')}</span><span class="ckt">${k.lit ? 'Blazing: the Hymn is sung' : k.v <= 0 ? esc(k.outText) : k.v <= k.low ? esc(k.lowText) : 'One goes out each round.'}</span>${k.lit ? '' : '<span class="ckb"><button type="button" data-clock="-1" aria-label="One less">−</button><button type="button" data-clock="1" aria-label="One more">+</button></span>'}</div>`;
@@ -767,7 +789,8 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     ($('#encAuto', con) as HTMLInputElement).checked = S.auto;
     if (hadFight !== !!e.list.length) { hadFight = !!e.list.length; $<HTMLDetailsElement>('.encadd', con).open = false; }
     $('.encadd summary', con).textContent = e.list.length ? 'Add to the fight' : 'Build a fight by hand';
-    const keys = [...new Set(e.list.map(x => x.ref).filter(r => r?.startsWith('mon:')).map(r => r!.slice(4)))];
+    // Only monsters this build knows: a game saved by a newer one may hold a monster it doesn't (it then has no block).
+    const keys = [...new Set(e.list.map(x => x.ref).filter(r => r?.startsWith('mon:')).map(r => r!.slice(4)))].filter(k => g.monsters[k]);
     const showable = keys.filter(k => portraitOf(k));
     $('#encShow', con).innerHTML = showable.length ? `<span class="hint">Show on the TV:</span>` + showable.map(k => `<button data-monshow="${k}" class="${S.spotlight?.kind === 'monster' && S.spotlight.id === k ? 'on' : ''}">${esc(g.monsters[k].name)}</button>`).join('') + (S.spotlight?.kind === 'monster' ? '<button data-spotoff class="ghost">Back to the map</button>' : '') : '';
     const open = new Set([...$$<HTMLDetailsElement>('#encBlocks details', con).filter(d => d.open).map(d => d.dataset.k), ...wantOpen]);
@@ -1008,7 +1031,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     const L: Cmd[] = [], e = S.encounter, here = Math.min(4, S.act);
     const add = (label: string, run: () => void, hint = '', key = '', rank = 1) => L.push({ label, run, hint, key, rank });
     const keyName = (k: string) => KEYS.find(x => x[0] === k)?.[1] || '';
-    if (e.on) { add('Next turn', () => host.dm({ t: 'enc-next', dir: 1 }), 'Fight', 'N', 0); add('Back a turn', () => host.dm({ t: 'enc-next', dir: -1 }), 'Fight', 'B', 0); }
+    if (e.on) { add('Next turn', () => moveTurn(1), 'Fight', 'N', 0); add('Back a turn', () => moveTurn(-1), 'Fight', 'B', 0); }
     if (!e.on && e.list.length) add('Start the fight now', startFight, 'Fight', '', 0);
     const u = host.undoable; if (u) add(`Undo: ${u.label}`, () => doUndo(), '', 'Z', 0);
     add('Tick this step', tickStep, 'Guide', 'Space', 0);
@@ -1032,7 +1055,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     KEYS.filter(([k]) => k !== 'none').forEach(([k, l]) => add(`Ask everyone: ${l}`, () => host.dm({ t: 'request', label: l, key: k, dc: 0, showDC: false, to: 'all' }), 'No DC', '', 2));
     c.endings.forEach(x => add(`Show the ending: ${x.name}`, () => host.dm({ t: 'ending', id: x.id }), 'On the TV'));
     if (S.ending) add('Make a keepsake', () => void keepsake(), 'A picture of how it ended', '', 0);
-    TABS.forEach(([t, l], i) => add(`Go to ${l}`, () => showTab(t), '', String(i + 1), 3));
+    TABS.forEach(([t, l], i) => add(`Go to ${l}`, () => pickTab(t), '', String(i + 1), 3));
     add('Invite players and the TV', () => $<HTMLButtonElement>('.invite', bar).click(), 'QR codes', '', 3);
     return L;
   };
@@ -1079,12 +1102,12 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     if (t.closest('input, textarea, select, [contenteditable], dialog[open], [popover]')) return;
     const k = e.key.toLowerCase();
     if (k === '/' || k === '?') openPalette('');
-    else if (k === 'n' && S.encounter.on) host.dm({ t: 'enc-next', dir: 1 });
-    else if (k === 'b' && S.encounter.on) host.dm({ t: 'enc-next', dir: -1 });
+    else if (k === 'n' && S.encounter.on) moveTurn(1);
+    else if (k === 'b' && S.encounter.on) moveTurn(-1);
     else if (k === 'z') doUndo();
     else if (k === 'e' && S.encounter.on && !foesLeft(S.encounter)) endFight();
     else if (k === ' ' && !t.closest('button, a, summary, [role=tab]')) tickStep();
-    else if (/^[1-3]$/.test(k)) showTab(TABS[+k - 1][0]);
+    else if (/^[1-3]$/.test(k)) pickTab(TABS[+k - 1][0]);
     else return;
     e.preventDefault();
   };

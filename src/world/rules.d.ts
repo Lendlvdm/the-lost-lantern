@@ -32,3 +32,4 @@ export function classOf(h: any): any;
 export function heroByName(n: string): any;
 export const CAST: Record<string, number>;
 export function spellDc(h: any): number | null;
+export function turnStats(s: { ac: number; spd: number; init: number }): [string, string][];
