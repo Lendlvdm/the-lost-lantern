@@ -52,6 +52,7 @@ Your phone has four tabs along the bottom.
 **Me** is your hero, on one screen:
 
 - **Hit points** with **−5 −1 +1 +5**. The DM and the TV see them change.
+- **Armour, Speed and Initiative** under them, from your sheet: what a monster needs to hit you, how far you can move on your turn, and what you add when a fight starts.
 - **Roll:** the rolls your hero is best at (initiative, and the saves and skills you're proficient in), each with its bonus. Tap one and it's rolled. Tap **Advantage** or **Disadvantage** first if the DM says so. **More** has every skill, every save and plain dice.
 - **Attacks and healing:** tap one to roll it outside a fight. In a fight they open at the bottom of the screen on your turn.
 - **My sheet** opens your full character sheet in the Book tab. **Change hero** takes you back to the heroes.
@@ -91,7 +92,7 @@ The DM runs fights from their own screen. Players attack and heal from their pho
 ### Turns and actions
 
 - Players can attack and heal **only on their own turn**.
-- Each turn they get **one action and one bonus action**, as in D&D. A spent one is crossed out on their phone, and its attacks are greyed out. On the DM's screen, a hero's row says whether the action and bonus action are used.
+- Each turn they get **one action and one bonus action**, as in D&D, and can move up to their hero's speed (it's on **Me**) before or after the action. A spent one is crossed out on their phone, and its attacks are greyed out. On the DM's screen, a hero's row says whether the action and bonus action are used.
 - A player ends their own turn with **End my turn** (it reads **Done: end my turn** once both are used, and **Skip my turn** before they have done anything). The DM's **Next turn ▶** does the same.
 - **Scorching Ray** fires three rays from one action: each ray is its own attack roll.
 - **Area spells** like Burning Hands catch several monsters with one damage roll; each monster makes its own save.
