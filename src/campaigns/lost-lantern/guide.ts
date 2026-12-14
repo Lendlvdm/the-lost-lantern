@@ -230,7 +230,7 @@ export const acts: ActGuide[] = [
         ],
         text: 'Describe a cosy, lonely home: two plates on the table (one used), herbs, books, a child\'s drawing of a girl and an old man by a lantern, and her old apprentice badge on a nail. The diary lies open. Read out <i>Morwen\'s diary</i>. This is the most important clue in the game.',
         read: [{ title: 'Morwen\'s diary', text: 'The diary reads: "I set two places at supper again. Silly." ... "The Whisper says if I take the lantern, they\'ll finally need me." ... "The Whisper wants the flame to die completely. But Bram tended it for forty years. I\'m not sure anymore."' }],
-        actions: [{ do: 'handout', id: 'diary' }, { do: 'item', id: 'drawing' }, { do: 'item', id: 'badge' }],
+        actions: [{ do: 'handout', id: 'diary' }, { do: 'item', id: 'drawing', label: 'Show: A child\'s drawing' }, { do: 'item', id: 'badge', label: 'Show: An apprentice badge' }],
         app: ['Show the drawing and the badge when the heroes pick them up. If someone takes the badge to the top room, holding it out to Morwen gives one attempt in the talk Advantage: the talk\'s card reminds you once it is shown.']
       },
       {

@@ -122,6 +122,7 @@ Everything is worked out from your character sheet, so if you change an ability 
 - **Burning Hands:** tap every monster caught in the cone, then **Cast**.
 - **Healing:** tap who to heal. A downed hero can be healed. **Second Wind** only works on yourself. **Lay on Hands:** type how many hit points (up to 15) first.
 - **A potion:** if you have one, your turn shows **Drink one**, and **Pour into** for a friend at 0 hit points who is in the fight. It takes your action.
+- **Talking instead of fighting:** now and then your turn also says **Or use your action:** with a way to talk to someone you are fighting. Tap it and it rolls with your own bonus; the DM's screen counts it. It takes your action, and you get one try a turn.
 - **A save card** appears when the DM's monster uses something you save against. Tap **Roll**; your bonus is already added.
 
 ### On the TV
