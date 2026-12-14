@@ -142,7 +142,7 @@ export const acts: ActGuide[] = [
     steps: [
       {
         title: 'Arrive', min: 2,
-        text: 'Read <i>The crooked tower</i> and show the tower on the map.',
+        text: 'Read <i>The crooked tower</i> and show the tower on the TV.',
         actions: [{ do: 'act', act: 3 }, { do: 'tower' }],
         read: [{ title: 'The crooked tower', text: 'The forest gives way to marsh. Black pools steam in the cold. On an island in the middle, a crooked stone tower rises into the fog. A single window glows gold at the very top.' }]
       },

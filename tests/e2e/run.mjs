@@ -289,8 +289,8 @@ try {
   if (await revSays('label:fen') !== 'true Shown, set by you; the act would hide it reset' || await revSays('floor:4') !== 'false Hidden, set by you; the act would show it reset') throw new Error('a switch the DM set should say so, with Act default: ' + await revSays('label:fen') + ' / ' + await revSays('floor:4'));
   await until(sam, () => [...document.querySelectorAll('.lbl:not(.off)')].some(l => l.dataset.l === 'fen' && l.textContent === 'The Hollow Fen') && document.querySelectorAll('#towerSec .floors li:not(.hid)').length === 3 && document.querySelectorAll('#towerSec .floors li.hid').length === 1);
   await until(tv, () => [...document.querySelectorAll('.lbl:not(.off)')].some(l => l.dataset.l === 'fen'));
-  const partly = await sam.evaluate(() => ({ text: document.querySelector('#towerSec').textContent, open: !!document.querySelector('#towerSec .towerart.open'), cut: !!document.querySelector('#towerSec img[src*="tower.cutaway"], #towerSec img[data-src*="tower.cutaway"]') }));
-  if (/The top room|glows behind the door/.test(partly.text) || partly.open || partly.cut || !/Not discovered yet/.test(partly.text)) throw new Error('a hidden floor should be "Not discovered yet", with the drawing still in the mist: ' + JSON.stringify(partly));
+  const partly = await sam.evaluate(() => ({ text: document.querySelector('#towerSec').textContent, open: !!document.querySelector('#towerSec .towerart.open'), cut: !!document.querySelector('#towerSec img[src*="tower.cutaway"], #towerSec img[data-src*="tower.cutaway"]'), top: document.querySelector('#towerSec .floors li').className }));
+  if (/The top room|glows behind the door/.test(partly.text) || partly.open || partly.cut || !/Not discovered yet/.test(partly.text) || partly.top !== 'hid') throw new Error('a hidden top floor should be "Not discovered yet" above the others, with the drawing still in the mist: ' + JSON.stringify(partly));
   await dm.click('[data-revreset="label:fen"]');
   await dm.click('[data-revreset="floor:4"]');
   if (await revSays('label:fen') !== 'false Hidden, follows the act: from Act III' || await revSays('floor:4') !== 'true Shown, follows the act: from Act II') throw new Error('Act default should hand each switch back to the act: ' + await revSays('label:fen') + ' / ' + await revSays('floor:4'));
@@ -298,7 +298,7 @@ try {
   await until(tv, () => [...document.querySelectorAll('.lbl')].map(l => l.dataset.l).join() === 'thornwick,mistwood,hollow');
   if (await dm.locator('#revAll').isEnabled()) throw new Error('with every switch back to the act there is nothing for Everything back to the act to do');
   await view('live');                                                     // back where the DM was
-  ok('What players can see: the DM shows the Hollow Fen early and hides the top floor, each switch says so in words with Act default beside it, the phone and the TV follow (the floor becomes "Not discovered yet"), and Act default puts both back');
+  ok('What players can see: the DM shows the Hollow Fen early and hides the top floor, each switch says so in words with Act default beside it, the phone and the TV follow (the top floor becomes "Not discovered yet", above the rest), and Act default puts both back');
 
   // Read-aloud text from the DM guide to the TV
   await dm.click('#p2 .ontv');
@@ -1321,7 +1321,7 @@ try {
   if (errors.length) { console.log('\nPage errors:\n' + errors.join('\n')); process.exitCode = 1; }
   else console.log(`\nAll ${step} checks passed. Screenshots in tests/e2e/shots/`);
 } catch (e) {
-  console.error('\nFAILED at step', step + 1, ':', e.message);
+  console.error('\nFAILED at step', step + 1, ':', e.message,);
   if (errors.length) console.log('Page errors:\n' + errors.join('\n'));
   process.exitCode = 1;
 } finally {

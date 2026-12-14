@@ -174,20 +174,32 @@ export interface GameState {
 /**
  * What the DM has revealed, with its text: the only way faces, floors, map labels, items, handouts and endings reach
  * a phone or the TV. Lists keep the campaign's order, with null for each thing not revealed yet (the screens show
- * "Not discovered yet" there). `floors` holds only the floors revealed, and is null while none is (the tower is
- * hidden): phones and TVs on an older app read it that way.
+ * "Not discovered yet" there).
  */
 export interface Shown {
-  faces: (Face | null)[]; items: (Item | null)[]; handouts: (Handout | null)[]; floors: Floor[] | null; ending: Ending | null;
+  faces: (Face | null)[]; items: (Item | null)[]; handouts: (Handout | null)[]; ending: Ending | null;
+  /**
+   * Every floor once all of them are revealed, otherwise null. Phones and TVs on an older app read only this, and draw
+   * the whole cut-away tower as soon as it is set, so it stays null while any floor is hidden. Read it with floorsOf.
+   */
+  floors: Floor[] | null;
+  /** The floors revealed so far, top first; null while none is (the tower is hidden). Missing from a DM on an older app. */
+  someFloors?: Floor[] | null;
   /** Some of the tower's floors are still hidden (how many isn't said). Missing from a DM on an older app. */
   moreFloors?: boolean;
+  /** Where a "Not discovered yet" row goes among someFloors: before the floor at each index (the length: after the last). */
+  hiddenAt?: number[];
   /** The map's place names that are revealed, and nothing about the others. Missing from a DM on an older app. */
   labels?: ShownLabel[];
   /** The pictures of what is revealed, by slot (face.pip.portrait, tower.cutaway…): nothing else's. */
   art: ArtSet;
 }
 export type ShownLabel = Omit<MapLabel, 'a'>;
-export const NOTHING_SHOWN: Shown = { faces: [], items: [], handouts: [], floors: null, moreFloors: false, labels: [], ending: null, art: {} };
+export const NOTHING_SHOWN: Shown = { faces: [], items: [], handouts: [], floors: null, someFloors: null, moreFloors: false, hiddenAt: [], labels: [], ending: null, art: {} };
+/** The floors revealed so far, from a DM on this app or an older one. */
+export const floorsOf = (sh: Pick<Shown, 'floors' | 'someFloors'>) => sh.someFloors !== undefined ? sh.someFloors : sh.floors;
+/** A DM on an older app doesn't send the map's place names (or the tower's floors one by one): ask them to reload. */
+export const fromOlderDm = (s: { shown?: Partial<Shown> }) => !s.shown || !Array.isArray(s.shown.labels);
 
 /** What players and the TV receive: no reveal switches (only what they reveal, in `shown`), no monster HP, no hidden monsters, no secret rolls, no hidden DCs. */
 export interface PublicCombatant { id: string; name: string; kind: Combatant['kind']; init: number; status: string; ref?: string; hp?: number; max?: number; art?: string }
@@ -224,8 +236,11 @@ export type Intent =
 
 export type DmAction =
   | { t: 'act'; act: number }
-  /** Show or hide one thing, or several at once (the whole tower, everything back to the act); null: back to the act's default. */
-  | { t: 'reveal'; key: string | string[]; on: boolean | null }
+  /**
+   * Show or hide one thing, or several at once (the whole tower, everything back to the act); null: back to the act's
+   * default. `label` says what it did, for Undo; `quiet` keeps it out of Undo (bringing an old save up to date).
+   */
+  | { t: 'reveal'; key: string | string[]; on: boolean | null; label?: string; quiet?: boolean }
   | { t: 'narrate'; title: string; text: string }
   | { t: 'narrate-clear' }
   | { t: 'spotlight'; s: Spotlight | null }
@@ -604,8 +619,13 @@ function applyDmInner(s: GameState, a: DmAction, now = Date.now()): GameState {
     }
     case 'reveal': {
       const reveals = { ...s.reveals };
-      for (const k of ([] as unknown[]).concat(a.key)) if (typeof k === 'string') { if (a.on === null) delete reveals[k]; else reveals[k] = !!a.on; }
-      return bump({ ...s, reveals });
+      let changed = false;
+      for (const k of ([] as unknown[]).concat(a.key)) {
+        if (typeof k !== 'string' || (a.on === null ? !(k in reveals) : reveals[k] === !!a.on)) continue;
+        if (a.on === null) delete reveals[k]; else reveals[k] = !!a.on;
+        changed = true;
+      }
+      return changed ? bump({ ...s, reveals }) : s;
     }
     case 'narrate': return bump({ ...s, narration: { id: newId(), title: s40(a.title, 80), text: String(a.text).slice(0, 2000), at: now } });
     case 'narrate-clear': return bump({ ...s, narration: null });
@@ -813,8 +833,8 @@ export const revealKeys = (sec: Secrets) => ({
 export function migrateReveals(sec: Secrets, s: GameState): DmAction[] {
   const old = s.reveals.tower;
   if (typeof old !== 'boolean') return [];
-  const unset = revealKeys(sec).floors.filter(k => !(k in s.reveals));
-  return [...(unset.length ? [{ t: 'reveal', key: unset, on: old } as DmAction] : []), { t: 'reveal', key: 'tower', on: null }];
+  // An app that wrote "tower" knew nothing of floors, so the old switch is the DM's latest word on every floor.
+  return [{ t: 'reveal', key: revealKeys(sec).floors, on: old, quiet: true }, { t: 'reveal', key: 'tower', on: null, quiet: true }];
 }
 
 /** The revealed content for a game, built on the DM's device (or by the solo handbook from its own act). */
@@ -824,17 +844,28 @@ export function shownFor(sec: Secrets, s: RevealState & { ending?: string | null
   /** Its pictures go too: the slot `base` and anything under it (face.pip → face.pip.portrait, face.pip.avatar). */
   const take = (base: string) => { for (const k of Object.keys(A)) if (k === base || k.startsWith(base + '.')) art[k] = A[k]; return true; };
   const ending = s.ending ? sec.endings.find(e => e.id === s.ending) ?? null : null;
-  const fl = sec.floors.filter(f => on('floor:' + f.n));
-  if (fl.length && fl.length === sec.floors.length) take('tower');
+  // The floors revealed (top first), and where the hidden ones sit among them, without saying how many there are.
+  const fl: Floor[] = [], hiddenAt: number[] = [];
+  let gap = false;
+  for (const f of sec.floors) {
+    if (!on('floor:' + f.n)) { gap = true; continue; }
+    if (gap) { hiddenAt.push(fl.length); gap = false; }
+    fl.push(f);
+  }
+  if (gap && fl.length) hiddenAt.push(fl.length);
+  const whole = fl.length > 0 && fl.length === sec.floors.length;
+  if (whole) take('tower');
   const sh: Shown = {
     // The vector face only travels when there is no painted one to show instead.
     faces: sec.faces.map(f => on('face:' + f.id) && take('face.' + f.id) ? (A[`face.${f.id}.portrait`] && A[`face.${f.id}.avatar`] ? (({ svg: _, ...rest }) => rest)(f) : f) : null),
     items: sec.items.map(i => on('item:' + i.id) && take('item.' + i.id) ? i : null),
     handouts: sec.handouts.map(h => on('handout:' + h.id) && take('handout.' + h.id) ? h : null),
     // A floor travels once it is revealed. The tower on the map comes with the first; the cut-away picture shows
-    // every floor, so it waits for the last.
-    floors: fl.length && take('map.tower') ? fl : null,
-    moreFloors: fl.length > 0 && fl.length < sec.floors.length,
+    // every floor, so it waits for the last, and so does `floors`, which older apps draw the whole cut-away from.
+    floors: whole ? fl : null,
+    someFloors: fl.length && take('map.tower') ? fl : null,
+    moreFloors: fl.length > 0 && !whole,
+    hiddenAt: fl.length ? hiddenAt : [],
     labels: sec.labels.filter(l => on('label:' + l.id)).map(({ a: _, ...l }) => l),
     ending: ending && take('ending.' + ending.id) ? ending : null,
     art
@@ -852,7 +883,7 @@ export function publicView(s: GameState, show: (s: GameState) => Shown = () => N
   const sh = show(s);
   // A face, item, handout, ending or the tower stays named in the spotlight, or as a friend, only while it is revealed.
   const seen = (kind: string, id: string) =>
-    kind === 'tower' ? !!sh.floors : kind === 'ending' ? sh.ending?.id === id : (kind === 'face' ? sh.faces : kind === 'item' ? sh.items : kind === 'handout' ? sh.handouts : null)?.some(x => x?.id === id) ?? true;
+    kind === 'tower' ? !!floorsOf(sh) : kind === 'ending' ? sh.ending?.id === id : (kind === 'face' ? sh.faces : kind === 'item' ? sh.items : kind === 'handout' ? sh.handouts : null)?.some(x => x?.id === id) ?? true;
   return {
     ...shared,
     // Phones and TVs still running an older app read `reveals`, and crash without it; empty, it names nothing.
@@ -879,7 +910,7 @@ export function publicView(s: GameState, show: (s: GameState) => Shown = () => N
 
 /* ---------------- undo (the DM's last action) ---------------- */
 /** The parts of the game an action changes. Undo puts back only these, so nothing a player did since is lost. */
-export type UndoKey = 'act' | 'narration' | 'spotlight' | 'ending' | 'encounter' | 'pending' | 'challenge' | 'hp' | 'yielded' | 'used' | 'beat' | 'bonds';
+export type UndoKey = 'reveals' | 'act' | 'narration' | 'spotlight' | 'ending' | 'encounter' | 'pending' | 'challenge' | 'hp' | 'yielded' | 'used' | 'beat' | 'bonds';
 /** `quiet`: a frequent, small change (a turn, a few hit points): Undo is offered without a reminder popping up. */
 export interface Undo { label: string; keys: UndoKey[]; quiet?: boolean; before: GameState; after: GameState; /** Applied by itself (see settle): undoing it hands the damage back to the DM to change or skip. */ auto?: boolean }
 
@@ -913,6 +944,8 @@ export function applyDmUndoable(s: GameState, a: DmAction): { state: GameState; 
     case 'bond': u = { label: a.on ? 'Made a friend' : 'Took the friendship back', keys: ['bonds'], quiet: true }; break;
     case 'clock': u = { label: 'Changed the count-down', keys: ['encounter'], quiet: true }; break;
     case 'chal': if (a.s !== undefined || a.f !== undefined) u = { label: 'Changed the talk\'s tally', keys: ['challenge'], quiet: true }; break;
+    // One switch is a small change; several at once (everything back to the act) gets the reminder that Undo is there.
+    case 'reveal': if (!a.quiet) u = { label: s40(a.label, 80) || 'Changed what players can see', keys: ['reveals'], quiet: !Array.isArray(a.key) || a.key.length < 2 }; break;
   }
   return { state, undo: u ? { ...u, before: s, after: state } : null };
 }

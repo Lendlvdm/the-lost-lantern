@@ -9,7 +9,7 @@
  */
 import type { ArtAsset, ArtSet, Campaign, Face } from '../campaigns/types';
 import { esc } from '../lib/dom';
-import type { Shown } from '../sync/state';
+import { floorsOf, type Shown } from '../sync/state';
 
 type Img = { a: ArtAsset; cls?: string; alt?: string; lazy?: boolean; defer?: boolean; attrs?: string };
 
@@ -116,15 +116,17 @@ export function towerInner(c: Campaign, art: ArtSet, open: boolean) {
 }
 
 /**
- * The tower's floors that are revealed, top first. While some are still hidden, one "Not discovered yet" row stands
- * for them all (it doesn't say how many), and the drawing stays in the mist: it shows every floor.
+ * The tower's floors that are revealed, top first. Where floors are still hidden (above, below or between them), one
+ * "Not discovered yet" row stands for each run of them, without saying how many. The drawing stays in the mist until
+ * every floor is revealed: it shows them all.
  */
-export function floorsList(sh: Pick<Shown, 'floors' | 'moreFloors'>) {
-  const more = sh.moreFloors ? `<li class="hid"><b aria-hidden="true">?</b><div>Not discovered yet</div></li>` : '';
-  return `<ol class="floors">${more}${(sh.floors || []).map(f => `<li><b>${esc(f.n)}</b><div>${esc(f.t)}<span>${esc(f.d)}</span></div></li>`).join('')}</ol>`;
+export function floorsList(sh: Pick<Shown, 'floors' | 'someFloors' | 'moreFloors' | 'hiddenAt'>) {
+  const fl = floorsOf(sh) || [], at = new Set(sh.hiddenAt ?? (sh.moreFloors ? [0] : []));
+  const hid = `<li class="hid"><b aria-hidden="true">?</b><div>Not discovered yet</div></li>`;
+  return `<ol class="floors">${fl.map((f, i) => `${at.has(i) ? hid : ''}<li><b>${esc(f.n)}</b><div>${esc(f.t)}<span>${esc(f.d)}</span></div></li>`).join('')}${at.has(fl.length) ? hid : ''}</ol>`;
 }
 /** The whole tower is revealed: its drawing comes out of the mist. */
-export const towerOpen = (sh: Pick<Shown, 'floors' | 'moreFloors'>) => !!sh.floors && !sh.moreFloors;
+export const towerOpen = (sh: Pick<Shown, 'floors' | 'someFloors' | 'moreFloors'>) => !!floorsOf(sh) && !sh.moreFloors;
 
 /** Show or hide the tower's fog, whichever art is in use. */
 export function setTowerOpen(root: ParentNode, open: boolean) {

@@ -1,12 +1,12 @@
 /** The road-north map with mist that lifts act by act and a lantern token that walks the road. Ported from the artifact. */
 import type { ArtAsset, Campaign } from '../campaigns/types';
-import type { Shown } from '../sync/state';
+import { floorsOf, type Shown } from '../sync/state';
 import { reduceMotion, esc } from '../lib/dom';
 
 export interface MapView {
   setAct(a: number, instant?: boolean): void;
   /** Place names and the tower: only what the DM has revealed (see shownFor), so nothing else is ever on the page. */
-  reveal(sh: Pick<Shown, 'labels' | 'floors' | 'art'>): void;
+  reveal(sh: Pick<Shown, 'labels' | 'floors' | 'someFloors' | 'art'>): void;
   el: HTMLElement;
 }
 
@@ -71,7 +71,7 @@ export function mountMap(box: HTMLElement, c: Campaign): MapView {
         lbls.append(el);
         requestAnimationFrame(() => requestAnimationFrame(() => { if (wanted.has(l.id)) el.classList.remove('off'); }));
       }
-      if (vecTower) vecTower.style.display = sh.floors ? '' : 'none';
+      if (vecTower) vecTower.style.display = floorsOf(sh) ? '' : 'none';
       const t = sh.art['map.tower'], html = t?.anchor ? placedImage(t) : '';
       if (towerSlot && html !== towerHtml) { towerSlot.innerHTML = html; towerHtml = html; }
     }

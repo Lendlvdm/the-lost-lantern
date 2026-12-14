@@ -4,7 +4,7 @@
  */
 import { HEROES, IC, classOf, heroByName, spellDc } from '../world/rules.js';
 import type { Campaign, Secrets } from '../campaigns/types';
-import { outcome, shownFor, NOTHING_SHOWN, type Member, type PublicState, type Roll, type Shown } from '../sync/state';
+import { outcome, shownFor, floorsOf, NOTHING_SHOWN, type Member, type PublicState, type Roll, type Shown } from '../sync/state';
 import { $, $$, esc, num, armed, editing } from '../lib/dom';
 import { store } from '../lib/store';
 import { rollDice, parseDice, type DiceResult, type Mode } from '../lib/dice';
@@ -351,7 +351,7 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
     draw($('.faces', root), sh.faces.map(f => f ? `<article class="face" data-face="${esc(f.id)}">${facePortrait(sh.art, f)}<div><h3>${esc(f.name)}</h3><p>${esc(f.text)}</p></div></article>` : undiscovered('face')).join(''));
     // The tower: hidden, it is the placeholder alone (no drawing, no floors); revealed floor by floor, the mist
     // lifts off the drawing once every floor is.
-    const fl = sh.floors, tb = $('.tbody', root), open = towerOpen(sh);
+    const fl = floorsOf(sh), tb = $('.tbody', root), open = towerOpen(sh);
     $('#towerSec .lede', root).hidden = !fl;
     const floors = fl ? `<div class="towergrid"><div class="tw">${towerInner(c, sh.art, false)}</div><div>${floorsList(sh)}</div></div>` : undiscovered('tower');
     if (draw(tb, floors) && open) requestAnimationFrame(() => setTowerOpen(tb, true));

@@ -127,7 +127,7 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
       <p class="hint">The TV only makes sound after someone has tapped it once. It asks when it needs to.</p>
       <div class="crow"><button id="tvLobby">Back to the lobby</button></div>
     </div>
-    <div class="cbox" id="cRev"><h3>What players can see</h3>
+    <div class="cbox" id="cRev"><h3 tabindex="-1">What players can see</h3>
       <p class="hint">Each thing shows on the phones and the TV from its act. Tap one to show or hide it now; <b>Act default</b> gives it back to the act.</p>
       <div class="crow wrapr"><button type="button" id="revAll">Everything back to the act</button><span class="hint revn"></span></div>
       <div class="revgs"></div>
@@ -350,6 +350,8 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     return kind === 'face' ? c.faces.find(f => f.id === id)?.name : kind === 'item' ? c.items.find(i => i.id === id)?.name
       : kind === 'handout' ? c.handouts.find(h => h.id === id)?.name : kind === 'floor' ? floorName(+id) : c.labels.find(l => l.id === id)?.t;
   };
+  /** How Undo names a switch: "floor 4", "the Hollow Fen", "Pip". */
+  const undoName = (k: string) => k.startsWith('floor:') ? `floor ${k.slice(6)}` : (revName(k) ?? k).replace(/^The /, 'the ');
   const revId = (k: string) => 'rv-' + k.replace(/[^\w-]/g, '-');
   /** When the act shows it by itself ("from Act II"), so the DM knows what Act default will do. */
   const fromAct = (k: string) => {
@@ -378,23 +380,27 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
       if (!mine && rs === document.activeElement) $<HTMLButtonElement>('.revsw', row).focus();      // it is about to go: keep the DM's place
       rs.hidden = !mine;
     }
-    $<HTMLButtonElement>('#revAll', box).disabled = !set;
+    const all = $<HTMLButtonElement>('#revAll', box);
+    if (!set && all === document.activeElement) $('h3', box).focus();                         // it is about to be disabled
+    all.disabled = !set;
     $('.revn', box).textContent = set ? `${set} set by you` : 'Everything follows the act';
   }
   function revClick(t: HTMLElement) {
-    if (t.dataset.rev) { const k = t.dataset.rev; host.dm({ t: 'reveal', key: k, on: !isRevealed(c, S, k) }); }
-    else if (t.dataset.revreset) host.dm({ t: 'reveal', key: t.dataset.revreset, on: null });
-    else if (t.dataset.revfloors !== undefined) host.dm({ t: 'reveal', key: RK.floors, on: t.dataset.revfloors === '' ? null : t.dataset.revfloors === '1' });
-    else if (t.id === 'revAll' && armed(t, 'Everything back to the act', 'Tap again: everything back to the act')) host.dm({ t: 'reveal', key: Object.keys(S.reveals), on: null });
+    if (t.dataset.rev) { const k = t.dataset.rev, on = !isRevealed(c, S, k); host.dm({ t: 'reveal', key: k, on, label: `${on ? 'Showed' : 'Hid'} ${undoName(k)}` }); }
+    else if (t.dataset.revreset) host.dm({ t: 'reveal', key: t.dataset.revreset, on: null, label: `Act default for ${undoName(t.dataset.revreset)}` });
+    else if (t.dataset.revfloors !== undefined) { const on = t.dataset.revfloors === '' ? null : t.dataset.revfloors === '1'; host.dm({ t: 'reveal', key: RK.floors, on, label: on === null ? 'Put every floor back to the act' : `${on ? 'Showed' : 'Hid'} every floor` }); }
+    else if (t.id === 'revAll' && armed(t, 'Everything back to the act', 'Tap again: everything back to the act')) host.dm({ t: 'reveal', key: Object.keys(S.reveals), on: null, label: 'Put every switch back to the act' });
   }
   /** "Show the tower": every floor, unless the DM has already chosen which floors the party knows. */
-  const showTower = () => { if (!RK.floors.some(k => isRevealed(c, S, k))) host.dm({ t: 'reveal', key: RK.floors, on: true }); };
+  const showTower = () => { if (!RK.floors.some(k => isRevealed(c, S, k))) host.dm({ t: 'reveal', key: RK.floors, on: true, label: 'Showed every floor' }); };
+  /** Show one face, item or handout (the buttons that also put it on the TV). */
+  const revealOn = (k: string) => host.dm({ t: 'reveal', key: k, on: true, label: `Showed ${undoName(k)}` });
 
   /** Shared handler for chip buttons in the guide and in Live and Tools. */
   function quick(t: HTMLElement) {
-    if (t.dataset.spot) { const [kind, id] = t.dataset.spot.split(':'); if (kind === 'face') host.dm({ t: 'reveal', key: 'face:' + id, on: true }); if (kind === 'tower') showTower(); host.dm({ t: 'spotlight', s: { kind: kind as any, id } }); flash(t, 'On the TV'); }
-    else if (t.dataset.give) { host.dm({ t: 'reveal', key: 'item:' + t.dataset.give, on: true }); host.dm({ t: 'spotlight', s: { kind: 'item', id: t.dataset.give } }); flash(t, 'Given'); }
-    else if (t.dataset.handout) { host.dm({ t: 'reveal', key: 'handout:' + t.dataset.handout, on: true }); host.dm({ t: 'spotlight', s: { kind: 'handout', id: t.dataset.handout } }); flash(t, 'On the TV'); }
+    if (t.dataset.spot) { const [kind, id] = t.dataset.spot.split(':'); if (kind === 'face') revealOn('face:' + id); if (kind === 'tower') showTower(); host.dm({ t: 'spotlight', s: { kind: kind as any, id } }); flash(t, 'On the TV'); }
+    else if (t.dataset.give) { revealOn('item:' + t.dataset.give); host.dm({ t: 'spotlight', s: { kind: 'item', id: t.dataset.give } }); flash(t, 'Given'); }
+    else if (t.dataset.handout) { revealOn('handout:' + t.dataset.handout); host.dm({ t: 'spotlight', s: { kind: 'handout', id: t.dataset.handout } }); flash(t, 'On the TV'); }
     else if (t.dataset.end !== undefined) { host.dm({ t: 'ending', id: t.dataset.end || null }); if (t.dataset.end) flash(t, 'On the TV'); }
     else if (t.dataset.chal) { host.dm({ t: 'chal', on: true, s: 0, f: 0, ...talk }); flash(t, 'Started'); }
     else if (t.dataset.bond) host.dm({ t: 'bond', id: t.dataset.bond, on: !(S.bonds || []).includes(t.dataset.bond) });
@@ -1036,9 +1042,9 @@ export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
     [...new Map(e.list.filter(x => x.react && !x.lit).map(x => [x.react!.flag, x.react!])).values()].forEach(r => add(r.label, () => host.dm({ t: 'enc-lit', flag: r.flag }), r.done, '', 0));
     add('Start the talk with Morwen', () => { host.dm({ t: 'chal', on: true, s: 0, f: 0, ...talk }); toLive('#cChal'); }, 'The tally shows on the TV', '', here === 4 ? 0 : 1);
     add(S.auto ? 'Check every hit myself before it lands' : 'Apply hits and healing for me', () => host.dm({ t: 'auto', on: !S.auto }), S.auto ? 'Each one waits for your Apply' : 'As they are rolled', '', 3);
-    c.faces.forEach(f => add(`Show ${f.name}`, () => { host.dm({ t: 'reveal', key: 'face:' + f.id, on: true }); host.dm({ t: 'spotlight', s: { kind: 'face', id: f.id } }); }, 'On the TV'));
-    c.items.forEach(i => add(`Give: ${i.name}`, () => { host.dm({ t: 'reveal', key: 'item:' + i.id, on: true }); host.dm({ t: 'spotlight', s: { kind: 'item', id: i.id } }); }, 'On the TV and phones'));
-    c.handouts.forEach(h => add(`Show ${h.name}`, () => { host.dm({ t: 'reveal', key: 'handout:' + h.id, on: true }); host.dm({ t: 'spotlight', s: { kind: 'handout', id: h.id } }); }, 'On the TV'));
+    c.faces.forEach(f => add(`Show ${f.name}`, () => { revealOn('face:' + f.id); host.dm({ t: 'spotlight', s: { kind: 'face', id: f.id } }); }, 'On the TV'));
+    c.items.forEach(i => add(`Give: ${i.name}`, () => { revealOn('item:' + i.id); host.dm({ t: 'spotlight', s: { kind: 'item', id: i.id } }); }, 'On the TV and phones'));
+    c.handouts.forEach(h => add(`Show ${h.name}`, () => { revealOn('handout:' + h.id); host.dm({ t: 'spotlight', s: { kind: 'handout', id: h.id } }); }, 'On the TV'));
     add('Show the tower', () => { showTower(); host.dm({ t: 'spotlight', s: { kind: 'tower', id: 'tower' } }); }, 'On the TV');
     g.encounters.filter(x => !e.list.length || (x.name !== e.name && !e.also?.includes(x.name))).forEach(x => add(`Start the fight: ${x.name}`, () => setupFight(g.encounters.indexOf(x)), e.on && foesLeft(e) ? 'They join the fight that\'s running' : 'Fight', '', x.act === S.act ? 0 : 1));
     if (e.list.length) add('End the fight', () => endFight(), 'Fight', '', e.on && !foesLeft(e) ? 0 : 1);
