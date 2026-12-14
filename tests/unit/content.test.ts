@@ -68,11 +68,16 @@ describe('content ported from the artifact', () => {
     expect(lostLantern).not.toHaveProperty('faces');
     expect(lostLantern).not.toHaveProperty('endings');
   });
-  it('opens the tower at Act II, and only shows a handout when the DM does', () => {
-    for (const f of secrets.floors) expect([1, 2, 3].map(a => secrets.defaultReveal('floor:' + f.n, a)), `floor ${f.n}`).toEqual([false, true, true]);
+  it('reveals in story order: the tower and each face when the guide shows them, the act only catching a skipped step', () => {
+    // The tower is first seen at the start of Act III (its step shows it); by default it waits until Act IV.
+    for (const f of secrets.floors) expect([1, 2, 3, 4].map(a => secrets.defaultReveal('floor:' + f.n, a)), `floor ${f.n}`).toEqual([false, false, false, true]);
+    // Each face is shown by its step when met; by default only from the act after it is met, never before.
+    const facesAt = (a: number) => secrets.faces.filter(f => secrets.defaultReveal('face:' + f.id, a)).map(f => f.id);
+    expect([1, 2, 3, 4, 5].map(facesAt)).toEqual([[], ['bram', 'snik', 'tamsin'], ['bram', 'snik', 'tamsin', 'pip', 'hobb'], ['bram', 'snik', 'tamsin', 'pip', 'hobb', 'cinder'], ['bram', 'snik', 'tamsin', 'pip', 'hobb', 'cinder', 'morwen']]);
+    // The wolves' hollow and the Fen-Edge Kitchen are met during Act II, so they are named from Act III.
+    for (const id of ['hollow', 'kitchen']) expect([2, 3].map(a => secrets.defaultReveal('label:' + id, a)), id).toEqual([false, true]);
     expect(secrets.defaultReveal('handout:diary', 5)).toBe(false);
     expect([1, 2].map(a => secrets.defaultReveal('item:shard', a))).toEqual([false, true]);
-    expect(secrets.faces.filter(f => secrets.defaultReveal('face:' + f.id, 1)).map(f => f.id)).toEqual(['bram', 'snik', 'tamsin']);
     // Every hero starts with a potion, so it shows from the start; Bram's message and Tamsin's price list only when the DM shows them.
     expect([1, 2, 5].map(a => secrets.defaultReveal('item:potion', a))).toEqual([true, true, true]);
     for (const id of ['message', 'stall']) expect([1, 2, 5].map(a => secrets.defaultReveal('item:' + id, a)), id).toEqual([false, false, false]);

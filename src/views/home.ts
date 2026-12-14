@@ -36,7 +36,7 @@ export function homeView(root: HTMLElement) {
           <div class="crow"><button class="pri" name="as" value="play">Join as a player</button><button name="as" value="tv" formnovalidate>This is the TV</button></div>
         </form>
       </section>
-      ${CAMPAIGNS.map(c => `<section class="hcamp"><div class="k">${esc(c.world)}</div><h2>${esc(c.title)}</h2><p>${esc(c.blurb)}</p>
+      ${CAMPAIGNS.map(c => `<section class="hcamp"><div class="k">${esc(c.world)}</div><h2>${esc(c.title)}</h2><p>${esc(c.blurb)}</p>${c.dedication ? `<p class="dedic">${esc(c.dedication)}</p>` : ''}
         ${c.status === 'ready' ? `<div class="crow wrapr"><a class="btn pri" href="#/dm/${c.id}">Run it as the DM</a><a class="btn" href="#/solo/${c.id}">Read the handbook</a></div>` : '<p class="hint">Coming soon.</p>'}</section>`).join('')}
       <section class="hmore"><h2>More tales</h2><p>Each adventure in Thornwick stands on its own, with its own map, heroes and DM guide. New ones appear here as they are written; heroes and notes from earlier tales stay on your device.</p></section>
     </div>

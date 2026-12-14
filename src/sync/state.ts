@@ -574,7 +574,11 @@ function applyIntentInner(s: GameState, from: string, i: Intent, now = Date.now(
     case 'release': {
       if (!m) return s;
       const members = { ...s.members }; delete members[from];
-      return bump({ ...s, members, encounter: { ...s.encounter, list: s.encounter.list.filter(c => c.ref !== from) } });
+      // Their hero leaves the fight; the turn stays with whoever had it (or passes on, if it was theirs), as with 'kick'.
+      const idx = s.encounter.list.findIndex(c => c.ref === from);
+      const list = s.encounter.list.filter(c => c.ref !== from);
+      let turn = s.encounter.turn; if (idx >= 0 && idx < turn) turn--; if (turn >= list.length) turn = 0;
+      return bump({ ...s, members, encounter: { ...s.encounter, list, turn } });
     }
     case 'me': {
       if (!m) return s;
@@ -1375,7 +1379,9 @@ const publicClock = ({ hint: _h, ally: _a, hintAfter: _n, ...k }: Clock): Clock 
 export function publicView(s: GameState, show: (s: GameState) => Shown = () => NOTHING_SHOWN): PublicState {
   const visible = s.encounter.list.filter(c => !c.hidden);
   const cur = s.encounter.list[s.encounter.turn];
-  const turn = Math.max(0, visible.findIndex(c => c.id === cur?.id));
+  // While a hidden fighter has the turn (a second wave the DM hasn't revealed), the table sees nobody's turn: pointing
+  // at the first fighter instead made the order look as if it had started again, and offered that hero their turn.
+  const turn = cur?.hidden ? -1 : Math.max(0, visible.findIndex(c => c.id === cur?.id));
   // The DM's damage queue and reveal switches never leave the DM's device ("face:morwen": false would name her).
   const { pending: _dmOnly, reveals: _switches, happened: _happened, ...shared } = s;
   // Whether the battle map's scene is hidden stays here: it shapes `battle`, and the table needn't know it.

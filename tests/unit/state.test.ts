@@ -364,6 +364,37 @@ describe('game state', () => {
     expect(s.encounter.list[s.encounter.turn].name).toBe('Wolf');
   });
 
+  it('a player who leaves their hero mid-fight keeps the turn with whoever had it', () => {
+    let s = claim(claim(freshState('x', 'R'), 'a', 'Maren Holt', 'Sam'), 'b', 'Moss', 'Alex');
+    s = applyDm(s, { t: 'enc-add', list: [
+      { id: 'h-a', name: 'Maren Holt', kind: 'hero', init: 20, hp: 28, max: 28, ac: 18, ref: 'a' },
+      { id: 'w', name: 'Wolf', kind: 'monster', init: 12, hp: 11, max: 11, ac: 13 },
+      { id: 'h-b', name: 'Moss', kind: 'hero', init: 3, hp: 24, max: 24, ac: 15, ref: 'b' }
+    ] });
+    s = applyDm(applyDm(s, { t: 'enc-start' }), { t: 'enc-next' });
+    expect(s.encounter.list[s.encounter.turn].name).toBe('Wolf');
+    s = applyIntent(s, 'a', { t: 'release' });                              // Sam lets Maren go: she was before the wolf
+    expect(s.encounter.list[s.encounter.turn].name).toBe('Wolf');
+  });
+
+  it('while a hidden monster has the turn, the table sees nobody\'s turn, not the first fighter\'s', () => {
+    let s = claim(claim(freshState('x', 'R'), 'a', 'Maren Holt', 'Sam'), 'b', 'Moss', 'Alex');
+    s = applyDm(s, { t: 'enc-add', list: [
+      { id: 'h-a', name: 'Maren Holt', kind: 'hero', init: 20, hp: 28, max: 28, ac: 18, ref: 'a' },
+      { id: 'g', name: 'Goblin 3', kind: 'monster', init: 10, hp: 7, max: 7, ac: 15, hidden: true },
+      { id: 'h-b', name: 'Moss', kind: 'hero', init: 3, hp: 24, max: 24, ac: 15, ref: 'b' }
+    ] });
+    s = applyDm(s, { t: 'enc-start' });
+    expect(publicView(s).encounter.turn).toBe(0);                           // Maren's turn
+    s = applyIntent(s, 'a', { t: 'end-turn' });                             // she ends it: the hidden goblin is next
+    expect(s.encounter.list[s.encounter.turn].name).toBe('Goblin 3');
+    const p = publicView(s);
+    expect(p.encounter.turn).toBe(-1);
+    expect(p.encounter.list[p.encounter.turn]).toBeUndefined();             // no hero is told it is their turn
+    s = applyDm(s, { t: 'enc-next' });
+    expect(publicView(s).encounter.list[publicView(s).encounter.turn].name).toBe('Moss');
+  });
+
   it('starts in the lobby and leaves it when the DM begins, shows or starts something', () => {
     let s = claim(freshState('x', 'R'), 'a', 'Maren Holt', 'Sam');
     expect(s.begun).toBe(false);

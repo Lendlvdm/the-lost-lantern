@@ -33,7 +33,9 @@
 /* ---- stage: one scene, with the read-aloud in its own band underneath ---- */
 .tv .tvstage{display:grid;grid-template-rows:minmax(0,1fr) auto;place-items:stretch;min-height:0;min-width:0}
 .tvmain{position:relative;display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0;overflow:hidden}
-.tvmapwrap{display:grid;place-items:center;min-height:0;container-type:size}
+.tvmapwrap{display:grid;place-items:center;min-height:0;container-type:size;grid-row:2}
+/* The strip of people met sits in the first row, the map in the second: with nobody met yet (or the strip switched off) the map must not slide into the strip's row and collapse. */
+.tv .tvknown{grid-row:1}
 .tv .tvmapbox{width:min(100cqw,calc(100cqh * 10 / 7));aspect-ratio:10/7}
 .tv .tvmapbox .lbl{font-size:1em;padding:.15em .6em}
 .tv .tvknown{position:static;display:flex;align-items:center;justify-content:flex-start;gap:.5em;max-height:none;padding:.4em .8em;overflow:hidden;white-space:nowrap}
@@ -63,6 +65,7 @@
 .tv .spotcard.ending{max-width:calc(var(--u)*58)}
 .tv .spotcard.ending p{font-size:1.7em}
 .tv .spotcard.ending .rw{font-size:1em}
+.tv .spotcard.ending .dedic{font-size:1em}
 .tv .spotscroll{max-width:calc(var(--u)*52);padding:3cqh 3cqw;max-height:94cqh;overflow:hidden}
 .tv .spotscroll h3{font-size:calc(var(--u)*3)}
 .tv .spotscroll blockquote{font-size:1.9em}
