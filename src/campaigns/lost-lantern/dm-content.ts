@@ -24,11 +24,18 @@ const labels: MapLabel[] = [
 ];
 const floors: Floor[] = [{"n": 4, "t": "The top room", "d": "A golden light glows behind the door."}, {"n": 3, "t": "The winding stairs", "d": "Something with feathers keeps watch here."}, {"n": 2, "t": "The living rooms", "d": "A kitchen, hanging herbs and books. Someone lives here alone."}, {"n": 1, "t": "The front door", "d": "Something made of metal stands guard. The old walls have good handholds, though."}];
 
+/** Items that wait for the DM's button whatever the act: Bram's message (it counts in the talk only once shown), and the drawing and badge in Morwen's rooms. */
+const SHOWN_BY_DM = ['message', 'drawing', 'badge'];
+
 export const secrets: Secrets = {
   faces, floors, labels, revealArt,
   items: [
     { id: 'shard', kind: 'Wondrous item', name: 'Ember Shard', text: 'A chip of the Hearthlantern\'s glass. It glows like a torch, and the Grey Mist can\'t hurt or confuse anyone within 10 feet of it. Don\'t drop it.' },
-    { id: 'hymn', kind: 'Song', name: 'The Keeper\'s Hymn', text: 'Little flame, remember the hands that tended you.<br>Burn, and we will keep you.<br>Burn, and you will keep us.', note: 'Bram says: "Sing it beside the lantern if ever its flame grows weak."' }
+    { id: 'hymn', kind: 'Song', name: 'The Keeper\'s Hymn', text: 'Little flame, remember the hands that tended you.<br>Burn, and we will keep you.<br>Burn, and you will keep us.', note: 'Bram says: "Sing it beside the lantern if ever its flame grows weak."' },
+    { id: 'message', kind: 'Message', name: 'Bram\'s message', text: '"If she\'ll listen, tell her the door\'s still open."' },
+    // Found in Morwen's rooms (DM-3.2): the DM shows them when the heroes pick them up.
+    { id: 'drawing', kind: 'Drawing', name: 'A child\'s drawing', text: 'Crayon on old paper, pinned above the table: a girl and an old man beside a great golden lantern, both smiling. In the corner, in careful letters: <i>Me and Bram</i>.' },
+    { id: 'badge', kind: 'Keepsake', name: 'An apprentice badge', text: 'A small brass badge on a nail, polished thin: a lantern, and the words <i>Keeper\'s apprentice</i>. Someone has kept it bright for twenty years.', note: 'Holding it out to Morwen might mean something to her.' }
   ],
   handouts: [
     { id: 'diary', name: 'Morwen\'s diary', act: 3, text: '"I set two places at supper again. Silly."<br>…<br>"The Whisper says if I take the lantern, they\'ll finally need me."<br>…<br>"The Whisper wants the flame to die completely. But Bram tended it for forty years. I\'m not sure anymore."' }
@@ -36,12 +43,13 @@ export const secrets: Secrets = {
   endings: [
     { id: 'helped', name: 'Morwen helped', text: 'The Whisper falls, the lantern blazes, and the Mist rolls back across the whole forest. Morwen carries the lantern home herself. Bram waits at the village edge, and the festival starts again in the heroes\' honour.' },
     { id: 'fought', name: 'Morwen fought them', text: 'The Whisper is destroyed and the lantern returned. Morwen wakes ashamed and slips into the fen before anyone can stop her. The village celebrates, but Bram watches the forest for a long time.' },
-    { id: 'fell', name: 'The heroes fell', text: 'The Whisper is freed and the Mist swallows Thornwick. The villagers flee south. A sad ending, and a great start for a sequel.' }
+    { id: 'fell', name: 'The heroes fell', text: 'Don\'t kill them: the Mist takes them instead. They wake at the edge of the Mistwood with Pip licking their faces. The villagers got out, south, with the goblins, but the light has gone out. "So," says Pip. "What do we do now?" A sad ending, and a great start for a sequel.' }
   ],
   /** Default visibility before the DM overrides anything: the artifact's rules, with the tower at Act II (B-12). */
   defaultReveal(key: string, act: number) {
     const [kind, id] = key.split(':');
     if (kind === 'face') return act >= (faces.find(f => f.id === id)?.at ?? 9);
+    if (kind === 'item' && SHOWN_BY_DM.includes(id)) return false;   // Bram's message once it is given; what is found in her rooms
     if (kind === 'item') return act >= 2;           // Bram hands them over at the end of Act I
     if (kind === 'handout') return false;            // the DM shows these when the heroes find them
     if (kind === 'floor') return act >= 2;           // the brief (B-12): the tower from Act II, every floor at once

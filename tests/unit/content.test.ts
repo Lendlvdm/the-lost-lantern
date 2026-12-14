@@ -153,6 +153,20 @@ describe('the DM guide run sheet', () => {
   const REBALANCED: [string, string][] = [
     ['2 successes before 2 failures', '3 successes before 3 failures']      // the talk with Morwen (DM-4.2, DM-4.3)
   ];
+  // What came after the artifact on purpose (#16, from PR #35): new steps, read-alouds, rolls and notes, and rolls whose
+  // outcome the rebalance spelt out further. Each is checked to be there; everything else must match the artifact.
+  const ADDED_STEPS = ['Talk her round mid-fight'];
+  const ADDED_READ = ['The Hearthlantern'];
+  const ADDED_ROLLS = ['Pie-eating contest', 'Old Bram\'s riddle', 'Wake Old Bram', 'Scare them with the Ember Shard', 'Cross the causeway in a hurry', 'Notice the armour is alive', 'Spot the rusty joints', 'Talk her round mid-fight (only if talking failed)'];
+  const RESPELT: Record<string, string> = {
+    'Sneak past the wolves | Dexterity (Stealth), everyone | 12 | If half or more succeed, the whole party slips by. Pip\'s warning gives advantage.':
+      'Sneak past the wolves | Dexterity (Stealth), everyone | 12 | If half or more succeed, the whole party slips by. Pip\'s warning gives advantage. If they fail, the wolves attack but the heroes act first.',
+    'Distract the wolves | Wisdom (Animal Handling) | 13 | Throw food and the pack runs off to fight over it':
+      'Distract the wolves | Wisdom (Animal Handling) | 13 | Throw food and the pack runs off to fight over it. On a failure only half the pack leaves; fight the rest.',
+    'Rewards: 25 gold pieces each from the village, and a tiny Ember Shard keepsake that glows like a candle.':
+      'Rewards: 25 gold pieces each from the village, and a tiny Ember Shard keepsake that glows like a candle. Anyone who lost their festival game in Act I gets the prize now. The hero who sang the Hymn eats free at the Crooked Kettle for life.'
+  };
+  const ADDED_NOTES = ['After the game: ask everyone three quick questions. What was your favourite moment? Was there a part that dragged? Do you want to play again?'];
   const guide = REBALANCED.reduce((g, [was, now]) => g.split(was).join(now), ref.slice(ref.indexOf('class="secret"'), ref.indexOf('Show dawn on the map')));   // just the DM guide
   const plain = (h: string) => h.replace(/<[^>]+>/g, '').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
   const all = <T,>(re: RegExp, f: (m: RegExpMatchArray) => T) => [...guide.matchAll(re)].map(f);
@@ -161,21 +175,41 @@ describe('the DM guide run sheet', () => {
   it('keeps every read-aloud word for word, each with a title', () => {
     const original = all(/<blockquote class="ra">([\s\S]*?)<\/blockquote>/g, m => plain(m[1]));
     const ours = steps.flatMap(s => s.read || []);
-    expect(ours.map(r => r.text).sort()).toEqual(original.sort());
+    expect(ours.filter(r => !ADDED_READ.includes(r.title)).map(r => r.text).sort()).toEqual(original.sort());
+    expect(ours.filter(r => ADDED_READ.includes(r.title)).map(r => r.title)).toEqual(ADDED_READ);
     for (const r of ours) expect(r.title.length, r.text.slice(0, 30)).toBeGreaterThan(3);
     expect(new Set(ours.map(r => r.title)).size).toBe(ours.length);                      // titles are unique
   });
   it('names each read-aloud in its step, so the steps point at the right text', () => {
     for (const s of steps) for (const r of s.read || []) expect(s.text, `${s.title} → ${r.title}`).toContain(`<i>${r.title}</i>`);
   });
-  it('keeps every step, in order, with its time', () => {
-    const original = all(/<li>(?:<span class="tm">(\d+) min\.<\/span> )?<b>([^<]+?)[.:]<\/b>/g, m => `${m[2]}${m[1] ? ' ' + m[1] : ''}`);
-    const ours = dm.acts.slice(0, 4).flatMap(a => a.steps.map(s => `${s.title}${s.min ? ' ' + s.min : ''}`));
-    expect(ours).toEqual(original);
+  it('keeps every step, in order', () => {
+    // The rebalance retimed the steps (the running order below), so only their names and order come from the artifact.
+    const original = all(/<li>(?:<span class="tm">(\d+) min\.<\/span> )?<b>([^<]+?)[.:]<\/b>/g, m => m[2]);
+    const ours = dm.acts.slice(0, 4).flatMap(a => a.steps.map(s => s.title));
+    expect(ours.filter(x => !ADDED_STEPS.includes(x))).toEqual(original);
+    expect(ours.filter(x => ADDED_STEPS.includes(x))).toEqual(ADDED_STEPS);
+  });
+  it('runs for about 3 hours, with the running order at the top of the guide', () => {
+    expect(dm.acts.map(a => a.minutes)).toEqual([40, 40, 25, 55, 5]);
+    const hm = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+    expect(dm.clock.map(c => hm(c.by))).toEqual(['0:15', '0:55', '1:35', '2:00', '2:55', '3:00']);
+    // Each part's "be done by" is the one before plus its length, and the acts' lengths are the guide's
+    dm.clock.forEach((c, i) => expect(c.by, c.part).toBe((i ? dm.clock[i - 1].by : 0) + c.min));
+    for (const a of dm.acts) expect(dm.clock.find(c => c.part === a.tab || (a.act === 5 && c.part === 'Ending'))!.min, a.tab).toBe(a.minutes);
+    expect(dm.secretHtml).toContain('about 3 hours, for 5 or 6 players');
+    expect(dm.secretHtml).toContain('Running behind?');
+    expect(lostLantern.blurb).toContain('5 or 6 new heroes');
+    expect(secrets.endings.find(e => e.id === 'fell')!.text).toContain('Pip licking their faces');
+    expect(lostLantern.rewards).toContain('gets the prize now');
+    expect(lostLantern.rewards).not.toMatch(/hymn/i);                              // what the Hymn is for stays the DM's to say
   });
   it('keeps every roll-table row, every note and every act goal', () => {
     const rows = all(/<tr><td>([^<]+)<\/td><td>([^<]+)<\/td><td class="n">([^<]+)<\/td><td>([^<]+)<\/td><\/tr>/g, m => [m[1], m[2], m[3], m[4]].map(plain).join(' | '));
-    expect(steps.flatMap(s => (s.rolls || []).map(r => [r.moment, r.roll, r.dc, r.what].join(' | '))).sort()).toEqual(rows.sort());
+    const ourRows = steps.flatMap(s => (s.rolls || []).map(r => [r.moment, r.roll, r.dc, r.what].join(' | ')));
+    for (const k of Object.keys(RESPELT).filter(k => !k.startsWith('Rewards'))) expect(rows, k).toContain(k);
+    expect(ourRows.filter(r => !ADDED_ROLLS.includes(r.split(' | ')[0])).sort()).toEqual(rows.map(r => RESPELT[r] ?? r).sort());
+    expect(ourRows.map(r => r.split(' | ')[0]).filter(m => ADDED_ROLLS.includes(m)).sort()).toEqual(ADDED_ROLLS.slice().sort());
     const boxes = all(/<div class="box(?: warn)?">([\s\S]*?)<\/div>/g, m => plain(m[1]));
     // The rebalance (review.md A-6, issue #15) changed these on purpose: the artifact's note, and what replaces it.
     const rebalanced: Record<string, string> = {
@@ -187,7 +221,7 @@ describe('the DM guide run sheet', () => {
         'Monsters: one animated armour (AC 18, so remind spellcasters that saving-throw spells ignore armour). Once the party spots its rusty joints its AC is 15: tap Rusty joints spotted under the fight. Skip it if the party climbs.'
     };
     for (const k of Object.keys(rebalanced)) expect(boxes, k).toContain(k);
-    expect(steps.flatMap(s => (s.notes || []).map(n => plain(n.html))).sort()).toEqual(boxes.map(b => rebalanced[b] ?? b).sort());
+    expect(steps.flatMap(s => (s.notes || []).map(n => plain(n.html))).sort()).toEqual([...boxes.map(b => rebalanced[b] ?? RESPELT[b] ?? b), ...ADDED_NOTES].sort());
     const goals = all(/<p class="goal">([\s\S]*?)<\/p>/g, m => plain(m[1]));
     dm.acts.forEach((a, i) => expect(goals[i]).toContain(plain(a.goal)));
   });
@@ -206,18 +240,25 @@ describe('the DM guide run sheet', () => {
     // 3 before 3: the last line answers the count that settles the talk; the ones before it, the counts on the way.
     expect(dm.talk.need).toBe(3);
     expect(dm.talk.success).toHaveLength(2);
-    expect(dm.talk.failure).toHaveLength(2);
+    expect(dm.talk.failure).toHaveLength(3);
+    // "Bram said that?" answers Bram's message only, so it isn't one of the lines said in order (see talk.test.ts)
+    expect(dm.talk.giftLines).toEqual({ bram: 'Bram said that? He… he kept my place?' });
+    expect(dm.gifts.map(g => g.id)).toEqual(expect.arrayContaining(Object.keys(dm.talk.giftLines)));
+    // Talked round mid-fight: the monster it names is in the fight that starts when the talk fails
+    expect(dm.monsters[dm.talk.round.monster]).toBeTruthy();
+    expect(dm.encounters.find(e => e.name === 'Morwen (if the talk fails)')!.make(5).map(m => m.key)).toContain(dm.talk.round.monster);
     expect(dm.monsters.whisper.taunts!.length).toBeGreaterThanOrEqual(5);
     expect(dm.monsters.whisper.react).toMatchObject({ flag: 'hymn', dropResist: true });
     expect(dm.rolls.find(r => r.label === 'Sing the Hymn')!.flag).toBe('hymn');
     expect(dm.encounters.find(e => e.name === 'The Pale Whisper')!.clock).toMatchObject({ flag: 'hymn', max: 5 });
     // A step that lets every player choose points at rolls that exist; the rolls one hero makes are marked so
     for (const a of dm.acts) for (const st of a.steps) for (const name of st.pick?.asks || []) expect(dm.rolls.some(r => r.act === a.act && r.label === name), name).toBe(true);
-    expect(dm.acts[0].steps[1].pick!.asks).toHaveLength(3);
+    const festival = dm.acts[0].steps.find(st => st.pick)!;
+    expect(festival.pick!.asks).toHaveLength(5);
     // Each festival game has a prize to win, and only the crowd's coins are worth gold
-    const games = dm.acts[0].steps[1].pick!.asks.map(n => dm.rolls.find(r => r.label === n)!);
-    expect(games.map(r => r.award?.name)).toEqual(['A silver arrow pin', 'A free meal at the inn', 'A few coins from the crowd']);
-    expect(games.map(r => r.award?.gold || 0)).toEqual([0, 0, 3]);
+    const games = festival.pick!.asks.map(n => dm.rolls.find(r => r.label === n)!);
+    expect(games.map(r => r.award?.name)).toEqual(['A silver arrow pin', 'A free meal at the inn', 'A whole pie', 'Bram\'s story of the lantern', 'A few coins from the crowd']);
+    expect(games.map(r => r.award?.gold || 0)).toEqual([0, 0, 0, 0, 3]);
     expect(dm.rolls.filter(r => r.one).map(r => r.label)).toEqual(expect.arrayContaining(['Archery game', 'Distract the wolves', 'Win over Cinder', 'Sing the Hymn']));
     expect(dm.rolls.filter(r => r.group || r.tally).every(r => !r.one)).toBe(true);
     // Everyone the party meets has something to say, and what they earn on the way points at something real
@@ -225,7 +266,11 @@ describe('the DM guide run sheet', () => {
     expect(speakers.sort()).toEqual(['Cinder', 'Old Bram', 'Pip', 'Snik']);
     const bonds = dm.acts.flatMap(a => a.steps.flatMap(s => (s.actions || []).flatMap(x => x.do === 'bond' ? [x.id] : [])));
     for (const b of dm.boons) { expect(bonds, b.id).toContain(b.bond); expect(dm.encounters.some(e => e.name === b.fight), b.fight).toBe(true); }
-    for (const g of dm.gifts) if (g.needs?.startsWith('bond:')) expect(bonds).toContain(g.needs.slice(5)); else if (g.needs) expect(secrets.handouts.some(h => 'handout:' + h.id === g.needs), g.needs).toBe(true);
+    const found = [...secrets.handouts.map(h => 'handout:' + h.id), ...secrets.items.map(i => 'item:' + i.id)];
+    for (const g of [...dm.gifts, ...dm.edges]) if (g.needs?.startsWith('bond:')) expect(bonds).toContain(g.needs.slice(5)); else if (g.needs) expect(found, g.needs).toContain(g.needs);
+    // …and each thing found is shown from a step, so the DM can give it to the table
+    const shown = dm.acts.flatMap(a => a.steps.flatMap(s => (s.actions || []).flatMap(x => x.do === 'item' || x.do === 'handout' ? [`${x.do}:${x.id}`] : [])));
+    for (const g of [...dm.gifts, ...dm.edges]) if (g.needs && !g.needs.startsWith('bond:')) expect(shown, g.needs).toContain(g.needs);
   });
   it('points every button at something real', () => {
     for (const a of dm.acts) for (const s of a.steps) {
@@ -235,7 +280,7 @@ describe('the DM guide run sheet', () => {
         if (x.do === 'handout') expect(secrets.handouts.some(f => f.id === x.id), x.id).toBe(true);
         if (x.do === 'fight') expect(dm.encounters.some(e => e.name === x.name), x.name).toBe(true);
       }
-      for (const r of s.rolls || []) if (r.ask) expect(dm.rolls.some(p => p.act === a.act && p.label === r.ask), r.ask).toBe(true);
+      for (const r of s.rolls || []) if (r.ask) { const p = dm.rolls.find(p => p.act === a.act && p.label === r.ask); expect(p, r.ask).toBeTruthy(); expect(String(p!.dc), r.ask).toBe(r.dc); }
     }
   });
 });

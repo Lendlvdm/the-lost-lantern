@@ -47,7 +47,11 @@ export interface MonsterDef {
  * The adventure's talk: how many successes win it (as many failures lose it), and what someone says as it goes for or
  * against the heroes: line n after the nth success or failure, and the last line for the one that settles it.
  */
-export interface TalkVoices { who: string; need?: number; success: string[]; failure: string[]; /** Another voice that cuts in between attempts. */ aside?: { who: string; lines: string[] } }
+export interface TalkVoices { who: string; need?: number; success: string[]; failure: string[]; /** Another voice that cuts in between attempts. */ aside?: { who: string; lines: string[] };
+  /** Said instead of the next success line when this earned success is counted (Bram's message: "Bram said that?"), never otherwise. */
+  giftLines?: Record<string, string>;
+  /** The monster (by key) who can be talked round mid-fight from the phones, and how (see TalkRound in state.ts). */
+  round?: { monster: string; label: string; key: string; dc: number; beat?: { title: string; text: string } } }
 export interface EncounterPreset {
   act: number; name: string; make: (players: number) => { key: string; count: number }[];
   /** These monsters give up once this share of them is down (0.5: half), or once `rounds` rounds are over: the fight
@@ -101,9 +105,11 @@ export interface ActGuide {
   /** What comes next, and the act its button opens. */
   next?: { text: string; tab: number; label: string };
 }
-export interface DmGuide { secretHtml: string; acts: ActGuide[]; monsters: Record<string, MonsterDef>; encounters: EncounterPreset[]; rolls: RollPreset[]; /** The voices for the adventure's talk (the challenge tally). */ talk?: TalkVoices;
+export interface DmGuide { secretHtml: string; /** The running order: each part's length and when it should be done by (minutes from the start). */ clock?: { part: string; min: number; by: number; what: string }[]; acts: ActGuide[]; monsters: Record<string, MonsterDef>; encounters: EncounterPreset[]; rolls: RollPreset[]; /** The voices for the adventure's talk (the challenge tally). */ talk?: TalkVoices;
   /** What the party may have earned earlier that counts as a success in the talk, once each. `needs` is a friend ("bond:cinder") or something found ("handout:diary"). */
   gifts?: { id: string; label: string; needs?: string; lacking?: string }[];
+  /** Found on the way, worth Advantage on one attempt in the talk rather than a success (her apprentice badge). `needs` as for gifts. */
+  edges?: { id: string; label: string; needs: string }[];
   /** Friends who come to the rescue once in a named fight, if the party made them. */
   boons?: { id: string; bond: string; who: string; fight: string; label: string; title: string; text: string; effect: 'revive' | 'hinder'; hint: string; lacking: string }[]; /** DM-only art (monsters), by slot. */ art: ArtSet;
   /** Faces, floors, items, handouts and endings, with their text. */ secrets: Secrets }

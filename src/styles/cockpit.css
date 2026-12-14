@@ -340,6 +340,8 @@ body.cockpit{overflow:hidden}
 .ck .gifts button[data-giftall]{border-color:var(--gold);color:var(--gold)}
 .ck .gifts button.lack{border-style:dashed;border-color:var(--line);background:transparent;color:var(--dim);font-weight:400}
 .ck .gifts button.used,.ck .boons button.used{border-color:var(--line);background:transparent;color:var(--dim)}
+.ck .gifts .edge{flex-basis:100%;padding:6px 0;color:#cfe8a0;font:400 14px "Alegreya Sans",sans-serif}
+.ck .gifts .edge::before{content:"\2605  ";color:var(--gold)}
 .ck .boons .lack{flex-basis:100%;margin:0;font-size:13px}
 .ck .lasts{margin:8px 0}
 .ck .lasts .k2{display:block;font:700 12px "Alegreya Sans",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--gold)}
