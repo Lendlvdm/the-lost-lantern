@@ -1,8 +1,8 @@
 /** The player's own device: their hero, sheet, dice and notes, kept in step with the DM's table. */
 import { classOf, heroByName, IC } from '../world/rules.js';
-import type { Campaign } from '../campaigns/types';
+import type { Campaign, Secrets } from '../campaigns/types';
 import type { PublicState } from '../sync/state';
-import { Client, type ClientStatus } from '../sync/client';
+import { Client, outdatedNotice, type ClientStatus } from '../sync/client';
 import { $, esc, num, editing } from '../lib/dom';
 import { store, deviceId, fmtCode } from '../lib/store';
 import { buildBook } from './book';
@@ -25,7 +25,8 @@ const STATUS: Record<ClientStatus, string> = {
   kicked: 'The DM removed you from this table'
 };
 
-export function playerView(root: HTMLElement, c: Campaign, room: string | null) {
+/** `secrets`: the solo handbook only (no room), which has no DM to send what is revealed. */
+export function playerView(root: HTMLElement, c: Campaign, room: string | null, secrets?: Secrets) {
   setSheetCampaign(c.id);
   const me = deviceId();
   const name = store.get<string>('name', '');
@@ -46,7 +47,7 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
   };
 
   const book = buildBook(root, {
-    role: room ? 'player' : 'solo', campaign: c, me, play: !!room,
+    role: room ? 'player' : 'solo', campaign: c, me, play: !!room, secrets: room ? undefined : secrets,
     onClaim(hero) {
       if (!client) { const x = sheetOf(hero); book.handbook.setMine(store.get<Record<string, 1>>('soloClaims:' + c.id, {})[hero] && x ? x.cl.k : ''); return; }
       const m = mine();
@@ -265,12 +266,12 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
   const drawNarration = () => {
     if (editing(narEl)) return;                                         // someone is writing their hero's last moment
     const n = state?.narration;
-    const end = state?.ending ? c.endings.find(e => e.id === state!.ending) : null;
+    const end = state?.shown.ending;
     const id = end ? 'end:' + end.id : n?.id || '';
     if (!showNar() || !id || id === closedNar) { narEl.hidden = true; return; }
     narEl.hidden = false;
     narEl.classList.toggle('mini', !end && (!reqEl.hidden || !fightEl.hidden));   // the ending is never tucked away
-    const endArt = end ? c.art['ending.' + end.id] : undefined;
+    const endArt = end ? state!.shown.art['ending.' + end.id] : undefined;
     narEl.innerHTML = `<button class="nx" aria-label="Close">&times;</button>${endArt && !narEl.classList.contains('mini') ? img({ a: endArt, cls: 'endpic' }) : ''}<div class="k">${end ? 'The end' : 'The DM reads'}</div>${end ? `<h3>${esc(end.name)}</h3>` : n!.title ? `<h3>${esc(n!.title)}</h3>` : ''}<p>${end ? esc(end.text) + `<br><br><b>Rewards:</b> ${esc(c.rewards)}` : esc(n!.text)}</p>${end && !narEl.classList.contains('mini') ? `${mine() ? `<form class="lastf"><label for="lastIn">One last moment: what does ${esc(mine()!.hero)} do as the story ends?</label><textarea id="lastIn" rows="2" maxlength="140" placeholder="A sentence is plenty.">${esc(mine()!.last || '')}</textarea><button class="go">${mine()!.last ? 'Change it' : 'Add it to the ending'}</button><span class="lasts" role="status">${mine()!.last ? 'It is on the TV, and in the keepsake.' : ''}</span></form>` : ''}<button type="button" class="keepbtn" data-keep>Make a keepsake</button>` : ''}`;
     narEl.querySelector('.lastf')?.addEventListener('submit', ev => {
       ev.preventDefault();
@@ -295,8 +296,10 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null) 
         : st === 'offline' ? `Can't find room ${code}. Check the code with the DM.` : '';
       play?.setStatus(st === 'online', st === 'offline' && !client.everOnline ? 'Looking for the DM\'s table…' : STATUS[st], why);
     });
+    const old = outdatedNotice(root);
     client.onState(s => {
       state = s;
+      old.hidden = !client.dmOutdated;
       const m = s.members[me];
       // The DM changed our HP or conditions: copy it into the sheet on this device.
       if (m && m.hpRev > seenRev) {

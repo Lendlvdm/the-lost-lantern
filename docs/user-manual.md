@@ -60,7 +60,7 @@ Your phone has four tabs along the bottom.
 
 **Whatever you roll shows in a card at the top of your screen,** on whichever tab you're on: the number, what it was for, and, a moment later, what came of it. Green is good news (*Success*, *Hit: 7 damage to Monster 1*), orange is bad (*Failure*, *Miss*), gold is a critical hit. The same card tells you when something happens *to* you: *Monster 2's Bite hits you: you take 7 damage*, or *Brother Odo's Healing Word: you heal 10 hit points*, and how a group check came out for the whole party. It stays for a few seconds; ✕ closes it. Every roll is also in *Table rolls* and on the TV.
 
-**Table** is the party's hit points and everyone's rolls. **Story** is the map, what you carry, the faces you've met and the tower, each added as the party finds it. **Book** is your full character sheet (spell slots, conditions, rests), the class handbook and the rules.
+**Table** is the party's hit points and everyone's rolls. **Story** is the map, what you carry, the faces you've met and the tower. All four are there from the start: whatever the party hasn't found yet shows as *Not discovered yet* until the DM reveals it. **Book** is your full character sheet (spell slots, conditions, rests), the class handbook and the rules.
 
 Cards open at the bottom of the screen, whichever tab you're on:
 

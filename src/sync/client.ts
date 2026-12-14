@@ -1,7 +1,19 @@
 /** Runs on player phones and the TV: keeps a live link to the DM's device and reconnects on its own. */
 import { deviceId, store } from '../lib/store';
 import { connectToHost, type Link } from './transport';
-import type { Intent, PublicState, Role } from './state';
+import { NOTHING_SHOWN, type Intent, type PublicState, type Role } from './state';
+
+/** A table saved, or sent by a DM's device, from before revealed content travelled in the state. */
+const filled = (s: PublicState | null) => s && (s.shown ? (s.shown.art ? s : { ...s, shown: { ...s.shown, art: {} } }) : { ...s, shown: NOTHING_SHOWN });
+
+/** A notice for when the DM's app is too old to send what it reveals (see Client.dmOutdated). Hidden to start with. */
+export function outdatedNotice(root: HTMLElement) {
+  const p = document.createElement('p');
+  p.className = 'dmold'; p.setAttribute('role', 'status'); p.hidden = true;
+  p.textContent = 'The DM\'s app needs updating: ask the DM to reload it.';
+  root.appendChild(p);
+  return p;
+}
 
 export type ClientStatus = 'connecting' | 'online' | 'no-host' | 'offline' | 'kicked';
 
@@ -11,6 +23,8 @@ export class Client {
   via: 'local' | 'peer' | '' = '';
   /** Has this device reached the DM at least once since it opened? */
   everOnline = false;
+  /** The DM's app is older than this one: it doesn't send what it reveals, so nothing revealed can show here. */
+  dmOutdated = false;
   readonly id = deviceId();
   private link: Link | null = null;
   private subs = new Set<(s: PublicState) => void>();
@@ -23,7 +37,7 @@ export class Client {
   private stopped = false;
 
   constructor(public room: string, public role: Role, public name: string) {
-    this.state = store.get<PublicState | null>('last:' + room, null); // show the last known table while reconnecting
+    this.state = filled(store.get<PublicState | null>('last:' + room, null)); // show the last known table while reconnecting
   }
 
   start() {
@@ -69,7 +83,8 @@ export class Client {
         if (m.t === 'ping') { link.send({ t: 'pong' }); return; }
         if (m.t === 'kicked') { this.setStatus('kicked'); this.stop(); return; }
         if ((m.t === 'state' || m.t === 'welcome') && m.s) {
-          this.state = m.s as PublicState;
+          this.dmOutdated = !(m.s as PublicState).shown;
+          this.state = filled(m.s as PublicState);
           store.set('last:' + this.room, this.state);
           if (m.t === 'welcome') {
             this.tries = 0; this.everOnline = true; this.setStatus('online');

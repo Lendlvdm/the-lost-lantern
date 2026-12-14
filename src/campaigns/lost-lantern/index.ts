@@ -1,8 +1,10 @@
 /**
  * The Lost Lantern: a one-shot for 3 to 5 new heroes at level 3, about 2 hours.
- * Everything here is safe for players to see. DM spoilers are in ./dm.ts (loaded only by the DM view).
+ * This module is in every player's and TV's download, so it holds only what everyone may see from the start.
+ * What the DM reveals as the story goes (faces, the tower's floors, items, handouts, endings) is in
+ * ./dm-content.ts, and DM spoilers are in ./dm.ts: only the DM's screen and the solo handbook load those.
  */
-import { sceneSvg, mapSvg, towerSvg, shardSvg, faces, floors } from './art';
+import { sceneSvg, mapSvg, towerSvg, shardSvg } from './art';
 import type { ArtAsset, Campaign } from '../types';
 import { art } from './art-pack';
 
@@ -104,33 +106,13 @@ export const lostLantern: Campaign = {
   players: '3 to 5', length: 'About 2 hours', level: 3,
   acts: ACTS as Campaign['acts'],
   labels: LABELS,
-  sceneSvg, towerSvg, shardSvg, faces, floors,
+  sceneSvg, towerSvg, shardSvg,
   mapSvg: mapArt ? artMapSvg() : mapSvg,
   decorateScene,
   decorateMap: mapArt ? () => {} : decorateMap,
   art,
   heroes: ['Maren Holt', 'Grug Ashfoot', 'Tess Quickfingers', 'Faelin Ashwood', 'Brother Odo', 'Seraphine Vale', 'Pemberton Fizzlewick', 'Ember', 'Wren Blackthorn', 'Lark Merriweather', 'Moss', 'Sister Juniper'],
-  items: [
-    { id: 'shard', kind: 'Wondrous item', name: 'Ember Shard', text: 'A chip of the Hearthlantern\'s glass. It glows like a torch, and the Grey Mist can\'t hurt or confuse anyone within 10 feet of it. Don\'t drop it.' },
-    { id: 'hymn', kind: 'Song', name: 'The Keeper\'s Hymn', text: 'Little flame, remember the hands that tended you.<br>Burn, and we will keep you.<br>Burn, and you will keep us.', note: 'Bram says: "Sing it beside the lantern if ever its flame grows weak."' }
-  ],
-  handouts: [
-    { id: 'diary', name: 'Morwen\'s diary', act: 3, text: '"I set two places at supper again. Silly."<br>…<br>"The Whisper says if I take the lantern, they\'ll finally need me."<br>…<br>"The Whisper wants the flame to die completely. But Bram tended it for forty years. I\'m not sure anymore."' }
-  ],
-  endings: [
-    { id: 'helped', name: 'Morwen helped', text: 'The Whisper falls, the lantern blazes, and the Mist rolls back across the whole forest. Morwen carries the lantern home herself. Bram waits at the village edge, and the festival starts again in the heroes\' honour.' },
-    { id: 'fought', name: 'Morwen fought them', text: 'The Whisper is destroyed and the lantern returned. Morwen wakes ashamed and slips into the fen before anyone can stop her. The village celebrates, but Bram watches the forest for a long time.' },
-    { id: 'fell', name: 'The heroes fell', text: 'The Whisper is freed and the Mist swallows Thornwick. The villagers flee south. A sad ending, and a great start for a sequel.' }
-  ],
   rewards: '25 gold pieces each from the village, and a tiny Ember Shard keepsake that glows like a candle.',
-  /** Default visibility before the DM overrides anything: same rules as the artifact. */
-  defaultReveal(key, act) {
-    const [kind, id] = key.split(':');
-    if (kind === 'face') return act >= (faces.find(f => f.id === id)?.at ?? 9);
-    if (kind === 'item') return act >= 2;           // Bram hands them over at the end of Act I
-    if (kind === 'handout') return false;            // the DM shows these when the heroes find them
-    if (kind === 'tower') return act >= 3;
-    return false;
-  },
-  dmGuide: () => import('./dm')
+  dmGuide: () => import('./dm'),
+  secrets: () => import('./dm-content').then(m => m.secrets)
 };

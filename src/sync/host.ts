@@ -1,7 +1,7 @@
 /** Runs on the DM's device: owns the game, saves it on this device, and keeps every screen in step. */
 import { store, roomCode } from '../lib/store';
 import { HostNet, type Link, type Status } from './transport';
-import { applyDm, applyDmUndoable, applyIntent, canUndo, publicView, restore, settle, surrender, turnWork, undoDm, type DmAction, type GameState, type Intent, type Role, type Undo } from './state';
+import { applyDm, applyDmUndoable, applyIntent, canUndo, publicView, restore, settle, surrender, turnWork, undoDm, type DmAction, type GameState, type Intent, type Role, type Shown, type Undo } from './state';
 import { rollDice, rollDamage, d } from '../lib/dice';
 
 interface Peer { link: Link; device: string; role: Role; name: string; seen: number }
@@ -16,7 +16,8 @@ export class Host {
   private saveT = 0 as unknown as ReturnType<typeof setTimeout>;
   private beat = 0 as unknown as ReturnType<typeof setInterval>;
 
-  constructor(public campaign: string, private heroes?: string[]) {
+  /** `show` gives what the DM has revealed, with its text: the only revealable content phones and the TV get. */
+  constructor(public campaign: string, private heroes?: string[], private show?: (s: GameState) => Shown) {
     let room = store.get<string>('room:' + campaign, '');
     if (!room) { room = roomCode(); store.set('room:' + campaign, room); }
     this.state = restore(store.get<GameState | null>('game:' + campaign, null), campaign, room);
@@ -37,6 +38,8 @@ export class Host {
   stop() { clearInterval(this.beat); this.peers.forEach((_, l) => l.close()); this.peers.clear(); this.net.stop(); }
 
   get room() { return this.state.room; }
+  /** The game as the phones and the TV see it. */
+  get view() { return publicView(this.state, this.show); }
   get connected() { return [...this.peers.values()]; }
   onChange(f: (s: GameState) => void) { this.subs.add(f); return () => this.subs.delete(f); }
   onStatus(f: (s: Status, d: string) => void) { this.statusSubs.add(f); f(this.net.status, this.net.detail); return () => this.statusSubs.delete(f); }
@@ -99,7 +102,7 @@ export class Host {
   }
   private save(now = false) { if (now) clearTimeout(this.saveT); store.set('game:' + this.campaign, this.state); }
   private broadcast() {
-    const msg = { t: 'state', s: publicView(this.state) };
+    const msg = { t: 'state', s: this.view };
     this.peers.forEach((p, l) => { if (p.device) l.send(msg); });
   }
 
@@ -116,7 +119,7 @@ export class Host {
         // One live link per device: a reload replaces the old one.
         this.peers.forEach((q, l) => { if (l !== link && q.device === device) { this.peers.delete(l); l.close(); } });
         p.device = device; p.role = m.role === 'tv' ? 'tv' : 'player'; p.name = String(m.name || '').slice(0, 30);
-        link.send({ t: 'welcome', s: publicView(this.state) });
+        link.send({ t: 'welcome', s: this.view });
         this.intent(device, { t: 'hello', name: p.name, role: p.role });
         this.subs.forEach(f => f(this.state)); // connection list changed
         return;

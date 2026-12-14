@@ -2,11 +2,12 @@
  * Painted art from art packs (docs/asset-pack/), with the campaign's vector art as the fallback.
  * Every helper returns HTML for one spot in the app. If the slot isn't filled, it returns the vector version.
  *
- * Visibility: `public` art can show at any time. `on-reveal` art is written with data-src and only gets
- * its src once the DM has revealed it (see hydrate). `dm` art isn't in this module's reach at all: it
- * lives in art-pack-dm.ts, which only DM code imports.
+ * Visibility: `public` art (c.art) can show at any time. Pictures of faces, items, handouts, endings and the tower
+ * aren't in c.art at all: each arrives with the thing it belongs to once the DM reveals it (Shown.art, passed to
+ * these helpers as `art`). `dm` art isn't in this module's reach either: it lives in art-pack-dm.ts, which only DM
+ * code imports.
  */
-import type { ArtAsset, Campaign } from '../campaigns/types';
+import type { ArtAsset, ArtSet, Campaign, Face } from '../campaigns/types';
 import { esc } from '../lib/dom';
 
 type Img = { a: ArtAsset; cls?: string; alt?: string; lazy?: boolean; defer?: boolean; attrs?: string };
@@ -68,50 +69,48 @@ export function decorateSceneIn(c: Campaign, root: ParentNode) { if (!sceneIsArt
 
 /* ---------------- faces ---------------- */
 
-/** A face card's picture. Before the face is revealed only the silhouette has a src. */
-export function faceFigure(c: Campaign, f: Campaign['faces'][number]) {
-  const por = c.art[`face.${f.id}.portrait`];
-  if (!por) return f.svg;
-  const sil = c.art[`face.${f.id}.silhouette`], blink = c.art[`face.${f.id}.blink`];
-  return `<div class="fart">${sil ? img({ a: sil, cls: 'silimg', alt: '' }) : ''}${img({ a: por, cls: 'por', defer: true })}${blink ? img({ a: blink, cls: 'blink', alt: '', defer: true }) : ''}</div>`;
-}
-
-/** The big picture for a revealed face (TV spotlight). */
-export function facePortrait(c: Campaign, f: Campaign['faces'][number]) {
-  const por = c.art[`face.${f.id}.portrait`];
-  if (!por) return f.svg;
-  const blink = c.art[`face.${f.id}.blink`];
+/** A revealed face's picture (the face cards and the TV). `art` is what came with it (Shown.art). */
+export function facePortrait(art: ArtSet, f: Face) {
+  const por = art[`face.${f.id}.portrait`];
+  if (!por) return f.svg ?? '';
+  const blink = art[`face.${f.id}.blink`];
   return `<div class="fart">${img({ a: por, cls: 'por' })}${blink ? img({ a: blink, cls: 'blink', alt: '' }) : ''}</div>`;
 }
 
 /** A small round picture of a revealed face. */
-export function faceAvatar(c: Campaign, f: Campaign['faces'][number]) {
-  const a = c.art[`face.${f.id}.avatar`];
-  return a ? img({ a, alt: '' }) : f.svg.replace(/viewBox="[^"]*"/, 'viewBox="52 32 96 96"');
+export function faceAvatar(art: ArtSet, f: Face) {
+  const a = art[`face.${f.id}.avatar`];
+  return a ? img({ a, alt: '' }) : (f.svg ?? '').replace(/viewBox="[^"]*"/, 'viewBox="52 32 96 96"');
 }
+
+/**
+ * The block that stands in for anything not revealed yet (a face, an item, a handout, the tower): the same for
+ * all of them, with no name, picture or hint of when it comes, so it gives nothing away.
+ */
+export const undiscovered = (cls = '') => `<div class="undiscovered${cls ? ' ' + cls : ''}"><span class="mist" aria-hidden="true"></span><p>Not discovered yet</p></div>`;
 
 /* ---------------- items, papers, tower ---------------- */
 
-export function itemPicture(c: Campaign, id: string, fallback = '') {
-  const a = c.art[`item.${id}`];
+export function itemPicture(c: Campaign, art: ArtSet, id: string, fallback = '') {
+  const a = art[`item.${id}`];
   if (!a) return id === 'shard' ? c.shardSvg : fallback;
-  const glow = c.art[`item.${id}.glow`];
+  const glow = art[`item.${id}.glow`];
   return `<div class="itemart">${glow ? img({ a: glow, cls: 'glow', alt: '' }) : ''}${img({ a, cls: 'itempic' })}</div>`;
 }
 
 /** A handout on its own painted page, with the text in the page's blank area; null if there's no art. */
-export function handoutPage(c: Campaign, h: { id: string; name: string; text: string }, cls = '') {
-  const a = c.art[`handout.${h.id}`];
+export function handoutPage(art: ArtSet, h: { id: string; name: string; text: string }, cls = '') {
+  const a = art[`handout.${h.id}`];
   if (!a) return null;
   const tb = a.textBox || { x: 10, y: 10, w: 80, h: 80 };
   return `<div class="handpage ${cls}" style="aspect-ratio:${a.w}/${a.h}">${img({ a, cls: 'bg' })}<div class="tx" style="left:${tb.x}%;top:${tb.y}%;width:${tb.w}%;height:${tb.h}%"><h3>${esc(h.name)}</h3><blockquote>${h.text}</blockquote></div></div>`;
 }
 
-/** The inside of a `.tw` box: the cut-away tower. The painted tower only loads once revealed. */
-export function towerInner(c: Campaign, open: boolean) {
-  const cut = c.art['tower.cutaway'];
+/** The inside of a `.tw` box: the cut-away tower. Its painted art only arrives once the tower is revealed. */
+export function towerInner(c: Campaign, art: ArtSet, open: boolean) {
+  const cut = art['tower.cutaway'];
   if (!cut) return c.towerSvg;
-  const glow = c.art['tower.glow'], fog = c.art['tower.fog'];
+  const glow = art['tower.glow'], fog = art['tower.fog'];
   return `<div class="towerart">${img({ a: cut, cls: 'cut', defer: !open })}${glow ? img({ a: glow, cls: 'glow', alt: '', defer: !open }) : ''}${fog ? img({ a: fog, cls: 'towerfog', alt: '' }) : '<div class="towerfog plain"></div>'}</div>`;
 }
 
@@ -152,9 +151,11 @@ export function applyArtVars(c: Campaign) {
  * downloaded everything).
  */
 export function warmArt(c: Campaign, role: 'player' | 'tv' | 'solo' | 'dm') {
-  const skip: RegExp[] = role === 'player' ? [/^act\.\d\.backdrop$/, /^ui\.d20$/, /^scene\./, /^hero\..*\.portrait$/]
-    : role === 'solo' ? [/^act\.\d\.backdrop$/, /^ui\.d20$/, /^ending\./]
-    : role === 'dm' ? [/^(?!hero\..*\.token$)/] : [];
+  // Pictures of things the DM reveals are never fetched up front (and aren't in c.art): see warmRevealed.
+  const secret = /^(face|item|handout|ending|tower)\./;
+  const skip: RegExp[] = role === 'player' ? [/^act\.\d\.backdrop$/, /^ui\.d20$/, /^scene\./, /^hero\..*\.portrait$/, secret]
+    : role === 'solo' ? [/^act\.\d\.backdrop$/, /^ui\.d20$/, /^ending\./, secret]
+    : role === 'dm' ? [/^(?!hero\..*\.token$)/] : [secret];
   const urls = Object.entries(c.art).filter(([k, a]) => a && !skip.some(r => r.test(k))).map(([, a]) => a!.src).filter(u => !u.startsWith('data:'));   // tiny ones are already inside the code
   const go = () => urls.forEach(u => fetch(u, { priority: 'low' } as RequestInit).catch(() => { /* offline: next time */ }));
   const idle = () => { if ('requestIdleCallback' in window) requestIdleCallback(go, { timeout: 8000 }); else setTimeout(go, 4000); };
@@ -184,4 +185,15 @@ export function warmDmCode() {
     .filter(u => /^\/assets\/dm-[^/]*\.(js|css)$/.test(new URL(u).pathname))
     .forEach(u => fetch(u, { priority: 'low' } as RequestInit).catch(() => { /* offline: next time */ }));
   if (sw.controller) go(); else sw.addEventListener('controllerchange', go, { once: true });
+}
+
+const warmed = new Set<string>();
+/** Fetch the pictures of what has just been revealed (Shown.art), once each, so they are kept for offline play. */
+export function warmRevealed(art: ArtSet) {
+  for (const a of Object.values(art)) {
+    const u = a?.src;
+    if (!u || u.startsWith('data:') || warmed.has(u)) continue;
+    warmed.add(u);
+    fetch(u, { priority: 'low' } as RequestInit).catch(() => warmed.delete(u));   // offline: try again next time
+  }
 }

@@ -20,6 +20,7 @@ export interface Member {
 export interface Award { name: string; gold?: number }
 export interface Prize extends Award { id: string; from: string }
 import { attackDef } from '../world/attacks';
+import type { ArtSet, Ending, Face, Floor, Handout, Item, Secrets } from '../campaigns/types';
 
 export interface Roll {
   id: string; who: string; hero: string; label: string; how: string; total: number;
@@ -170,9 +171,24 @@ export interface GameState {
   auto: boolean;
 }
 
-/** What players and the TV receive: no monster HP, no hidden monsters, no secret rolls, no hidden DCs. */
+/**
+ * What the DM has revealed, with its text: the only way faces, floors, items, handouts and endings reach a phone or
+ * the TV. Lists keep the campaign's order, with null for each thing not revealed yet (the screens show "Not
+ * discovered yet" there); `floors` is null while the tower is hidden.
+ */
+export interface Shown {
+  faces: (Face | null)[]; items: (Item | null)[]; handouts: (Handout | null)[]; floors: Floor[] | null; ending: Ending | null;
+  /** The pictures of what is revealed, by slot (face.pip.portrait, tower.cutaway…): nothing else's. */
+  art: ArtSet;
+}
+export const NOTHING_SHOWN: Shown = { faces: [], items: [], handouts: [], floors: null, ending: null, art: {} };
+
+/** What players and the TV receive: no reveal switches (only what they reveal, in `shown`), no monster HP, no hidden monsters, no secret rolls, no hidden DCs. */
 export interface PublicCombatant { id: string; name: string; kind: Combatant['kind']; init: number; status: string; ref?: string; hp?: number; max?: number; art?: string }
-export type PublicState = Omit<GameState, 'encounter' | 'rolls' | 'request' | 'pending'> & {
+export type PublicState = Omit<GameState, 'encounter' | 'rolls' | 'request' | 'pending' | 'reveals'> & {
+  /** Always empty: kept only so phones and TVs on an older app don't crash. */
+  reveals: Record<string, never>;
+  shown: Shown;
   encounter: { on: boolean; round: number; turn: number; list: PublicCombatant[]; spent?: Spent; name?: string; art?: string; clock?: Clock };
   rolls: Roll[];
   request: (Omit<RollRequest, 'dc' | 'effect' | 'options'> & { dc: number | null; options?: (Omit<RollOption, 'dc'> & { dc: number | null })[] }) | null;
@@ -247,7 +263,7 @@ export type DmAction =
   | { t: 'pending-skip'; id: string }
   /** The DM rolled a monster's save against a hero's spell. */
   | { t: 'pending-save'; id: string; total: number; how: string }
-  /** An ally (Morwen) heals a hero: rolled on the DM's device, queued like a player's healing. */
+  /** An ally (someone talked round to the heroes' side) heals a hero: rolled on the DM's device, queued like a player's healing. */
   | { t: 'dm-heal'; healer: string; target: string; name: string; amount: number; how: string }
   /** Give whoever's turn it is one more action (Action Surge, Flurry of Blows, a reaction…). */
   | { t: 'enc-extra' }
@@ -265,7 +281,7 @@ export function freshState(campaign: string, room: string): GameState {
     v: 1, campaign, room, started: Date.now(), rev: 0, act: 1, reveals: {}, narration: null, spotlight: null,
     members: {}, rolls: [], request: null, check: null, yielded: null, cheers: [], bonds: [], used: [], beat: null,
     encounter: { on: false, round: 1, turn: 0, list: [] },
-    challenge: { on: false, s: 0, f: 0, label: 'Talk to Morwen', need: 2 },
+    challenge: { on: false, s: 0, f: 0, label: 'The talk', need: 2 },   // the DM's screen names it from its guide
     ending: null, showJoin: true, begun: false, tvSound: false, recap: freshRecap(), pending: [], auto: true
   };
 }
@@ -279,6 +295,8 @@ export function restore(saved: Partial<GameState> | null, campaign: string, room
   // A game saved before the lobby existed: it has begun if anything has happened in it.
   if (saved.begun === undefined) s.begun = s.act > 1 || !!s.narration || !!s.spotlight || !!s.ending || s.encounter.on || s.rolls.length > 0;
   for (const m of Object.values(s.members)) m.online = false;
+  // A talk that isn't on goes back to its plain name (older games saved it with who it is with).
+  if (!s.challenge.on) s.challenge = { ...s.challenge, label: base.challenge.label };
   return s;
 }
 
@@ -773,13 +791,49 @@ export function healthWord(hp: number, max: number) {
   return p >= 1 ? 'Unhurt' : p > 0.5 ? 'Hurt' : p > 0.25 ? 'Bloodied' : 'Barely standing';
 }
 
-export function publicView(s: GameState): PublicState {
+type RevealState = Pick<GameState, 'act' | 'reveals'>;
+/** Whether `key` is showing: the DM's switch if they have touched it, otherwise the act's default. */
+export const isRevealed = (sec: Secrets, s: RevealState, key: string) => s.reveals[key] ?? sec.defaultReveal(key, s.act);
+
+/** The revealed content for a game, built on the DM's device (or by the solo handbook from its own act). */
+export function shownFor(sec: Secrets, s: RevealState & { ending?: string | null }): Shown {
+  const on = (key: string) => isRevealed(sec, s, key);
+  const A = sec.revealArt, art: ArtSet = {};
+  /** Its pictures go too: the slot `base` and anything under it (face.pip → face.pip.portrait, face.pip.avatar). */
+  const take = (base: string) => { for (const k of Object.keys(A)) if (k === base || k.startsWith(base + '.')) art[k] = A[k]; return true; };
+  const ending = s.ending ? sec.endings.find(e => e.id === s.ending) ?? null : null;
+  const sh: Shown = {
+    // The vector face only travels when there is no painted one to show instead.
+    faces: sec.faces.map(f => on('face:' + f.id) && take('face.' + f.id) ? (A[`face.${f.id}.portrait`] && A[`face.${f.id}.avatar`] ? (({ svg: _, ...rest }) => rest)(f) : f) : null),
+    items: sec.items.map(i => on('item:' + i.id) && take('item.' + i.id) ? i : null),
+    handouts: sec.handouts.map(h => on('handout:' + h.id) && take('handout.' + h.id) ? h : null),
+    floors: on('tower') && take('tower') ? sec.floors : null,
+    ending: ending && take('ending.' + ending.id) ? ending : null,
+    art
+  };
+  return sh;
+}
+
+/** `show` adds what the DM has revealed (see shownFor); without it, nothing is. */
+export function publicView(s: GameState, show: (s: GameState) => Shown = () => NOTHING_SHOWN): PublicState {
   const visible = s.encounter.list.filter(c => !c.hidden);
   const cur = s.encounter.list[s.encounter.turn];
   const turn = Math.max(0, visible.findIndex(c => c.id === cur?.id));
-  const { pending: _dmOnly, ...shared } = s;   // the DM's damage queue never leaves the DM's device
+  // The DM's damage queue and reveal switches never leave the DM's device ("face:morwen": false would name her).
+  const { pending: _dmOnly, reveals: _switches, ...shared } = s;
+  const sh = show(s);
+  // A face, item, handout, ending or the tower stays named in the spotlight, or as a friend, only while it is revealed.
+  const seen = (kind: string, id: string) =>
+    kind === 'tower' ? !!sh.floors : kind === 'ending' ? sh.ending?.id === id : (kind === 'face' ? sh.faces : kind === 'item' ? sh.items : kind === 'handout' ? sh.handouts : null)?.some(x => x?.id === id) ?? true;
   return {
     ...shared,
+    // Phones and TVs still running an older app read `reveals`, and crash without it; empty, it names nothing.
+    reveals: {},
+    shown: sh,
+    spotlight: s.spotlight && !seen(s.spotlight.kind, s.spotlight.id) ? null : s.spotlight,
+    bonds: (s.bonds || []).filter(id => seen('face', id)),
+    // The talk's name says who it is with, so it goes out only once the talk is on.
+    challenge: s.challenge.on ? s.challenge : { ...s.challenge, label: 'The talk' },
     encounter: {
       on: s.encounter.on, round: s.encounter.round, turn, spent: spentNow(s),
       ...(s.encounter.name ? { name: s.encounter.name } : {}), ...(s.encounter.art ? { art: s.encounter.art } : {}), ...(s.encounter.clock ? { clock: s.encounter.clock } : {}),

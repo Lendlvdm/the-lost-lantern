@@ -29,6 +29,8 @@ const errors = [];
 const dmArt = {};
 let step = 0;
 const ok = (msg) => console.log(`  ✓ ${++step}. ${msg}`);
+// Words and picture names that must not reach a phone or the TV before the DM reveals them (matched in lower case).
+const SECRET = ['morwen', 'two places at supper', 'glows behind the door', 'bram watches the forest', 'face.cinder', 'face.pip', 'handout.diary', 'ending.helped'];
 // waitForFunction doesn't wait for an async check (it takes the promise itself as a yes), so poll an evaluate instead.
 const until = async (p, fn, arg, timeout = 30000) => { const t0 = Date.now(); while (!(await p.evaluate(fn, arg))) { if (Date.now() - t0 > timeout) throw new Error('timed out waiting for ' + String(fn).slice(0, 120)); await new Promise(r => setTimeout(r, 250)); } };
 async function device(name, viewport, { tours = false } = {}) {
@@ -220,25 +222,60 @@ try {
   await tv.waitForFunction(() => document.querySelector('.tvmoment').hidden, null, { timeout: 15000 });
   ok('festival prizes are real: the TV names the winners, Sam\'s free meal is announced and kept under What you carry on Sam\'s phone alone, Alex\'s coins are 3 gold on Moss\'s own sheet, and the DM sees who won what');
 
+  // Act I on a phone: each face, item and handout not revealed yet, and the tower, is one "Not discovered yet" block
+  // with no name or picture, and their words aren't in anything the phone has downloaded.
+  await sam.click('#pt-story'); await sam.click('.ssub [data-sub="faces"]');
+  await sam.waitForSelector('.face[data-face="bram"]');
+  const act1 = await sam.evaluate(() => ({
+    faces: [...document.querySelectorAll('.faces > *')].map(e => e.classList.contains('undiscovered') ? `? ${e.textContent.trim()} ${e.querySelectorAll('img, svg').length}` : e.dataset.face),
+    faceText: document.querySelector('.faces').textContent,
+    tower: [document.querySelectorAll('#towerSec .undiscovered').length, document.querySelectorAll('#towerSec .floors li, #towerSec .tw').length, document.querySelector('#towerSec').textContent],
+    things: [document.querySelectorAll('.gear .undiscovered').length, document.querySelectorAll('.handouts .undiscovered').length],
+    page: document.documentElement.outerHTML
+  }));
+  if (act1.faces.join() !== 'bram,snik,? Not discovered yet 0,? Not discovered yet 0,? Not discovered yet 0' || /Pip|Cinder|Morwen|not met/.test(act1.faceText)) throw new Error('hidden faces should each be a bare "Not discovered yet": ' + act1.faces.join(' | '));
+  if (act1.tower[0] !== 1 || act1.tower[1] !== 0 || /Act III|floor|front door/i.test(act1.tower[2])) throw new Error('the hidden tower should be the placeholder alone, with no floors or hint: ' + act1.tower.join(' | '));
+  if (act1.things.join() !== '2,1') throw new Error('the two items and the diary should be placeholders at Act I: ' + act1.things);
+  if (/morwen|silhouette|two places at supper|face\.(pip|cinder)|handout\.|ending\./i.test(act1.page)) throw new Error('the phone\'s page should hold nothing the DM hasn\'t revealed');
+  const leaks = await sam.evaluate(async secret => {
+    const js = [...new Set(performance.getEntriesByType('resource').map(e => e.name).filter(u => /\.js(\?|$)/.test(u)))];
+    const hits = [];
+    for (const u of js) { const t = (await (await fetch(u)).text()).toLowerCase(); for (const m of secret) if (t.includes(m)) hits.push(`${u.split('/').pop()}: ${m}`); }
+    return { n: js.length, hits };
+  }, SECRET);
+  if (leaks.n < 3 || leaks.hits.length) throw new Error(`the phone's code should hold no unrevealed text (${leaks.n} scripts): ${leaks.hits.join(', ')}`);
+  await sam.click('#pt-me');
+  ok(`Act I on a phone: the three faces not met yet, the tower, both items and the diary are each "Not discovered yet", with no name, picture or hint, and none of their words are in the ${leaks.n} scripts the phone loaded`);
+  // …nor in anything the app downloads to keep for offline play (the service worker's precache list), apart from
+  // DM-only chunks (dm-*), which phones skip. The players' manual (help-*) is in that list and is checked too.
+  const precached = [...readFileSync(new URL('../../dist/sw.js', import.meta.url), 'utf8').matchAll(/url:"([^"]+)"/g)].map(m => m[1]);
+  const offline = precached.filter(u => /\.(js|css|html|svg|json|webmanifest)$/.test(u) && !/^dm-/.test(u.split('/').pop()));
+  const kept = offline.flatMap(u => { const t = readFileSync(new URL('../../dist/' + u, import.meta.url), 'utf8').toLowerCase(); return SECRET.filter(m => t.includes(m)).map(m => `${u}: ${m}`); });
+  if (offline.length < 10 || kept.length) throw new Error(`the offline download should hold no unrevealed text (${offline.length} files): ${kept.join(', ')}`);
+  ok(`none of it is in the ${offline.length} files every device keeps for offline play either`);
+
   // DM moves to Act II: map moves on every device
   await dm.click('.dmbar .mini-acts button[data-a="2"]');
   await sam.waitForFunction(() => document.querySelector('.navAct')?.textContent === 'Act II');
   await tv.waitForFunction(() => /Mistwood/.test(document.querySelector('.tvact h2')?.textContent || ''));
   ok('Act II reaches the player and the TV');
-  // Items unlock in Act II; Pip is revealed
+  // Items and the tower unlock in Act II; Pip is revealed
   await sam.waitForSelector('.pnew:not([hidden])');
   const news = await sam.textContent('.pnew');
-  if (!/Pip/.test(news) || !/Ember Shard/.test(news) || (await sam.textContent('#pt-story .badge')) !== '3') throw new Error('the phone should announce Pip, the Ember Shard and the Hymn: ' + news);
+  if (!/Pip/.test(news) || !/Ember Shard/.test(news) || !/The crooked tower/.test(news) || (await sam.textContent('#pt-story .badge')) !== '4') throw new Error('the phone should announce Pip, the Ember Shard, the Hymn and the tower: ' + news);
   if ((await sam.evaluate(() => window.__buzz.length)) < 1) throw new Error('the phone should buzz when something new is found');
   await sam.click('.pnew [data-see]');
   await sam.waitForSelector('.gear .item');
   await sam.waitForSelector('.pnew', { state: 'hidden' });
-  if (!(await sam.locator('.ssub [data-sub="faces"].new').count()) || (await sam.textContent('#pt-story .badge')) !== '1') throw new Error('Faces should still be marked new until it is opened');
+  if (!(await sam.locator('.ssub [data-sub="faces"].new').count()) || !(await sam.locator('.ssub [data-sub="tower"].new').count()) || (await sam.textContent('#pt-story .badge')) !== '2') throw new Error('Faces and the tower should still be marked new until they are opened');
   await sam.click('.ssub [data-sub="faces"]');
-  await sam.waitForSelector('.face[data-face="pip"]:not(.locked)');
+  await sam.waitForSelector('.face[data-face="pip"]');
+  if (await sam.locator('.faces .undiscovered').count() !== 2) throw new Error('Cinder and Morwen should still be "Not discovered yet"');
+  await sam.click('.ssub [data-sub="tower"]');
+  await sam.waitForFunction(() => document.querySelectorAll('#towerSec .floors li').length === 4 && !document.querySelector('#towerSec .undiscovered') && document.querySelector('#towerSec .towerart.open, #towerSec .tw svg'));
   if (await sam.locator('#pt-story .badge').isVisible()) throw new Error('nothing should be marked new once it has been looked at');
   await sam.click('#pt-me');
-  ok('Act II unlocks the Ember Shard and Pip: the phone says "New", See them opens What you carry, and Faces stays marked until it is opened');
+  ok('Act II unlocks the Ember Shard, Pip and the tower with its four floors: the phone says "New", See them opens What you carry, and Faces and the tower stay marked until they are opened');
 
   // Read-aloud text from the DM guide to the TV
   await dm.click('#p2 .ontv');

@@ -55,7 +55,8 @@ async function route() {
       const c = await loadCampaign(a || DEFAULT_CAMPAIGN);
       const { playerView } = await import('./views/player');
       document.title = c.title;
-      playerView(app, c, null);
+      // With no DM to reveal things, the handbook reveals them by its own act. Only this screen loads them.
+      playerView(app, c, null, await c.secrets());
     } else {
       document.title = 'Tales of Thornwick';
       homeView(app);

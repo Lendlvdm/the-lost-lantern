@@ -6,13 +6,13 @@
  * under Tools. On a tablet or phone these are three bottom tabs: Guide, Live, Tools.
  */
 import { SKILLS, ABN, heroByName } from '../world/rules.js';
-import type { Campaign, DmGuide } from '../campaigns/types';
+import type { Campaign, DmCampaign, DmGuide } from '../campaigns/types';
 import { Host } from '../sync/host';
-import { newId, healthWord, spentNow, foesLeft, giveUpCount, outcome, type Combatant, type GameState, type Member, type RollRequest } from '../sync/state';
+import { newId, healthWord, spentNow, foesLeft, giveUpCount, outcome, isRevealed, shownFor, type Combatant, type GameState, type Member, type RollRequest } from '../sync/state';
 import { $, $$, esc, num, armed, editing } from '../lib/dom';
 import { fmtCode, store } from '../lib/store';
 import { qrSvg, joinUrl } from '../lib/qr';
-import { isRevealed, rollsHtml } from './book';
+import { rollsHtml } from './book';
 import { wakeLock } from '../lib/wake';
 import { rollExpr, rollDice, rollDamage, type Mode } from '../lib/dice';
 import { heroToken, applyArtVars, img, warmArt, warmDmCode } from '../components/art';
@@ -38,8 +38,15 @@ const TABS: [Tab, string, string][] = [
 ];
 const ROMAN = ['', 'I', 'II', 'III', 'IV', '☀'];
 
-export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
-  const host = new Host(c.id, c.heroes);
+export function dmView(root: HTMLElement, campaign: Campaign, g: DmGuide) {
+  // The DM's screen holds everything it can reveal; the phones and the TV get each piece once it is revealed.
+  const c: DmCampaign = { ...campaign, ...g.secrets };
+  const host = new Host(c.id, c.heroes, s => shownFor(c, s));
+  // The talk is named from the guide as the table opens, before anything can be undone. The DM's device keeps the
+  // name; the phones and the TV get it only while the talk is on (see publicView).
+  const talkName = g.talk ? `Talk to ${g.talk.who.split(' ')[0]}` : '';
+  if (talkName && host.state.challenge.label !== talkName) host.dm({ t: 'chal', label: talkName });
+  const talk = talkName ? { label: talkName } : {};               // and again in each action that starts it (after a reset)
   let S: GameState = host.state;
   let showGuideTab: (i: number) => void = () => {};
   /** The roll request on the table, or the last one, kept so its result stays in view after everyone has answered. */
@@ -334,7 +341,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     else if (t.dataset.give) { host.dm({ t: 'reveal', key: 'item:' + t.dataset.give, on: true }); host.dm({ t: 'spotlight', s: { kind: 'item', id: t.dataset.give } }); flash(t, 'Given'); }
     else if (t.dataset.handout) { host.dm({ t: 'reveal', key: 'handout:' + t.dataset.handout, on: true }); host.dm({ t: 'spotlight', s: { kind: 'handout', id: t.dataset.handout } }); flash(t, 'On the TV'); }
     else if (t.dataset.end !== undefined) { host.dm({ t: 'ending', id: t.dataset.end || null }); if (t.dataset.end) flash(t, 'On the TV'); }
-    else if (t.dataset.chal) { host.dm({ t: 'chal', on: true, s: 0, f: 0 }); flash(t, 'Started'); }
+    else if (t.dataset.chal) { host.dm({ t: 'chal', on: true, s: 0, f: 0, ...talk }); flash(t, 'Started'); }
     else if (t.dataset.bond) host.dm({ t: 'bond', id: t.dataset.bond, on: !(S.bonds || []).includes(t.dataset.bond) });
     else if (t.dataset.req) { const to = t.closest('#reqPresets') ? ($('#reqTo', con) as HTMLSelectElement).value : 'all'; askPreset(+t.dataset.req, to === 'all' ? 'all' : [to]); needLive(); }
     else if (t.dataset.enc) { addPreset(+t.dataset.enc, !S.encounter.list.length); flash(t, 'Added'); }
@@ -581,9 +588,9 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
   pendEl.addEventListener('keydown', e => { const i = e.target as HTMLInputElement; if (e.key === 'Enter' && i.dataset.pamt !== undefined) i.closest('li')?.querySelector<HTMLButtonElement>('[data-papply]')?.click(); });
 
   /* ---------------- challenge ---------------- */
-  $('#chOn', con).addEventListener('click', () => host.dm({ t: 'chal', on: !S.challenge.on }));
-  $('#chS', con).addEventListener('click', () => host.dm({ t: 'chal', on: true, s: Math.min(S.challenge.need, S.challenge.s + 1) }));
-  $('#chF', con).addEventListener('click', () => host.dm({ t: 'chal', on: true, f: Math.min(S.challenge.need, S.challenge.f + 1) }));
+  $('#chOn', con).addEventListener('click', () => host.dm({ t: 'chal', on: !S.challenge.on, ...talk }));
+  $('#chS', con).addEventListener('click', () => host.dm({ t: 'chal', on: true, s: Math.min(S.challenge.need, S.challenge.s + 1), ...talk }));
+  $('#chF', con).addEventListener('click', () => host.dm({ t: 'chal', on: true, f: Math.min(S.challenge.need, S.challenge.f + 1), ...talk }));
   $('#chReset', con).addEventListener('click', () => host.dm({ t: 'chal', s: 0, f: 0 }));
   $('#cChal', con).addEventListener('click', e => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('[data-say]'); if (b && g.talk) sayButton(b, b.dataset.say === 'aside' ? g.talk.aside?.who || '' : g.talk.who);
@@ -747,7 +754,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     $('#endChips', con).innerHTML = c.endings.map(x => `<button data-end="${x.id}" class="${S.ending === x.id ? 'on' : ''}">${esc(x.name)}</button>`).join('') + (S.ending ? '<button data-end="" class="ghost">Hide the ending</button><button data-keep class="keep">Make a keepsake</button>' : '');
   };
   con.addEventListener('click', e => { const t = (e.target as HTMLElement).closest<HTMLElement>('[data-end=""]'); if (t) host.dm({ t: 'ending', id: null }); });
-  const keepsake = async () => { const { openKeepsake } = await import('../components/keepsake'); void openKeepsake(root, c, S); };
+  const keepsake = async () => { const { openKeepsake } = await import('../components/keepsake'); void openKeepsake(root, c, host.view); };
   con.addEventListener('click', e => { if ((e.target as HTMLElement).closest('[data-keep]')) void keepsake(); });
 
   /**
@@ -973,7 +980,7 @@ export function dmView(root: HTMLElement, c: Campaign, g: DmGuide) {
     g.acts.filter(a => a.act === here).concat(g.acts.filter(a => a.act !== here)).forEach(a => a.steps.forEach(st => (st.read || []).forEach(r => add(`Read: ${r.title}`, () => host.dm({ t: 'narrate', title: r.title, text: r.text }), `${a.tab} · on the TV`, '', a.act === here ? 0 : 1))));
     g.rolls.filter(r => r.act === here).concat(g.rolls.filter(r => r.act !== here)).forEach(r => add(`Ask: ${r.label}`, () => { askPreset(g.rolls.indexOf(r)); needLive(); }, `${keyName(r.key)}${r.dc ? ' · DC ' + r.dc : ''}`, '', r.act === here ? 0 : 1));
     [...new Map(e.list.filter(x => x.react && !x.lit).map(x => [x.react!.flag, x.react!])).values()].forEach(r => add(r.label, () => host.dm({ t: 'enc-lit', flag: r.flag }), r.done, '', 0));
-    add('Start the talk with Morwen', () => { host.dm({ t: 'chal', on: true, s: 0, f: 0 }); toLive('#cChal'); }, 'The tally shows on the TV', '', here === 4 ? 0 : 1);
+    add('Start the talk with Morwen', () => { host.dm({ t: 'chal', on: true, s: 0, f: 0, ...talk }); toLive('#cChal'); }, 'The tally shows on the TV', '', here === 4 ? 0 : 1);
     add(S.auto ? 'Check every hit myself before it lands' : 'Apply hits and healing for me', () => host.dm({ t: 'auto', on: !S.auto }), S.auto ? 'Each one waits for your Apply' : 'As they are rolled', '', 3);
     c.faces.forEach(f => add(`Show ${f.name}`, () => { host.dm({ t: 'reveal', key: 'face:' + f.id, on: true }); host.dm({ t: 'spotlight', s: { kind: 'face', id: f.id } }); }, 'On the TV'));
     c.items.forEach(i => add(`Give: ${i.name}`, () => { host.dm({ t: 'reveal', key: 'item:' + i.id, on: true }); host.dm({ t: 'spotlight', s: { kind: 'item', id: i.id } }); }, 'On the TV and phones'));
