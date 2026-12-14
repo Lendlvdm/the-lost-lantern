@@ -12,7 +12,7 @@ The Lost Lantern is the first tale set in **Thornwick and the Mistwood**. More s
 | **TV** (`#/tv/<code>`) | Everyone, on the big screen | The map as the story moves, the narration, the spotlight, every roll and what came of it (a natural 20 or 1, a fight beginning and a group check each get their own moment), the party's health, the fight (monsters show *Unhurt / Hurt / Bloodied / Barely standing / Down*, never numbers) and a QR code to join. |
 | **Player** (`#/join/<code>`) | Each player, on their phone | Their own hero: the full editable sheet, the class handbook, dice, and the "Roll for" helper that adds the right bonus. Roll requests from the DM pop up as a card, every roll shows what came of it, and in a fight they attack, heal and end their own turn. Only what the DM has revealed is shown. |
 
-New here? The **[user manual](docs/user-manual.md)** walks through setting up a game. It's also inside the app at `#/help`. The first time each screen opens, a short tour points out its main controls; **? Help** shows it again.
+New here? The **[user manual](docs/user-manual.md)** walks through setting up a game and what each screen does. It's also inside the app at `#/help`, where players open it from **? Help**, so it holds no spoilers. The DM's part, on running the game, the guide and fights, is the **[DM manual](docs/dm-manual.md)**; in the app it opens only from the DM screen (`#/help/dm`). The first time each screen opens, a short tour points out its main controls; **? Help** shows it again.
 
 There's also a **solo handbook** (`#/solo/lost-lantern`): the player handbook on its own, with no table to join.
 

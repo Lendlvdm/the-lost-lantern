@@ -167,5 +167,10 @@ const CLKEYS = CL.map(c => c.k);
 const heroCls = h => { const w = h.c.split(' ').pop(); return CLKEYS.includes(w) ? w : ''; };
 const classOf = h => CL.find(c => c.k === heroCls(h)) || null;
 const heroByName = n => HEROES.find(h => h.n === n) || null;
+// Each spellcasting class's casting ability (index into ab). Only classes that cast spells by level 3:
+// Champion fighters, barbarians, thief rogues and monks have none (a monk's ki save DC is not a spell DC).
+const CAST = {Ranger:4, Cleric:4, Druid:4, Wizard:3, Bard:5, Paladin:5, Sorcerer:5, Warlock:5};
+/** A hero card's spell save DC, worked out from the class's default (level 3) sheet; null for non-casters. */
+const spellDc = h => { const c = classOf(h), a = c ? CAST[c.k] : undefined; if (a == null) return null; const s = defSheet(c); return 8 + s.prof + Math.floor((s.ab[a] - 10) / 2); };
 
-export { IC, HEROES, MOD, PROF, FULL, HALF, cant, ASI, ASI2, SP, CL, WEAP, EXTRA, XP, rich, hpAt, SHEETX, SKILLS, ABN, AB, ABS, defSk, defSv, defSheet, sgn, skB, svB, heroCls, classOf, heroByName };
+export { IC, HEROES, MOD, PROF, FULL, HALF, cant, ASI, ASI2, SP, CL, WEAP, EXTRA, XP, rich, hpAt, SHEETX, SKILLS, ABN, AB, ABS, defSk, defSv, defSheet, sgn, skB, svB, heroCls, classOf, heroByName, CAST, spellDc };

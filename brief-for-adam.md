@@ -5,7 +5,7 @@ You've been added as a collaborator on **Lendlvdm/the-lost-lantern**, the code f
 ## Start here
 
 1. **`review.md`** (in the repo's top folder, next to this page): your site brief checked against the app, item by item. Section F lists the decisions waiting for you.
-2. **`docs/user-manual.md`**: how to run a game with the app. Players see the same manual in the app under **? Help**.
+2. **`docs/dm-manual.md`** and **`docs/user-manual.md`**: how to run a game with the app. The DM manual covers running the game, the guide and fights, and gives the adventure away; in the app it opens from the DM screen's **⋯** menu. The user manual covers setting up, the phones, the TV and saving, with no spoilers: it's the one players see in the app under **? Help**.
 3. **The open issues** ([Issues](https://github.com/Lendlvdm/the-lost-lantern/issues)): the owner has already opened #3 to #24 from the review. They cover the spoiler bugs, the Part B items that aren't done, the code behind Part A, the five clashes in section E and the battle map. Part A's text (the DM-, SHOP-, GEAR-, FACE- and MAP- IDs) is left for you.
 
 ## What you can and can't do

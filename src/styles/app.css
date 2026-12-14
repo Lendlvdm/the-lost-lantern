@@ -266,6 +266,8 @@ body.tvmode{overflow:hidden}
 @media(max-width:600px){.mtoc ol{columns:1}}
 .mtoc a,.mbody a{color:var(--gold)}
 .mbody h2{font:32px/1.15 "IM Fell English",Georgia,serif;color:var(--gold);margin:36px 0 10px;padding-top:12px;border-top:1px solid var(--line);scroll-margin-top:16px}
+.mbody h1{font:40px/1.1 "IM Fell English",Georgia,serif;color:var(--gold);margin:56px 0 12px;padding-top:20px;border-top:2px solid var(--gold);scroll-margin-top:16px}
+.mtoc .mpart{font-weight:700}
 .mbody h3{font:23px/1.2 "IM Fell English",Georgia,serif;color:var(--ink);margin:22px 0 8px;scroll-margin-top:16px}
 .mbody p,.mbody li{font-size:18px;line-height:1.55;color:var(--ink)}
 .mbody p{margin:0 0 12px}

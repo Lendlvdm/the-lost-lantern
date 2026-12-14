@@ -23,6 +23,8 @@ Anything that would spoil the story belongs in `dm.ts`, `guide.ts` or `dm-tools.
 
 Phones and the TV never load `dm-content.ts` either. The DM's device sends each face, floor, item, handout or ending in the game state once it is revealed, and the screens show *Not discovered yet* for the rest. Only the solo handbook (no DM) loads the file, through `secrets: () => import('./dm-content')`. Its chunk name starts with `dm-`, which keeps it out of the app's offline download on phones, so keep the file name.
 
+The same goes for the manuals. Players read `docs/user-manual.md` under **? Help**, so keep the new tale's secrets out of it (a unit test, `tests/unit/manual.test.ts`, lists The Lost Lantern's spoiler words; add the new tale's). Anything about running it, such as a monster's weakness or a friend who helps in the last fight, goes in `docs/dm-manual.md`, which only the DM screen opens.
+
 ## 2. Fill in `index.ts`
 
 Export one `Campaign` object (the type is in `src/campaigns/types.ts`):

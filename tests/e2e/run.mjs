@@ -2,7 +2,7 @@
 // talking over WebRTC through a local PeerJS broker. Run: npm run build && npm run test:e2e
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
@@ -31,6 +31,8 @@ let step = 0;
 const ok = (msg) => console.log(`  ✓ ${++step}. ${msg}`);
 // Words and picture names that must not reach a phone or the TV before the DM reveals them (matched in lower case).
 const SECRET = ['morwen', 'two places at supper', 'glows behind the door', 'bram watches the forest', 'face.cinder', 'face.pip', 'handout.diary', 'ending.helped'];
+// waitForFunction doesn't wait for an async check (it takes the promise itself as a yes), so poll an evaluate instead.
+const until = async (p, fn, arg, timeout = 30000) => { const t0 = Date.now(); while (!(await p.evaluate(fn, arg))) { if (Date.now() - t0 > timeout) throw new Error('timed out waiting for ' + String(fn).slice(0, 120)); await new Promise(r => setTimeout(r, 250)); } };
 async function device(name, viewport, { tours = false } = {}) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1 });
   // The first-visit tours are modal; mark them seen unless this device is testing them.
@@ -132,10 +134,17 @@ try {
   if (!/Sam/.test(await alex.textContent('.ht[data-hero="Maren Holt"].taken'))) throw new Error('Maren\'s tile should say Sam has her');
   await alex.click('.ht[data-hero="Maren Holt"]');
   if (!(await alex.isDisabled('.herodlg .claim'))) throw new Error('Maren should be locked for Alex');
+  // Hero cards: spellcasters also show their spell save DC, worked out from the sheet; a fighter has none
+  const stats = () => alex.$$eval('.herodlg[open] .stats > div', l => ({ text: l.map(d => d.textContent).join(' / '), oneRow: new Set(l.map(d => Math.round(d.getBoundingClientRect().top))).size === 1 }));
+  const marenStats = await stats();
   await alex.keyboard.press('Escape');
+  await alex.click('.ht[data-hero="Moss"]');
+  const mossStats = await stats();
+  await alex.keyboard.press('Escape');
+  if (marenStats.text !== '18Armour / 28Hit points / +5To hit' || mossStats.text !== '15Armour / 24Hit points / +5To hit / 13Spell DC' || !mossStats.oneRow) throw new Error('hero card stats: ' + JSON.stringify({ marenStats, mossStats }));
   await alex.click('.pickback');
   await alex.waitForSelector('#playMe .mehp');
-  ok('a claimed hero is locked for other players');
+  ok('a claimed hero is locked for other players, and hero cards show a spell DC for spellcasters only (Moss 13, Maren none), all four stats on one row');
 
   // TV joins
   const tv = await device('tv', { width: 1600, height: 900 });
@@ -334,6 +343,26 @@ try {
   if (big.zoom !== '1.3' || big.wide > 0 || !big.tabs || big.h <= normalH) throw new Error('text size Larger: ' + JSON.stringify({ big, normalH }));
   ok('the text-size setting makes everything 30% larger on a phone with nothing wider than the screen and the tabs still in place');
 
+  // The Book tab's roller: the bonus starts at 0, and typed dice like 2d6+3 roll every die and go to the table
+  await sam.click('[data-ptab="book"]');
+  await sam.locator('#expr').scrollIntoViewIfNeeded();
+  if ((await sam.inputValue('#mod')) !== '0') throw new Error('the Book-tab bonus should start at 0');
+  await sam.click('.step [data-step="-1"]');
+  if ((await sam.inputValue('#mod')) !== '-1' || (await sam.textContent('.step .sronly')) !== 'Bonus −1') throw new Error('the − button should take the bonus below 0 and say so to a screen reader');
+  await sam.fill('#expr', 'two d six');
+  await sam.click('#dice .go');
+  if ((await sam.getAttribute('#expr', 'aria-invalid')) !== 'true' || !/2d6\+3/.test(await sam.textContent('#exprHint'))) throw new Error('nonsense dice should be refused with an example');
+  await sam.fill('#expr', '2d6+3');
+  await sam.click('#dice [data-m="a"]');                                                      // advantage is for one d20 only
+  await force(sam, 2); await sam.press('#expr', 'Enter'); await force(sam, null);          // every d6 shows 3
+  if ((await sam.textContent('#dice .big')) !== '9' || (await sam.textContent('#dice .how')) !== '2d6 rolled 3 + 3, plus 3') throw new Error('typed roll on the phone: ' + await sam.textContent('#dice .res'));
+  if ((await sam.getAttribute('#dice [data-m="n"]', 'aria-pressed')) !== 'true' || !/single d20/.test(await sam.textContent('#exprHint'))) throw new Error('advantage on 2d6 should fall back to a normal roll and say why');
+  await dm.waitForFunction(() => [...document.querySelectorAll('#cRolls .rolls li')].some(li => /Maren Holt/.test(li.textContent) && /2d6 rolled 3 \+ 3, plus 3/.test(li.textContent) && li.querySelector('.rt')?.textContent === '9'));
+  await sam.click('.step [data-step="1"]');
+  if ((await sam.inputValue('#expr')) !== '' || (await sam.inputValue('#mod')) !== '0') throw new Error('touching the bonus should go back to the die buttons');
+  await sam.click('[data-ptab="me"]');
+  ok('the Book-tab roller starts its bonus at 0 with −/+ beside it, refuses nonsense, and a typed 2d6+3 (with Advantage set back to Normal, it needs a single d20) rolls 3 + 3 + 3 = 9 on the phone and in the DM\'s roll list');
+
   // Roll request: the DM asks from the step in the guide; players roll from the card with their sheet bonus.
   // Sneaking past the wolves is a group check: Sam rolls 20 + 2, Alex 1 + 1, so one of two pass, which is half.
   await dm.locator('#p2 .rollrow', { hasText: 'Sneak past the wolves' }).locator('[data-req]').click();
@@ -401,11 +430,19 @@ try {
     if (bad.length) throw new Error(n + ' has broken images: ' + bad.join(', '));
   }
   if (!(await tv.$('.tvwait .sceneart, .tvmapbox image[href*="map.base"]'))) throw new Error('the TV is not using the painted art');
-  const keptBy = p => p.evaluate(async () => { const out = { pre: 0, prePics: 0, art: 0, dm: 0 }; for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) { const u = new URL(r.url).pathname; if (/precache/.test(k)) { out.pre++; if (/\.(webp|png)$/.test(u) && u.startsWith('/assets/')) out.prePics++; } else { out.art++; if (u.startsWith('/assets/dm.')) out.dm++; } } return out; });
-  await sam.waitForFunction(async () => (await caches.keys()).some(k => k === 'art'), null, { timeout: 30000 });
-  const kSam = await keptBy(sam), kDm = await keptBy(dm);
+  const keptBy = p => p.evaluate(async () => { const out = { pre: 0, prePics: 0, art: 0, dm: 0, dmCode: 0 }; for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) { const u = new URL(r.url).pathname; if (u.startsWith('/assets/dm-')) out.dmCode++; if (/precache/.test(k)) { out.pre++; if (/\.(webp|png)$/.test(u) && u.startsWith('/assets/')) out.prePics++; } else { out.art++; if (u.startsWith('/assets/dm.')) out.dm++; } } return out; });
+  await until(sam, async () => (await caches.keys()).some(k => k === 'art'));
+  // The DM's own code (guide, stat blocks, secrets) is kept on the DM's device only, for offline play.
+  await until(dm, async () => {
+    const want = performance.getEntriesByType('resource').map(e => new URL(e.name).pathname).filter(u => /^\/assets\/dm-[^/]*\.(js|css)$/.test(u));
+    if (want.length < 2 || !(await caches.has('dm-code'))) return false;
+    const have = (await (await caches.open('dm-code')).keys()).map(r => new URL(r.url).pathname);
+    return want.every(u => have.includes(u));
+  });
+  const kSam = await keptBy(sam), kTv = await keptBy(tv), kDm = await keptBy(dm);
   if (kSam.prePics || kDm.prePics || kSam.dm || kSam.pre < 20 || kSam.art < 5) throw new Error('what devices keep for offline: ' + JSON.stringify({ kSam, kDm }));
-  ok('painted art loads everywhere; no DM-only art on phones or the TV; the up-front download has no pictures in it, and each device keeps its own');
+  if (kSam.dmCode || kTv.dmCode || !kDm.dmCode) throw new Error('only the DM\'s device should keep the DM\'s code: ' + JSON.stringify({ kSam, kTv, kDm }));
+  ok('painted art loads everywhere; no DM-only art or DM code on phones or the TV; the up-front download has no pictures in it, and each device keeps its own');
 
   // Fight: one tap on the step adds the wolves (sized for 2 players) and the heroes, opens the Fight view and the stat
   // block, and asks for initiative. It starts by itself once both phones have rolled.
@@ -1055,7 +1092,8 @@ try {
   // The TV's cards take turns. The last initiative roll is a natural 20, which starts the fight in the same moment:
   // the dice card is shown, steps aside, and the fight's own card then has its full time. Neither is lost.
   await tv.evaluate(() => { window.__cards = []; let t0 = 0, k = ''; const el = document.querySelector('.tvmoment'), kind = () => el.className.replace('tvmoment ', ''); new MutationObserver(() => { const now = performance.now(); if (el.hidden) { if (t0) window.__cards.push([k, Math.round(now - t0)]); t0 = 0; } else if (!t0) { t0 = now; k = kind(); } else if (kind() !== k) { window.__cards.push([k, Math.round(now - t0)]); t0 = now; k = kind(); } }).observe(el, { attributes: true, childList: true }); });
-  await sam.waitForFunction(() => /Initiative/.test(document.querySelector('.preq:not([hidden])')?.textContent || '')); await sam.click('.preq [data-roll]');
+  // Sam's roll is fixed too: a natural 1 or 20 of its own would put a dice card in first.
+  await sam.waitForFunction(() => /Initiative/.test(document.querySelector('.preq:not([hidden])')?.textContent || '')); await force(sam, 9); await sam.click('.preq [data-roll]'); await force(sam, null);
   await alex.waitForFunction(() => /Initiative/.test(document.querySelector('.preq:not([hidden])')?.textContent || '')); await force(alex, 19); await alex.click('.preq [data-roll]'); await force(alex, null);
   await dm.waitForFunction(() => !!document.querySelector('ol.enc li.now') && /The Pale Whisper · round 1/.test(document.querySelector('.encname')?.textContent || ''));
   await tv.waitForFunction(() => { const m = document.querySelector('.tvmoment.fight:not([hidden])'); return m && /The Pale Whisper/.test(m.textContent) && /whisper\.portrait/.test(m.style.getPropertyValue('--bd')); });
@@ -1197,6 +1235,30 @@ try {
   if (!/Your table is waiting/.test(wd) || !wd.includes(code.slice(0, 3)) || !/2 heroes/.test(wd)) throw new Error('start screen for a returning DM: ' + wd);
   await dmHome.close();
   ok('the start screen says "Welcome back, Sam: continue as Maren Holt", and offers the DM their table');
+  // The manuals: ? Help on a phone opens the one with no spoilers; only the DM screen links to the DM's part, which is
+  // its own chunk under assets/dm-* (the files the service worker keeps off phones).
+  if (await sam.getAttribute('#helpmenu a', 'href') !== '#/help' || await dm.getAttribute('#ckMenu a[href^="#/help"]', 'href') !== '#/help/dm') throw new Error('? Help should open #/help, and the DM screen #/help/dm');
+  const samHelp = await sam.context().newPage(), helpJs = [];
+  samHelp.on('request', r => { if (/\/assets\/.*\.js$/.test(r.url())) helpJs.push(r.url().split('/').pop()); });
+  await samHelp.goto(base + '#/help');
+  await samHelp.waitForSelector('.mbody h2');
+  const helpText = await samHelp.textContent('.manual');
+  if (!/Playing \(players\)/.test(helpText) || /Whisper|radiant|Hymn|Morwen|diary|Cinder|surrender|\bPip\b|wol(f|ves)/i.test(helpText) || await samHelp.$('a[href*="help/dm"]') || helpJs.some(f => f.startsWith('dm'))) throw new Error('the players\' manual should hold no spoilers and load nothing of the DM\'s: ' + helpJs.join(' '));
+  await samHelp.close();
+  // The tours are in the code every device downloads, so the DM's tour must not name the adventure's people or fights either.
+  const shared = readdirSync(new URL('../../dist/assets/', import.meta.url)).filter(f => f.endsWith('.js') && !f.startsWith('dm'));
+  const leak = shared.filter(f => /"pip" shows Pip|"wolves" starts the fight/.test(readFileSync(new URL('../../dist/assets/' + f, import.meta.url), 'utf8')));
+  if (leak.length) throw new Error('the DM tour names the adventure in files phones download: ' + leak.join(' '));
+  const dmHelp = await dm.context().newPage(), dmHelpJs = [];
+  dmHelp.on('request', r => { if (/\/assets\/.*\.js$/.test(r.url())) dmHelpJs.push(r.url().split('/').pop()); });
+  await dmHelp.goto(base + '#/help/dm');
+  await dmHelp.waitForSelector('#the-last-fight-dm');
+  if (!/Pale Whisper/.test(await dmHelp.textContent('.mbody')) || !(await dmHelp.$('#playing-players')) || !dmHelpJs.some(f => /^dm-manual-/.test(f))) throw new Error('the DM manual should hold the DM\'s part and then everyone\'s, from a dm-manual chunk: ' + dmHelpJs.join(' '));
+  // A link written for GitHub (user-manual.md#on-the-tv) lands on the same page here.
+  await dmHelp.click('.mbody a[href="#on-the-tv"] >> nth=0');
+  await dmHelp.waitForFunction(() => Math.abs(document.getElementById('on-the-tv').getBoundingClientRect().top) < 40);
+  await dmHelp.close();
+  ok('? Help shows players the manual with no spoilers; the DM screen opens the DM manual, its own dm- chunk');
   // The DM reloads: game state survives, players reconnect
   await dm.reload();
   await dm.waitForFunction(() => document.querySelectorAll('.tparty .pm').length === 2, null, { timeout: 20000 });
@@ -1208,6 +1270,19 @@ try {
 
   await shot(sam, 'player-phone');
   await shot(dm, 'dm-top');
+
+  // At the table with no internet: the DM's screen opens from what the DM's device kept. A player's device, which
+  // never kept the DM's code, can't open it (and proves the network really is off).
+  const peek = await sam.context().newPage();
+  await dm.context().setOffline(true); await sam.context().setOffline(true);
+  await peek.goto(`${base}#/dm/lost-lantern`);
+  await peek.waitForSelector('#app h1', { timeout: 20000 });
+  if (!/Something went wrong/.test(await peek.textContent('#app')) || await peek.$('.stepc')) throw new Error('a player\'s device should not be able to open the DM\'s screen offline');
+  await dm.reload();
+  await dm.waitForFunction(() => document.querySelectorAll('.stepc').length > 10 || /Something went wrong/.test(document.body.textContent || ''), null, { timeout: 20000 });
+  if (await dm.$('.home h1') || !(await dm.$$('.stepc')).length) throw new Error('the DM\'s screen should open offline: ' + (await dm.textContent('#app')).slice(0, 200));
+  await dm.context().setOffline(false); await sam.context().setOffline(false); await peek.close();
+  ok('offline, the DM\'s screen still opens with its guide on the DM\'s device, and not on a player\'s');
   if (errors.length) { console.log('\nPage errors:\n' + errors.join('\n')); process.exitCode = 1; }
   else console.log(`\nAll ${step} checks passed. Screenshots in tests/e2e/shots/`);
 } catch (e) {
