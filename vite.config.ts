@@ -85,9 +85,11 @@ export default defineConfig({
           options: { cacheName: 'dm-art', expiration: { maxEntries: 60 } }
         }, {
           // File names carry a hash, so a cached copy is never stale. dm-files.js swaps in each new build's files.
+          // ignoreVary: the copy is fetched with fetch(), but the page asks for the CSS with a <link>, which sends
+          // different headers; a server that answers `Vary: Origin` (vite preview does) would otherwise miss it.
           urlPattern: ({ url }) => url.pathname.startsWith('/assets/dm-') && /\.(js|css)$/.test(url.pathname),
           handler: 'CacheFirst',
-          options: { cacheName: 'dm-code' }
+          options: { cacheName: 'dm-code', matchOptions: { ignoreVary: true } }
         }, {
           urlPattern: ({ url }) => url.pathname.startsWith('/assets/') && /\.(webp|png|woff)$/.test(url.pathname),
           handler: 'CacheFirst',
