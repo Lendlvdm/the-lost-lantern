@@ -2,7 +2,7 @@
  * The handbook page from the artifact: left menu, story scene, the table, heroes, class handbook,
  * map, gear, faces, tower and dice. Players and the DM both use it; the DM adds a console and the guide.
  */
-import { HEROES, IC, classOf, heroByName } from '../world/rules.js';
+import { HEROES, IC, classOf, heroByName, spellDc } from '../world/rules.js';
 import type { Campaign } from '../campaigns/types';
 import { outcome, type Member, type PublicState, type Roll } from '../sync/state';
 import { $, $$, esc, num, armed, editing } from '../lib/dom';
@@ -232,12 +232,12 @@ export function buildBook(root: HTMLElement, o: BookOpts): Book {
     return { taken: true, dis: true, label: 'Played by ' + (m.name || 'another player') };
   };
   const cardHtml = (h: any) => {
-    const ci = claimInfo(h.n), t = ci.taken;
+    const ci = claimInfo(h.n), t = ci.taken, dc = spellDc(h);
     return `<article class="hc${t ? ' taken' : ''}" style="--c:${h.col}">
         ${heroPortrait(c, h.n) ? img({ a: heroPortrait(c, h.n)!, cls: 'hcp', lazy: !o.play }) : ''}<div class="top"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[h.i]}</svg><div><h3>${esc(h.n)}</h3><div class="cls">${esc(h.c)}</div></div></div>
         <div class="body">
           <div><span class="pill">${h.d}</span><span style="font-size:15px">${esc(h.role)}</span></div>
-          <div class="stats"><div><b>${h.ac}</b>Armour</div><div><b>${h.hp}</b>Hit points</div><div><b>${h.atk}</b>To hit</div></div>
+          <div class="stats${dc ? ' s4' : ''}"><div><b>${h.ac}</b>Armour</div><div><b>${h.hp}</b>Hit points</div><div><b>${h.atk}</b>To hit</div>${dc ? `<div><b>${dc}</b>Spell DC</div>` : ''}</div>
           <ul>${h.m.map((x: string) => `<li>${esc(x)}</li>`).join('')}</ul>
           <p class="hook">${esc(h.h)}</p>
           <button class="claim" data-n="${esc(h.n)}" aria-pressed="${t}"${ci.dis ? ' disabled' : ''}>${esc(o.play && !t ? 'Play this hero' : ci.label)}</button>

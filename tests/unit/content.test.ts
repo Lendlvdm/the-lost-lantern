@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { CL, HEROES, classOf, hpAt, defSheet } from '../../src/world/rules.js';
+import { CL, HEROES, classOf, hpAt, defSheet, spellDc } from '../../src/world/rules.js';
 import { lostLantern } from '../../src/campaigns/lost-lantern';
 import * as dm from '../../src/campaigns/lost-lantern/dm';
 
@@ -12,8 +12,15 @@ describe('content ported from the artifact', () => {
       expect(hpAt(c, 3), h.n).toBe(h.hp);
       expect(defSheet(c).ac, h.n).toBe(h.ac);
       expect(c.feat).toHaveLength(20);
+      // Spell DC: only classes with spells at level 3 show one, and it is the DC the sheet's Spells part prints.
+      expect(spellDc(h), h.n).toBe(c.magic ? c.magic.dc : null);
     }
     expect(CL).toHaveLength(12);
+    expect(Object.fromEntries(HEROES.map(h => [h.n, spellDc(h)]))).toEqual({
+      'Maren Holt': null, 'Grug Ashfoot': null, 'Tess Quickfingers': null, 'Sister Juniper': null,
+      'Faelin Ashwood': 12, 'Brother Odo': 13, 'Seraphine Vale': 12, 'Pemberton Fizzlewick': 13,
+      'Ember': 13, 'Wren Blackthorn': 13, 'Lark Merriweather': 13, 'Moss': 13
+    });
   });
   it('has the five acts, five faces and five DM guide panels', () => {
     expect(lostLantern.acts.filter(Boolean)).toHaveLength(5);

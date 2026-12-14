@@ -30,3 +30,5 @@ export function svB(st: any, i: number): number;
 export function heroCls(h: any): string;
 export function classOf(h: any): any;
 export function heroByName(n: string): any;
+export const CAST: Record<string, number>;
+export function spellDc(h: any): number | null;

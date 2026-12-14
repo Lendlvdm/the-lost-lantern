@@ -89,7 +89,11 @@ html{scroll-padding-top:68px}
 .hc h3{font-size:24px;color:#fff8e6}
 .hc .cls{color:#fff8e6;opacity:.9;font-size:15px}
 .hc .body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:10px;flex:1}
+.hc .body{container-type:inline-size}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;text-align:center}
+.stats.s4{grid-template-columns:repeat(4,minmax(0,1fr))}
+/* four stats in a narrow card (a phone with Larger text): two rows of two so the words don't break */
+@container (max-width:300px){.stats.s4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .stats div{background:#0f211b;border-radius:8px;padding:6px 4px;font-size:13px;color:var(--dim)}
 .stats b{display:block;font-size:18px;color:var(--ink);white-space:nowrap}
 .pill{display:inline-block;font-size:13px;font-weight:700;padding:2px 10px;border-radius:12px;background:#0f211b;color:var(--gold);margin-right:6px}
