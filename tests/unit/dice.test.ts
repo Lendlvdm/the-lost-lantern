@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { parseDice, rollExpr } from '../../src/lib/dice';
+import { parseDice, rollExpr, type DiceResult } from '../../src/lib/dice';
+import { freshState, applyIntent, type GameState } from '../../src/sync/state';
 
 // Every die comes up as `n` (crypto is where the app gets its randomness): the die shows n % sides + 1.
 const fix = (n: number) => vi.spyOn(crypto, 'getRandomValues').mockImplementation(a => { (a as Uint32Array)[0] = n; return a; });
@@ -40,5 +41,29 @@ describe('typed dice', () => {
     fix(14);
     expect(rollExpr('d20+2', 'a')!.how).toBe('d20 rolled 15 and 15, kept 15, plus 2');
     expect(rollExpr('3d6', 'a')!.rolls).toHaveLength(3);
+  });
+  it('lets the DM\'s Quick dice roll more dice than a player can', () => {
+    expect(parseDice('12d6')).toBeNull();
+    expect(parseDice('12d6', 40)).toEqual({ n: 12, die: 6, mod: 0 });
+    expect(parseDice('40d6+5', 40)).toEqual({ n: 40, die: 6, mod: 5 });
+    expect(parseDice('41d6', 40)).toBeNull();
+    expect(rollExpr('12d6', 'n', 40)!.rolls).toHaveLength(12);
+  });
+  it('never counts several d20s as a natural 20 or 1, or as the table\'s best roll', () => {
+    // A phone sends a typed roll the way any roll from the Book tab goes (player.ts onRoll).
+    const send = (s: GameState, r: DiceResult) => applyIntent(s, 'a', { t: 'roll', roll: { label: '', how: r.how, total: r.total, die: r.die, flair: r.flair, hero: '' } });
+    let s = applyIntent(freshState('x', 'R'), 'a', { t: 'claim', hero: 'Maren Holt', name: 'P', cls: 'Fighter', hp: 28, max: 28, temp: 0, ac: 18, cond: '', pp: 13 });
+    fix(19);                                                              // every d20 shows 20
+    s = send(s, rollExpr('3d20+2')!);
+    fix(0);                                                               // every d20 shows 1
+    const two = rollExpr('2d20')!;
+    expect(two.die).toBe(0);                                              // sent as die 0, like damage rolls
+    s = send(s, two);
+    expect(s.rolls[0].die).not.toBe(20);
+    expect(s.recap).toMatchObject({ rolls: 2, nat20: 0, nat1: 0, top: null });
+    expect(s.rolls.every(r => !r.flair)).toBe(true);
+    fix(19);
+    s = send(s, rollExpr('d20+2')!);                                     // one d20 still counts
+    expect(s.recap).toMatchObject({ rolls: 3, nat20: 1, top: { hero: 'Maren Holt', label: '', total: 22 } });
   });
 });

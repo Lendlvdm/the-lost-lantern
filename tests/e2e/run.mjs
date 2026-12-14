@@ -309,18 +309,20 @@ try {
   await sam.locator('#expr').scrollIntoViewIfNeeded();
   if ((await sam.inputValue('#mod')) !== '0') throw new Error('the Book-tab bonus should start at 0');
   await sam.click('.step [data-step="-1"]');
-  if ((await sam.inputValue('#mod')) !== '-1') throw new Error('the − button should take the bonus below 0');
+  if ((await sam.inputValue('#mod')) !== '-1' || (await sam.textContent('.step .sronly')) !== 'Bonus −1') throw new Error('the − button should take the bonus below 0 and say so to a screen reader');
   await sam.fill('#expr', 'two d six');
   await sam.click('#dice .go');
   if ((await sam.getAttribute('#expr', 'aria-invalid')) !== 'true' || !/2d6\+3/.test(await sam.textContent('#exprHint'))) throw new Error('nonsense dice should be refused with an example');
   await sam.fill('#expr', '2d6+3');
+  await sam.click('#dice [data-m="a"]');                                                      // advantage is for one d20 only
   await force(sam, 2); await sam.press('#expr', 'Enter'); await force(sam, null);          // every d6 shows 3
   if ((await sam.textContent('#dice .big')) !== '9' || (await sam.textContent('#dice .how')) !== '2d6 rolled 3 + 3, plus 3') throw new Error('typed roll on the phone: ' + await sam.textContent('#dice .res'));
+  if ((await sam.getAttribute('#dice [data-m="n"]', 'aria-pressed')) !== 'true' || !/single d20/.test(await sam.textContent('#exprHint'))) throw new Error('advantage on 2d6 should fall back to a normal roll and say why');
   await dm.waitForFunction(() => [...document.querySelectorAll('#cRolls .rolls li')].some(li => /Maren Holt/.test(li.textContent) && /2d6 rolled 3 \+ 3, plus 3/.test(li.textContent) && li.querySelector('.rt')?.textContent === '9'));
   await sam.click('.step [data-step="1"]');
   if ((await sam.inputValue('#expr')) !== '' || (await sam.inputValue('#mod')) !== '0') throw new Error('touching the bonus should go back to the die buttons');
   await sam.click('[data-ptab="me"]');
-  ok('the Book-tab roller starts its bonus at 0 with −/+ beside it, refuses nonsense, and a typed 2d6+3 rolls 3 + 3 + 3 = 9 on the phone and in the DM\'s roll list');
+  ok('the Book-tab roller starts its bonus at 0 with −/+ beside it, refuses nonsense, and a typed 2d6+3 (with Advantage set back to Normal, it needs a single d20) rolls 3 + 3 + 3 = 9 on the phone and in the DM\'s roll list');
 
   // Roll request: the DM asks from the step in the guide; players roll from the card with their sheet bonus.
   // Sneaking past the wolves is a group check: Sam rolls 20 + 2, Alex 1 + 1, so one of two pass, which is half.
