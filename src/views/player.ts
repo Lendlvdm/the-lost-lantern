@@ -225,10 +225,15 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null, 
     if (b.dataset.aarea) { const id = b.dataset.aarea; areaPick.has(id) ? areaPick.delete(id) : areaPick.add(id); drawFight(); return; }
     if (b.dataset.atalk) {
       const t = state?.encounter.list.find(x => x.id === b.dataset.atalk); if (!t?.talk) return;
-      const bo = bonusFor(sheetOf(hero)?.s ?? null, t.talk.key), r = rollDice(20, 'n', bo.mod), rid = 't' + Date.now().toString(36);
-      client.send({ t: 'talk-round', rid, target: t.id, total: r.total, how: r.how });
-      play?.rolled({ rid, big: String(r.total), label: `${t.talk.label} (${bo.label})`, how: r.how });
-      hintDone('turn'); drawFight(); return;
+      const bo = bonusFor(sheetOf(hero)?.s ?? null, t.talk.key), rid = 't' + Date.now().toString(36);
+      // Real dice ask what was rolled at the table, like every other roll (#48); Cancel sends nothing.
+      void askDice(20, 'n', bo.mod, 1, t.talk.label).then(r => {
+        if (!r) return;
+        client.send({ t: 'talk-round', rid, target: t.id, total: r.total, how: r.how });
+        play?.rolled({ rid, big: String(r.total), label: `${t.talk.label} (${bo.label})`, how: r.how });
+        hintDone('turn'); drawFight();
+      });
+      return;
     }
     if (b.dataset.drink !== undefined) { drink(b.dataset.drink || me); return; }
     const a = myAttacks(hero)[atkSel]; if (!a) return;
