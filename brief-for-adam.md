@@ -51,6 +51,7 @@ Optional: an issue on its own is always enough. If you'd rather make a change th
 Some tips:
 - **One issue, one branch, one pull request.** Small pull requests are quicker to review.
 - **Before asking for a review,** run `npm test` and `npm run build` on your computer if you can. Both should pass.
+- You can also run the browser tests. Run `npx playwright install chromium` once, then `npm run build` followed by `npm run test:e2e`.
 - **Rules and numbers** (hit points, DCs, how many monsters) often drive the app's automatic rules too, not just the guide's text. Issue #15 lists where. If you're not sure, change the text and say so in the pull request.
 
 ## Letting your Claude do it

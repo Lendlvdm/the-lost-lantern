@@ -3,23 +3,29 @@
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
 const PORT = 4173, PEER = 9000;
-const SHOTS = new URL('./shots/', import.meta.url).pathname;
+const SHOTS = fileURLToPath(new URL('./shots/', import.meta.url));
 mkdirSync(SHOTS, { recursive: true });
 const AXE = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 const procs = [];
-const run = (cmd, args) => { const p = spawn(cmd, args, { stdio: 'pipe', detached: true }); procs.push(p); return p; };
+const run = args => {
+  const child = spawn(process.execPath, args, { stdio: ['ignore', 'ignore', 'inherit'], windowsHide: true });
+  procs.push(child);
+};
 const waitPort = async (port) => { for (let i = 0; i < 100; i++) { try { await fetch(`http://127.0.0.1:${port}/`); return; } catch { await new Promise(r => setTimeout(r, 200)); } } throw new Error('port ' + port + ' never opened'); };
-// kill whole process groups: npx starts vite as a child that would otherwise outlive the test
-const cleanup = () => procs.forEach(p => { try { process.kill(-p.pid); } catch { /* already gone */ } });
+// Both servers are direct Node children, so the same teardown works on Windows and Unix.
+const cleanup = () => procs.forEach(p => { try { p.kill(); } catch { /* already gone */ } });
 process.on('exit', cleanup);
 
 process.env.E2E_PEER = `http://127.0.0.1:${PEER}`;   // vite preview adds this, and only this, to the live site's Content-Security-Policy
-run('node', [new URL('./peer-server.mjs', import.meta.url).pathname, String(PEER), '127.0.0.1']);
-run('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1']);
+run([fileURLToPath(new URL('./peer-server.mjs', import.meta.url)), String(PEER), '127.0.0.1']);
+const vite = join(dirname(require.resolve('vite/package.json')), 'bin', 'vite.js');
+run([vite, 'preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1']);
 await waitPort(PEER); await waitPort(PORT);
 
 const base = `http://127.0.0.1:${PORT}/?peer=http://127.0.0.1:${PEER}/ll`;

@@ -62,6 +62,12 @@ npm run dev
 npm test
 ```
 
+Before running the end-to-end tests, install Chromium once per machine. Repeat this step when the pinned Playwright version changes.
+
+```bash
+npx playwright install chromium
+```
+
 ```bash
 npm run test:e2e
 ```
