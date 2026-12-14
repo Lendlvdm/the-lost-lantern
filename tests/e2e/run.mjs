@@ -286,9 +286,11 @@ try {
   await rowHp('Maren Holt', '19');
   await until(sam, () => /Out of a fight you can drink one at any time/.test(document.querySelector('#mePot .potwhy')?.textContent || '') && !document.querySelector('#mePot [data-drink=""]').disabled);
   await sam.click('#mePot [data-drink=""]');
-  await until(dm, () => /Maren Holt drank a potion: \+\d+ hit points/.test(document.querySelector('.cktoast .msg')?.textContent || ''));
-  const potHeal = +(await dm.textContent('.cktoast .msg')).match(/\+(\d+)/)[1];
-  if (potHeal < 4 || potHeal > 10) throw new Error('a potion heals 2d4 + 2: ' + potHeal);
+  await until(dm, () => /Maren Holt drank a potion: rolled \d+, healed \d+/.test(document.querySelector('.cktoast .msg')?.textContent || ''));
+  const [, potRoll, potHeal] = (await dm.textContent('.cktoast .msg')).match(/rolled (\d+), healed (\d+)/).map(Number);
+  if (potRoll < 4 || potRoll > 10) throw new Error('a potion heals 2d4 + 2: ' + potRoll);
+  // Maren's maximum is 28, so a roll of 10 brings back 9 (#46).
+  if (potHeal !== Math.min(potRoll, 28 - 19)) throw new Error(`a potion rolled ${potRoll} on 19/28 should heal ${Math.min(potRoll, 9)}, not ${potHeal}`);
   await rowHp('Maren Holt', String(19 + potHeal));
   await potSays(sam, '1 potion of healing', '10 gp');
   await sam.locator('#mePot').scrollIntoViewIfNeeded();
@@ -302,7 +304,7 @@ try {
   await pad(marenPm(), 9, 'heal');
   await rowHp('Maren Holt', '28');
   await sam.evaluate(() => scrollTo(0, 0));
-  ok(`a potion drunk on a phone: Sam taps Drink and Maren heals ${potHeal} (2d4 + 2) at once, her count drops to 1, and the DM's Undo gives back the hit points and the potion`);
+  ok(`a potion drunk on a phone: Sam taps Drink and Maren heals ${potHeal} (rolled ${potRoll} on 2d4 + 2, up to her maximum) at once, her count drops to 1, and the DM's Undo gives back the hit points and the potion`);
 
   // Act I on a phone: each face, item and handout not revealed yet, and the tower, is one "Not discovered yet" block
   // with no name or picture, and their words aren't in anything the phone has downloaded.

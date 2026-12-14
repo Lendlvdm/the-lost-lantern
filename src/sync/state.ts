@@ -596,7 +596,10 @@ function applyIntentInner(s: GameState, from: string, i: Intent, now = Date.now(
       const roll: Roll = { id: freeId(s, i.rid), at: now, who: m.name, hero: m.hero, label: s40(`Potion of healing → ${t.hero}`, 60), how: s40(i.how, 90), total: amount, die: 0, flair: '', kind: 'heal', to: t.hero, dealt: amount };
       let next: GameState = { ...s, rolls: [roll, ...s.rolls].slice(0, MAX_ROLLS), kit: { ...s.kit, [m.hero]: { ...k, potions: k.potions - 1 } } };
       if (ck.fight) next = withSpent(next, useUp(spentNow(s), POTION));
-      return applyDm(next, { t: 'member-hp', id: t.id, delta: amount }, now);
+      next = applyDm(next, { t: 'member-hp', id: t.id, delta: amount }, now);
+      // Hit points stop at the hero's maximum, so what came back can be less than the roll (#46).
+      const healed = Math.max(0, next.members[t.id].hp - t.hp);
+      return healed === amount ? next : { ...next, rolls: next.rolls.map(r => r.id === roll.id ? { ...r, dealt: healed } : r) };
     }
     case 'end-turn':
       return myTurn(s, from) ? nextTurn(s, 1) : s;
@@ -1341,7 +1344,7 @@ export function intentUndo(before: GameState, after: GameState, i: Intent): Undo
   const r = after.rolls[0];
   if (!r || r.kind !== 'heal' || before.rolls[0]?.id === r.id) return null;
   const who = r.hero === r.to ? `${r.hero} drank a potion` : `${r.hero} poured a potion into ${r.to}`;
-  return { label: `${who}: +${r.total} hit points`, keys: ['hp', 'encounter', 'kit'], before, after };
+  return { label: `${who}: rolled ${r.total}, healed ${r.dealt ?? r.total}`, keys: ['hp', 'encounter', 'kit'], before, after };
 }
 
 /** True while nobody else has touched what the undo would put back. */
@@ -1461,7 +1464,7 @@ export function outcome(r: Roll): string {
   const n = r.dealt;
   const why = r.note ? ` (${r.note})` : '';
   if (r.kind === 'attack') return r.ok ? `${r.flair === 'Critical hit!' ? 'Critical hit' : 'Hit'}${n !== undefined ? `: ${n} damage${r.to ? ` to ${r.to}` : ''}${why}` : '!'}` : 'Miss';
-  if (r.kind === 'heal') return `${r.to || 'They'} ${n !== undefined ? 'heals' : 'will heal'} ${n ?? r.total}`;
+  if (r.kind === 'heal') return `${r.to || 'They'} ${n !== undefined ? 'heals' : 'will heal'} ${n ?? r.total}${n !== undefined && n < r.total ? ` (rolled ${r.total})` : ''}`;
   if (r.kind === 'save') return r.ok ? (n ? `Saved: half damage, ${n}${why}` : `Saved: no damage${n === 0 && r.note?.startsWith('immune') ? why : ''}`) : `Failed the save${n !== undefined ? `: ${n} damage${why}` : ''}`;
   if (r.ok === true) return n ? `Success: only ${n} damage` : 'Success';
   if (r.ok === false) return n !== undefined ? `Failure: ${n} damage` : 'Failure';
