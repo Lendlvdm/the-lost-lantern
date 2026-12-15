@@ -235,3 +235,9 @@ body.playmode .pfight{max-height:calc(100dvh / var(--tz,1) - var(--barh,52px) - 
 #mePot .potpurse{margin:6px 0 0;font-size:14px}
 #mePot .potpurse:empty{display:none}
 .pnar .deed{color:var(--gold)}
+.pnar .mvpv{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.pnar .mvpv .k2{display:block;font:700 12px "Alegreya Sans",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--gold)}
+.pnar .mvpb{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.pnar .mvpb button{min-height:44px;padding:8px 16px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:inherit;font:inherit;cursor:pointer}
+.pnar .mvpb button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#13261f;font-weight:700}
+.pnar .mvpwin{font:italic 22px "IM Fell English",serif;color:var(--gold);margin:4px 0}

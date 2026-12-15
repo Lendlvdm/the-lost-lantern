@@ -13,7 +13,7 @@ import { PLAYER, SOLO, VERSION } from './tours';
 import { img, heroToken, warmArt } from '../components/art';
 import { heroAttacks, POTION, ABN as ABILITY } from '../world/attacks';
 import { askDice, askDamage, type Mode } from '../lib/dice';
-import { canUse, CHEERS, deedLines, drinkCheck, kitOf, type DrinkNo } from '../sync/state';
+import { canUse, CHEERS, deedLines, drinkCheck, kitOf, mvpWords, type DrinkNo } from '../sync/state';
 import { coinsText } from '../lib/coins';
 import { mountPlay, type Play } from './play';
 import { mountBattle, caughtBy } from '../components/battle';
@@ -355,6 +355,16 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null, 
       book.rollWith(20, b.mod, (t.dataset.adv as Mode) || 'n', rq.label, rq.id);
     };
   };
+  /** The MVP vote on the ending card: a button for each other hero until the result is shown, then the result. */
+  const mvpKey = 'mvp:' + room;
+  const mvpHtml = () => {
+    const v = state?.mvp; if (!v) return '';
+    if (v.result) return `<div class="mvpv won"><span class="k2">MVP</span><p class="mvpwin">${esc(mvpWords(v.result))}</p></div>`;
+    const my = mine(), voted = v.voted.includes(me), pick = voted ? store.get<string>(mvpKey, '') : '';
+    const others = my?.hero ? [...new Set(Object.values(state!.members).filter(m => m.hero && m.hero !== my.hero).map(m => m.hero))].sort() : [];
+    const count = `${v.voted.length} of ${v.voters} ${v.voters === 1 ? 'has' : 'have'} voted.`;
+    return `<div class="mvpv"><span class="k2">Vote for the MVP</span>${others.length ? `<p>Who made tonight? Your vote is secret.</p><div class="mvpb">${others.map(h => `<button type="button" data-mvp="${esc(h)}" aria-pressed="${pick === h}">${esc(h)}</button>`).join('')}</div>` : ''}<p class="hint" role="status">${voted ? 'Your vote is in. You can change it until the MVP is shown. ' : ''}${count}</p></div>`;
+  };
   const drawNarration = () => {
     if (editing(narEl)) return;                                         // someone is writing their hero's last moment
     const n = state?.narration;
@@ -364,13 +374,18 @@ export function playerView(root: HTMLElement, c: Campaign, room: string | null, 
     narEl.hidden = false;
     narEl.classList.toggle('mini', !end && (!reqEl.hidden || !fightEl.hidden));   // the ending is never tucked away
     const endArt = end ? state!.shown.art['ending.' + end.id] : undefined;
-    narEl.innerHTML = `<button class="nx" aria-label="Close">&times;</button>${endArt && !narEl.classList.contains('mini') ? img({ a: endArt, cls: 'endpic' }) : ''}<div class="k">${end ? 'The end' : 'The DM reads'}</div>${end ? `<h3>${esc(end.name)}</h3>` : n!.title ? `<h3>${esc(n!.title)}</h3>` : ''}<p>${end ? esc(end.text) + deedLines(state!).map(t => `<br><br><i class="deed">${esc(t)}</i>`).join('') + `<br><br><b>Rewards:</b> ${esc(c.rewards)}` : esc(n!.text)}</p>${end && !narEl.classList.contains('mini') ? `${mine() ? `<form class="lastf"><label for="lastIn">One last moment: what does ${esc(mine()!.hero)} do as the story ends?</label><textarea id="lastIn" rows="2" maxlength="140" placeholder="A sentence is plenty.">${esc(mine()!.last || '')}</textarea><button class="go">${mine()!.last ? 'Change it' : 'Add it to the ending'}</button><span class="lasts" role="status">${mine()!.last ? 'It is on the TV, and in the keepsake.' : ''}</span></form>` : ''}<button type="button" class="keepbtn" data-keep>Make a keepsake</button>` : ''}`;
+    narEl.innerHTML = `<button class="nx" aria-label="Close">&times;</button>${endArt && !narEl.classList.contains('mini') ? img({ a: endArt, cls: 'endpic' }) : ''}<div class="k">${end ? 'The end' : 'The DM reads'}</div>${end ? `<h3>${esc(end.name)}</h3>` : n!.title ? `<h3>${esc(n!.title)}</h3>` : ''}<p>${end ? esc(end.text) + deedLines(state!).map(t => `<br><br><i class="deed">${esc(t)}</i>`).join('') + `<br><br><b>Rewards:</b> ${esc(c.rewards)}` : esc(n!.text)}</p>${end && !narEl.classList.contains('mini') ? `${mine() ? `<form class="lastf"><label for="lastIn">One last moment: what does ${esc(mine()!.hero)} do as the story ends?</label><textarea id="lastIn" rows="2" maxlength="140" placeholder="A sentence is plenty.">${esc(mine()!.last || '')}</textarea><button class="go">${mine()!.last ? 'Change it' : 'Add it to the ending'}</button><span class="lasts" role="status">${mine()!.last ? 'It is on the TV, and in the keepsake.' : ''}</span></form>` : ''}${mvpHtml()}<button type="button" class="keepbtn" data-keep>Make a keepsake</button>` : ''}`;
     narEl.querySelector('.lastf')?.addEventListener('submit', ev => {
       ev.preventDefault();
       const ta = narEl.querySelector<HTMLTextAreaElement>('#lastIn')!;
       client?.send({ t: 'epilogue', text: ta.value });
       ta.blur();                                                         // so the card redraws when the table answers
     });
+    narEl.querySelectorAll<HTMLElement>('[data-mvp]').forEach(b => b.addEventListener('click', () => {
+      store.set(mvpKey, b.dataset.mvp!);
+      narEl.querySelectorAll<HTMLElement>('[data-mvp]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      client?.send({ t: 'mvp', hero: b.dataset.mvp! });
+    }));
     narEl.querySelector('[data-keep]')?.addEventListener('click', async () => { const { openKeepsake } = await import('../components/keepsake'); if (state) void openKeepsake(root, c, state); });
     $('.nx', narEl).onclick = () => { closedNar = id; store.set('closedNar:' + room, id); narEl.hidden = true; };
   };

@@ -4,12 +4,12 @@
  * hands the picture to the phone's own share sheet, Save downloads it.
  */
 import type { Campaign } from '../campaigns/types';
-import { deedLines, type PublicState } from '../sync/state';
+import { deedLines, mvpWords, type PublicState } from '../sync/state';
 import { esc } from '../lib/dom';
 import { heroToken } from './art';
 
 /** The ending comes with the game state (`shown`), like everything else the DM reveals. */
-type S = Pick<PublicState, 'shown' | 'members' | 'recap' | 'room' | 'deeds'>;
+type S = Pick<PublicState, 'shown' | 'members' | 'recap' | 'room' | 'deeds' | 'mvp'>;
 const W = 1080, H = 1350;
 
 /** The same story in words, for devices that can't share a picture. */
@@ -20,6 +20,7 @@ export function keepsakeText(c: Campaign, s: S) {
     `${c.title}${e ? `: ${e.name}` : ''}`,
     ...deedLines(s),
     ms.length ? `Heroes: ${ms.map(m => `${m.hero}${m.name ? ` (${m.name})` : ''}`).join(', ')}` : '',
+    s.mvp?.result ? `MVP: ${mvpWords(s.mvp.result)}` : '',
     `${r.rolls} ${r.rolls === 1 ? 'roll' : 'rolls'}, ${r.nat20} natural ${r.nat20 === 1 ? '20' : '20s'}, ${r.nat1} natural ${r.nat1 === 1 ? '1' : '1s'}, ${r.fights} ${r.fights === 1 ? 'fight' : 'fights'}`,
     best,
     ...ms.filter(m => m.prizes?.length).map(m => `${m.hero} won ${m.prizes!.map(p => p.name.replace(/^A /, 'a ')).join(', ')}`),
@@ -56,51 +57,66 @@ export async function drawKeepsake(c: Campaign, s: S): Promise<Blob | null> {
   // ground
   const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#15291f'); bg.addColorStop(1, '#0a1613');
   g.fillStyle = bg; g.fillRect(0, 0, W, H);
-  // the ending's picture across the top, fading into the card
+  // the ending's picture across the top, fading into the card. It gives up height to the words under it, so the
+  // heroes, the Hymn and the MVP always fit above the tally.
   const pic = e && s.shown.art['ending.' + e.id], art = pic ? await load(pic.src) : null;
+  const n = Math.min(ms.length, 6);
+  const toks = await Promise.all(ms.slice(0, n).map(m => { const t = heroToken(c, m.hero); return t ? load(t.src) : Promise.resolve(null); }));
+  /** The words and the heroes, from `y` down: returns where they end. */
+  const card = (g: CanvasRenderingContext2D, y: number) => {
+    g.textBaseline = 'alphabetic'; g.textAlign = 'center';
+    g.fillStyle = '#ffc94a'; g.font = `700 30px ${sans}`;
+    g.fillText('TALES OF THORNWICK', W / 2, y); y += 78;
+    g.font = `84px ${serif}`; g.fillText(c.title, W / 2, y); y += 62;
+    if (e) { g.fillStyle = '#fff8e6'; g.font = `48px ${serif}`; g.fillText(e.name, W / 2, y); y += 52; }
+    if (e) { g.fillStyle = '#cfd8d4'; g.font = `italic 32px ${serif}`; y = wrap(g, e.text, W / 2, y, W - 180, 42, 3) + 14; }
+    // who sang the Hymn
+    for (const t of deedLines(s)) { g.fillStyle = '#ffc94a'; g.font = `italic 30px ${serif}`; y = wrap(g, t, W / 2, y, W - 180, 38, 2) + 10; }
+    if (deedLines(s).length) y += 8;
+    // the heroes: tokens in a row, names under them, and a badge on the MVP's
+    if (n) {
+      const size = n > 4 ? 130 : 150, gap = n > 1 ? Math.min(90, (W - 120 - n * size) / (n - 1)) : 0, x0 = (W - (n * size + (n - 1) * gap)) / 2;
+      if (s.mvp?.result) y += 14;
+      ms.slice(0, n).forEach((m, i) => {
+        const x = x0 + i * (size + gap), cx = x + size / 2, cy = y + size / 2;
+        g.save(); g.beginPath(); g.arc(cx, cy, size / 2, 0, Math.PI * 2); g.closePath(); g.fillStyle = '#1b3329'; g.fill(); g.clip();
+        if (toks[i]) g.drawImage(toks[i]!, x, y, size, size);
+        g.restore();
+        const star = !!s.mvp?.result?.heroes.includes(m.hero);
+        g.strokeStyle = star ? '#fff1b8' : '#ffc94a'; g.lineWidth = star ? 9 : 4; g.beginPath(); g.arc(cx, cy, size / 2, 0, Math.PI * 2); g.stroke();
+        if (star) { g.fillStyle = '#ffc94a'; g.beginPath(); g.roundRect?.(cx - 38, y - 18, 76, 36, 18); g.fill(); g.fillStyle = '#13261f'; g.font = `700 22px ${sans}`; g.fillText('MVP', cx, y + 8); }
+        g.fillStyle = '#fff8e6'; g.font = `${n > 4 ? 26 : 30}px ${serif}`; const below = wrap(g, m.hero, cx, y + size + 38, size + Math.max(gap, 40) - 8, 30, 2);
+        if (m.name) { g.fillStyle = '#b3c2ba'; g.font = `24px ${sans}`; g.fillText(m.name, cx, below + 4); }
+      });
+      y += size + 128;
+    }
+    // the MVP, as the table voted
+    if (s.mvp?.result) { g.textAlign = 'center'; g.fillStyle = '#ffc94a'; g.font = `italic 36px ${serif}`; y = wrap(g, `MVP: ${mvpWords(s.mvp.result)}`, W / 2, y, W - 150, 44, 2) + 14; }
+    // what the heroes won along the way
+    const won = ms.filter(m => m.prizes?.length).map(m => `${m.hero}: ${m.prizes!.map(p => p.name.replace(/^A /, 'a ')).join(', ')}`);
+    if (won.length && y < H - 320) { g.textAlign = 'center'; g.fillStyle = '#f3dd8a'; g.font = `26px ${sans}`; y = wrap(g, `Won at the festival: ${won.join(' · ')}`, W / 2, y, W - 150, 34, 2) + 14; }
+    // each hero's last moment, in their player's words, as many as there is room for
+    g.textAlign = 'center';
+    for (const m of ms.filter(m => m.last)) {
+      if (y > H - 300) break;
+      g.fillStyle = '#e7d9ff'; g.font = `italic 28px ${serif}`;
+      y = wrap(g, `${m.hero}: ${m.last}`, W / 2, y, W - 150, 36, 2) + 8;
+    }
+    if (ms.some(m => m.last)) y += 22;
+    return y;
+  };
+  // Measure the words on a spare canvas, then give the picture what is left above them (never under 240 pixels).
+  const spare = document.createElement('canvas'); spare.width = W; spare.height = H;
+  const sg = spare.getContext('2d'), words = sg ? card(sg, 0) : 0, room = H - 200;
   let y = 90;
   if (art) {
-    const h = Math.round(W * art.height / art.width), top = Math.min(h, 560);
+    const h = Math.round(W * art.height / art.width), top = Math.max(240, Math.min(h, 560, room - words - 10));
     g.drawImage(art, 0, 0, art.width, art.height * top / h, 0, 0, W, top);
-    const fade = g.createLinearGradient(0, top - 260, 0, top); fade.addColorStop(0, 'rgba(18,36,28,0)'); fade.addColorStop(1, '#13261f');
-    g.fillStyle = fade; g.fillRect(0, top - 260, W, 262);
+    const fade = g.createLinearGradient(0, top - 200, 0, top); fade.addColorStop(0, 'rgba(18,36,28,0)'); fade.addColorStop(1, '#13261f');
+    g.fillStyle = fade; g.fillRect(0, top - 200, W, 202);
     y = top + 10;
-  }
-  g.textBaseline = 'alphabetic'; g.textAlign = 'center';
-  g.fillStyle = '#ffc94a'; g.font = `700 30px ${sans}`;
-  g.fillText('TALES OF THORNWICK', W / 2, y); y += 78;
-  g.font = `84px ${serif}`; g.fillText(c.title, W / 2, y); y += 62;
-  if (e) { g.fillStyle = '#fff8e6'; g.font = `48px ${serif}`; g.fillText(e.name, W / 2, y); y += 52; }
-  if (e) { g.fillStyle = '#cfd8d4'; g.font = `italic 32px ${serif}`; y = wrap(g, e.text, W / 2, y, W - 180, 42, 3) + 14; }
-  // who sang the Hymn
-  for (const t of deedLines(s)) { g.fillStyle = '#ffc94a'; g.font = `italic 30px ${serif}`; y = wrap(g, t, W / 2, y, W - 180, 38, 2) + 10; }
-  if (deedLines(s).length) y += 8;
-  // the heroes: tokens in a row, names under them
-  if (ms.length) {
-    const n = Math.min(ms.length, 6), size = n > 4 ? 130 : 150, gap = n > 1 ? Math.min(90, (W - 120 - n * size) / (n - 1)) : 0, x0 = (W - (n * size + (n - 1) * gap)) / 2;
-    const toks = await Promise.all(ms.slice(0, n).map(m => { const t = heroToken(c, m.hero); return t ? load(t.src) : Promise.resolve(null); }));
-    ms.slice(0, n).forEach((m, i) => {
-      const x = x0 + i * (size + gap), cx = x + size / 2, cy = y + size / 2;
-      g.save(); g.beginPath(); g.arc(cx, cy, size / 2, 0, Math.PI * 2); g.closePath(); g.fillStyle = '#1b3329'; g.fill(); g.clip();
-      if (toks[i]) g.drawImage(toks[i]!, x, y, size, size);
-      g.restore();
-      g.strokeStyle = '#ffc94a'; g.lineWidth = 4; g.beginPath(); g.arc(cx, cy, size / 2, 0, Math.PI * 2); g.stroke();
-      g.fillStyle = '#fff8e6'; g.font = `${n > 4 ? 26 : 30}px ${serif}`; const below = wrap(g, m.hero, cx, y + size + 38, size + Math.max(gap, 40) - 8, 30, 2);
-      if (m.name) { g.fillStyle = '#b3c2ba'; g.font = `24px ${sans}`; g.fillText(m.name, cx, below + 4); }
-    });
-    y += size + 130;
-  }
-  // what the heroes won along the way
-  const won = ms.filter(m => m.prizes?.length).map(m => `${m.hero}: ${m.prizes!.map(p => p.name.replace(/^A /, 'a ')).join(', ')}`);
-  if (won.length && y < H - 320) { g.textAlign = 'center'; g.fillStyle = '#f3dd8a'; g.font = `26px ${sans}`; y = wrap(g, `Won at the festival: ${won.join(' · ')}`, W / 2, y, W - 150, 34, 2) + 14; }
-  // each hero's last moment, in their player's words, as many as there is room for
-  g.textAlign = 'center';
-  for (const m of ms.filter(m => m.last)) {
-    if (y > H - 300) break;
-    g.fillStyle = '#e7d9ff'; g.font = `italic 28px ${serif}`;
-    y = wrap(g, `${m.hero}: ${m.last}`, W / 2, y, W - 150, 36, 2) + 8;
-  }
-  if (ms.some(m => m.last)) y += 22;
+  } else y = Math.max(40, Math.min(90, room - words));
+  y = card(g, y);
   // the tally
   g.fillStyle = '#ffc94a'; g.font = `700 34px ${sans}`;
   g.fillText(`${r.rolls} ${r.rolls === 1 ? 'roll' : 'rolls'}  ·  ${r.nat20} natural ${r.nat20 === 1 ? '20' : '20s'}  ·  ${r.nat1} natural ${r.nat1 === 1 ? '1' : '1s'}  ·  ${r.fights} ${r.fights === 1 ? 'fight' : 'fights'}`, W / 2, Math.min(y, H - 190));
