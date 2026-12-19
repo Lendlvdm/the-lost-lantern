@@ -1,5 +1,8 @@
 # Handoff: a hex board game for a TV and phones
 
+> **Moved.** The live copy is in `Lendlvdm/Boardgame`, folder `docs/handoff/`, with reference code and
+> `CLAUDE.md`/`AGENTS.md` for the agents. This copy is no longer updated; use the prompts there.
+
 A handoff from The Lost Lantern's session to the agents that build an original hex-grid trading and
 settlement game (working title *Hearthvale*) in **`Lendlvdm/Boardgame`**, hosted on Cloudflare: Claude
 Code builds it, Codex reviews and makes the art packs, pi reviews security. They work side by side in Herdr.
