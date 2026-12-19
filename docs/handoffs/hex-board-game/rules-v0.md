@@ -1,8 +1,8 @@
-# Mistwood Charter: starter rules (v0)
+# Hearthvale: starter rules (v0)
 
-*Mistwood Charter* is a working title. These are the starter rules for an original hex-grid trading and
-settlement game in the Thornwick world (the setting of The Lost Lantern). The Grey Mist has lifted from the
-edge of the Mistwood, and the families of Thornwick race to settle the land it gives back.
+*Hearthvale* is a working title. These are the starter rules for an original hex-grid trading and settlement
+game. Families from the Old Town spread out across a green river valley to claim land, and the outer valley
+lies uncharted under morning fog until someone builds towards it.
 
 The rules are written as data the engine can read (`src/engine/rules.ts`), so numbers can be tuned after
 playtests without code changes. Anything marked **(tune)** is a first guess.
@@ -25,7 +25,7 @@ Use these words in the UI, the rules, the code and the art briefs. Never the wor
 | Taking a card from a player | **pilfer** |
 | Shared trading row | **the Riverside Market**, made of **stalls** |
 | Edge spots with a market bonus | **Landings** |
-| Unknown tile | **misted** tile |
+| Unknown tile | **uncharted** tile (under fog) |
 | Longest-path award | **Wayfinder** title |
 | Most-lanterns award | **Brightest** title |
 
@@ -35,14 +35,14 @@ Use these words in the UI, the rules, the code and the art briefs. Never the wor
 
 ## Terrain and resources
 
-| Terrain | Resource | Inner ring count | Misted bag count |
+| Terrain | Resource | Inner ring count | Uncharted bag count |
 | --- | --- | --- | --- |
 | Pinewood | **Timber** | 4 | 4 |
-| Hollow Fen | **Reed** | 4 | 3 |
+| Reed Marsh | **Reed** | 4 | 3 |
 | Stony Rise | **Stone** | 3 | 4 |
-| Clover Meadow (bees) | **Honey** | 4 | 3 |
-| Moss Dell | **Glowmoss** (lantern fuel) | 3 | 3 |
-| Thornwick (the village) | nothing | 1 (always the centre) | 0 |
+| Clover Meadow (beehives) | **Honey** | 4 | 3 |
+| Olive Grove | **Oil** (olive oil, lantern fuel) | 3 | 3 |
+| Old Town | nothing | 1 (always the centre) | 0 |
 | Old Barrow | nothing | 0 | 1 |
 
 (tune) all counts.
@@ -52,12 +52,12 @@ The bank holds 20 cards of each resource (24 with 5 or 6 players). (tune)
 ## The board
 
 - Pointy-top hexes in a hexagon of radius 3: 37 tiles.
-- The **inner 19** (radius 0 to 2) start face up. Thornwick is always the centre tile. The other 18 inner
+- The **inner 19** (radius 0 to 2) start face up. The Old Town is always the centre tile. The other 18 inner
   tiles are shuffled, and each gets a number token from `2 3 3 4 4 5 5 6 6 8 8 9 9 10 10 11 11 12`.
-- The **outer 18** start **misted** (face down). Their terrain and number are drawn by the server from the
-  misted bag and the token bag `2 3 4 4 5 5 6 6 8 8 9 9 10 10 11 11 12` only when the tile is revealed.
+- The **outer 18** start **uncharted** (face down). Their terrain and number are drawn by the server from the
+  uncharted bag and the token bag `2 3 4 4 5 5 6 6 8 8 9 9 10 10 11 11 12` only when the tile is revealed.
   The Old Barrow takes no token.
-- Board generation keeps 6s and 8s off neighbouring tiles. When a misted tile is revealed, the server
+- Board generation keeps 6s and 8s off neighbouring tiles. When an uncharted tile is revealed, the server
   swaps in another token from the bag if the drawn one would break that rule, and gives up if none fits.
 - Six **Landings** sit at fixed vertices on the outer edge, one per side of the big hexagon.
 
@@ -71,15 +71,15 @@ The bank holds 20 cards of each resource (24 with 5 or 6 players). (tune)
 | --- | --- | --- |
 | Path | 1 Timber, 1 Reed | On an edge connected to your network. |
 | Hamlet | 1 Timber, 1 Reed, 1 Honey, 1 Stone | On a vertex reached by your path. No other building on a neighbouring vertex. |
-| Hall | 3 Stone, 1 Honey, 1 Glowmoss | Replaces one of your Hamlets. The Hamlet goes back to your supply. |
-| Lantern | 1 Glowmoss, 1 Stone | Hangs on one of your Hamlets or Halls. One per building. |
-| Almanac card | 1 Timber, 1 Honey, 1 Glowmoss | Drawn from the Almanac deck. |
+| Hall | 3 Stone, 1 Honey, 1 Oil | Replaces one of your Hamlets. The Hamlet goes back to your supply. |
+| Lantern | 1 Oil, 1 Stone | Hangs on one of your Hamlets or Halls. One per building. |
+| Almanac card | 1 Timber, 1 Honey, 1 Oil | Drawn from the Almanac deck. |
 
 (tune) all costs.
 
-## Revealing misted tiles
+## Revealing uncharted tiles
 
-Any Path, Hamlet or Hall placed on an edge or vertex that touches a misted tile reveals that tile at once.
+Any Path, Hamlet or Hall placed on an edge or vertex that touches an uncharted tile reveals that tile at once.
 Outside setup, the builder takes 1 of the revealed tile's resource from the bank (nothing for the Old Barrow).
 
 ## Setup
@@ -112,7 +112,7 @@ Outside setup, the builder takes 1 of the revealed tile's resource from the bank
 ## The Riverside Market
 
 - Five **stalls** lie face up from a shuffled market deck of 20 cards. Each stall is one trade with the bank,
-  such as "2 Reed → 1 of any other" or "1 Honey + 1 Timber → 1 Glowmoss".
+  such as "2 Reed → 1 of any other" or "1 Honey + 1 Timber → 1 Oil".
 - On your turn, after rolling, you may use **one** stall once. If you have a Hamlet or Hall on a
   **Landing**, you may use two.
 - A used stall is discarded, and the row refills at the end of the turn. Shuffle the discards back when the
@@ -124,7 +124,7 @@ Outside setup, the builder takes 1 of the revealed tile's resource from the bank
 
 | Card | Count | Effect |
 | --- | --- | --- |
-| Scout | 8 | Move the Murk (no pilfer), **or** reveal one misted tile touching your network and take its resource. |
+| Scout | 8 | Move the Murk (no pilfer), **or** reveal one uncharted tile touching your network and take its resource. |
 | Barn-raising | 3 | Build 2 Paths for free. |
 | Good Harvest | 3 | Take any 2 resources from the bank. |
 | Market Day | 3 | Refill all 5 stalls now, then use up to 2 stalls this turn on top of your usual uses. |

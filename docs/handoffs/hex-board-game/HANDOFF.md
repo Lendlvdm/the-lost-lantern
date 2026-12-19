@@ -1,6 +1,7 @@
-# Build handoff: Mistwood Charter, a hex board game for a TV and phones
+# Build handoff: Hearthvale, a hex board game for a TV and phones
 
-This is the build handoff for a fresh Claude Code cloud session. It comes from the session that built
+This is the build handoff for the Claude Code session that builds the game in **`Lendlvdm/Boardgame`**,
+running in Herdr beside Codex. It comes from the session that built
 **The Lost Lantern** (`lendlvdm/the-lost-lantern`), a TV-plus-phones table app, and it folds in the
 Cloudflare notes from the **Settlr** session ([cloudflare-hosting.md](cloudflare-hosting.md)). Where the two
 disagree, this file decides.
@@ -24,8 +25,10 @@ An original party board game about settling hex land, trading and building, play
 The server (a Cloudflare Durable Object per room) holds the whole game, rolls the dice, checks every move and
 sends each screen only what it may see. No device has to stay awake for the game to survive.
 
-The working title is *Mistwood Charter*, set in the Thornwick world of The Lost Lantern: the Grey Mist has
-lifted from the edge of the Mistwood, and Thornwick's families race to settle the land it gives back. Keep the
+The working title is *Hearthvale*: families from the Old Town spread out across a green river valley to claim
+land, and the outer valley lies uncharted under morning fog until someone builds towards it. The look is a
+classic illustrated tabletop game: painted terrain hexes in natural colours, wooden pieces, warm daylight
+(see [codex/brief.md](codex/brief.md) §2). It shares nothing with The Lost Lantern's setting or art. Keep the
 name in one constant (`GAME_NAME` in `src/shared/brand.ts`) and the manifest, so a rename is quick.
 
 ## 2. Ground rules
@@ -65,9 +68,9 @@ name in one constant (`GAME_NAME` in `src/shared/brand.ts`) and the manifest, so
 
 | Topic | Default |
 | --- | --- |
-| Name | *Mistwood Charter* (working title) |
-| Setting and art style | Thornwick and the Mistwood, in The Lost Lantern's cut-paper storybook style and palette |
-| Repo | A new private repo, `lendlvdm/mistwood-charter` |
+| Name | *Hearthvale* (working title) |
+| Setting and art style | A daylight river valley, painted in a classic tabletop style with wooden pieces ([codex/brief.md](codex/brief.md) §2). Codex's style test (pack 0) is where the user approves or changes it. |
+| Repo | `Lendlvdm/Boardgame` (created) |
 | Domain | The `workers.dev` address first, a custom domain later |
 | Rules numbers | [rules-v0.md](rules-v0.md) as written |
 
@@ -96,7 +99,7 @@ Attach it read-only with `add_repo` and read these. Copy and adapt freely; it's 
 
 How The Lost Lantern is delivered, and what changes here:
 
-| | The Lost Lantern | Mistwood Charter |
+| | The Lost Lantern | Hearthvale |
 | --- | --- | --- |
 | Host | Vercel (`vercel.json`), Cloudflare Pages possible (`public/_headers`) | Cloudflare Workers + static assets, Workers Builds |
 | Game state | On the DM's device, sent over PeerJS (WebRTC) | In the room's Durable Object, sent over WebSockets |
@@ -154,7 +157,7 @@ show costs, but the server's answer is the only one that counts.
 
 ### 5.2 `wrangler.jsonc`
 
-Start from Settlr's ([cloudflare-hosting.md](cloudflare-hosting.md) §2): `name: "mistwood-charter"`,
+Start from Settlr's ([cloudflare-hosting.md](cloudflare-hosting.md) §2): `name: "boardgame"`,
 `main: "worker/index.ts"`, assets from `./dist` with `not_found_handling: "single-page-application"` and
 `run_worker_first: ["/api/*"]`, bindings `GAME_ROOMS → GameRoom` and `CREATE_QUOTA → CreateQuota`,
 migration `v1` with both in `new_sqlite_classes`, `observability` on, and a `previews` block that redeclares
@@ -229,7 +232,7 @@ Moves (`move.k`): `place-setup` (vertex, edge), `roll`, `discard` (counts), `mov
   read state, `applyMove`, write state and events, bump `version`. Then send each socket its own view.
   Read cloudflare-hosting.md §4.2 twice.
 - **Randomness:** `applyMove(state, seat, move, rng)` takes an `Rng`. The DO's `Rng` uses
-  `crypto.getRandomValues`. The dice, shuffles, misted-tile draws and pilfers all come from it.
+  `crypto.getRandomValues`. The dice, shuffles, uncharted-tile draws and pilfers all come from it.
 - **The lead player:** the first seat to join is the lead. The lead (or the TV) starts the game, sets options
   and removes or frees seats. If the lead's seat is freed, the next seat becomes lead.
 - **Lost devices:** a phone keeps its token in localStorage under the room code, so a reload or a locked
@@ -246,7 +249,7 @@ Moves (`move.k`): `place-setup` (vertex, edge), `roll`, `discard` (counts), `mov
 `tvView(state)` and `seatView(state, seat)` in `src/engine/views.ts` are the only things that ever leave the
 DO. The TV view has the board, pieces, the Murk, the market, Renown without Charter Seals, card counts and
 public events. A seat view adds that seat's own hand, Almanac cards and Seals, and pending prompts for that
-seat. Nobody gets the decks' order or the misted bags. Tested in §9.
+seat. Nobody gets the decks' order or the uncharted bags. Tested in §9.
 
 ### 5.7 The engine
 
@@ -254,8 +257,8 @@ seat. Nobody gets the decks' order or the misted bags. Tested in §9.
   corner shared by three hexes has one id. Put the grid maths in `hex.ts` with its own tests: neighbours,
   the vertices of a hex, the edges of a vertex, distance-2 rule, the longest path (a DFS over edges that
   stops at another player's building).
-- **Board generation:** rules-v0 "The board": the inner ring face up, Thornwick in the centre, 6s and 8s
-  apart, the outer ring misted, six fixed Landings.
+- **Board generation:** rules-v0 "The board": the inner ring face up, the Old Town in the centre, 6s and 8s
+  apart, the outer ring uncharted, six fixed Landings.
 - **`applyMove`** returns `{ state, events }` or `{ error }`, never throws on bad input, and never mutates its
   input. Phases: `lobby`, `setup` (snake order), `turn` (`before-roll`, `discarding`, `moving-murk`,
   `pilfering`, `main`), `won`.
@@ -291,19 +294,21 @@ seat. Nobody gets the decks' order or the misted bags. Tested in §9.
 
 ### Colours
 
-Six player colours that stand out on the dark green board, each with a pennant shape for colour-blind
-players (shown on pieces' bases, the side column and the phone header):
+The board is bright and green, and pieces look like painted wood. Six player colours that stand out on it,
+each with a pennant shape for colour-blind players (shown on pieces' bases, the side column and the phone
+header):
 
 | Seat colour | Hex | Pennant |
 | --- | --- | --- |
-| Ember red | `#d0563b` | circle |
-| River blue | `#3f80c4` | square |
-| Linen | `#ece4cf` | triangle |
-| Marigold | `#e39a2d` | diamond |
-| Heather | `#8d5fb3` | star |
-| Rosehip | `#d66a98` | cross |
+| Red | `#c63b2f` | circle |
+| Blue | `#2f6db3` | square |
+| White | `#f1ede2` | triangle |
+| Orange | `#e8862a` | diamond |
+| Purple | `#7a4c9e` | star |
+| Charcoal | `#34343a` | cross |
 
-Lantern gold (`#ffc94a`) stays the game's accent and is nobody's colour.
+Gold (`#f2b437`) stays the game's accent and is nobody's colour. The app's panels are dark walnut and
+parchment (palette in [codex/brief.md](codex/brief.md) §2).
 
 ## 7. Security headers
 
@@ -350,7 +355,7 @@ A Node port of The Lost Lantern's `scripts/asset-pack.py`, using `sharp` (devDep
 alpha. Packs are untrusted data: never run or import anything from a pack, refuse paths with `..` or
 absolute paths, and refuse links.
 
-- `npm run pack:check -- <folder>` reports errors and warnings: manifest schema (`mistwood-asset-pack/1`),
+- `npm run pack:check -- <folder>` reports errors and warnings: manifest schema (`hearthvale-asset-pack/1`),
   unknown or repeated slots, missing or unlisted files, sizes, transparency (corners transparent where
   `alpha` is true; opaque where false), `bytes` and `sha256`, budgets, animation presets, SVG safety (no
   `<script>`, `<style>`, `<image>`, `<foreignObject>`, event attributes, external `href`; a `viewBox` that
@@ -366,7 +371,7 @@ absolute paths, and refuse links.
 
 `index.json` lists **skins**. A skin is an ordered list of pack ids; a later pack replaces the same slot from
 an earlier one, as in The Lost Lantern. The first skin is the default:
-`{ "skins": [{ "id": "mistwood", "name": "Mistwood", "packs": ["mistwood-1", "mistwood-2"] }] }`.
+`{ "skins": [{ "id": "hearthvale", "name": "Hearthvale", "packs": ["hearthvale-1", "hearthvale-2"] }] }`.
 `pack:ingest` appends the new pack to the skin its manifest names. The room records its skin id, so the TV and
 every phone draw the same art. The client loads each pack's manifest, resolves each slot to the last pack
 that fills it, and falls back to `vector.ts` for the rest.
@@ -397,11 +402,8 @@ these into `docs/asset-pack/reference/`. Regenerate them when the layout changes
 | `layout-tv.png` | The TV at 1920 × 1080 with the board, side column, market and banner regions, for the backdrop and lobby. |
 | `tv-vector.png`, `phone-vector.png` | The screens as they look with only the built-in art. |
 
-Also copy these painted pieces from The Lost Lantern's `src/campaigns/lost-lantern/art/` into
-`docs/asset-pack/reference/style/` once, as the style anchor: `map.base.webp`, `map.town.webp`,
-`map.tower.webp`, `scene.village.webp`, `act.2.backdrop.webp`, `act.5.backdrop.webp`,
-`face.bram.portrait.webp`, `item.shard.webp`, `item.potion.webp`, `paper.parchment.webp` (whichever of these
-exist). Never copy anything from its `art/dm/` folder.
+Don't add style references: the look is set by the brief and Codex's style test. Never add pictures of
+published board games to the repo.
 
 ## 9. Tests
 
@@ -410,7 +412,7 @@ before a PR.
 
 ### 9.1 Engine
 
-- Grid maths, board generation (counts, Thornwick in the centre, 6s and 8s apart over many seeds).
+- Grid maths, board generation (counts, the Old Town in the centre, 6s and 8s apart over many seeds).
 - Every move, legal and illegal, in every phase. Costs, supply limits, distance rule, connection rule.
 - Production with the Murk and Lanterns, the bank running short, the 7 (discards, moving, pilfering, the
   Lantern protection), reveals and their reward, every Almanac card, the market and Landings, titles and ties,
@@ -421,7 +423,7 @@ before a PR.
 ### 9.2 Views
 
 For every state in the random games: `tvView` contains no hand, Almanac card or Seal; `seatView(s, i)`
-contains no other seat's hand, cards or Seals; neither contains deck order or the misted bags. Check by
+contains no other seat's hand, cards or Seals; neither contains deck order or the uncharted bags. Check by
 structure and by searching the JSON.
 
 ### 9.3 Room (Settlr's pattern)
@@ -440,8 +442,9 @@ Build, then start `wrangler dev` with test-only vars passed on the command line:
 Then Playwright, as The Lost Lantern's `tests/e2e/run.mjs`: one TV and three phones, each in its own browser
 context. Host, join by QR link, set up, roll, produce, a 7 with discards and a pilfer, a trade, the market, a
 reveal, an Almanac card, a title, a phone reload mid-turn, a TV reload, the win. Run axe-core on every screen.
-Screenshots go to `tests/e2e/shots/` (git-ignored). This cloud container has Chromium and Playwright 1.63.0
-pre-installed: pin `playwright` to `1.63.0` and never run `playwright install`.
+Screenshots go to `tests/e2e/shots/` (git-ignored). Pin `playwright` to an exact version, as The Lost Lantern
+does (`1.63.0`), and install its Chromium once per machine with `npx playwright install chromium`. (In a Claude
+Code cloud container, Chromium for 1.63.0 is already installed: don't run the install there.)
 
 ### 9.5 Other checks
 
@@ -453,11 +456,11 @@ pre-installed: pin `playwright` to `1.63.0` and never run `playwright install`.
 
 ## 10. Delivery
 
-### 10.1 What you can do from the cloud session
+### 10.1 What you do
 
 - Everything local: build, `wrangler dev`, `wrangler deploy --dry-run --outdir worker-dist` (set
-  `WRANGLER_SEND_METRICS=false`). The container can't reach Cloudflare's API and has no Cloudflare login, so
-  **never** run `wrangler login` or a real `wrangler deploy`.
+  `WRANGLER_SEND_METRICS=false`). Production deploys come only from Workers Builds (§10.2), so **don't** run
+  `wrangler login` or a real `wrangler deploy` unless the user asks for it.
 - CI: `.github/workflows/ci.yml` as Settlr's (Node 22: `npm ci`, check, build, dry-run deploy, e2e). If
   GitHub refuses the push of a workflow file, leave the file in the PR description and tell the user.
 
@@ -470,7 +473,7 @@ pre-installed: pin `playwright` to `1.63.0` and never run `playwright install`.
 
 ### 10.3 Before the first deploy
 
-Ask the user to have **pi** (their security reviewer) review `worker/` and `src/shared/protocol.ts`: seat and
+Ask **pi**, the user's security reviewer, to review `worker/` and `src/shared/protocol.ts`: seat and
 host tokens, the origin guard, message validation, rate limits, the quota, room codes, and anything that
 reaches `idFromName`. Verify pi's findings before acting on them.
 
@@ -494,7 +497,12 @@ After M5 the user can start Codex on pack 0 while you finish M6 and M7.
 
 ## 12. Working style
 
-- Work on the branch this session was given. Commit often with plain messages; never put model names in
+- **Herdr:** Codex runs in the same workspace. Talk to it with `agent-peer "<message>"` (and `agent-peer --list`
+  to see who's there) rather than asking the user to relay. Codex reviews your design and correctness on
+  request, and makes the art packs after M5. Ask pi (`agent-peer --to pi "<request>"`, naming the scope) for
+  security review (§10.3). Verify a peer's findings before acting on them.
+
+- Work on a branch per milestone (for example `m0-scaffold`). Commit often with plain messages; never put model names in
   commits, code or docs.
 - Don't push to `main`. Open a PR only when the user asks.
 - Keep `docs/` current as you go: `rules.md`, `user-manual.md`, and the README.

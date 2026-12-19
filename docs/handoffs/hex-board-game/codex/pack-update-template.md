@@ -12,7 +12,7 @@ Before using it for **new** slots, check that they're already in `packs/slots.js
 Read `docs/asset-pack/brief.md` in full again, then `packs/slots.json` and `docs/asset-pack/reference/`.
 Everything in the brief still applies: style, palette, formats, budgets, manifest, checks and delivery.
 
-Make **one pack** with the next free id (`mistwood-<n>`: look in `public/packs/index.json` and
+Make **one pack** with the next free id (`hearthvale-<n>`: look in `public/packs/index.json` and
 `docs/asset-pack/packs/`). It holds only these slots:
 
 ## `<slot>` (<size>, <format>, <opaque or transparent>)
@@ -27,4 +27,4 @@ In `README.md`, say which slots are redos (they replace an earlier pack's pictur
 are new. In the contact sheet, show each new picture next to the one it replaces (for redos) or next to its
 neighbours on screen (for new slots).
 
-Then follow brief §8: check, ingest, test, build, branch `art/mistwood-<n>`, pull request.
+Then follow brief §8: check, ingest, test, build, branch `art/hearthvale-<n>`, pull request.

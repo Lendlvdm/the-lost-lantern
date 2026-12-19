@@ -14,10 +14,10 @@ The build session copies this folder into the game's repo as `docs/asset-pack/` 
 | File | What it is |
 | --- | --- |
 | [brief.md](brief.md) | The standing brief: style, palette, every slot, formats, budgets, the manifest, checks and delivery. Codex reads it from the repo; you don't paste it. |
-| [pack-0-style-test.md](pack-0-style-test.md) | Three pieces to approve the look. Not ingested. |
-| [pack-1-board.md](pack-1-board.md) | `mistwood-1`: tiles, mist, the Murk, the number disc, the surround, landings. |
-| [pack-2-pieces-cards.md](pack-2-pieces-cards.md) | `mistwood-2`: pieces, icons, resource and Almanac cards, market stall, title badges. |
-| [pack-3-screens.md](pack-3-screens.md) | `mistwood-3`: TV backdrop, lobby, victory, the Murk overlay, phone backdrop, grain, app icon. |
+| [pack-0-style-test.md](pack-0-style-test.md) | Four pieces that set the look (painted tiles, a card, a wooden piece). Not ingested. |
+| [pack-1-board.md](pack-1-board.md) | `hearthvale-1`: tiles, fog, the Murk, the number disc, the surround, landings. |
+| [pack-2-pieces-cards.md](pack-2-pieces-cards.md) | `hearthvale-2`: pieces, icons, resource and Almanac cards, market stall, title badges. |
+| [pack-3-screens.md](pack-3-screens.md) | `hearthvale-3`: TV backdrop, lobby, victory, the Murk overlay, phone backdrop, grain, app icon. |
 | [pack-update-template.md](pack-update-template.md) | For redos and for new slots later. |
 
 ## Running a pack
@@ -26,7 +26,7 @@ The build session copies this folder into the game's repo as `docs/asset-pack/` 
 2. Paste everything below the line of the pack's prompt. Fill in the `<PASTE NOTES…>` part with what you
    want changed from the last pack, or "none".
 3. Codex works on a branch `art/<pack-id>` and opens a PR. Look at:
-   - the contact sheet (does it look like The Lost Lantern, only for this game?);
+   - the contact sheet (painted terrain, wooden pieces, warm daylight, and not a copy of any published game?);
    - the checker output (no errors);
    - the README's "choices to check" and "slots you'd like added".
 4. Merge, or comment and ask Codex to fix it on the same branch. Once a pack is merged, its id is used for

@@ -4,16 +4,16 @@ Paste everything below the line into Codex on the game's repo, `main` branch, on
 
 ---
 
-Pack `mistwood-1` is in the app. Notes on it, to carry into this pack: <PASTE NOTES OR WRITE "none">.
+Pack `hearthvale-1` is in the app. Notes on it, to carry into this pack: <PASTE NOTES OR WRITE "none">.
 
 Read `docs/asset-pack/brief.md` in full again, then `packs/slots.json` and `docs/asset-pack/reference/`.
-Look at pack 1's art in `public/packs/mistwood-1/` so the new pieces sit on those tiles.
+Look at pack 1's art in `public/packs/hearthvale-1/` so the new pieces sit on those tiles.
 
-Make **pack `mistwood-2`**: every slot in brief §3 "Pack 2: pieces, icons and cards":
+Make **pack `hearthvale-2`**: every slot in brief §3 "Pack 2: pieces, icons and cards":
 
 - SVG: `piece.path`, `piece.hamlet`, `piece.hall`, `piece.lantern`, `icon.timber`, `icon.reed`, `icon.stone`,
-  `icon.honey`, `icon.glowmoss`, `icon.any`, `icon.renown`, `icon.almanac`;
-- cards: `card.timber`, `card.reed`, `card.stone`, `card.honey`, `card.glowmoss`, the seven
+  `icon.honey`, `icon.oil`, `icon.any`, `icon.renown`, `icon.almanac`;
+- cards: `card.timber`, `card.reed`, `card.stone`, `card.honey`, `card.oil`, the seven
   `card.almanac.<id>`, `card.back.resource`, `card.back.almanac`, `card.stall`;
 - badges: `badge.wayfinder`, `badge.brightest`.
 
@@ -25,4 +25,4 @@ In the contact sheet, besides every asset, show:
 - a hand of five resource cards fanned at phone size (about 90 px wide each);
 - an almanac card with a plain parchment panel over its bottom 45%, as the app will draw it.
 
-Then follow brief §8: check, ingest, test, build, branch `art/mistwood-2`, pull request.
+Then follow brief §8: check, ingest, test, build, branch `art/hearthvale-2`, pull request.
